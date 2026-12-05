@@ -5620,6 +5620,13 @@ async function assertEngineMateScoresRenderAsMate(browser) {
   const desktop = await newIsolatedPage(browser);
   try {
     const { context, page } = desktop;
+    // Swing, peaks and the Red POV card are Pro mode's; Coach says the same
+    // mate in words ("Red mates in 3"), which src/utils/plainEval.test.ts pins.
+    await page.addInitScript(() => {
+      if (!localStorage.getItem("xiangqi:preferences:v1")) {
+        localStorage.setItem("xiangqi:preferences:v1", JSON.stringify({ assistMode: "pro" }));
+      }
+    });
     await installFakePikafish(page, { variant: "fake-mate-telemetry" });
     await page.goto("http://127.0.0.1:8192/web-xiangqi/", {
       waitUntil: "domcontentloaded",
@@ -6334,6 +6341,9 @@ async function assertDisabledControlsLookInactive(page) {
   }
 
   await page.getByRole("button", { name: "Start new game" }).click();
+  // The dialog is a lazy chunk; read it once it is there, not on the frame
+  // after the click.
+  await page.waitForSelector(".new-game-fen-form button[type='submit']", { timeout: 5000 });
   const dialogDisabledStyles = await page.evaluate(() => {
     const fenLoad = document.querySelector(".new-game-fen-form button[type='submit']");
     const importButton = document.querySelector('[data-testid="import-uci-line-btn"]');
@@ -6554,7 +6564,10 @@ async function assertTheBottomBarKeepsItsBadgesAfterAReview(page) {
       return rect.width > 0 && rect.left >= -0.5 && rect.right <= window.innerWidth + 0.5;
     };
     const row = document.querySelector(".game-controls");
-    const chips = [...row.children];
+    // Hidden chips are not clipped ones: on a desktop the opening badge is
+    // display:none because the opening is named in the status line under the
+    // board instead.
+    const chips = [...row.children].filter((chip) => getComputedStyle(chip).display !== "none");
     // The row keeps one line and scrolls sideways rather than wrapping (a
     // wrapped bar starves the board at large text sizes), so a chip counts
     // as reachable when it is on screen either before or after the row is
