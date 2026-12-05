@@ -16,9 +16,12 @@
  *   without   single-simd, 1 thread,  479k nps, seldepth 31, hash 4%
  *   with      threaded-simd, 8 threads, 3.9M nps, seldepth 41, hash 26%
  *
- * The app shell and engine cores use the network. Only NNUE weights are kept
- * in Cache Storage, and a cached body requires successful server revalidation.
- * Offline support needs a versioned core/network pair and is not implemented.
+ * Every request still goes to the network first. A copy of what it returns is
+ * kept (see `OFFLINE_CACHE` below) and used only when the network cannot be
+ * reached at all, so an online visit always gets the current build and an
+ * offline one gets the last build that loaded. The engine's core and weights
+ * are versioned by the wrapper, in its own hash-pinned cache, so an offline
+ * load cannot pair one build's core with another's network.
  *
  * If this worker fails, is blocked, or is never installed, every request still
  * goes to the network unchanged and the app runs single-threaded -- which is
@@ -59,6 +62,65 @@ self.addEventListener('activate', (event) => {
  * ask whether it had changed.
  */
 const WEIGHTS_CACHE = 'pikafish-weights-v1';
+
+/**
+ * The last build that loaded, for when there is no network.
+ *
+ * Network first, always: a response is stored on its way to the page and read
+ * back only when `fetch` itself fails, which is what being offline looks like
+ * from here. An HTTP error is the network answering and is passed through.
+ * Vite's asset names carry their content hash, so a stored page and the
+ * scripts it names arrive together and agree; the oldest entries are dropped
+ * past `OFFLINE_LIMIT`, which keeps a few builds' worth. Engine files are left
+ * to the wrapper's own cache (they carry `pikafish-sha256`), and the bare
+ * weights to `serveWeights`, so nothing 53MB is stored twice.
+ */
+const OFFLINE_CACHE = 'web-xiangqi-offline-v1';
+const OFFLINE_LIMIT = 80;
+
+function offlineKey(request) {
+    const url = new URL(request.url);
+    // One copy of the page, whatever a share link put after it.
+    if (request.mode === 'navigate') return new URL('./', self.registration.scope).href;
+    return url.href;
+}
+
+async function remember(request, response) {
+    try {
+        const cache = await caches.open(OFFLINE_CACHE);
+        const key = offlineKey(request);
+        await cache.delete(key);
+        await cache.put(key, response);
+        const keys = await cache.keys();
+        for (const stale of keys.slice(0, Math.max(0, keys.length - OFFLINE_LIMIT))) await cache.delete(stale);
+    } catch (_) { /* no Cache Storage, or over quota: online use is unaffected */ }
+}
+
+async function networkFirst(event) {
+    const request = event.request;
+    const url = new URL(request.url);
+    const keep = !url.searchParams.has('pikafish-sha256') && !request.headers.has('range');
+    try {
+        const response = await fetch(request);
+        // An opaque response (status 0) has headers that cannot be read
+        // or replaced, and constructing a Response from one throws.
+        if (response.status === 0) return response;
+        if (keep && response.status === 200 && response.type === 'basic') {
+            event.waitUntil(remember(request, response.clone()));
+        }
+        return isolated(response);
+    } catch (error) {
+        let cached = null;
+        try {
+            const cache = await caches.open(OFFLINE_CACHE);
+            cached = await cache.match(offlineKey(request));
+        } catch (_) { /* fall through to the original failure */ }
+        if (cached) return isolated(cached);
+        // Let the failure surface as the network failure it is, rather than
+        // as a worker that swallowed the request.
+        throw error;
+    }
+}
 const WEIGHTS_PATTERN = /\/pikafish\.nnue$/;
 
 function isolated(response) {
@@ -127,16 +189,5 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    event.respondWith(
-        fetch(request)
-            .then((response) => {
-                // An opaque response (status 0) has headers that cannot be read
-                // or replaced, and constructing a Response from one throws.
-                if (response.status === 0) return response;
-                return isolated(response);
-            })
-            // Let the failure surface as the network failure it is, rather than
-            // as a worker that swallowed the request.
-            .catch((error) => { throw error; })
-    );
+    event.respondWith(networkFirst(event));
 });
