@@ -5988,6 +5988,7 @@ function App() {
                     rootBranchCount={rootGraphBranchCount}
                     loadSweepToken={graphLoadSweepToken}
                     onNavigate={jumpToMove}
+                    plain={assistMode === 'coach'}
                   />}
                   {openingCandidates.length > 0 ? (
                     <div className="opening-candidates-card">
@@ -6744,6 +6745,16 @@ function App() {
                     {boardDetailText}
                   </em>
                 </div>
+                {/* Desktop only (see App.css): the bottom bar's badge cut the
+                    name to "Central Cannon — ..." once the engine buttons
+                    joined that row, and this line has the room. The phone
+                    names the opening in its own header. */}
+                {detectedOpening ? (
+                  <div className="position-stat position-stat-opening" title={`${detectedOpening.chinese} ${detectedOpening.name}`}>
+                    <span>Opening</span>
+                    <strong><span lang="zh-Hans">{detectedOpening.chinese}</span> {detectedOpening.name}</strong>
+                  </div>
+                ) : null}
                 <div className="position-stat position-stat-material">
                   <span>Material</span>
                   <strong>{materialText}</strong>

@@ -964,6 +964,30 @@ body.resizing * {
   }
 }
 
+/* Coach mode has two cards, the engine's state and the position in words; the
+   words get the room. Declared after the narrow-panel rule so it wins there. */
+.graph-summary.graph-summary-plain {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+}
+
+.graph-summary-plain .graph-summary-card span {
+  font-size: 0.7rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.graph-summary-plain .graph-summary-card strong {
+  font-family: inherit;
+  font-weight: 600;
+}
+
+.graph-summary-number {
+  font-size: 0.68rem;
+  font-style: normal;
+  font-family: var(--font-mono);
+  color: var(--text-tertiary);
+}
+
 /* Text size changes how much room each card needs, even on a wide screen. */
 @container (max-width: 16rem) {
   .graph-wrap .graph-summary {
@@ -8285,6 +8309,10 @@ summary:active {
 .study-save-control:disabled { opacity: 0.7; }
 .mobile-tab-bar .study-save-control { font-size: 0.6875rem; gap: 0.25rem; }
 
+.position-dock > .position-stat.position-stat-opening {
+  display: none;
+}
+
 /* ═══════════════════════════════════════════════════
    Board-first desktop (December 2026 review)
    ═══════════════════════════════════════════════════
@@ -8355,8 +8383,12 @@ summary:active {
   .position-dock > .position-stat-selection {
     /* The one card with something long to say takes the slack, on one line;
        its full text is in the title. */
-    flex: 1 1 14rem !important;
+    flex: 1 1 9rem !important;
     min-width: 0;
+  }
+
+  .position-dock > .position-stat > span {
+    white-space: nowrap;
   }
 
   .position-dock > .position-stat:not(.position-stat-repetition) > span,
@@ -8417,7 +8449,34 @@ summary:active {
     display: flex;
     flex-direction: row;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.5rem;
+    position: relative;
+  }
+
+  .position-dock > .position-stat.position-stat-opening {
+    display: flex;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 24rem;
+  }
+
+  .position-dock > .position-stat-opening strong {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .bottom .opening-badge {
+    display: none;
+  }
+
+  /* The 2px search indicator ran along the top of a column; in a row it would
+     take a slot of its own, so it is laid over the top edge instead. */
+  .bottom .analyzing-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
   }
 
   .bottom .panel-content.bottom-main {
@@ -8458,7 +8517,7 @@ summary:active {
   }
 
   .bottombar-fen-group {
-    max-width: 15rem;
+    max-width: 11rem;
   }
 }
 
@@ -8580,4 +8639,27 @@ summary:active {
   .phone-eval-red {
     transition: none;
   }
+}
+
+/* Coach mode's folded engine diagnostics (see EngineDiagnosticsFrame). */
+.engine-diagnostics-disclosure {
+  margin-top: 0.5rem;
+}
+
+.engine-diagnostics-disclosure > summary {
+  cursor: pointer;
+  width: fit-content;
+  padding: 0.25rem 0;
+  font-size: 0.74rem;
+  color: var(--text-tertiary);
+}
+
+.engine-diagnostics-disclosure[open] > summary {
+  margin-bottom: 0.4rem;
+}
+
+/* Which WASM core is running ("single-simd") is a diagnostic; Coach mode keeps
+   it with the rest of them, in the engine tab's folded details. */
+[data-assist-mode="coach"] .top-engine-state .engine-variant {
+  display: none;
 }

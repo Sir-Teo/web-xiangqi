@@ -222,3 +222,29 @@ describe('what the graph marks on each point', () => {
         expect(valueText(html)).not.toContain('advantage indicator dropped by');
     });
 });
+
+describe('Coach mode reads the position in words', () => {
+    const history = [move('h2e2', 1, 30), move('h9g7', 2, -41)];
+
+    it('says who is better instead of printing a Red POV score', () => {
+        const html = render({ history, currentMoveIndex: 1, currentEval: null, plain: true });
+        expect(html).toContain('Black is slightly better');
+        expect(html).toContain('-0.41');
+        expect(html).not.toMatch(/<strong[^>]*>Red POV/);
+    });
+
+    it('leaves swing, branches and peaks to Pro mode', () => {
+        const plain = render({ history, currentMoveIndex: 1, currentEval: null, plain: true });
+        expect(plain).not.toContain('Swing');
+        expect(plain).not.toContain('Branches');
+        expect(plain).not.toContain('Peak Red');
+        const pro = render({ history, currentMoveIndex: 1, currentEval: null });
+        expect(pro).toContain('Swing');
+        expect(pro).toContain('Peak Red');
+    });
+
+    it('waits in words before the first evaluation', () => {
+        const html = render({ history: [], currentMoveIndex: -1, currentEval: null, plain: true });
+        expect(html).toContain('Not evaluated yet');
+    });
+});

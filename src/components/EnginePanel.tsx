@@ -6,6 +6,7 @@ import { formatRedPovEngineScore, normalizeEvalForSide, normalizeWdlForSide } fr
 import { formatLineInStyle, formatLineTokensInStyle, type XiangqiNotationStyle } from '../utils/xiangqiNotation';
 import { parseFenBoard, type BoardState, type Side } from '../utils/xiangqi';
 import { describePvStanding } from '../utils/pvStanding';
+import { describeStandingPlain } from '../utils/plainEval';
 import { MoveLineStrip } from './Controls/MoveLineStrip';
 import { EngineSearchTelemetry, EngineOutput } from './EngineTelemetry';
 import { describeAnalysisActivity, formatAnalysisActivity } from '../utils/analysisActivity';
@@ -389,7 +390,10 @@ export function EnginePanel({
                       <div className="pv-empty">No PV available yet.</div>
                     ) : currentAnalysisPvLines.map((pv, i) => {
                       const bestReading = currentAnalysisPvLines[0] ?? pv;
-                      const lineStanding = describePvStanding(bestReading, pv, i);
+                      const exactStanding = describePvStanding(bestReading, pv, i);
+                      // Coach says "Weaker" where Pro says "1.1 behind"; the
+                      // styling and the tooltip key off the exact reading.
+                      const lineStanding = assistMode === 'pro' ? exactStanding : describeStandingPlain(exactStanding);
                       const normalizedScore = normalizeEvalForSide(pv.score, sideToMove);
                       // One decimal, like every other evaluation in the app.
                       // At zero this badge could not tell a half-pawn from
@@ -461,7 +465,7 @@ export function EnginePanel({
                               <span className="pv-line-rank">Line {i + 1}</span>
                               <span
                                 className={`pv-line-standing ${lineStanding === 'Best' ? 'pv-line-standing-best' : ''}`}
-                                title={lineStanding === 'Not exact'
+                                title={exactStanding === 'Not exact'
                                   ? i === 0
                                     ? 'This score is a bound; an exact evaluation is not available yet.'
                                     : 'At least one score is a bound, so an exact comparison is not available yet.'
@@ -538,6 +542,7 @@ export function EnginePanel({
                       controls and the lines and left room for one line of three. The
                       lines are what the panel is for; the core, tier and node rate are
                       what you look at when something is wrong. */}
+                  <EngineDiagnosticsFrame pro={assistMode === 'pro'}>
                   <div className="engine-dashboard" role="group" aria-label="Engine diagnostics">
                     <div className="engine-stat" title={engineCoreDetail} aria-label={engineCoreDetail}>
                       <span>Core</span>
@@ -560,6 +565,7 @@ export function EnginePanel({
                       <em>{candidateActive ? 'Selected moves · WDL off' : analysisWdlEnabled ? 'WDL on' : 'WDL off'}</em>
                     </div>
                   </div>
+                  </EngineDiagnosticsFrame>
                   {assistMode === 'pro' ? (
                     <EngineOutput store={telemetry} />
                   ) : candidateActive ? null : (
@@ -579,5 +585,22 @@ export function EnginePanel({
                     </div>
                   )}
                 </>
+  );
+}
+
+/**
+ * Core, profile, node rate and MultiPV are what you look at when something is
+ * wrong, and in Coach mode they were four monospace cards on screen all the
+ * time (`CORE single-simd`, `PROFILE optimized`). Pro keeps them in view;
+ * Coach folds them into a closed "Engine details" section. A failing engine
+ * still says so above the lines, where the recovery notice is.
+ */
+function EngineDiagnosticsFrame({ pro, children }: { pro: boolean; children: React.ReactNode }) {
+  if (pro) return <>{children}</>;
+  return (
+    <details className="engine-diagnostics-disclosure" data-testid="engine-diagnostics-disclosure">
+      <summary>Engine details</summary>
+      {children}
+    </details>
   );
 }

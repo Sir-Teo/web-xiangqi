@@ -1,4 +1,5 @@
 import { isComposingKey } from '../../utils/keyboard';
+import { describeAdvantage } from '../../utils/plainEval';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MoveRecord } from '../../hooks/useXiangqi';
 import {
@@ -34,6 +35,8 @@ interface EvalGraphProps {
     rootBranchCount?: number;
     loadSweepToken?: number;
     onNavigate?: (index: number) => void;
+    /** Coach mode: the position in words, without swing, branches or peaks. */
+    plain?: boolean;
 }
 
 // `left` is the y-axis label gutter: the labels are drawn right-aligned at
@@ -139,7 +142,8 @@ export const EvalGraph = React.memo(function EvalGraph({
     branchCounts = {},
     rootBranchCount = 0,
     loadSweepToken = 0,
-    onNavigate
+    onNavigate,
+    plain = false,
 }: EvalGraphProps) {
     const [hoverPointIndex, setHoverPointIndex] = useState<number | null>(null);
     const [viewportWidth, setViewportWidth] = useState(420);
@@ -266,6 +270,13 @@ export const EvalGraph = React.memo(function EvalGraph({
     const currentPoint = points[currentPointIndex];
     const currentPerspectiveDisplay = formatRedPovEval(currentPoint?.eval ?? null, currentPoint?.evalKind)
         + (currentPoint?.boundText ? ' · Bound' : '');
+    // Coach mode's reading of the same point: the sentence first, the number
+    // after it for anyone who wants it. A bound is still searching, and says so.
+    const currentAdvantage = describeAdvantage(currentPoint?.eval ?? null, currentPoint?.evalKind);
+    const currentPlainNumber = currentPoint?.eval == null ? null : formatEval(currentPoint.eval, currentPoint.evalKind);
+    const currentPlainDisplay = currentAdvantage
+        ? `${currentAdvantage}${currentPoint?.boundText ? ' (still searching)' : ''}`
+        : 'Not evaluated yet';
     const currentValueText = currentPoint ? formatGraphValueText(currentPoint) : 'No moves';
     const hoveredPoint = hoverPointIndex == null ? null : points[hoverPointIndex];
     const pointRenderStep = pixelsPerPoint >= MIN_POINT_MARKER_GAP_PX
@@ -562,7 +573,7 @@ export const EvalGraph = React.memo(function EvalGraph({
 
     return (
         <div className="graph-wrap">
-            <div className="graph-summary">
+            <div className={`graph-summary${plain ? ' graph-summary-plain' : ''}`}>
                 {/* Play mode runs without the engine, and a backgrounded tab
                     stops searching -- "Idle" would read as a ready engine
                     reporting an even position in both cases. The pause is the
@@ -578,6 +589,14 @@ export const EvalGraph = React.memo(function EvalGraph({
                         <em className="graph-summary-hint">Tab in background</em>
                     ) : null}
                 </div>
+                {plain ? (
+                    <div className="graph-summary-card" data-testid="graph-plain-position">
+                        <span>Position</span>
+                        <strong title={currentPoint?.boundText ?? currentPerspectiveDisplay}>{currentPlainDisplay}</strong>
+                        {currentPlainNumber && currentAdvantage ? <em className="graph-summary-number">{currentPlainNumber}</em> : null}
+                    </div>
+                ) : null}
+                {plain ? null : <>
                 <div className="graph-summary-card">
                     <span>Current</span>
                     <strong title={currentPoint?.boundText}>{currentPerspectiveDisplay}</strong>
@@ -594,6 +613,7 @@ export const EvalGraph = React.memo(function EvalGraph({
                         are -- it said main line while you stood on a variation. */}
                     <strong>{currentBranchCount > 1 ? `${currentBranchCount} lines` : 'None'}</strong>
                 </div>
+                </>}
             </div>
             <div className="graph-scroll" ref={viewportRef}>
                 <div className="graph-scroll-inner">
@@ -798,13 +818,15 @@ export const EvalGraph = React.memo(function EvalGraph({
             </div>
             <div className="graph-legend">
                 <span data-testid="graph-current-point">{currentPoint?.moveIndex === -1 ? 'Start Position' : `${formatPointLabel(currentPoint)} · Ply ${currentPoint?.ply ?? 0}`}</span>
-                <strong title={currentPoint?.boundText}>{currentPerspectiveDisplay}</strong>
+                <strong title={currentPoint?.boundText}>{plain ? currentPlainNumber ?? 'Not evaluated' : currentPerspectiveDisplay}</strong>
             </div>
-            <div className="graph-extrema">
-                <span>Peak Red {formatEval(highestEval, highestKind)}</span>
-                <span>Peak Black {formatEval(lowestEval === null ? null : -lowestEval, lowestKind)}</span>
-            </div>
-            {currentPoint?.boundText && <p className="graph-bound-note" data-testid="graph-bound-note">Peaks and swing use exact scores.</p>}
+            {plain ? null : (
+                <div className="graph-extrema">
+                    <span>Peak Red {formatEval(highestEval, highestKind)}</span>
+                    <span>Peak Black {formatEval(lowestEval === null ? null : -lowestEval, lowestKind)}</span>
+                </div>
+            )}
+            {currentPoint?.boundText && !plain && <p className="graph-bound-note" data-testid="graph-bound-note">Peaks and swing use exact scores.</p>}
         </div>
     );
 });
