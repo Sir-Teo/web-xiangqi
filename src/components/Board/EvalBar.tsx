@@ -9,6 +9,8 @@ interface EvalBarProps {
     evalText: string | null;
     /** Red-perspective qualifier when the reported score is only a bound. */
     boundText?: string;
+    /** Where the reading came from when it is not the local engine, e.g. "Cloud". */
+    sourceLabel?: string;
     orientation: BoardOrientation;
 }
 
@@ -27,7 +29,7 @@ interface EvalBarProps {
  * while the board turned would be read backwards by exactly the people who
  * flipped it.
  */
-export const EvalBar = React.memo(function EvalBar({ evalScore, evalText, boundText, orientation }: EvalBarProps) {
+export const EvalBar = React.memo(function EvalBar({ evalScore, evalText, boundText, sourceLabel, orientation }: EvalBarProps) {
     const { redShare, measured } = readEvalBar(evalScore);
     const redAtBottom = orientation === 'red';
 
@@ -35,7 +37,9 @@ export const EvalBar = React.memo(function EvalBar({ evalScore, evalText, boundT
         <div
             className={`eval-bar${measured ? '' : ' eval-bar-idle'}`}
             role="img"
-            aria-label={describeEvalBar(evalScore, evalText, boundText)}
+            aria-label={sourceLabel
+                ? `${describeEvalBar(evalScore, evalText, boundText)}, ${sourceLabel} reading while the engine loads`
+                : describeEvalBar(evalScore, evalText, boundText)}
             title="Normalized engine advantage, not a calibrated win probability. Actual engine win/draw/loss estimates appear separately when available."
             data-testid="eval-bar"
         >
@@ -56,6 +60,7 @@ export const EvalBar = React.memo(function EvalBar({ evalScore, evalText, boundT
             <span className="eval-bar-readout" aria-hidden="true" title={measured ? boundText : undefined}>
                 {measured && evalText ? evalText : '—'}
                 {measured && evalText && boundText && <span className="board-eval-bound" data-testid="board-eval-bound">Bound</span>}
+                {measured && evalText && sourceLabel && <span className="board-eval-bound" data-testid="board-eval-source">{sourceLabel}</span>}
             </span>
         </div>
     );

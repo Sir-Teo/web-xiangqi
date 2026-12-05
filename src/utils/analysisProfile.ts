@@ -245,6 +245,16 @@ export function isThreadedVariant(variant: EngineRuntimeVariant): boolean {
     return variant === 'threaded' || variant === 'threaded-simd';
 }
 
+/** Threads for a three- or four-core machine that is not a phone. */
+export const QUAD_CORE_DESKTOP_THREADS = 2;
+
+function quadCoreDesktop(profile: DeviceProfile): boolean {
+    return !profile.mobileLike
+        && profile.hardwareConcurrency >= 3
+        && profile.hardwareConcurrency <= 4
+        && !hasLowMemory(profile.deviceMemoryGB, 4);
+}
+
 export function resolveEngineBootConfig(
     profile: DeviceProfile,
     options: { allowSIMD?: boolean; allowThreads?: boolean; saferBoot?: boolean; hashMB?: number; threads?: number } = {}
@@ -256,7 +266,18 @@ export function resolveEngineBootConfig(
     let threads: number;
     let hashMB: number;
 
-    if (profile.tier === 'low') {
+    if (profile.tier === 'low' && quadCoreDesktop(profile)) {
+        // A four-core desktop or laptop lands in the low tier on its core
+        // count alone, and so got the single-thread core: the review measured
+        // 479k nodes per second there against several million threaded. Two
+        // threads still leave two cores for the browser and the rest of the
+        // machine (the same reserve `threadsForCores` keeps), and the low
+        // tier's hash and search policy are unchanged. Phones, and anything
+        // short of memory, keep the single core.
+        variant = resolveThreadedVariant(allowSIMD);
+        threads = QUAD_CORE_DESKTOP_THREADS;
+        hashMB = 24;
+    } else if (profile.tier === 'low') {
         variant = resolveSingleVariant(allowSIMD);
         threads = 1;
         hashMB = hasLowMemory(profile.deviceMemoryGB, 4) ? 16 : 24;

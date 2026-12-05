@@ -22,6 +22,8 @@ export interface PhoneEngineStripProps {
     disabled?: boolean;
     onPlay: (count: number) => void;
     onOpenLines: () => void;
+    /** What the line is: the engine's best, or the cloud's while it loads. */
+    label?: string;
 }
 
 /**
@@ -45,6 +47,7 @@ export const PhoneEngineStrip = React.memo(function PhoneEngineStrip({
     disabled = false,
     onPlay,
     onOpenLines,
+    label = 'Best',
 }: PhoneEngineStripProps) {
     const { redShare, measured } = readEvalBar(evalScore);
     const { tokens, remaining } = pvMoves && pvMoves.length
@@ -66,7 +69,7 @@ export const PhoneEngineStrip = React.memo(function PhoneEngineStrip({
                 <span className="phone-eval-midline" />
             </div>
             <div className="phone-best-line">
-                <span className="phone-best-label">Best</span>
+                <span className="phone-best-label">{label}</span>
                 <span className="phone-best-moves">
                     <MoveLineStrip
                         tokens={tokens}

@@ -37,6 +37,7 @@ import { Board } from './components/Board/Board';
 import { BoardActionMenu } from './components/BoardActionMenu';
 import { EvalBar } from './components/Board/EvalBar';
 import { PhoneEngineStrip } from './components/Board/PhoneEngineStrip';
+import { useEnginePrefetch } from './hooks/useEnginePrefetch';
 import type { BoardOrientation } from './components/Board/Board';
 import { DeferredEvalGraph as EvalGraph } from './components/DeferredAnalysisPanels';
 import { DeferredReviewPanel } from './components/Panels/DeferredReviewPanel';
@@ -1010,6 +1011,9 @@ function App() {
   }, []);
 
   const deviceProfile = useMemo(() => detectDeviceProfile(), []);
+  // On a fast, unmetered link, have the engine's network cached before the
+  // first Analyze (see utils/engineAssetPrefetch).
+  useEnginePrefetch(!engineRequired, deviceProfile.mobileLike);
 
   // Both read the machine once. Threads are the one that changes between here
   // and the deploy: `vite.config.ts` sends COOP/COEP so every dev server and
@@ -2449,11 +2453,31 @@ function App() {
   const storedEvalScore = !topAnalysisPv && !candidateActive && !threatActive
     && typeof currentNodeRecord?.evalScore === 'number'
     ? currentNodeRecord.evalScore : null;
-  const evalBarScore = displayEvalScore ?? storedEvalScore;
+  // The database's own line, to a depth no browser reaches. Same switch,
+  // same position sent, same rule about a stale answer. Also asked while the
+  // local engine is still downloading, whatever panel is open: see below.
+  const engineStillLoading = engineEnabled && !isReady;
+  const cloudPvReading = useCloudPv(currentFen, cloudBookEnabled && (cloudPanelVisible || (engineStillLoading && isPageVisible)));
+  const cloudPv = cloudPvReading.fen === currentFen || cloudPvReading.status === 'off'
+    ? cloudPvReading
+    : { status: 'loading' as const, line: null, fen: currentFen };
+  // A first visit waits on a 54MB download before the first local reading
+  // (24s at 20 Mbps). A reader who has switched the cloud book on has already
+  // agreed to send positions to chessdb.cn, and it answers in about a second,
+  // so until the engine is ready its line stands in for the engine's -- in the
+  // eval bar, the phone's chip and strip -- marked as the cloud's. It goes the
+  // moment the engine has anything to say.
+  const cloudStandIn = engineStillLoading && displayEvalScore === null && storedEvalScore === null
+    && cloudPv.status === 'ok' && cloudPv.line ? cloudPv.line : null;
+  const cloudStandInScore = cloudStandIn ? (sideToMove === 'b' ? -cloudStandIn.score : cloudStandIn.score) : null;
+  const evalBarScore = displayEvalScore ?? storedEvalScore ?? cloudStandInScore;
   const evalBarText = currentEvalText
-    ?? (storedEvalScore === null ? null : formatEvaluationText(storedEvalScore, 1, currentNodeRecord?.evalScoreKind));
+    ?? (storedEvalScore !== null ? formatEvaluationText(storedEvalScore, 1, currentNodeRecord?.evalScoreKind)
+      : cloudStandInScore !== null ? formatEvaluationText(cloudStandInScore, 1) : null);
+  const evalBarSource = cloudStandIn ? 'Cloud' : undefined;
   const liveEvalLabel = currentEvalText
     ? `Live engine evaluation, ${redPerspectiveEvalText}${displayEvalBoundText ? `, ${displayEvalBoundText}` : ''}`
+    : cloudStandIn && evalBarText ? `${CLOUD_BOOK_SITE_NAME} evaluation while the engine loads, Red POV ${evalBarText}`
     : evalBarText ? `Engine evaluation, Red POV ${evalBarText}` : undefined;
   // Only where the board leaves room beside it. On a phone the board is the
   // full width of the screen and there is no gutter to sit in; the eval is on
@@ -2821,12 +2845,6 @@ function App() {
     ? cloudBookReading
     : { status: 'loading' as const, moves: [], fen: currentFen };
   const cloudBookMoveLimit = assistMode === 'pro' ? 6 : 4;
-  // The database's own line, to a depth no browser reaches. Same switch,
-  // same position sent, same rule about a stale answer.
-  const cloudPvReading = useCloudPv(currentFen, cloudBookEnabled && cloudPanelVisible);
-  const cloudPv = cloudPvReading.fen === currentFen || cloudPvReading.status === 'off'
-    ? cloudPvReading
-    : { status: 'loading' as const, line: null, fen: currentFen };
   const cloudPvTokens = useMemo(
     () => (cloudPv.line ? formatLineTokensInStyle(board, cloudPv.line.moves, notationStyle, 8) : null),
     [board, cloudPv.line, notationStyle]
@@ -6275,6 +6293,7 @@ function App() {
                   >
                     {evalBarText}
                     {displayEvalBoundText && <span className="board-eval-bound" data-testid="board-eval-bound" aria-hidden="true">Bound</span>}
+                    {evalBarSource && <span className="board-eval-bound" data-testid="board-eval-source" aria-hidden="true">{evalBarSource}</span>}
                   </span>
                 )}
                 {/* The desktop engine status lives in .panel.top and is repeated in
@@ -6616,6 +6635,7 @@ function App() {
                     evalScore={evalBarScore}
                     evalText={evalBarText}
                     boundText={displayEvalBoundText}
+                    sourceLabel={evalBarSource}
                     orientation={orientation}
                   />
                 ) : null}
@@ -6717,10 +6737,14 @@ function App() {
                   evalText={evalBarText}
                   boundText={displayEvalBoundText}
                   board={board}
-                  pvMoves={phoneStripPv}
+                  pvMoves={phoneStripPv ?? cloudStandIn?.moves ?? null}
+                  label={cloudStandIn && !phoneStripPv ? 'Cloud' : 'Best'}
                   notationStyle={notationStyle}
                   disabled={Boolean(gameResult) || isAiTurn}
-                  onPlay={(count) => { if (phoneStripPv) handlePlayPvLine([...phoneStripPv], count); }}
+                  onPlay={(count) => {
+                    const line = phoneStripPv ?? cloudStandIn?.moves;
+                    if (line) handlePlayPvLine([...line], count);
+                  }}
                   onOpenLines={openPhoneEngineLines}
                 />
               ) : null}

@@ -13,6 +13,7 @@ import {
     resolveEngineBootConfig,
     resolveLiveAnalysisPolicy,
     threadsForCores,
+    QUAD_CORE_DESKTOP_THREADS,
 } from './analysisProfile';
 
 // 8 is the low end of what a roomy machine reports. Browsers disagree about
@@ -386,6 +387,21 @@ describe('the engine threads a machine may be asked for', () => {
     it('offers a phone nothing to choose between', () => {
         // The low tier is single-threaded, so there is no ladder to show.
         expect(threadChoicesForProfile(detectDeviceTier(PHONE))).toEqual([1]);
+    });
+
+    it('gives a four-core desktop two threads, and a four-core phone one', () => {
+        const quad = detectDeviceTier({ ...LAPTOP, hardwareConcurrency: 4, deviceMemoryGB: 8 });
+        expect(quad.tier).toBe('low');
+        const config = resolveEngineBootConfig(quad);
+        expect(config.threads).toBe(QUAD_CORE_DESKTOP_THREADS);
+        expect(isThreadedVariant(config.variant)).toBe(true);
+        expect(threadChoicesForProfile(quad)).toEqual([1, 2]);
+        // Browsers that do not report memory read as 0, which is not "low".
+        expect(resolveEngineBootConfig(detectDeviceTier({ ...LAPTOP, hardwareConcurrency: 4, deviceMemoryGB: 0 })).threads).toBe(2);
+        expect(resolveEngineBootConfig(detectDeviceTier({ ...PHONE, hardwareConcurrency: 4, deviceMemoryGB: 8 })).threads).toBe(1);
+        expect(resolveEngineBootConfig(detectDeviceTier({ ...LAPTOP, hardwareConcurrency: 4, deviceMemoryGB: 4 })).threads).toBe(1);
+        expect(resolveEngineBootConfig(detectDeviceTier({ ...LAPTOP, hardwareConcurrency: 2 })).threads).toBe(1);
+        expect(resolveEngineBootConfig(quad, { allowThreads: false }).threads).toBe(1);
     });
 
     it('still drops to one thread on a safer boot', () => {
