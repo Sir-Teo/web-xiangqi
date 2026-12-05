@@ -2489,6 +2489,10 @@ summary:active {
   max-width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
+  /* The strip scrolls to keep the current move in view, which leaves the
+     first chip cut through its middle; faded edges read as "more this way"
+     rather than as a rendering fault. */
+  mask-image: linear-gradient(90deg, transparent 0, #000 0.9rem, #000 calc(100% - 0.9rem), transparent 100%);
   padding: 0.32rem;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);

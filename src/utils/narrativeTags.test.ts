@@ -44,7 +44,16 @@ describe('describing the arc of a game', () => {
 
     it('falls back to the final evaluation for an unfinished game', () => {
         expect(ids(narrativeTags([50, 100, 200, 300, 500, 700], null))).toContain('wire');
-        expect(ids(narrativeTags([0, 0, 0, 0, 0, 0], null))).toEqual(['draw']);
+        expect(ids(narrativeTags([-50, -100, -200, -300, -500, -700], null))).toContain('wire');
+    });
+
+    it('describes no arc for an unfinished game that is not yet decided', () => {
+        // A level unfinished game is not a draw, and a short opening a little
+        // off even is not a "Nail-biter" that Black won.
+        expect(narrativeTags([0, 0, 0, 0, 0, 0], null)).toEqual([]);
+        expect(narrativeTags([0, 27, -10, 30, -38, 37, -41], null)).toEqual([]);
+        // A recorded result still gets its tags whatever the final reading.
+        expect(ids(narrativeTags([0, 27, -10, 30, -38, 37, -41], 'black-wins'))).toEqual(['tight']);
     });
 
     it('carries the last evaluation forward through unevaluated moves', () => {

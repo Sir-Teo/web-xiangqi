@@ -91,3 +91,29 @@ describe('an arrow drawn on the board', () => {
         expect(html).not.toContain('<circle');
     });
 });
+
+describe('short arrows', () => {
+    /** The quadratic control point of the shaft. */
+    function control(html: string) {
+        const match = html.match(/ Q ([-\d.]+) ([-\d.]+) /);
+        return match ? { x: Number(match[1]), y: Number(match[2]) } : null;
+    }
+
+    it('bows a one-file move only slightly, so it reads as an arrow', () => {
+        // i9 -> h9: one file left along Black's back rank, 100 units long.
+        const html = renderToStaticMarkup(<BoardArrows orientation="red" arrows={[{
+            from: { file: 8, rank: 9 }, to: { file: 7, rank: 9 }, color: '#888', kind: 'last',
+        }]} />);
+        const c = control(html)!;
+        // Midpoint is (750, 0); the bow is 12% of 100 = 12 units off the line.
+        expect(c.x).toBeCloseTo(750, 5);
+        expect(Math.abs(c.y)).toBeCloseTo(12, 5);
+    });
+
+    it('keeps the full 30-unit bow on a long arrow', () => {
+        const html = renderToStaticMarkup(<BoardArrows orientation="red" arrows={arrow()} />);
+        const c = control(html)!;
+        // a1 -> a9 is 800 units straight up at x = 0.
+        expect(Math.abs(c.x)).toBeCloseTo(30, 5);
+    });
+});

@@ -47,8 +47,13 @@ export function narrativeTags(
     if (series.length < MIN_POINTS) return [];
 
     const finalRed = series[series.length - 1];
+    // An unfinished game borrows a winner only from a decisive final reading.
+    // Inferring one from a position that is merely a little off even labelled
+    // a seven-move opening "Nail-biter: the game stayed close throughout
+    // before Black won", and an unfinished level game "Draw" -- neither game
+    // was over. Below the decisive line there is no arc to describe yet.
     const winner: NarrativeGameResult = result
-        ?? (Math.abs(finalRed - 50) < 2 ? 'draw' : finalRed >= 50 ? 'red-wins' : 'black-wins');
+        ?? (finalRed >= MISSED_WIN_HIGH ? 'red-wins' : finalRed <= 100 - MISSED_WIN_HIGH ? 'black-wins' : null);
     if (winner === null) return [];
 
     // The opening is noisy, so judge swings from a fifth of the way in.
