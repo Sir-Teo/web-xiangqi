@@ -36,6 +36,7 @@
     "test:review:calibration": "node scripts/test-review-calibration.cjs",
     "test:train:browser": "node scripts/test-train-browser.cjs",
     "test:i18n:browser": "node scripts/test-i18n-browser.cjs",
+    "test:theme:browser": "node scripts/test-theme-browser.cjs",
     "test:offline:browser": "node scripts/test-offline-browser.cjs",
     "check:endgames": "node scripts/check-classic-endgames.cjs",
     "test:ui:install": "playwright install chromium",

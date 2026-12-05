@@ -1,5 +1,5 @@
 import { prepareAutoSaveInWorker, shouldPrepareAutoSaveInWorker } from './utils/autoSaveWorker';
-import { DeferredEnginePanel as EnginePanel, DeferredPhoneEngineStrip, DeferredPlayOpponentCard, DeferredTrainPanel } from './components/DeferredAnalysisPanels';
+import { DeferredEnginePanel as EnginePanel, DeferredImportedGlyphs as ImportedGlyphs, DeferredPhoneEngineStrip, DeferredPlayOpponentCard, DeferredTrainPanel } from './components/DeferredAnalysisPanels';
 import type { EngineNotice, EngineHashFeedback, ExportFailureKey } from './utils/appUiTypes';
 import { createNewGameForm } from './utils/newGameForm';
 import type { GameMode } from './utils/gameModes';
@@ -20,7 +20,6 @@ import { StudyAnalysisCard } from './components/StudyAnalysisCard';
 import { GameMetadataEditor } from './components/GameMetadataEditor';
 import { PositionResultEditor } from './components/PositionResultEditor';
 import { StudyNotes, type StudyNotesViewState } from './components/StudyNotes';
-import { ImportedGlyphs } from './components/ImportedGlyphs';
 import { collectStudyNotes } from './utils/studyNotes';
 import { StudyPracticeDialog } from './components/StudyPracticeDialog';
 import { normalizeGameMetadata } from './utils/gameMetadata';
@@ -33,6 +32,7 @@ import { hasMoveTreeLine } from './utils/appendMoveTreeLine';
 import { BEGINNER_GUIDE_STORAGE_KEY } from './utils/storageKeys';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import './App.css';
+import './theme-light.css';
 import { Board } from './components/Board/Board';
 import { BoardActionMenu } from './components/BoardActionMenu';
 import { EvalBar } from './components/Board/EvalBar';
@@ -158,7 +158,9 @@ import {
   type DeepSearchMode,
   type PvLineCount,
   type StoredPreferences,
+  type ThemeChoice,
 } from './utils/preferences';
+import { applyTheme } from './utils/theme';
 import { createBoardArrowSelector, type BoardArrow, type BoardSquare } from './utils/boardArrows';
 import { readDirectImport } from './utils/directImport';
 import {
@@ -583,6 +585,8 @@ function App() {
   useEffect(() => {
     document.documentElement.lang = i18n.locale;
   }, [i18n.locale]);
+  const [themeChoice, setThemeChoice] = useState<ThemeChoice | undefined>(storedPreferences.theme);
+  useEffect(() => applyTheme(themeChoice), [themeChoice]);
   // A Chinese reader is shown Chinese notation until they choose otherwise:
   // it is what their books and broadcasts use.
   const defaultNotationStyle: XiangqiNotationStyle = locale.startsWith('zh') ? 'chinese' : 'wxf';
@@ -719,6 +723,7 @@ function App() {
     setEnginePvLineCount(preferences.enginePvLineCount ?? 3);
     setAiStrength(preferences.aiStrength ?? 2);
     setLocaleChoice(preferences.locale);
+    setThemeChoice(preferences.theme);
     setNotationStyle(preferences.notationStyle ?? (detectLocale(navigator.languages).startsWith('zh') ? 'chinese' : 'wxf'));
     setPieceStyle(preferences.pieceStyle ?? 'traditional');
     setDeepSearchMode(preferences.deepSearchMode ?? 'bounded');
@@ -752,9 +757,11 @@ function App() {
       deepSearchMode,
       cloudBookEnabled,
       locale: localeChoice,
+      theme: themeChoice,
     });
   }, [
     localeChoice,
+    themeChoice,
     uiDensity,
     aiSpeed,
     cloudBookEnabled,
@@ -6050,6 +6057,8 @@ function App() {
 
       {showSettings && <SettingsDialog
         setLocale={setLocaleChoice}
+        theme={themeChoice ?? 'dark'}
+        setTheme={setThemeChoice}
         closeSettings={closeSettings}
         workspaceMode={workspaceMode}
         startEngineAnalysis={startEngineAnalysis}

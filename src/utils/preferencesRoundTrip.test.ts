@@ -39,7 +39,7 @@ function keysIn(body: string): string[] {
 }
 
 /**
- * The same seventeen names are written out four times, and nothing but this
+ * The same eighteen names are written out four times, and nothing but this
  * keeps them in step.
  *
  * A preference has to appear in the `StoredPreferences` type, in the object
@@ -112,6 +112,7 @@ describe('every preference is written, normalized, stored and applied', () => {
             deepSearchMode: 'infinite',
             cloudBookEnabled: true,
             locale: 'zh-Hant',
+            theme: 'system',
         };
         expect(Object.keys(chosen).sort()).toEqual(declared);
         expect(normalizeStoredPreferencesValue(JSON.stringify(chosen))).toEqual(chosen);

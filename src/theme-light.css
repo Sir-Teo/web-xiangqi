@@ -1,0 +1,205 @@
+/*
+ * The light theme: Settings → Theme → Light, or System on a light OS.
+ *
+ * The app is drawn from the tokens in index.css, so most of this is those
+ * tokens again for a light page. Every text token keeps WCAG AA (4.5:1) on
+ * --bg-base and on the white cards, the same promise the dark set makes. The
+ * rest are the rules that wrote a colour directly: the translucent dark bars,
+ * and the pale reds, ambers and blues that read on black and vanish on white.
+ * The board itself is wood in both themes and is left alone.
+ */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --bg-base: #f4f3ef;
+  --bg-surface: #ecebe6;
+  --bg-elevated: #ffffff;
+  --bg-panel: rgba(255, 255, 255, 0.82);
+  --bg-card: rgba(255, 255, 255, 0.92);
+  --bg-card-hover: rgba(236, 235, 230, 0.96);
+  --bg-input: #ffffff;
+
+  --border-subtle: rgba(0, 0, 0, 0.07);
+  --border-default: rgba(0, 0, 0, 0.13);
+  --border-strong: rgba(0, 0, 0, 0.24);
+  --border-accent: rgba(4, 120, 87, 0.45);
+
+  --text-primary: #1b1b1f;
+  --text-secondary: #44444c;
+  --text-tertiary: #55555e;
+  --text-heading: #000000;
+  --text-muted: #5c5c65;
+
+  --accent: #047857;
+  --accent-hover: #065f46;
+  --accent-muted: #d1fae5;
+  --accent-subtle: rgba(4, 120, 87, 0.11);
+  --accent-glow: rgba(4, 120, 87, 0.25);
+
+  --danger: #b91c1c;
+  --warning: #b45309;
+  --warning-subtle: rgba(180, 83, 9, 0.1);
+  --success: #047857;
+  --info: #1d4ed8;
+  --info-subtle: rgba(29, 78, 216, 0.1);
+
+  --quality-best: #047857;
+  --quality-good: #0f766e;
+  --quality-inaccuracy: #a16207;
+  --quality-mistake: #c2410c;
+  --quality-blunder: #b91c1c;
+
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.16);
+}
+
+/* The bars that were translucent near-black. */
+:root[data-theme="light"] :is(.top, .bottom, .bottom .panel-inner, .mobile-tab-bar) {
+  background: rgba(250, 249, 246, 0.94);
+}
+
+:root[data-theme="light"] :is(.left, .right) .panel-header {
+  background: linear-gradient(180deg, rgba(244, 243, 239, 0.97), rgba(244, 243, 239, 0.84));
+}
+
+:root[data-theme="light"] .new-game-menu {
+  background: var(--bg-elevated);
+}
+
+:root[data-theme="light"] .opening-candidates-card {
+  background:
+    linear-gradient(180deg, rgba(245, 158, 11, 0.08), rgba(255, 255, 255, 0)),
+    var(--bg-card);
+}
+
+:root[data-theme="light"] :is(.position-stat, .capture-trays) {
+  background: var(--bg-card);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.06);
+}
+
+:root[data-theme="light"] .top-mode-pills {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+:root[data-theme="light"] :is(.mobile-board-action-menu, .mobile-board-nav, .mobile-board-header) {
+  background: linear-gradient(180deg, rgba(250, 249, 246, 0.97), rgba(244, 243, 239, 0.92));
+}
+
+:root[data-theme="light"] .new-game-menu-footer {
+  background: linear-gradient(180deg, rgba(250, 249, 246, 0.96), rgba(244, 243, 239, 0.99));
+}
+
+:root[data-theme="light"] :is(.study-empty-notice, .command-palette-modal, .board-editor) {
+  background: var(--bg-elevated);
+}
+
+:root[data-theme="light"] :is(.command-palette-input, .board-editor-fen, .board-editor-brush-erase) {
+  background: var(--bg-input);
+}
+
+:root[data-theme="light"] .wdl-bar {
+  background: var(--bg-surface);
+}
+
+:root[data-theme="light"] .engine-output-terminal {
+  background: #f8f8f6;
+}
+
+:root[data-theme="light"] .graph-tooltip {
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: var(--shadow-md);
+}
+
+:root[data-theme="light"] .graph-tooltip span {
+  color: var(--accent);
+}
+
+:root[data-theme="light"] .position-dock {
+  background: rgba(255, 255, 255, 0.6);
+}
+
+:root[data-theme="light"] .study-empty-notice {
+  color: var(--text-primary);
+  box-shadow: var(--shadow-md);
+}
+
+:root[data-theme="light"] .new-game-start-btn {
+  background: var(--accent);
+  border-color: var(--accent-hover);
+  color: #ffffff;
+}
+
+/* The evaluation tracks stay dark: Black's share is the dark part. */
+:root[data-theme="light"] :is(.eval-bar-track, .phone-eval) {
+  background: #2a2a30;
+}
+
+/* Pale text that only worked on black. */
+:root[data-theme="light"] :is(
+  .gc-btn-warning, .chip-btn-warning, .pv-action-btn-warning, .bottombar-fen-copy-warning,
+  .mobile-action-btn-warn, .mobile-action-menu-btn-warn, .gc-btn-danger, .mtree-var-delete:focus-visible,
+  .lib-result--red, .lib-review-pill-blunder, .undo-toast-failed, .board-editor-problem, .board-editor-fen-notice,
+  .chip-btn-danger, .lib-action-error, .new-game-fen-input-error, .threat-card .pv-line-rank
+) {
+  color: #b91c1c !important;
+}
+
+:root[data-theme="light"] :is(.chip-btn-warning, .chip-btn-danger):hover:not(:disabled) {
+  color: #991b1b !important;
+}
+
+/* The armed confirm step keeps its solid red with white text. */
+:root[data-theme="light"] .chip-btn-danger-armed {
+  color: #ffffff !important;
+}
+
+:root[data-theme="light"] :is(.review-summary-side-black, .lib-review-pill-black-accuracy) {
+  color: #334155;
+}
+
+:root[data-theme="light"] .lib-review-pill-mistake {
+  color: #c2410c;
+}
+
+:root[data-theme="light"] :is(.lib-eval--pos, .wdl-label.wdl-win) {
+  color: #b42318;
+}
+
+:root[data-theme="light"] :is(.review-summary-side-red, .lib-review-pill-red-accuracy) {
+  color: #b42318;
+}
+
+:root[data-theme="light"] :is(.ai-status-paused, .wc-btn-pause, .wc-paused-label, .lib-result--draw, .lib-review-pill-inaccuracy) {
+  color: #a16207 !important;
+}
+
+:root[data-theme="light"] :is(.library-explorer-card .opening-candidates-head strong, .lib-result--ongoing, .lib-review-pill-engine) {
+  color: #1d4ed8;
+}
+
+:root[data-theme="light"] .brand-badge {
+  color: #1d4ed8;
+}
+
+/* The pill sits on the grey track, which the token green alone falls short on. */
+:root[data-theme="light"] .gc-pill-active {
+  color: var(--accent-hover) !important;
+}
+
+:root[data-theme="light"] .mobile-eval-chip.eval-positive {
+  color: var(--accent);
+}
+
+:root[data-theme="light"] .turn-dot-black {
+  background: #1a1a1a;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+
+:root[data-theme="light"] .app-error-fallback {
+  background: var(--bg-base);
+}
+
+/* Scrollbars drawn for a dark page. */
+:root[data-theme="light"] * {
+  scrollbar-color: rgba(0, 0, 0, 0.22) transparent;
+}

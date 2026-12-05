@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { GAME_MODES, type GameMode } from '../utils/gameModes';
-import type { AnalysisEngineMode, AssistMode } from '../utils/preferences';
+import type { AnalysisEngineMode, AssistMode, ThemeChoice } from '../utils/preferences';
 import type { EngineBootConfig } from '../utils/analysisProfile';
 import type { AiSpeed } from './Controls/WatchControls';
 import type { BoardOrientation } from './Board/Board';
@@ -33,11 +33,14 @@ const ASSIST_MODE_COPY: Record<AssistMode, { ariaLabel: string; title: string }>
     title: 'Pro interface: compact analysis with fewer teaching prompts.',
   },
 };
+const THEMES = [['dark', 'settings.themeDark'], ['light', 'settings.themeLight'], ['system', 'settings.themeSystem']] as const;
 const THIRD_PARTY_NOTICES_HREF = `${import.meta.env.BASE_URL}THIRD_PARTY_NOTICES.md`;
 
 export interface SettingsDialogProps {
   closeSettings: () => void;
   setLocale: (locale: Locale) => void;
+  theme: ThemeChoice;
+  setTheme: (theme: ThemeChoice) => void;
   workspaceMode: 'play' | 'analysis';
   startEngineAnalysis: () => void;
   setWorkspaceMode: (mode: 'play' | 'analysis') => void;
@@ -80,6 +83,8 @@ export interface SettingsDialogProps {
 export function SettingsDialog({
   closeSettings,
   setLocale,
+  theme,
+  setTheme,
   workspaceMode,
   startEngineAnalysis,
   setWorkspaceMode,
@@ -167,6 +172,24 @@ export function SettingsDialog({
             ))}
           </select>
           {locale === 'en' ? null : <p className="settings-hint">{t('settings.languageHint')}</p>}
+        </div>
+
+        <div className="settings-group">
+          <span id="settings-theme-label" className="settings-label">{t('settings.theme')}</span>
+          <div className="settings-inline-toggles" role="group" aria-labelledby="settings-theme-label">
+            {THEMES.map(([value, key]) => (
+              <button
+                key={value}
+                type="button"
+                className={`pill-btn ${theme === value ? 'pill-btn-active' : ''}`}
+                onClick={() => setTheme(value)}
+                aria-pressed={theme === value}
+                data-testid={`settings-theme-${value}`}
+              >
+                {t(key)}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="settings-group">

@@ -29,6 +29,7 @@ const complete: Required<StoredPreferences> = {
   deepSearchMode: 'infinite',
   cloudBookEnabled: true,
   locale: 'vi',
+  theme: 'light',
 };
 
 describe('normalizeStoredPreferencesValue', () => {
@@ -67,11 +68,12 @@ describe('normalizeStoredPreferencesValue', () => {
 
   it('keeps no key it was not asked for', () => {
     const result = normalizeStoredPreferencesValue(
-      JSON.stringify({ assistMode: 'coach', theme: 'midnight', __proto__: { polluted: true } })
+      JSON.stringify({ assistMode: 'coach', fontScale: 'huge', theme: 'midnight', __proto__: { polluted: true } })
     );
     expect(Object.keys(result).filter((key) => result[key as keyof StoredPreferences] !== undefined))
       .toEqual(['assistMode']);
-    expect('theme' in result).toBe(false);
+    expect('fontScale' in result).toBe(false);
+    expect(result.theme).toBeUndefined();
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 

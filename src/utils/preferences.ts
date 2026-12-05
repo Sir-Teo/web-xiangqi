@@ -48,7 +48,15 @@ export type StoredPreferences = {
   cloudBookEnabled?: boolean;
   /** A language the reader chose; absent means follow the browser's. */
   locale?: Locale;
+  /** Absent means dark, the look the app was designed in. */
+  theme?: ThemeChoice;
 };
+
+export type ThemeChoice = 'dark' | 'light' | 'system';
+
+export function isThemeChoice(value: unknown): value is ThemeChoice {
+  return value === 'dark' || value === 'light' || value === 'system';
+}
 
 export function isAssistMode(value: unknown): value is AssistMode {
   return value === 'coach' || value === 'pro';
@@ -124,6 +132,7 @@ export function normalizeStoredPreferencesValue(raw: string | null): StoredPrefe
       deepSearchMode: isDeepSearchMode(record.deepSearchMode) ? record.deepSearchMode : undefined,
       cloudBookEnabled: typeof record.cloudBookEnabled === 'boolean' ? record.cloudBookEnabled : undefined,
       locale: isLocale(record.locale) ? record.locale : undefined,
+      theme: isThemeChoice(record.theme) ? record.theme : undefined,
     };
   } catch {
     return {};
