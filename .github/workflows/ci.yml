@@ -1,0 +1,26 @@
+name: Verify
+
+# The browser-free gate: typecheck, lint, unit tests, openings, library, engine
+# contract, Node engine smoke and parity, production build. No browser suites
+# run here -- they stay local (`npm run verify:local`, `test:ui:*`), because a
+# flaky browser test should never block a merge. This is the same command the
+# deploy runs before it publishes.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup-node
+      - run: npm run verify

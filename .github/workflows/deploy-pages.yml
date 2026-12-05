@@ -1,7 +1,8 @@
 name: Deploy GitHub Pages
 
-# Build and publish on every push to main. No test gate: checks are run
-# locally (`npm run verify:local`, the browser suites in README.md) before pushing.
+# Build and publish on every push to main. `npm run verify` -- the browser-free
+# gate, which ends in the production build -- must pass before anything is
+# published. Browser suites stay local (`npm run verify:local`).
 on:
   push:
     branches: [main]
@@ -26,8 +27,8 @@ jobs:
       - uses: actions/checkout@v6
       - uses: ./.github/actions/setup-node
       - uses: ./.github/actions/build-engine
-      - name: Build React application
-        run: npm run build:react
+      - name: Verify and build React application
+        run: npm run verify
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

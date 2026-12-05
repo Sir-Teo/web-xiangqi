@@ -30,35 +30,27 @@ The engine is built from source with emsdk. `npm run build` needs
 
 ## Where each check runs
 
-| check | `verify` | `ci.yml` (pull requests **and pushes to `main`**) | deploy (push to `main`) |
+| check | `verify` | `ci.yml` (pull requests) | deploy (push to `main`) |
 | --- | --- | --- | --- |
-| typecheck / lint / unit tests | yes | via `verify` | yes |
-| `audit` | no | yes | yes |
-| engine artifact contract | yes | yes | via `verify` |
-| browser suite (`test:ui:layout`) | no | **yes** | no |
-| production bundle smoke | no | yes | **yes** |
+| typecheck / lint / unit tests | yes | via `verify` | via `verify` |
+| engine artifact contract, Node smoke and parity | yes | via `verify` | via `verify` |
+| production build | yes | via `verify` | via `verify` |
+| `audit` | no | no | no |
+| browser suites (`test:ui:*`, `test:prod:smoke`, `test:performance`) | no | no | no |
 
-The browser-suite row used to read "no" for the deploy *and* for `ci.yml`,
-because `ci.yml` was pull-request-only -- so nothing browser-level ever ran
-against `main`. `ci.yml` now also runs on pushes to `main`, which closes that.
+The browser suites are local only (`npm run verify:local`). This table used to
+describe a `ci.yml` that ran the layout suite on pull requests and on `main`,
+and a deploy that ran the production smoke test; the October 2026 switch to a
+deploy-only pipeline removed both, and the doc was not updated. The 2026-12-05
+review restored the browser-free gate in both places and left the browser
+suites local, because a flaky browser test should not block a merge or a
+publish.
 
-The big browser suite still does not run **in the deploy**, and that is still
-deliberate: `ci.yml` publishes nothing, so if a browser test goes flaky it turns
-CI red without stopping the site from shipping.
-
-**One browser check is now an exception**, and the trade is worth stating rather
-than hiding. `test:prod:smoke` runs in the deploy, which means a flake there
-*can* block a publish. It is there because the alternative turned out to be
-worse: `ci.yml` is not upstream of the deploy, so a red suite does not stop a
-publish, and the bundle in `dist` was the one thing no check had ever loaded --
-every other browser suite drives the dev server. The emsdk failure is the
-existence proof: Node passed, release builds were silent, and the browser suite
-that would have caught it was not upstream of anything.
-
-Its flake surface is kept small on purpose. It asks three questions -- does the
-shell paint, does the engine reach ready, did anything throw -- and asserts
-nothing about layout, timing or content. If it does prove flaky, the answer is
-to narrow it further, not to move it back downstream of the publish.
+The cost of that choice: the bundle in `dist` is only loaded by a browser when
+someone runs `test:prod:smoke` locally. The emsdk failure, where Node passed,
+release builds were silent and only a browser caught the hung threaded core, is
+why `verify:local` includes it. Run it before pushing anything that touches the
+engine wrapper, the service worker or the build.
 
 ## How the three compare
 
@@ -71,9 +63,9 @@ and says which side of that line each item falls on.
 | --- | --- | --- | --- |
 | `verify` steps | typecheck, lint, test, build | typecheck, test:typecheck, lint, test, build | typecheck, lint, test, openings, library, smoke, parity, build:react |
 | Browser suite | `test:ui:browser` (Playwright) | `test:viewport` (raw CDP, no dependency) | `test:ui:layout` (Playwright) |
-| Where the browser suite runs | `ci.yml` (PRs + main) | `ci.yml` (PRs + main) | `ci.yml` (PRs + main) |
+| Where the browser suite runs | `ci.yml` (PRs + main) | `ci.yml` (PRs + main) | local only (`verify:local`) |
 | Node in CI / deploy | 20 / 20 | 24 / 24 | 20 / 20 |
-| Deploy gates | audit, lint, test, build | audit, lint, test:typecheck, test, build | audit, build (WASM), verify, prod smoke (2 host configs) |
+| Deploy gates | audit, lint, test, build | audit, lint, test:typecheck, test, build | build (WASM), verify |
 | Hostile-input sweep | `src/__fuzz.test.ts` | `src/__fuzz.test.ts` | `src/__fuzz.test.ts` |
 | Undefined CSS token guard | none | none | `src/__cssTokens.test.ts` |
 | Randomised UI soak | none | none | `test:ui:soak`, run by hand |
@@ -88,13 +80,11 @@ agree *within* a repo, and all three now do.
 
 **Not deliberate, and worth fixing.**
 
-1. ~~**A push to `main` runs no browser suite anywhere.**~~ **Fixed.** `ci.yml`
-   was pull-request-only in all three and no deploy runs a browser test, so
-   green CI on `main` meant less than it appeared to. All three now also run
-   `ci.yml` on pushes to `main`. It was originally made PR-only because an
-   *unrestricted* `push` trigger double-fired alongside `pull_request` on the
-   same branch; scoping the trigger to `main` gives the coverage without the
-   duplication.
+1. **A push to `main` runs no browser suite here.** The siblings run theirs in
+   `ci.yml` on pull requests and `main`; this repo dropped its `ci.yml` in
+   October 2026 and now runs only the browser-free `verify` in CI and before
+   deploy. The browser suites are local (`verify:local`). This is a deliberate
+   trade, not drift, but it is the largest gap against the siblings.
 2. **Only one repo caps input *before* it parses it.** All three have ceilings,
    but they sit in different places: web-chess and web-katrain bound what they
    *write* (auto-save, backups, uploads), while web-xiangqi also bounds what it

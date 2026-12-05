@@ -2,9 +2,20 @@
 
 Every push to `main` builds the app and publishes it to GitHub Pages
 (`.github/workflows/deploy-pages.yml`). Use the workflow's **Run workflow**
-action on `main` to redeploy manually. GitHub Actions only builds and deploys;
-validation runs locally before pushing with `npm run verify:local`. No test,
-performance, or browser jobs run on GitHub.
+action on `main` to redeploy manually.
+
+Two workflows run `npm run verify`, the browser-free gate (typecheck, lint,
+unit tests, openings, library, engine contract, Node smoke and parity,
+production build):
+
+- `ci.yml` on every pull request;
+- `deploy-pages.yml` before it uploads anything, so a failing check stops a
+  publish.
+
+Browser, performance and cross-browser suites do not run on GitHub. A flaky
+browser test should never block a merge or a deploy, so they stay local: run
+`npm run verify:local` before pushing. Until December 2026 the deploy ran no
+check at all; the 2026-12-05 review restored the browser-free gate only.
 
 ## Build
 
