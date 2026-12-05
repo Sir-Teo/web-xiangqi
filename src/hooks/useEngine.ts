@@ -10,6 +10,7 @@ import type { EngineRuntimeVariant } from '../utils/analysisProfile';
 import { detectEngineBootConfig } from '../utils/analysisProfile';
 import { MATE_SCORE_BASE, emptyEvalReading, takeEvalReading } from '../utils/engineEvalReading';
 import { shouldPublishAssetProgress, type EngineAssetProgress } from '../utils/engineAssetProgress';
+import { requestPersistentStorage } from '../utils/persistentStorage';
 
 // Advanced wrapper hook for Pikafish engine communication in Web Worker
 const OUTPUT_LINE_LIMIT = 100;
@@ -967,6 +968,7 @@ export function useEngine(options: EngineInitOptions = {}) {
             clearEngineReadyTimer();
             appendOutputLine(msg);
             setIsReady(true);
+            void requestPersistentStorage();
             if (publishedAssetProgressRef.current !== null) {
                 publishedAssetProgressRef.current = null;
                 setAssetProgress(null);
