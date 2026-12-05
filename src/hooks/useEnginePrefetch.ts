@@ -1,11 +1,9 @@
 import { useEffect, useRef } from 'react';
-import {
-    PREFETCH_DELAY_MS,
-    prefetchEngineWeights,
-    shouldPrefetchEngine,
-    type PrefetchConnection,
-} from '../utils/engineAssetPrefetch';
+import type { PrefetchConnection } from '../utils/engineAssetPrefetch';
 import { requestPersistentStorage } from '../utils/persistentStorage';
+
+/** Kept here rather than imported: the module it describes loads later. */
+const PREFETCH_DELAY_MS = 4000;
 
 /**
  * Starts the idle engine-network prefetch once per page (see
@@ -13,6 +11,9 @@ import { requestPersistentStorage } from '../utils/persistentStorage';
  * the engine yet; once someone does, the engine's own loader takes over, so a
  * prefetch that has not started is called off and one in flight is aborted
  * rather than downloading the same 54MB beside it.
+ *
+ * The prefetch code itself is fetched when the delay is up, not at startup:
+ * nothing about it is needed before then, and the startup budget is tight.
  *
  * Not under automation: the browser suites count engine requests to prove that
  * opening a study downloads nothing, and a background download they did not
@@ -24,24 +25,29 @@ export function useEnginePrefetch(pending: boolean, mobileLike: boolean): void {
     useEffect(() => {
         if (!pending || startedRef.current || typeof window === 'undefined') return;
         if (typeof caches === 'undefined' || !globalThis.crypto?.subtle || navigator.webdriver) return;
+        // Cheap enough to check before anything is scheduled; the module below
+        // checks the same link properly.
         const connection = (navigator as Navigator & { connection?: PrefetchConnection }).connection;
-        if (!shouldPrefetchEngine(connection, mobileLike)) return;
+        if (!connection || connection.saveData) return;
 
         const controller = new AbortController();
         let idleHandle: number | null = null;
         const run = () => {
             idleHandle = null;
-            startedRef.current = true;
-            const baseUrl = new URL(import.meta.env.BASE_URL, window.location.href).href;
-            prefetchEngineWeights(baseUrl, {
-                fetch: window.fetch.bind(window),
-                caches: window.caches,
-                digest: (bytes) => crypto.subtle.digest('SHA-256', bytes),
-            }, controller.signal).then((outcome) => {
-                // What was just downloaded is worth keeping through a storage
-                // pressure eviction, the same as a download the engine made.
-                if (outcome === 'fetched') void requestPersistentStorage();
-            }, () => undefined);
+            import('../utils/engineAssetPrefetch').then(({ prefetchEngineWeights, shouldPrefetchEngine }) => {
+                if (controller.signal.aborted || !shouldPrefetchEngine(connection, mobileLike)) return;
+                startedRef.current = true;
+                const baseUrl = new URL(import.meta.env.BASE_URL, window.location.href).href;
+                return prefetchEngineWeights(baseUrl, {
+                    fetch: window.fetch.bind(window),
+                    caches: window.caches,
+                    digest: (bytes) => crypto.subtle.digest('SHA-256', bytes),
+                }, controller.signal).then((outcome) => {
+                    // What was just downloaded is worth keeping through a storage
+                    // pressure eviction, the same as a download the engine made.
+                    if (outcome === 'fetched') void requestPersistentStorage();
+                });
+            }).catch(() => undefined);
         };
         const timer = window.setTimeout(() => {
             if (typeof window.requestIdleCallback === 'function') {

@@ -3,6 +3,7 @@ import { describeEvalBar, readEvalBar } from '../../utils/evalBar';
 import { formatLineTokensInStyle, type XiangqiNotationStyle } from '../../utils/xiangqiNotation';
 import type { BoardState } from '../../utils/xiangqi';
 import { MoveLineStrip } from '../Controls/MoveLineStrip';
+import { useI18n } from '../../i18n/react';
 
 /** Moves shown before the "+n" tail; about what a 390px phone fits on one line. */
 export const PHONE_STRIP_MOVES = 6;
@@ -47,8 +48,9 @@ export const PhoneEngineStrip = React.memo(function PhoneEngineStrip({
     disabled = false,
     onPlay,
     onOpenLines,
-    label = 'Best',
+    label,
 }: PhoneEngineStripProps) {
+    const { t } = useI18n();
     const { redShare, measured } = readEvalBar(evalScore);
     const { tokens, remaining } = pvMoves && pvMoves.length
         ? formatLineTokensInStyle(board, [...pvMoves], notationStyle, PHONE_STRIP_MOVES)
@@ -69,7 +71,7 @@ export const PhoneEngineStrip = React.memo(function PhoneEngineStrip({
                 <span className="phone-eval-midline" />
             </div>
             <div className="phone-best-line">
-                <span className="phone-best-label">{label}</span>
+                <span className="phone-best-label">{label ?? t('strip.best')}</span>
                 <span className="phone-best-moves">
                     <MoveLineStrip
                         tokens={tokens}
@@ -79,7 +81,7 @@ export const PhoneEngineStrip = React.memo(function PhoneEngineStrip({
                         title={(_, token) => `Play the best line up to ${token}`}
                         ariaLabel={(index, token) => `Play the engine's best line up to move ${index + 1}, ${token}`}
                         testId={(index) => `phone-pv-move-${index}`}
-                        emptyText={measured ? 'Thinking…' : 'Waiting for the engine'}
+                        emptyText={measured ? t('strip.thinking') : t('strip.waiting')}
                     />
                 </span>
                 <button
@@ -88,7 +90,7 @@ export const PhoneEngineStrip = React.memo(function PhoneEngineStrip({
                     onClick={onOpenLines}
                     data-testid="phone-open-lines"
                 >
-                    Lines
+                    {t('strip.lines')}
                 </button>
             </div>
         </div>

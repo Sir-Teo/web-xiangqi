@@ -6,6 +6,8 @@ import type { EngineBootConfig } from '../utils/analysisProfile';
 import type { AiSpeed } from './Controls/WatchControls';
 import type { BoardOrientation } from './Board/Board';
 import { PIECE_STYLES, PIECE_STYLE_DESCRIPTIONS, PIECE_STYLE_LABELS, type PieceStyle } from '../utils/pieceStyle';
+import { isLocale, LOCALES, type Locale } from '../i18n/core';
+import { useI18n } from '../i18n/react';
 import { NOTATION_STYLES, NOTATION_STYLE_DESCRIPTIONS, NOTATION_STYLE_LABELS, type XiangqiNotationStyle } from '../utils/xiangqiNotation';
 import { writeStorage } from '../utils/storage';
 import { BEGINNER_GUIDE_STORAGE_KEY } from '../utils/storageKeys';
@@ -35,6 +37,7 @@ const THIRD_PARTY_NOTICES_HREF = `${import.meta.env.BASE_URL}THIRD_PARTY_NOTICES
 
 export interface SettingsDialogProps {
   closeSettings: () => void;
+  setLocale: (locale: Locale) => void;
   workspaceMode: 'play' | 'analysis';
   startEngineAnalysis: () => void;
   setWorkspaceMode: (mode: 'play' | 'analysis') => void;
@@ -76,6 +79,7 @@ export interface SettingsDialogProps {
 
 export function SettingsDialog({
   closeSettings,
+  setLocale,
   workspaceMode,
   startEngineAnalysis,
   setWorkspaceMode,
@@ -116,6 +120,7 @@ export function SettingsDialog({
 }: SettingsDialogProps) {
   const dialog = useRef<HTMLDivElement>(null);
   useDialogFocus(dialog);
+  const { t, locale } = useI18n();
   return (
     <>
       <div
@@ -127,39 +132,58 @@ export function SettingsDialog({
         className="settings-body"
         role="dialog"
         aria-modal="true"
-        aria-label="Settings"
+        aria-label={t('settings.title')}
         id="settings-dialog"
         data-testid="settings-dialog"
         ref={dialog}
         tabIndex={-1}
       >
         <div className="settings-header">
-          <h2>Settings</h2>
+          <h2>{t('settings.title')}</h2>
           <button
             className="settings-close-btn"
             type="button"
             onClick={closeSettings}
-            aria-label="Close settings"
+            aria-label={t('settings.close')}
           >
             <IconX />
           </button>
         </div>
 
         <div className="settings-group">
-          <label htmlFor="settings-workspace-mode">Workspace</label>
+          {/* Named in each language itself, and labelled in English too: the
+              one control a reader who cannot read the current language must
+              still be able to find. */}
+          <label htmlFor="settings-language">{t('settings.language')}{locale === 'en' ? null : ' · Language'}</label>
+          <select
+            id="settings-language"
+            className="premium-select app-select"
+            value={locale}
+            onChange={(event) => { if (isLocale(event.target.value)) setLocale(event.target.value); }}
+            data-testid="settings-language"
+          >
+            {LOCALES.map((option) => (
+              <option key={option.id} value={option.id} lang={option.id}>{option.name}</option>
+            ))}
+          </select>
+          {locale === 'en' ? null : <p className="settings-hint">{t('settings.languageHint')}</p>}
+        </div>
+
+        <div className="settings-group">
+          <label htmlFor="settings-workspace-mode">{t('settings.workspace')}</label>
           <select
             id="settings-workspace-mode"
             className="premium-select app-select"
             value={workspaceMode}
             onChange={(e) => e.target.value === 'analysis' ? startEngineAnalysis() : setWorkspaceMode('play')}
           >
-            <option value="analysis">Analysis</option>
-            <option value="play">Play</option>
+            <option value="analysis">{t('mode.analysis')}</option>
+            <option value="play">{t('mode.play')}</option>
           </select>
         </div>
 
         <div className="settings-group">
-          <span id="settings-interface-label" className="settings-label">Interface</span>
+          <span id="settings-interface-label" className="settings-label">{t('settings.interface')}</span>
           <div className="settings-inline-toggles" role="group" aria-labelledby="settings-interface-label">
             <button
               type="button"
@@ -203,7 +227,7 @@ export function SettingsDialog({
         </div>
 
         <div className="settings-group">
-          <span id="settings-notation-label" className="settings-label">Move Notation</span>
+          <span id="settings-notation-label" className="settings-label">{t('settings.notation')}</span>
           <div className="settings-inline-toggles" role="group" aria-labelledby="settings-notation-label">
             {NOTATION_STYLES.map((style) => (
               <button
@@ -224,7 +248,7 @@ export function SettingsDialog({
         </div>
 
         <div className="settings-group">
-          <span id="settings-piece-style-label" className="settings-label">Pieces</span>
+          <span id="settings-piece-style-label" className="settings-label">{t('settings.pieces')}</span>
           <div className="settings-inline-toggles" role="group" aria-labelledby="settings-piece-style-label">
             {PIECE_STYLES.map((style) => (
               <button
@@ -245,7 +269,7 @@ export function SettingsDialog({
         </div>
 
         <div className="settings-group">
-          <label htmlFor="settings-game-mode">Game Mode</label>
+          <label htmlFor="settings-game-mode">{t('settings.gameMode')}</label>
           <select
             id="settings-game-mode"
             className="premium-select app-select"
@@ -255,8 +279,8 @@ export function SettingsDialog({
               closeSettings();
             }}
           >
-            {GAME_MODES.map(({ mode, label }) => (
-              <option key={mode} value={mode}>{label}</option>
+            {GAME_MODES.map(({ mode }) => (
+              <option key={mode} value={mode}>{t(`gameModeLong.${mode}`)}</option>
             ))}
           </select>
         </div>

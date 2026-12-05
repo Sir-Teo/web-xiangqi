@@ -19,6 +19,7 @@ import { isAiStrength, type AiStrength } from './aiOpponent';
 import { isNotationStyle, type XiangqiNotationStyle } from './xiangqiNotation';
 import { isPieceStyle, type PieceStyle } from './pieceStyle';
 import { PREFERENCES_STORAGE_KEY, readVersionedStorage } from './storageKeys';
+import { isLocale, type Locale } from '../i18n/core';
 
 export type AssistMode = 'coach' | 'pro';
 export type AnalysisEngineMode = 'stable' | 'optimized';
@@ -45,6 +46,8 @@ export type StoredPreferences = {
   pieceStyle?: PieceStyle;
   deepSearchMode?: DeepSearchMode;
   cloudBookEnabled?: boolean;
+  /** A language the reader chose; absent means follow the browser's. */
+  locale?: Locale;
 };
 
 export function isAssistMode(value: unknown): value is AssistMode {
@@ -120,6 +123,7 @@ export function normalizeStoredPreferencesValue(raw: string | null): StoredPrefe
       pieceStyle: isPieceStyle(record.pieceStyle) ? record.pieceStyle : undefined,
       deepSearchMode: isDeepSearchMode(record.deepSearchMode) ? record.deepSearchMode : undefined,
       cloudBookEnabled: typeof record.cloudBookEnabled === 'boolean' ? record.cloudBookEnabled : undefined,
+      locale: isLocale(record.locale) ? record.locale : undefined,
     };
   } catch {
     return {};

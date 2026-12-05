@@ -28,6 +28,7 @@ const complete: Required<StoredPreferences> = {
   pieceStyle: 'letters',
   deepSearchMode: 'infinite',
   cloudBookEnabled: true,
+  locale: 'vi',
 };
 
 describe('normalizeStoredPreferencesValue', () => {

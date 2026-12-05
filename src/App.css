@@ -8547,6 +8547,11 @@ summary:active {
    The phone's eval bar and best line, under the board where about 200px stood
    empty. The desktop bar's track and fill, turned on its side: red's share
    fills from the left. */
+.phone-engine-strip-loading {
+  /* The strip's own height (55px at 390px), for the moment its code loads. */
+  min-height: 55px;
+}
+
 .phone-engine-strip {
   width: 100%;
   display: grid;

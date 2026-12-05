@@ -1,4 +1,5 @@
 import { memo, useEffect } from 'react';
+import { useI18n } from '../../i18n/react';
 import type { GameMode } from '../../utils/gameModes';
 import { isComposingKey } from '../../utils/keyboard';
 import {
@@ -8,11 +9,11 @@ import {
 
 export type AiSpeed = 'slow' | 'normal' | 'fast' | 'step';
 
-const SPEEDS: { id: AiSpeed; label: string }[] = [
-    { id: 'slow', label: 'Slow' },
-    { id: 'normal', label: 'Normal' },
-    { id: 'fast', label: 'Fast' },
-    { id: 'step', label: 'Step' },
+const SPEEDS: { id: AiSpeed; label: 'watch.slow' | 'watch.normal' | 'watch.fast' | 'watch.step' }[] = [
+    { id: 'slow', label: 'watch.slow' },
+    { id: 'normal', label: 'watch.normal' },
+    { id: 'fast', label: 'watch.fast' },
+    { id: 'step', label: 'watch.step' },
 ];
 
 type Props = {
@@ -58,6 +59,7 @@ export const WatchControls = memo(function WatchControls({
     onScrub,
     shortcutsEnabled = true,
 }: Props) {
+    const { t } = useI18n();
     const aiActive = gameMode !== 'PvP';
     const stepMode = aiSpeed === 'step';
     const totalMoveCount = Math.max(0, totalMoves);
@@ -71,7 +73,7 @@ export const WatchControls = memo(function WatchControls({
             ? `Start position, 0 of ${totalMoveCount} ${moveCountNoun}`
             : `Move ${currentPly} of ${totalMoveCount} ${moveCountNoun}`;
     const timelineText = totalMoveCount === 0
-        ? 'No moves'
+        ? t('watch.noMoves')
         : currentPly <= 0
             ? `Start / ${totalMoveCount}`
             : `${currentPly} / ${totalMoveCount}`;
@@ -156,10 +158,10 @@ export const WatchControls = memo(function WatchControls({
                             type="button"
                             className="wc-btn wc-btn-step"
                             onClick={onStep}
-                            title="Advance one AI move"
-                            aria-label="Advance one AI move"
+                            title={t('watch.stepLabel')}
+                            aria-label={t('watch.stepLabel')}
                         >
-                            <IconStepForward /> Step
+                            <IconStepForward /> {t('watch.step')}
                         </button>
                     ) : paused ? (
                         <button
@@ -167,9 +169,9 @@ export const WatchControls = memo(function WatchControls({
                             className="wc-btn wc-btn-resume"
                             onClick={onResume}
                             title="Resume AI"
-                            aria-label="Resume AI game"
+                            aria-label={t('watch.resumeLabel')}
                         >
-                            <IconPlay /> Resume
+                            <IconPlay /> {t('watch.resume')}
                         </button>
                     ) : (
                         <button
@@ -177,9 +179,9 @@ export const WatchControls = memo(function WatchControls({
                             className="wc-btn wc-btn-pause"
                             onClick={onPause}
                             title="Pause & analyze"
-                            aria-label="Pause AI game"
+                            aria-label={t('watch.pauseLabel')}
                         >
-                            <IconPause /> Pause
+                            <IconPause /> {t('watch.pause')}
                         </button>
                     )}
                 </div>
@@ -188,17 +190,17 @@ export const WatchControls = memo(function WatchControls({
             {/* ── Speed selector (AI modes only) ── */}
             {aiActive && (
                 <div className="wc-speed" role="group" aria-labelledby="watch-speed-label">
-                    <span className="wc-speed-label" id="watch-speed-label">Speed</span>
+                    <span className="wc-speed-label" id="watch-speed-label">{t('watch.speed')}</span>
                     {SPEEDS.map(({ id, label }) => (
                         <button
                             key={id}
                             type="button"
                             className={`wc-speed-pill ${aiSpeed === id ? 'wc-speed-active' : ''}`}
                             onClick={() => onSpeedChange(id)}
-                            aria-label={`Set speed to ${label}`}
+                            aria-label={t('watch.speedLabel', { speed: t(label) })}
                             aria-pressed={aiSpeed === id}
                         >
-                            {label}
+                            {t(label)}
                         </button>
                     ))}
                 </div>
@@ -207,7 +209,7 @@ export const WatchControls = memo(function WatchControls({
             {/* ── Paused indicator ── */}
             {paused && aiActive && (
                 <span className="wc-paused-label">
-                    <IconPause /> Paused
+                    <IconPause /> {t('watch.paused')}
                 </span>
             )}
 
@@ -224,7 +226,7 @@ export const WatchControls = memo(function WatchControls({
                         which is not text, so without it the region reads as
                         "Move4 / 4". A whitespace-only node is not rendered as a
                         flex item, so the layout is unchanged. */}
-                    <span>Move</span>{' '}
+                    <span>{t('watch.move')}</span>{' '}
                     <strong>{timelineText}</strong>
                 </div>
                 <input

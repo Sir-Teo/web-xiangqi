@@ -1,5 +1,6 @@
 import './BeginnerGuide.css';
 import { IconCheck, IconX } from './icons';
+import { useI18n } from '../i18n/react';
 
 export function BeginnerGuide({ letters, compact, onToggleLetters, onPlay, onImport, onLibrary, onLearn, onDismiss }: {
   letters: boolean;
@@ -11,27 +12,28 @@ export function BeginnerGuide({ letters, compact, onToggleLetters, onPlay, onImp
   onLearn: () => void;
   onDismiss: () => void;
 }) {
+  const { t } = useI18n();
   const content = (
     <>
       <div className="beginner-guide-heading">
-        <strong>Play, learn, or study</strong>
-        <button type="button" onClick={onDismiss} aria-label="Dismiss first-move guide"><IconX width={18} height={18} /></button>
+        <strong>{t('guide.title')}</strong>
+        <button type="button" onClick={onDismiss} aria-label={t('guide.dismiss')}><IconX width={18} height={18} /></button>
       </div>
-      <p>Move either side to explore, play the computer, or import a game to study.</p>
+      <p>{t('guide.intro')}</p>
       <div className="beginner-guide-actions">
 
-        <button type="button" className="chip-btn" onClick={onPlay}>Play Beginner</button>
-        <button type="button" className="chip-btn" onClick={onImport}>Import a game</button>
-        <button type="button" className="chip-btn" onClick={onLibrary}>Open library</button>
-        <button type="button" className="chip-btn" onClick={event => { event.currentTarget.focus(); onLearn(); }}>Learn the rules</button>
-        <button type="button" className="chip-btn letter-pieces-toggle" onClick={onToggleLetters} aria-pressed={letters}><IconCheck className="letter-pieces-check" />Letter pieces</button>
+        <button type="button" className="chip-btn" onClick={onPlay}>{t('guide.playBeginner')}</button>
+        <button type="button" className="chip-btn" onClick={onImport}>{t('guide.import')}</button>
+        <button type="button" className="chip-btn" onClick={onLibrary}>{t('guide.library')}</button>
+        <button type="button" className="chip-btn" onClick={event => { event.currentTarget.focus(); onLearn(); }}>{t('guide.learn')}</button>
+        <button type="button" className="chip-btn letter-pieces-toggle" onClick={onToggleLetters} aria-pressed={letters}><IconCheck className="letter-pieces-check" />{t('guide.letters')}</button>
       </div>
-      <p>Select a red piece, then a highlighted point to move. Engine analysis starts when you request it.</p>
+      <p>{t('guide.howTo')}</p>
     </>
   );
   return (
-    <section className="beginner-guide" aria-label="Your first move" data-testid="beginner-guide">
-      {compact ? <details><summary>Play, learn, or study — choose a task</summary>{content}</details> : content}
+    <section className="beginner-guide" aria-label={t('guide.label')} data-testid="beginner-guide">
+      {compact ? <details><summary>{t('guide.compact')}</summary>{content}</details> : content}
     </section>
   );
 }

@@ -1,5 +1,7 @@
-import { AI_STRENGTH_LABELS, type AiStrength } from '../utils/aiOpponent';
+import type { AiStrength } from '../utils/aiOpponent';
 import type { GameResult } from '../hooks/useXiangqi';
+import type { Translate } from '../i18n/core';
+import { useI18n } from '../i18n/react';
 
 export interface PlayOpponentCardProps {
     /** The side the person is playing. */
@@ -14,10 +16,10 @@ export interface PlayOpponentCardProps {
     onReview: () => void;
 }
 
-function resultLine(result: NonNullable<GameResult>, playerSide: 'red' | 'black'): string {
-    if (result === 'draw') return 'Draw';
+function resultLine(result: NonNullable<GameResult>, playerSide: 'red' | 'black', t: Translate): string {
+    if (result === 'draw') return t('play.draw');
     const winner = result === 'red-wins' ? 'red' : 'black';
-    return winner === playerSide ? 'You won' : 'Pikafish won';
+    return winner === playerSide ? t('play.youWon') : t('play.engineWon');
 }
 
 /**
@@ -30,37 +32,40 @@ function resultLine(result: NonNullable<GameResult>, playerSide: 'red' | 'black'
  * into a review, which is what turns a lost game into something learned.
  */
 export function PlayOpponentCard({ playerSide, aiStrength, aiToMove, paused, gameResult, moveNumber, onReview }: PlayOpponentCardProps) {
+    const { t } = useI18n();
+    const engineSide = t(playerSide === 'red' ? 'sideShort.black' : 'sideShort.red');
+    const yourSide = t(playerSide === 'red' ? 'sideShort.red' : 'sideShort.black');
     const status = gameResult
-        ? resultLine(gameResult, playerSide)
+        ? resultLine(gameResult, playerSide, t)
         : aiToMove
-            ? paused ? 'Pikafish is paused' : 'Pikafish is thinking…'
-            : 'Your move';
+            ? paused ? t('play.paused') : t('play.thinking')
+            : t('play.yourMove');
     return (
-        <section className="play-card" aria-label="Game against the computer" data-testid="play-opponent-card">
+        <section className="play-card" aria-label={t('play.cardLabel')} data-testid="play-opponent-card">
             <div className="play-card-row">
                 <span className={`turn-dot turn-dot-${playerSide === 'red' ? 'black' : 'red'}`} aria-hidden="true" />
                 <div className="play-card-player">
-                    <strong>Pikafish</strong>
-                    <span>{AI_STRENGTH_LABELS[aiStrength]} · plays {playerSide === 'red' ? 'Black' : 'Red'}</span>
+                    <strong>{t('play.engineName')}</strong>
+                    <span>{t('play.engineSide', { level: t(`ai.level.${aiStrength}`), side: engineSide })}</span>
                 </div>
             </div>
             <div className="play-card-row">
                 <span className={`turn-dot turn-dot-${playerSide}`} aria-hidden="true" />
                 <div className="play-card-player">
-                    <strong>You</strong>
-                    <span>play {playerSide === 'red' ? 'Red' : 'Black'}</span>
+                    <strong>{t('play.you')}</strong>
+                    <span>{t('play.yourSide', { side: yourSide })}</span>
                 </div>
             </div>
             <p className={`play-card-status${gameResult ? ' play-card-status-over' : ''}`} role="status" aria-live="polite" data-testid="play-card-status">
                 {status}
-                {moveNumber > 0 ? <span className="play-card-move"> · move {moveNumber}</span> : null}
+                {moveNumber > 0 ? <span className="play-card-move"> · {t('play.moveNumber', { n: moveNumber })}</span> : null}
             </p>
             {gameResult ? (
                 <button type="button" className="chip-btn chip-btn-primary play-card-review" onClick={onReview} data-testid="play-card-review">
-                    Review this game
+                    {t('play.review')}
                 </button>
             ) : (
-                <p className="play-card-note">The graph, the opening book and the cloud book come back in Analysis.</p>
+                <p className="play-card-note">{t('play.note')}</p>
             )}
         </section>
     );

@@ -1,4 +1,6 @@
 import { CLASSIC_ENDGAMES, type ClassicEndgame } from '../utils/classicEndgames';
+import type { Translate } from '../i18n/core';
+import { useI18n } from '../i18n/react';
 
 export interface TrainPanelProps {
     dueCount: number;
@@ -10,12 +12,12 @@ export interface TrainPanelProps {
     onPlayEndgame: (endgame: ClassicEndgame) => void;
 }
 
-function formatWait(ms: number): string {
+function formatWait(ms: number, t: Translate): string {
     const minutes = Math.max(1, Math.round(ms / 60_000));
-    if (minutes < 60) return `${minutes} min`;
+    if (minutes < 60) return t('time.minutes', { n: minutes });
     const hours = Math.round(minutes / 60);
-    if (hours < 36) return `${hours} h`;
-    return `${Math.round(hours / 24)} days`;
+    if (hours < 36) return t('time.hours', { n: hours });
+    return t('time.days', { n: Math.round(hours / 24) });
 }
 
 /**
@@ -28,19 +30,18 @@ function formatWait(ms: number): string {
  * played out against the engine (utils/classicEndgames).
  */
 export function TrainPanel({ dueCount, totalCount, nextDueAt, now, onPractise, onPlayEndgame }: TrainPanelProps) {
+    const { t, locale, endgame: endgameText } = useI18n();
+    const chinese = locale === 'zh-Hans' || locale === 'zh-Hant';
     return (
         <div className="train-panel" data-testid="train-panel">
             <section className="train-section" aria-labelledby="train-mistakes-heading">
-                <h3 id="train-mistakes-heading">Your mistakes</h3>
+                <h3 id="train-mistakes-heading">{t('train.mistakes')}</h3>
                 {totalCount === 0 ? (
-                    <p className="train-copy">
-                        Review a game and its mistakes and blunders land here. Each comes back until you find the better move:
-                        soon if you miss it, a day, then three, then a week later as you keep finding it.
-                    </p>
+                    <p className="train-copy">{t('train.empty')}</p>
                 ) : (
                     <p className="train-copy" data-testid="train-due-summary">
-                        <strong>{dueCount} due</strong> of {totalCount} saved
-                        {dueCount === 0 && nextDueAt !== null ? <> · next in {formatWait(nextDueAt - now)}</> : null}
+                        <strong>{t('train.dueCount', { count: dueCount })}</strong> {t('train.ofSaved', { total: totalCount })}
+                        {dueCount === 0 && nextDueAt !== null ? <> · {t('train.nextIn', { wait: formatWait(nextDueAt - now, t) })}</> : null}
                     </p>
                 )}
                 <button
@@ -50,30 +51,38 @@ export function TrainPanel({ dueCount, totalCount, nextDueAt, now, onPractise, o
                     disabled={dueCount === 0}
                     data-testid="train-practise-btn"
                 >
-                    {dueCount > 0 ? `Practise ${dueCount}` : 'Nothing due'}
+                    {dueCount > 0 ? t('train.practise', { count: dueCount }) : t('train.nothingDue')}
                 </button>
             </section>
             <section className="train-section" aria-labelledby="train-endgames-heading">
-                <h3 id="train-endgames-heading">Classic endgames</h3>
-                <p className="train-copy">You play Red against the engine. Find the win in each one marked Win; in each Draw, find out why the extra piece is not enough.</p>
+                <h3 id="train-endgames-heading">{t('train.endgames')}</h3>
+                <p className="train-copy">{t('train.endgamesIntro')}</p>
                 <ul className="train-endgames">
-                    {CLASSIC_ENDGAMES.map((endgame) => (
-                        <li key={endgame.id} className="train-endgame">
-                            <div className="train-endgame-copy">
-                                <strong><span lang="zh-Hans">{endgame.chinese}</span> {endgame.name}</strong>
-                                <span>{endgame.goal === 'win' ? 'Win' : 'Draw'} · {endgame.lesson}</span>
-                            </div>
-                            <button
-                                type="button"
-                                className="chip-btn"
-                                onClick={() => onPlayEndgame(endgame)}
-                                aria-label={`Play ${endgame.name}`}
-                                data-testid={`train-endgame-${endgame.id}`}
-                            >
-                                Play
-                            </button>
-                        </li>
-                    ))}
+                    {CLASSIC_ENDGAMES.map((endgame) => {
+                        const text = endgameText(endgame.id);
+                        const name = text?.name ?? endgame.name;
+                        return (
+                            <li key={endgame.id} className="train-endgame">
+                                <div className="train-endgame-copy">
+                                    {/* In Chinese the traditional name is the name; elsewhere it
+                                        stands beside the translated one, as players learn it. */}
+                                    <strong>
+                                        {chinese ? name : <><span lang="zh-Hans">{endgame.chinese}</span> {name}</>}
+                                    </strong>
+                                    <span>{endgame.goal === 'win' ? t('train.win') : t('train.draw')} · {text?.lesson ?? endgame.lesson}</span>
+                                </div>
+                                <button
+                                    type="button"
+                                    className="chip-btn"
+                                    onClick={() => onPlayEndgame(endgame)}
+                                    aria-label={t('train.playLabel', { name })}
+                                    data-testid={`train-endgame-${endgame.id}`}
+                                >
+                                    {t('train.play')}
+                                </button>
+                            </li>
+                        );
+                    })}
                 </ul>
             </section>
         </div>

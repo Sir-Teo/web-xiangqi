@@ -1,8 +1,8 @@
 import { prepareAutoSaveInWorker, shouldPrepareAutoSaveInWorker } from './utils/autoSaveWorker';
-import { DeferredEnginePanel as EnginePanel } from './components/DeferredAnalysisPanels';
+import { DeferredEnginePanel as EnginePanel, DeferredPhoneEngineStrip, DeferredPlayOpponentCard, DeferredTrainPanel } from './components/DeferredAnalysisPanels';
 import type { EngineNotice, EngineHashFeedback, ExportFailureKey } from './utils/appUiTypes';
 import { createNewGameForm } from './utils/newGameForm';
-import { GAME_MODES, type GameMode } from './utils/gameModes';
+import type { GameMode } from './utils/gameModes';
 import { useStoreSelector } from './hooks/useStoreSelector';
 import { sameBoardPvReading } from './utils/samePvReading';
 import { isComposingKey } from './utils/keyboard';
@@ -36,10 +36,9 @@ import './App.css';
 import { Board } from './components/Board/Board';
 import { BoardActionMenu } from './components/BoardActionMenu';
 import { EvalBar } from './components/Board/EvalBar';
-import { PhoneEngineStrip } from './components/Board/PhoneEngineStrip';
 import { useEnginePrefetch } from './hooks/useEnginePrefetch';
-import { PlayOpponentCard } from './components/PlayOpponentCard';
-import { TrainPanel } from './components/TrainPanel';
+import { detectLocale, type Locale } from './i18n/core';
+import { I18nContext, useLocaleCatalogue } from './i18n/react';
 import { useMistakeQueue } from './hooks/useMistakeQueue';
 import { addMistakes, dueMistakes, gradeMistake, nextDueAt, replaceCard, type MistakeCard, type NewMistake } from './utils/mistakeQueue';
 import type { ClassicEndgame } from './utils/classicEndgames';
@@ -207,9 +206,7 @@ import {
   computeReviewArtifacts,
   describeReviewEngineSummary,
   formatAverageCentipawnLoss,
-  formatReviewQuality,
   formatReviewProgressDetail,
-  formatReviewQualityWithArticle,
   formatWinPercentLoss,
   getEvalLossForMove,
   formatReviewCount,
@@ -578,8 +575,19 @@ function App() {
   // English one can be read against, and it needs no font the board does not
   // already load. UCI stays available: it is what the engine says and what a
   // share link carries.
+  // A language the reader picked in Settings; until then, the browser's.
+  const [localeChoice, setLocaleChoice] = useState<Locale | undefined>(storedPreferences.locale);
+  const locale = localeChoice ?? detectLocale(typeof navigator === 'undefined' ? [] : navigator.languages);
+  const i18n = useLocaleCatalogue(locale);
+  const { t } = i18n;
+  useEffect(() => {
+    document.documentElement.lang = i18n.locale;
+  }, [i18n.locale]);
+  // A Chinese reader is shown Chinese notation until they choose otherwise:
+  // it is what their books and broadcasts use.
+  const defaultNotationStyle: XiangqiNotationStyle = locale.startsWith('zh') ? 'chinese' : 'wxf';
   const [notationStyle, setNotationStyle] = useState<XiangqiNotationStyle>(
-    storedPreferences.notationStyle ?? 'wxf'
+    storedPreferences.notationStyle ?? defaultNotationStyle
   );
   // Characters by default: they are the game. Letters are offered for the
   // reader who cannot yet tell 仕 from 士, and they are the WXF letters the
@@ -710,7 +718,8 @@ function App() {
     setEngineThreads(preferences.engineThreads);
     setEnginePvLineCount(preferences.enginePvLineCount ?? 3);
     setAiStrength(preferences.aiStrength ?? 2);
-    setNotationStyle(preferences.notationStyle ?? 'wxf');
+    setLocaleChoice(preferences.locale);
+    setNotationStyle(preferences.notationStyle ?? (detectLocale(navigator.languages).startsWith('zh') ? 'chinese' : 'wxf'));
     setPieceStyle(preferences.pieceStyle ?? 'traditional');
     setDeepSearchMode(preferences.deepSearchMode ?? 'bounded');
     setCloudBookEnabled(preferences.cloudBookEnabled ?? false);
@@ -742,8 +751,10 @@ function App() {
       pieceStyle,
       deepSearchMode,
       cloudBookEnabled,
+      locale: localeChoice,
     });
   }, [
+    localeChoice,
     uiDensity,
     aiSpeed,
     cloudBookEnabled,
@@ -1425,9 +1436,9 @@ function App() {
       ? `Start position, 0 of ${moveHistory.length} ${timelineMoveNoun}`
       : `Move ${timelinePly} of ${moveHistory.length} ${timelineMoveNoun}`;
   const timelineCompactText = moveHistory.length === 0
-    ? 'No moves'
+    ? t('watch.noMoves')
     : timelinePly <= 0
-      ? `Start / ${moveHistory.length}`
+      ? t('timeline.start', { total: moveHistory.length })
       : `${timelinePly} / ${moveHistory.length}`;
   const currentLineSignature = useMemo(
     () => makeReviewLineSignature(activeLineNodeIds, moveStructure),
@@ -2383,8 +2394,6 @@ function App() {
     document.addEventListener('pointercancel', onUp);
   }, [rightWidth]);
 
-  const currentModeMeta = GAME_MODES.find((candidate) => candidate.mode === gameMode) ?? GAME_MODES[0];
-  const currentModeLabel = currentModeMeta.label;
   const pvLines = useStoreSelector(recommendations, value => value, sameBoardPvReading);
   const currentAnalysisPvLines = useMemo(() => {
     if (!engineEnabled) return [];
@@ -2519,7 +2528,10 @@ function App() {
         ? 'eval-negative'
         : '';
 
+  // English for the sentences still written in English; the dock's own words
+  // are translated.
   const sideToMoveLabel = sideToMove === 'w' ? 'Red' : 'Black';
+  const sideToMoveText = sideToMove === 'w' ? t('side.red') : t('side.black');
   const selectedPieceRaw = selected ? board[selected.rank][selected.file] : '';
   const selectedPiece = selectedPieceRaw && isPieceCode(selectedPieceRaw) ? selectedPieceRaw : null;
   const legalCaptureCount = useMemo(
@@ -2529,11 +2541,11 @@ function App() {
   const selectedSquareText = selected ? formatSquare(selected) : '';
   const selectedPieceText = selectedPiece
     ? `${PIECE_NAMES[selectedPiece]} on ${selectedSquareText}`
-    : 'No piece selected';
+    : t('dock.noPiece');
   const legalMoveCountText = `${validTargets.length} ${validTargets.length === 1 ? 'move' : 'moves'}${legalCaptureCount > 0 ? ` · ${legalCaptureCount} ${legalCaptureCount === 1 ? 'capture' : 'captures'}` : ''}`;
   const legalMoveText = selectedPiece
     ? `${assistMode === 'coach' ? `${PIECE_MOVE_HINTS[selectedPiece]} · ` : ''}${legalMoveCountText}`
-    : `${sideToMoveLabel} to move`;
+    : t('dock.toMove', { side: sideToMoveText });
 
   // A screen reader needs one thing from the board: what just happened. The
   // dock used to be the live region, so a move announced the selection being
@@ -2577,12 +2589,12 @@ function App() {
   );
 
   const materialText = materialSummary.deltaTenths > 0
-    ? `Red +${formatMaterialValue(materialSummary.deltaTenths)}`
+    ? t('dock.materialAhead', { side: t('sideShort.red'), amount: formatMaterialValue(materialSummary.deltaTenths) })
     : materialSummary.deltaTenths < 0
-      ? `Black +${formatMaterialValue(Math.abs(materialSummary.deltaTenths))}`
+      ? t('dock.materialAhead', { side: t('sideShort.black'), amount: formatMaterialValue(Math.abs(materialSummary.deltaTenths)) })
       // The card is already labelled Material; repeating the word here made the
       // level case read differently from "Red +1.4" for no reason.
-      : 'Even';
+      : t('dock.materialEven');
   const rootComment = treeNodes[rootNodeId]?.comment;
   const rootResult = treeNodes[rootNodeId]?.recordedResult;
   const selectedRecordedResult = treeNodes[currentNodeId]?.record?.recordedResult ?? (currentNodeId === rootNodeId ? rootResult : undefined);
@@ -3965,16 +3977,16 @@ function App() {
     if (drill.finished) {
       return fromQueue && puzzleSession
         ? {
-            headline: `Done: ${puzzleSession.found} of ${puzzleSession.cardIds.length} found.`,
-            detail: 'Missed ones come back in ten minutes; found ones wait longer each time.',
+            headline: t('drill.done', { found: puzzleSession.found, total: puzzleSession.cardIds.length }),
+            detail: t('drill.doneQueue'),
           }
         : {
-            headline: `Done: ${drill.found} of ${drill.moments.length} found.`,
-            detail: 'Run it again from the review panel whenever you like.',
+            headline: t('drill.done', { found: drill.found, total: drill.moments.length }),
+            detail: t('drill.doneReview'),
           };
     }
     if (!drillMoment) return null;
-    const side = drillMoment.side === 'red' ? 'Red' : 'Black';
+    const side = drillMoment.side === 'red' ? t('side.red') : t('side.black');
     // A saved mistake is asked from the root of a freshly loaded position, so
     // its moves are written from that board rather than from a review node.
     const formatDrillMove = (uci: string) => fromQueue
@@ -3985,41 +3997,45 @@ function App() {
     const verdict = drill.verdict;
     if (!verdict) {
       return drill.attempt
-        ? { headline: 'Checking with the engine…', detail: `${side} played ${attemptText}.` }
+        ? { headline: t('drill.checking'), detail: t('drill.played', { side, move: attemptText }) }
         : fromQueue
           ? {
-              headline: `${side} to move. Find a better move than the one you played.`,
-              detail: `${drillMoment.note}: you played ${formatDrillMove(drillMoment.playedMove)}, ${formatReviewQualityWithArticle(drillMoment.quality)}.`,
+              headline: t('drill.askQueue', { side }),
+              detail: t('drill.askQueueDetail', {
+                source: drillMoment.note,
+                move: formatDrillMove(drillMoment.playedMove),
+                quality: t(`qualityArticle.${drillMoment.quality}`),
+              }),
             }
           : {
-              headline: `${side} to move. Find a better move than the game's.`,
-              detail: `Ply ${drillMoment.ply}, where the review found ${formatReviewQualityWithArticle(drillMoment.quality)}.`,
+              headline: t('drill.askGame', { side }),
+              detail: t('drill.askGameDetail', { ply: drillMoment.ply, quality: t(`qualityArticle.${drillMoment.quality}`) }),
             };
     }
     switch (verdict.kind) {
       case 'unavailable':
         return {
-          headline: 'This move has not been graded.',
-          detail: `The engine returned ${verdict.reason === 'bound' ? 'only a score bound' : 'no evaluation'}. Retry analysis, try another move, or see the answer.`,
+          headline: t('drill.notGraded'),
+          detail: verdict.reason === 'bound' ? t('drill.notGradedBound') : t('drill.notGradedMissing'),
         };
       case 'best':
-        return { headline: `${attemptText} is the engine's move.`, detail: '' };
+        return { headline: t('drill.best', { move: attemptText }), detail: '' };
       case 'good':
         return {
-          headline: `${attemptText} is good enough.`,
-          detail: `Advantage change ${formatWinPercentLoss(verdict.winPercentLoss)}; the engine preferred ${bestText}.`,
+          headline: t('drill.good', { move: attemptText }),
+          detail: t('drill.goodDetail', { loss: formatWinPercentLoss(verdict.winPercentLoss), move: bestText }),
         };
       case 'wrong':
         return {
-          headline: `Not ${attemptText}.`,
-          detail: `${formatReviewQuality(verdict.quality)} on the review's scale, advantage change ${formatWinPercentLoss(verdict.winPercentLoss)}. Try again, or see the answer.`,
+          headline: t('drill.wrong', { move: attemptText }),
+          detail: t('drill.wrongDetail', { quality: t(`quality.${verdict.quality}`), loss: formatWinPercentLoss(verdict.winPercentLoss) }),
         };
       case 'repeat':
-        return { headline: fromQueue ? `${attemptText} is the move you played before.` : `${attemptText} is the move from the game.`, detail: 'Look for something better.' };
+        return { headline: t(fromQueue ? 'drill.repeatQueue' : 'drill.repeatGame', { move: attemptText }), detail: t('drill.repeatDetail') };
       case 'shown':
-        return { headline: `The engine's move was ${bestText}.`, detail: '' };
+        return { headline: t('drill.shown', { move: bestText }), detail: '' };
     }
-  }, [drill, drillMoment, formatReviewMoveText, notationStyle, puzzleSession, rootBoardSnapshot]);
+  }, [drill, drillMoment, formatReviewMoveText, notationStyle, puzzleSession, rootBoardSnapshot, t]);
   const drillVerdictKind = drill
     ? drill.finished ? 'finished' : drill.verdict?.kind ?? (drill.attempt ? 'pending' : 'asking')
     : null;
@@ -4108,7 +4124,7 @@ function App() {
     // Only a review that just ran: reopening a saved one is not new evidence.
     if (previous !== 'running' || reviewStatus !== 'done' || !reviewSummary || gameMode === 'AIvAI') return;
     const humanSide = gameMode === 'PvAI-Black' ? 'red' : gameMode === 'PvAI-Red' ? 'black' : null;
-    const reviewedOn = new Date(reviewSummary.reviewedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+    const reviewedOn = new Date(reviewSummary.reviewedAt).toLocaleDateString(i18n.locale === 'en' ? undefined : i18n.locale, { day: 'numeric', month: 'short' });
     const mistakes: NewMistake[] = [];
     for (const moment of reviewSummary.keyMoments) {
       if (moment.quality === 'inaccuracy' || !moment.bestMove) continue;
@@ -4122,11 +4138,11 @@ function App() {
         playedMove: moment.playedMove,
         quality: moment.quality,
         evalBefore: moment.evalBefore,
-        source: `Game reviewed ${reviewedOn}, move ${Math.ceil(moment.ply / 2)}`,
+        source: t('train.source', { date: reviewedOn, move: Math.ceil(moment.ply / 2) }),
       });
     }
     if (mistakes.length > 0) updateMistakeQueue((cards) => addMistakes(cards, mistakes, Date.now()));
-  }, [gameMode, getNodeFen, reviewStatus, reviewSummary, treeNodes, updateMistakeQueue]);
+  }, [gameMode, getNodeFen, i18n.locale, reviewStatus, reviewSummary, t, treeNodes, updateMistakeQueue]);
 
   const askPuzzleCard = useCallback((card: MistakeCard, first: boolean) => {
     if (!handleLoadFen(card.fen, 'PvP', undefined, { skipCheckpoint: !first })) return false;
@@ -4518,8 +4534,8 @@ function App() {
   const studyModified = Boolean(loadedSavedStudy && (currentStudyMoveContent !== savedStudyContent?.moves
     || currentStudyDetailsContent !== savedStudyContent?.details || commentStillPending));
   const emptySavedStudy = Boolean(loadedSavedStudy && studyModified && !canSaveCurrentPosition && !libraryWritePending);
-  const studySaveLabel = libraryWritePending ? 'Saving…' : !loadedSavedStudy ? 'Unsaved study' : studyModified ? 'Modified study' : 'Saved study';
-  const mobileStudySaveLabel = libraryWritePending ? 'Saving…' : !loadedSavedStudy ? 'Save study' : studyModified ? 'Save changes' : 'Saved study';
+  const studySaveLabel = libraryWritePending ? t('study.saving') : !loadedSavedStudy ? t('study.unsaved') : studyModified ? t('study.modified') : t('study.saved');
+  const mobileStudySaveLabel = libraryWritePending ? t('study.saving') : !loadedSavedStudy ? t('mobile.saveStudy') : studyModified ? t('mobile.saveChanges') : t('study.saved');
 
   /** Include the live note even when Save runs before blur or its debounce. */
   const snapshotForStorage = useCallback((snapshot: typeof currentGameSnapshot) => {
@@ -5771,15 +5787,15 @@ function App() {
     : allBoardArrows, [allBoardArrows, selected]);
   // The hint is drawn in the focused-line colour, so name it for what it is.
   const boardArrowHint = hintMove && boardArrows?.some((arrow) => arrow.kind === 'engine-focus')
-    ? 'Blue arrow: hint'
+    ? t('arrows.hint')
     : boardArrows?.some((arrow) => arrow.kind === 'engine-focus')
-    ? 'Blue arrow: focused engine line'
+    ? t('arrows.focus')
     : boardArrows?.some((arrow) => arrow.kind === 'engine')
-      ? 'Green arrows: engine lines'
+      ? t('arrows.engine')
       : boardArrows?.some((arrow) => arrow.kind === 'book')
-        ? 'Amber arrows: opening book'
+        ? t('arrows.book')
         : boardArrows?.some((arrow) => arrow.kind === 'last')
-          ? 'Arrow: last move'
+          ? t('arrows.last')
           : null;
   const boardDetailText = moveRuleHint ?? (selectedPiece ? legalMoveText : boardArrowHint ?? legalMoveText);
 
@@ -5806,6 +5822,7 @@ function App() {
   </button>;
 
   return (
+    <I18nContext.Provider value={i18n}>
     <main
       className="app-shell"
       data-mobile-view={isMobile ? mobileView : undefined}
@@ -5849,7 +5866,7 @@ function App() {
           took twenty presses of Tab. This is the standard way out, and it is the
           first thing focus lands on. */}
       <button type="button" className="skip-link" onClick={focusBoard}>
-        Skip to board
+        {t('app.skipToBoard')}
       </button>
 
       {/* ── Top bar ── */}
@@ -5865,14 +5882,14 @@ function App() {
             <span className="toolbar-divider desktop-only" />
 
             {/* Workspace mode pills */}
-            <div className="top-mode-pills" role="group" aria-label="Workspace mode">
+            <div className="top-mode-pills" role="group" aria-label={t('mode.label')}>
               <button
                 type="button"
                 className={`gc-pill ${workspaceMode === 'play' ? 'gc-pill-active' : ''}`}
                 onClick={() => setWorkspaceMode('play')}
                 aria-pressed={workspaceMode === 'play'}
               >
-                Play
+                {t('mode.play')}
               </button>
               <button
                 type="button"
@@ -5880,15 +5897,15 @@ function App() {
                 onClick={startEngineAnalysis}
                 aria-pressed={workspaceMode === 'analysis'}
               >
-                Analysis
+                {t('mode.analysis')}
               </button>
             </div>
 
             {!isMobile && studySaveControl}
             {!isMobile && !engineRequired && workspaceMode === 'analysis' && (
               <button type="button" className="gc-pill" data-testid="start-engine-analysis" onClick={handleStartBoardAnalysis}
-                title="Downloads about 53 MB on first use. Board editing and the library work without the engine.">
-                Start engine analysis
+                title={t('engine.startTitle')}>
+                {t('engine.start')}
               </button>
             )}
             {engineRequired ? (
@@ -5941,36 +5958,36 @@ function App() {
                 type="button"
                 className="top-action-btn"
                 onClick={() => setOrientation(o => o === 'red' ? 'black' : 'red')}
-                title="Flip board (F)"
-                aria-label="Flip board orientation"
+                title={t('top.flipTitle')}
+                aria-label={t('top.flipLabel')}
                 aria-keyshortcuts="F"
               >
                 <IconFlip />
-                <span className="btn-label-desktop">Flip</span>
+                <span className="btn-label-desktop">{t('top.flip')}</span>
               </button>
               <button
                 type="button"
                 className={`top-action-btn ${showArrows ? 'top-action-btn-active' : ''}`}
                 onClick={() => setShowArrows(v => !v)}
-                title={showArrows ? 'Hide arrows and markers' : 'Show arrows and markers'}
-                aria-label="Toggle board arrows and markers"
+                title={showArrows ? t('top.arrowsHide') : t('top.arrowsShow')}
+                aria-label={t('top.arrowsLabel')}
                 aria-pressed={showArrows}
               >
                 <IconArrow />
-                <span className="btn-label-desktop">Arrows</span>
+                <span className="btn-label-desktop">{t('top.arrows')}</span>
               </button>
               <button
                 type="button"
                 className="top-action-btn"
                 onClick={toggleNewGameMenu}
-                title="New game"
-                aria-label="Start new game"
+                title={t('top.newTitle')}
+                aria-label={t('top.newLabel')}
                 aria-haspopup="dialog"
                 aria-expanded={showNewGameMenu}
                 aria-controls="new-game-menu-dialog"
               >
                 <IconRefresh />
-                <span className="btn-label-desktop">New</span>
+                <span className="btn-label-desktop">{t('top.new')}</span>
               </button>
               <button
                 type="button"
@@ -5978,11 +5995,11 @@ function App() {
                 onClick={() => {
                   openLibraryPanel();
                 }}
-                title="Game library"
-                aria-label="Open game library"
+                title={t('top.libraryTitle')}
+                aria-label={t('top.libraryLabel')}
               >
                 <IconLibrary />
-                <span className="btn-label-desktop">Library</span>
+                <span className="btn-label-desktop">{t('top.library')}</span>
               </button>
               {/* The palette was keyboard-only until now, which on a phone means
                   unreachable: there is no Cmd+K on a touch keyboard, and nothing
@@ -5992,27 +6009,27 @@ function App() {
                 type="button"
                 className="top-action-btn"
                 onClick={() => setShowCommandPalette(true)}
-                title={`Commands (${commandPaletteShortcutLabel()})`}
-                aria-label="Open commands"
+                title={t('top.commandsTitle', { shortcut: commandPaletteShortcutLabel() })}
+                aria-label={t('top.commandsLabel')}
                 aria-keyshortcuts={COMMAND_PALETTE_ARIA_KEYSHORTCUTS}
                 aria-haspopup="dialog"
                 data-testid="command-palette-btn"
               >
                 <IconSearch />
-                <span className="btn-label-desktop">Commands</span>
+                <span className="btn-label-desktop">{t('top.commands')}</span>
               </button>
               <button
                 type="button"
                 className="top-action-btn"
                 onClick={toggleSettings}
-                title="Settings"
-                aria-label="Open settings"
+                title={t('top.settings')}
+                aria-label={t('top.settingsLabel')}
                 aria-haspopup="dialog"
                 aria-expanded={showSettings}
                 aria-controls="settings-dialog"
               >
                 <IconSettings />
-                <span className="btn-label-desktop">Settings</span>
+                <span className="btn-label-desktop">{t('top.settings')}</span>
               </button>
             </div>
 
@@ -6032,6 +6049,7 @@ function App() {
       </section>
 
       {showSettings && <SettingsDialog
+        setLocale={setLocaleChoice}
         closeSettings={closeSettings}
         workspaceMode={workspaceMode}
         startEngineAnalysis={startEngineAnalysis}
@@ -6130,7 +6148,7 @@ function App() {
           </div>
           <div className="panel-inner" style={{ opacity: (!isMobile && leftWidth === 0) ? 0 : 1 }}>
             <header className="panel-header panel-header-tabs">
-              <div className="analysis-tab-strip" role="tablist" aria-label="Graph and library panels" onKeyDown={handleTablistKeyDown}>
+              <div className="analysis-tab-strip" role="tablist" aria-label={t('tabs.left')} onKeyDown={handleTablistKeyDown}>
                 <button
                   type="button"
                   role="tab"
@@ -6141,7 +6159,7 @@ function App() {
                   aria-controls="left-panel-content"
                   data-testid="left-panel-tab-graph"
                 >
-                  <IconBarChart />{focusedPlay ? 'Game' : 'Graph'}
+                  <IconBarChart />{focusedPlay ? t('tab.game') : t('tab.graph')}
                 </button>
                 <button
                   type="button"
@@ -6153,7 +6171,7 @@ function App() {
                   aria-controls="left-panel-content"
                   data-testid="left-panel-tab-library"
                 >
-                  <IconLibrary />Library
+                  <IconLibrary />{t('tab.library')}
                 </button>
                 <button
                   type="button"
@@ -6165,8 +6183,8 @@ function App() {
                   aria-controls="left-panel-content"
                   data-testid="left-panel-tab-train"
                 >
-                  <IconTarget />Train
-                  {dueMistakeCount > 0 ? <span className="tab-count" aria-label={`, ${dueMistakeCount} due`}>{dueMistakeCount}</span> : null}
+                  <IconTarget />{t('tab.train')}
+                  {dueMistakeCount > 0 ? <span className="tab-count" aria-label={t('tab.trainDue', { count: dueMistakeCount })}>{dueMistakeCount}</span> : null}
                 </button>
               </div>
             </header>
@@ -6177,7 +6195,7 @@ function App() {
               aria-labelledby={`left-panel-tab-${leftPanelTab}`}
             >
               {leftPanelTab === 'train' ? (
-                <TrainPanel
+                <DeferredTrainPanel
                   dueCount={dueMistakeCount}
                   totalCount={mistakeCards.length}
                   nextDueAt={nextMistakeDueAt}
@@ -6186,7 +6204,7 @@ function App() {
                   onPlayEndgame={playClassicEndgame}
                 />
               ) : leftPanelTab === 'graph' && focusedPlay ? (
-                <PlayOpponentCard
+                <DeferredPlayOpponentCard
                   playerSide={playerSide}
                   aiStrength={aiStrength}
                   aiToMove={isAiTurn}
@@ -6483,10 +6501,10 @@ function App() {
             <div className="mobile-board-header">
               <div className="mobile-board-turn-info">
                 <span className={`turn-dot turn-dot-${sideToMove === 'w' ? 'red' : 'black'}`} />
-                <span className="mobile-turn-label">{sideToMove === 'w' ? 'Red' : 'Black'}</span>
+                <span className="mobile-turn-label">{sideToMoveText}</span>
                 {!engineRequired && workspaceMode === 'analysis' && (
                   <button type="button" className="gc-pill" data-testid="start-engine-analysis" onClick={handleStartBoardAnalysis}
-                    aria-label="Analyze this position" title="Downloads about 53 MB on first use">Analyze</button>
+                    aria-label={t('mobile.analyzeLabel')} title={t('engine.startTitle')}>{t('mobile.analyze')}</button>
                 )}
                 {/* The phone's stand-in for the eval bar, so it reads the same
                     value, the stored one included when no line is live. */}
@@ -6671,7 +6689,7 @@ function App() {
                     data-testid="mobile-take-back-btn"
                   >
                     <IconSkipBack />
-                    <span>Take back</span>
+                    <span>{t('game.takeBack')}</span>
                   </button>
                 ) : null}
                 {/* The bottom bar carries Hint on a desktop and is hidden on a
@@ -6688,7 +6706,7 @@ function App() {
                     data-testid="mobile-hint-btn"
                   >
                     <IconSpark />
-                    <span>Hint</span>
+                    <span>{t('game.hint')}</span>
                   </button>
                 ) : null}
                 {/* Copying is the useful half on a phone: an exported file lands
@@ -6906,21 +6924,21 @@ function App() {
                   <div className="drill-banner-copy">
                     <span className="drill-banner-kicker">
                       {drill.source === 'queue' && puzzleSession
-                        ? <>Your mistakes · {Math.min(puzzleSession.index + 1, puzzleSession.cardIds.length)} / {puzzleSession.cardIds.length}</>
-                        : <>Learn from mistakes · {Math.min(drill.index + 1, drill.moments.length)} / {drill.moments.length}</>}
+                        ? t('drill.kickerQueue', { index: Math.min(puzzleSession.index + 1, puzzleSession.cardIds.length), total: puzzleSession.cardIds.length })
+                        : t('drill.kickerReview', { index: Math.min(drill.index + 1, drill.moments.length), total: drill.moments.length })}
                     </span>
                     <strong>{drillCopy.headline}</strong>
                     {drillCopy.detail ? <em>{drillCopy.detail}</em> : null}
                   </div>
                   <div className="drill-banner-actions">
                     {drillVerdictKind === 'unavailable' && (
-                      <button type="button" className="chip-btn chip-btn-primary" onClick={retryDrillAnalysis} disabled={!canRetryDrillAnalysis} data-testid="drill-reanalyze-btn">Retry analysis</button>
+                      <button type="button" className="chip-btn chip-btn-primary" onClick={retryDrillAnalysis} disabled={!canRetryDrillAnalysis} data-testid="drill-reanalyze-btn">{t('drill.retryAnalysis')}</button>
                     )}
                     {(drillVerdictKind === 'wrong' || drillVerdictKind === 'repeat' || drillVerdictKind === 'unavailable') ? (
-                      <button type="button" className="chip-btn chip-btn-primary" onClick={retryDrillMoment} data-testid="drill-retry-btn">Try again</button>
+                      <button type="button" className="chip-btn chip-btn-primary" onClick={retryDrillMoment} data-testid="drill-retry-btn">{t('drill.tryAgain')}</button>
                     ) : null}
                     {(drillVerdictKind === 'asking' || drillVerdictKind === 'pending' || drillVerdictKind === 'wrong' || drillVerdictKind === 'repeat' || drillVerdictKind === 'unavailable') ? (
-                      <button type="button" className="chip-btn" onClick={showDrillAnswer} data-testid="drill-show-btn">Show answer</button>
+                      <button type="button" className="chip-btn" onClick={showDrillAnswer} data-testid="drill-show-btn">{t('drill.showAnswer')}</button>
                     ) : null}
                     {/* Preserve the primary action's focus when Finish becomes Close. */}
                     <button
@@ -6929,10 +6947,10 @@ function App() {
                       onClick={drillVerdictKind === 'finished' ? stopMistakeDrill : advanceDrill}
                       data-testid={drillVerdictKind === 'finished' ? 'drill-close-btn' : 'drill-next-btn'}
                     >
-                      {drillVerdictKind === 'finished' ? 'Close' : drillVerdictKind === 'asking' || drillVerdictKind === 'pending' || drillVerdictKind === 'unavailable' ? 'Skip' : drillIsLast ? 'Finish' : 'Next'}
+                      {drillVerdictKind === 'finished' ? t('drill.close') : drillVerdictKind === 'asking' || drillVerdictKind === 'pending' || drillVerdictKind === 'unavailable' ? t('drill.skip') : drillIsLast ? t('drill.finish') : t('drill.next')}
                     </button>
                     {drillVerdictKind !== 'finished' && (
-                      <button type="button" className="chip-btn" onClick={stopMistakeDrill} aria-label="Stop learning from mistakes" data-testid="drill-stop-btn">Stop</button>
+                      <button type="button" className="chip-btn" onClick={stopMistakeDrill} aria-label={t('drill.stopLabel')} data-testid="drill-stop-btn">{t('drill.stop')}</button>
                     )}
                   </div>
                 </div>
@@ -6940,13 +6958,13 @@ function App() {
 
               {/* The best line is the answer while a mistake is being asked. */}
               {showPhoneEngineStrip && !drillAsking ? (
-                <PhoneEngineStrip
+                <DeferredPhoneEngineStrip
                   evalScore={evalBarScore}
                   evalText={evalBarText}
                   boundText={displayEvalBoundText}
                   board={board}
                   pvMoves={phoneStripPv ?? cloudStandIn?.moves ?? null}
-                  label={cloudStandIn && !phoneStripPv ? 'Cloud' : 'Best'}
+                  label={cloudStandIn && !phoneStripPv ? t('strip.cloud') : t('strip.best')}
                   notationStyle={notationStyle}
                   disabled={Boolean(gameResult) || isAiTurn}
                   onPlay={(count) => {
@@ -6956,19 +6974,19 @@ function App() {
                   onOpenLines={openPhoneEngineLines}
                 />
               ) : null}
-              <div className="position-dock" role="region" aria-label="Position status" tabIndex={isMobile ? 0 : undefined}>
+              <div className="position-dock" role="region" aria-label={t('dock.label')} tabIndex={isMobile ? 0 : undefined}>
                 <div className="position-stat position-stat-turn">
-                  <span>Turn</span>
-                  <strong>{sideToMoveLabel}</strong>
+                  <span>{t('dock.turn')}</span>
+                  <strong>{sideToMoveText}</strong>
                   {/* On a phone the floating board pill would land on top of the
                       mobile header, so the AI's state rides in this line instead
                       of the static mode label it would otherwise repeat. */}
                   <em data-live-state={isMobile && aiPlayActive && !inCheck && boardAiStatusText ? 'ai' : undefined}>
-                    {inCheck ? 'Check' : (isMobile && aiPlayActive && boardAiStatusText) || currentModeMeta.shortLabel}
+                    {inCheck ? t('dock.check') : (isMobile && aiPlayActive && boardAiStatusText) || t(`gameMode.${gameMode}`)}
                   </em>
                 </div>
                 <div className="position-stat position-stat-selection">
-                  <span>{selectedPiece ? selectedSquareText : 'Selection'}</span>
+                  <span>{selectedPiece ? selectedSquareText : t('dock.selection')}</span>
                   <strong>{selectedPieceText}</strong>
                   <em
                     className={moveRuleHint ? 'position-warning' : undefined}
@@ -6983,14 +7001,14 @@ function App() {
                     names the opening in its own header. */}
                 {detectedOpening ? (
                   <div className="position-stat position-stat-opening" title={`${detectedOpening.chinese} ${detectedOpening.name}`}>
-                    <span>Opening</span>
+                    <span>{t('dock.opening')}</span>
                     <strong><span lang="zh-Hans">{detectedOpening.chinese}</span> {detectedOpening.name}</strong>
                   </div>
                 ) : null}
                 <div className="position-stat position-stat-material">
-                  <span>Material</span>
+                  <span>{t('dock.material')}</span>
                   <strong>{materialText}</strong>
-                  <em>Red {formatMaterialValue(materialSummary.redMaterialTenths)} · Black {formatMaterialValue(materialSummary.blackMaterialTenths)}</em>
+                  <em>{t('dock.materialDetail', { red: formatMaterialValue(materialSummary.redMaterialTenths), black: formatMaterialValue(materialSummary.blackMaterialTenths) })}</em>
                 </div>
                 {/* A repeated position is not a draw in xiangqi, and which it is
                     depends on what the repeating moves were doing. The board
@@ -7110,7 +7128,7 @@ function App() {
 
         {/* ── Mobile analysis sub-tab strip (analysis view only) ── */}
         {isMobile && (
-          <div className="mobile-analysis-tabs" role="tablist" aria-label="Mobile analysis panels" onKeyDown={handleTablistKeyDown}>
+          <div className="mobile-analysis-tabs" role="tablist" aria-label={t('tabs.mobile')} onKeyDown={handleTablistKeyDown}>
             <button
               type="button"
               role="tab"
@@ -7124,7 +7142,7 @@ function App() {
               aria-controls="right-analysis-content"
               data-testid="mobile-analysis-tab-moves"
             >
-              <IconTree /> Moves
+              <IconTree /> {t('tab.moves')}
             </button>
             <button
               type="button"
@@ -7139,7 +7157,7 @@ function App() {
               aria-controls="right-analysis-content"
               data-testid="mobile-analysis-tab-review"
             >
-              <IconBarChart /> Review
+              <IconBarChart /> {t('tab.review')}
             </button>
             {workspaceMode === 'analysis' ? (
               <button
@@ -7156,7 +7174,7 @@ function App() {
                 aria-controls="right-analysis-content"
                 data-testid="mobile-analysis-tab-engine"
               >
-                <IconBot /> Engine
+                <IconBot /> {t('tab.engine')}
               </button>
             ) : null}
             <button
@@ -7172,7 +7190,7 @@ function App() {
               aria-controls="left-panel-content"
               data-testid="mobile-analysis-tab-graph"
             >
-              <IconBarChart /> Graph
+              <IconBarChart /> {t('tab.graph')}
             </button>
             <button
               type="button"
@@ -7187,7 +7205,7 @@ function App() {
               aria-controls="left-panel-content"
               data-testid="mobile-analysis-tab-library"
             >
-              <IconLibrary /> Library
+              <IconLibrary /> {t('tab.library')}
             </button>
             <button
               type="button"
@@ -7202,7 +7220,7 @@ function App() {
               aria-controls="left-panel-content"
               data-testid="mobile-analysis-tab-train"
             >
-              <IconTarget /> Train
+              <IconTarget /> {t('tab.train')}
             </button>
           </div>
         )}
@@ -7247,14 +7265,14 @@ function App() {
                     setAnalysisTab('tree');
                     setMobileAnalysisTab('moves');
                   }}
-                  title="Game tree (T)"
-                  aria-label="Open game tree"
+                  title={t('tab.treeTitle')}
+                  aria-label={t('tab.treeLabel')}
                   aria-keyshortcuts="T"
                   aria-selected={analysisTab === 'tree'}
                   aria-controls="right-analysis-content"
                   data-testid="analysis-tab-tree"
                 >
-                  <IconTree />Tree
+                  <IconTree />{t('tab.tree')}
                 </button>
                 <button
                   type="button"
@@ -7265,14 +7283,14 @@ function App() {
                     setAnalysisTab('review');
                     setMobileAnalysisTab('review');
                   }}
-                  title="Game review (R)"
-                  aria-label="Open game review"
+                  title={t('tab.reviewTitle')}
+                  aria-label={t('tab.reviewLabel')}
                   aria-keyshortcuts="R"
                   aria-selected={analysisTab === 'review'}
                   aria-controls="right-analysis-content"
                   data-testid="analysis-tab-review"
                 >
-                  <IconBarChart />Review
+                  <IconBarChart />{t('tab.review')}
                 </button>
                 {workspaceMode === 'analysis' ? (
                   <button
@@ -7285,14 +7303,14 @@ function App() {
                       setAnalysisTab('engine');
                       setMobileAnalysisTab('engine');
                     }}
-                    title="Engine panel (E)"
-                    aria-label="Open engine panel"
+                    title={t('tab.engineTitle')}
+                    aria-label={t('tab.engineLabel')}
                     aria-keyshortcuts="E"
                     aria-selected={analysisTab === 'engine'}
                     aria-controls="right-analysis-content"
                     data-testid="analysis-tab-engine"
                   >
-                    <IconBot />Engine
+                    <IconBot />{t('tab.engine')}
                   </button>
                 ) : null}
               </div>
@@ -7655,7 +7673,7 @@ function App() {
                 aria-expanded={showNewGameMenu}
                 aria-controls="new-game-menu-dialog"
               >
-                <IconRefresh /> New Game
+                <IconRefresh /> {t('game.newGame')}
               </button>
               <button
                 className={`gc-btn ${saveFailedToast ? 'gc-btn-warning' : ''}`}
@@ -7668,37 +7686,37 @@ function App() {
                     : 'Save current game or custom position to library'}
                 data-testid="save-game-btn"
               >
-                {saveFailedToast ? <><IconX /> Save Failed</> : savedToast ? <><IconCheck /> Saved</> : <><IconSave /> Save</>}
+                {saveFailedToast ? <><IconX /> {t('game.saveFailed')}</> : savedToast ? <><IconCheck /> {t('game.saved')}</> : <><IconSave /> {t('game.save')}</>}
               </button>
               <button
                 className={`gc-btn ${exportFailureKey === 'copy-pgn' ? 'gc-btn-warning' : ''}`}
                 onClick={handleCopyPgn}
                 disabled={!canExportCurrentLine}
-                title={exportFailureKey === 'copy-pgn' ? 'Could not copy PGN to clipboard' : 'Copy PGN to clipboard'}
-                aria-label={exportFailureKey === 'copy-pgn' ? 'PGN copy failed' : copiedToast ? 'PGN copied' : 'Copy PGN to clipboard'}
+                title={exportFailureKey === 'copy-pgn' ? 'Could not copy PGN to clipboard' : t('game.copyPgnLabel')}
+                aria-label={exportFailureKey === 'copy-pgn' ? t('game.pgnCopyFailed') : copiedToast ? t('game.pgnCopied') : t('game.copyPgnLabel')}
                 data-testid="copy-pgn-btn"
               >
-                {exportFailureKey === 'copy-pgn' ? <><IconX /> Copy Failed</> : copiedToast ? <><IconCheck /> Copied</> : 'Copy PGN'}
+                {exportFailureKey === 'copy-pgn' ? <><IconX /> {t('game.copyFailed')}</> : copiedToast ? <><IconCheck /> {t('game.copied')}</> : t('game.copyPgn')}
               </button>
               <button
                 className={`gc-btn ${exportFailureKey === 'download-pgn' ? 'gc-btn-warning' : ''}`}
                 onClick={handleDownloadPgn}
                 disabled={!canExportCurrentLine}
                 title={exportFailureKey === 'download-pgn' ? 'Could not export PGN file' : 'Download current line as a PGN file'}
-                aria-label={exportFailureKey === 'download-pgn' ? 'PGN export failed' : downloadedPgnToast ? 'PGN exported' : 'Export PGN'}
+                aria-label={exportFailureKey === 'download-pgn' ? t('game.pgnExportFailed') : downloadedPgnToast ? t('game.pgnExported') : t('game.exportPgn')}
                 data-testid="download-pgn-btn"
               >
-                {exportFailureKey === 'download-pgn' ? <><IconX /> Export Failed</> : downloadedPgnToast ? <><IconCheck /> Exported</> : <><IconDownload /> Export PGN</>}
+                {exportFailureKey === 'download-pgn' ? <><IconX /> {t('game.exportFailed')}</> : downloadedPgnToast ? <><IconCheck /> {t('game.exported')}</> : <><IconDownload /> {t('game.exportPgn')}</>}
               </button>
               <button
                 className={`gc-btn ${exportFailureKey === 'copy-share' ? 'gc-btn-warning' : ''}`}
                 onClick={handleCopyShareLink}
                 disabled={!canShareCurrentPosition}
                 title={exportFailureKey === 'copy-share' ? 'Could not copy share link' : 'Copy a link to this position'}
-                aria-label={exportFailureKey === 'copy-share' ? 'Share link copy failed' : copiedShareToast ? 'Share link copied' : 'Copy link to this position'}
+                aria-label={exportFailureKey === 'copy-share' ? t('game.linkCopyFailed') : copiedShareToast ? t('game.linkCopied') : t('game.copyLinkLabel')}
                 data-testid="copy-share-link-btn"
               >
-                {exportFailureKey === 'copy-share' ? <><IconX /> Copy Failed</> : copiedShareToast ? <><IconCheck /> Copied</> : <><IconLink /> Copy Link</>}
+                {exportFailureKey === 'copy-share' ? <><IconX /> {t('game.copyFailed')}</> : copiedShareToast ? <><IconCheck /> {t('game.copied')}</> : <><IconLink /> {t('game.copyLink')}</>}
               </button>
               {/* Next to Review Game on purpose: the review is what tells you a
                   move was a mistake, and this is what lets you try the position
@@ -7713,7 +7731,7 @@ function App() {
                   aria-label={`Play from here against the engine as ${sideToMove === 'w' ? 'Red' : 'Black'}`}
                   data-testid="play-from-here-btn"
                 >
-                  <IconPlay aria-hidden="true" focusable="false" /> Play From Here
+                  <IconPlay aria-hidden="true" focusable="false" /> {t('game.playFromHere')}
                 </button>
               )}
               {aiPlayActive && (
@@ -7726,7 +7744,7 @@ function App() {
                   aria-keyshortcuts="H"
                   data-testid="hint-btn"
                 >
-                  <IconSpark aria-hidden="true" focusable="false" /> Hint
+                  <IconSpark aria-hidden="true" focusable="false" /> {t('game.hint')}
                 </button>
               )}
               {aiPlayActive && (
@@ -7740,7 +7758,7 @@ function App() {
                     : 'Nothing to take back'}
                   data-testid="take-back-btn"
                 >
-                  <IconSkipBack aria-hidden="true" focusable="false" /> Take back
+                  <IconSkipBack aria-hidden="true" focusable="false" /> {t('game.takeBack')}
                 </button>
               )}
               {engineEnabled && moveHistory.length > 0 && reviewStatus === 'idle' && (
@@ -7755,7 +7773,7 @@ function App() {
                   disabled={!canStartReview}
                   data-testid="start-review-bottom-btn"
                 >
-                  {canStartReview ? 'Review Game' : reviewStartLabel}
+                  {canStartReview ? t('game.reviewGame') : reviewStartLabel}
                 </button>
               )}
               {reviewStatus === 'running' && (
@@ -7853,7 +7871,7 @@ function App() {
               )}
               <span className="game-mode-badge">
                 {isAiMode && <IconBot />}
-                {currentModeLabel}
+                {t(`gameModeLong.${gameMode}`)}
               </span>
               {detectedOpening && (
                 <span className="opening-badge" title={detectedOpening.name}>
@@ -7928,7 +7946,7 @@ function App() {
             data-testid="mobile-view-board"
           >
             <IconPawn style={{ fontSize: '1.1rem' }} />
-            Board
+            {t('nav.board')}
           </button>
           <button
             className={`mobile-tab-bar-btn ${mobileView === 'analysis' ? 'active' : ''}`}
@@ -7937,7 +7955,7 @@ function App() {
             data-testid="mobile-view-analysis"
           >
             <IconBarChart />
-            Analysis
+            {t('nav.analysis')}
           </button>
         </nav>
       )}
@@ -7994,6 +8012,7 @@ function App() {
         />
       )}
     </main>
+    </I18nContext.Provider>
   );
 }
 
