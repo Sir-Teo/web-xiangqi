@@ -39,6 +39,10 @@ import { EvalBar } from './components/Board/EvalBar';
 import { PhoneEngineStrip } from './components/Board/PhoneEngineStrip';
 import { useEnginePrefetch } from './hooks/useEnginePrefetch';
 import { PlayOpponentCard } from './components/PlayOpponentCard';
+import { TrainPanel } from './components/TrainPanel';
+import { useMistakeQueue } from './hooks/useMistakeQueue';
+import { addMistakes, dueMistakes, gradeMistake, nextDueAt, replaceCard, type MistakeCard, type NewMistake } from './utils/mistakeQueue';
+import type { ClassicEndgame } from './utils/classicEndgames';
 import type { BoardOrientation } from './components/Board/Board';
 import { DeferredEvalGraph as EvalGraph } from './components/DeferredAnalysisPanels';
 import { DeferredReviewPanel } from './components/Panels/DeferredReviewPanel';
@@ -53,7 +57,7 @@ import {
   IconSettings, IconRefresh, IconFlip, IconBarChart, IconTree,
   IconBot, IconX, IconPause, IconPlay, IconSave, IconLibrary, IconArrow,
   IconPawn, IconCheck, IconCopy, IconLink, IconDownload, IconSkipBack, IconChevronLeft, IconChevronRight,
-  IconSkipForward, IconMore, IconSearch, IconSpark, IconNote
+  IconSkipForward, IconMore, IconSearch, IconSpark, IconNote, IconTarget
 } from './components/icons';
 import { useEngine } from './hooks/useEngine';
 import { useEngineErrorRecovery } from './hooks/useEngineErrorRecovery';
@@ -265,6 +269,8 @@ const AI_SPEED_MS: Record<Exclude<AiSpeed, 'step'>, number> = {
 const DOCUMENT_TITLE = 'Web Xiangqi | Pikafish Analysis Board';
 const FILE_LABELS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'] as const;
 const DEFAULT_LEFT_PANEL_WIDTH = DEFAULT_PANEL_WIDTH;
+/** Saved mistakes asked in one sitting, at most. */
+const PUZZLE_SESSION_SIZE = 10;
 const DEFAULT_RIGHT_PANEL_WIDTH = DEFAULT_PANEL_WIDTH;
 /**
  * Palette labels for the notations, spelled out rather than reusing the
@@ -393,6 +399,8 @@ type MistakeDrillState = {
   verdict: DrillVerdict | null;
   found: number;
   finished: boolean;
+  /** Set for a saved mistake from the queue: one question, asked at the root. */
+  source?: 'queue';
 };
 
 type ReviewController = {
@@ -515,7 +523,7 @@ function App() {
   const [analysisTab, setAnalysisTab] = useState<'tree' | 'review' | 'engine'>('tree');
   const [mobileView, setMobileView] = useState<'board' | 'analysis'>('board');
   const showMobileBoard = useCallback(() => setMobileView('board'), []);
-  const [mobileAnalysisTab, setMobileAnalysisTab] = useState<'moves' | 'review' | 'engine' | 'graph' | 'library'>('moves');
+  const [mobileAnalysisTab, setMobileAnalysisTab] = useState<'moves' | 'review' | 'engine' | 'graph' | 'library' | 'train'>('moves');
   const [showArrows, setShowArrows] = useState(storedPreferences.showArrows ?? true);
   const [userHighlights, setUserHighlights] = useState<BoardSquare[]>([]);
   const [userArrows, setUserArrows] = useState<BoardArrow[]>([]);
@@ -555,7 +563,7 @@ function App() {
 
   const newGameDialogRef = useRef<HTMLDivElement | null>(null);
   const [aiStrength, setAiStrength] = useState<AiStrength>(storedPreferences.aiStrength ?? 2);
-  const [leftPanelTab, setLeftPanelTab] = useState<'graph' | 'library'>('graph');
+  const [leftPanelTab, setLeftPanelTab] = useState<'graph' | 'library' | 'train'>('graph');
   // Keep search choices and revealed pages while the library unmounts. A ref
   // avoids rerendering the board on each keystroke; a fresh page starts clear.
   const libraryViewState = useRef<LibraryViewState | undefined>(undefined);
@@ -3889,7 +3897,11 @@ function App() {
   );
   const canStartDrill = engineEnabled && drillMoments.length > 0;
   const drillMoment = drill && !drill.finished ? drill.moments[drill.index] ?? null : null;
-  const drillParentNodeId = drillMoment ? treeNodes[drillMoment.nodeId]?.parentId ?? null : null;
+  const drillParentNodeId = !drillMoment ? null
+    : drill?.source === 'queue' ? rootNodeId
+    : treeNodes[drillMoment.nodeId]?.parentId ?? null;
+  // A run through saved mistakes: which cards, where it is, how many found.
+  const [puzzleSession, setPuzzleSession] = useState<{ cardIds: string[]; index: number; found: number } | null>(null);
   const drillAsking = Boolean(drillMoment && !drill?.verdict);
 
   const askDrillMoment = useCallback((moment: ReviewKeyMoment) => {
@@ -3941,31 +3953,48 @@ function App() {
     runDeepDive();
   }, [canRetryDrillAnalysis, drill, runDeepDive]);
 
-  // The drill is a reading of the review; it goes when the review does.
+  // The drill is a reading of the review; it goes when the review does. A
+  // saved mistake is not, and loads a position that resets the review.
   useEffect(() => {
-    if (drill && reviewStatus !== 'done') setDrill(null);
+    if (drill && drill.source !== 'queue' && reviewStatus !== 'done') setDrill(null);
   }, [drill, reviewStatus]);
 
   const drillCopy = useMemo(() => {
     if (!drill) return null;
+    const fromQueue = drill.source === 'queue';
     if (drill.finished) {
-      return {
-        headline: `Done: ${drill.found} of ${drill.moments.length} found.`,
-        detail: 'Run it again from the review panel whenever you like.',
-      };
+      return fromQueue && puzzleSession
+        ? {
+            headline: `Done: ${puzzleSession.found} of ${puzzleSession.cardIds.length} found.`,
+            detail: 'Missed ones come back in ten minutes; found ones wait longer each time.',
+          }
+        : {
+            headline: `Done: ${drill.found} of ${drill.moments.length} found.`,
+            detail: 'Run it again from the review panel whenever you like.',
+          };
     }
     if (!drillMoment) return null;
     const side = drillMoment.side === 'red' ? 'Red' : 'Black';
-    const bestText = drillMoment.bestMove ? formatReviewMoveText(drillMoment.nodeId, drillMoment.bestMove) : '';
-    const attemptText = drill.attempt ? formatReviewMoveText(drillMoment.nodeId, drill.attempt.uci) : '';
+    // A saved mistake is asked from the root of a freshly loaded position, so
+    // its moves are written from that board rather than from a review node.
+    const formatDrillMove = (uci: string) => fromQueue
+      ? notationStyle === 'uci' ? formatUciMove(uci) : formatMoveInStyle(rootBoardSnapshot, uci, notationStyle)
+      : formatReviewMoveText(drillMoment.nodeId, uci);
+    const bestText = drillMoment.bestMove ? formatDrillMove(drillMoment.bestMove) : '';
+    const attemptText = drill.attempt ? formatDrillMove(drill.attempt.uci) : '';
     const verdict = drill.verdict;
     if (!verdict) {
       return drill.attempt
         ? { headline: 'Checking with the engine…', detail: `${side} played ${attemptText}.` }
-        : {
-            headline: `${side} to move. Find a better move than the game's.`,
-            detail: `Ply ${drillMoment.ply}, where the review found ${formatReviewQualityWithArticle(drillMoment.quality)}.`,
-          };
+        : fromQueue
+          ? {
+              headline: `${side} to move. Find a better move than the one you played.`,
+              detail: `${drillMoment.note}: you played ${formatDrillMove(drillMoment.playedMove)}, ${formatReviewQualityWithArticle(drillMoment.quality)}.`,
+            }
+          : {
+              headline: `${side} to move. Find a better move than the game's.`,
+              detail: `Ply ${drillMoment.ply}, where the review found ${formatReviewQualityWithArticle(drillMoment.quality)}.`,
+            };
     }
     switch (verdict.kind) {
       case 'unavailable':
@@ -3986,15 +4015,17 @@ function App() {
           detail: `${formatReviewQuality(verdict.quality)} on the review's scale, advantage change ${formatWinPercentLoss(verdict.winPercentLoss)}. Try again, or see the answer.`,
         };
       case 'repeat':
-        return { headline: `${attemptText} is the move from the game.`, detail: 'Look for something better.' };
+        return { headline: fromQueue ? `${attemptText} is the move you played before.` : `${attemptText} is the move from the game.`, detail: 'Look for something better.' };
       case 'shown':
         return { headline: `The engine's move was ${bestText}.`, detail: '' };
     }
-  }, [drill, drillMoment, formatReviewMoveText]);
+  }, [drill, drillMoment, formatReviewMoveText, notationStyle, puzzleSession, rootBoardSnapshot]);
   const drillVerdictKind = drill
     ? drill.finished ? 'finished' : drill.verdict?.kind ?? (drill.attempt ? 'pending' : 'asking')
     : null;
-  const drillIsLast = Boolean(drill && drill.index >= drill.moments.length - 1);
+  const drillIsLast = drill?.source === 'queue'
+    ? Boolean(puzzleSession && puzzleSession.index >= puzzleSession.cardIds.length - 1)
+    : Boolean(drill && drill.index >= drill.moments.length - 1);
 
   const handleApplyEditedPosition = useCallback((fen: string) => {
     setShowBoardEditor(false);
@@ -4015,8 +4046,8 @@ function App() {
    */
 
 
-  const handleLoadFen = useCallback((fen: string, nextGameMode: GameMode = gameMode, note?: string) => {
-    if (!describeFenProblem(fen.trim()) && !checkpointBeforeReplaceRef.current()) return false;
+  const handleLoadFen = useCallback((fen: string, nextGameMode: GameMode = gameMode, note?: string, options?: { skipCheckpoint?: boolean }) => {
+    if (!options?.skipCheckpoint && !describeFenProblem(fen.trim()) && !checkpointBeforeReplaceRef.current()) return false;
     const ok = loadFen(fen.trim(), note);
     if (!ok) {
       // No timer on this one. The message is now a specific thing to fix --
@@ -4052,6 +4083,127 @@ function App() {
 
   const handleLoadFenRef = useRef<typeof handleLoadFen | null>(null);
   handleLoadFenRef.current = handleLoadFen;
+
+  /**
+   * Saved mistakes (utils/mistakeQueue). A finished review feeds the queue,
+   * the Train tab draws from it, and each card is asked through the same
+   * banner as "Learn from mistakes", from its own position at the root.
+   */
+  const { cards: mistakeCards, update: updateMistakeQueue } = useMistakeQueue();
+  const trainVisible = leftPanelTab === 'train' && (isMobile ? mobileView === 'analysis' && mobileAnalysisTab === 'train' : leftPanelOpen);
+  const [queueClock, setQueueClock] = useState(() => Date.now());
+  useEffect(() => {
+    if (!trainVisible) return;
+    setQueueClock(Date.now());
+    const timer = window.setInterval(() => setQueueClock(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, [trainVisible]);
+  const dueMistakeCount = useMemo(() => dueMistakes(mistakeCards, queueClock).length, [mistakeCards, queueClock]);
+  const nextMistakeDueAt = useMemo(() => nextDueAt(mistakeCards), [mistakeCards]);
+
+  const previousReviewStatusRef = useRef(reviewStatus);
+  useEffect(() => {
+    const previous = previousReviewStatusRef.current;
+    previousReviewStatusRef.current = reviewStatus;
+    // Only a review that just ran: reopening a saved one is not new evidence.
+    if (previous !== 'running' || reviewStatus !== 'done' || !reviewSummary || gameMode === 'AIvAI') return;
+    const humanSide = gameMode === 'PvAI-Black' ? 'red' : gameMode === 'PvAI-Red' ? 'black' : null;
+    const reviewedOn = new Date(reviewSummary.reviewedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+    const mistakes: NewMistake[] = [];
+    for (const moment of reviewSummary.keyMoments) {
+      if (moment.quality === 'inaccuracy' || !moment.bestMove) continue;
+      if (humanSide && moment.side !== humanSide) continue;
+      const parentId = treeNodes[moment.nodeId]?.parentId;
+      if (!parentId) continue;
+      mistakes.push({
+        fen: getNodeFen(parentId),
+        side: moment.side,
+        bestMove: moment.bestMove,
+        playedMove: moment.playedMove,
+        quality: moment.quality,
+        evalBefore: moment.evalBefore,
+        source: `Game reviewed ${reviewedOn}, move ${Math.ceil(moment.ply / 2)}`,
+      });
+    }
+    if (mistakes.length > 0) updateMistakeQueue((cards) => addMistakes(cards, mistakes, Date.now()));
+  }, [gameMode, getNodeFen, reviewStatus, reviewSummary, treeNodes, updateMistakeQueue]);
+
+  const askPuzzleCard = useCallback((card: MistakeCard, first: boolean) => {
+    if (!handleLoadFen(card.fen, 'PvP', undefined, { skipCheckpoint: !first })) return false;
+    startEngineAnalysis();
+    const moment: ReviewKeyMoment = {
+      nodeId: '',
+      moveIndex: 0,
+      jumpTarget: 0,
+      ply: 0,
+      side: card.side,
+      quality: card.quality === 'blunder' ? 'blunder' : card.quality === 'inaccuracy' ? 'inaccuracy' : 'mistake',
+      swing: 0,
+      evalBefore: card.evalBefore,
+      evalAfter: card.evalBefore,
+      bestMove: card.bestMove,
+      playedMove: card.playedMove,
+      note: card.source || 'A saved mistake',
+    };
+    setDrill({ moments: [moment], index: 0, attempt: null, verdict: null, found: 0, finished: false, source: 'queue' });
+    setMobileView('board');
+    return true;
+  }, [handleLoadFen, startEngineAnalysis]);
+
+  const startPuzzleSession = useCallback(() => {
+    const cards = dueMistakes(mistakeCards, Date.now(), PUZZLE_SESSION_SIZE);
+    if (cards.length === 0) return;
+    if (!askPuzzleCard(cards[0], true)) return;
+    setPuzzleSession({ cardIds: cards.map((card) => card.id), index: 0, found: 0 });
+  }, [askPuzzleCard, mistakeCards]);
+
+  const nextPuzzleCard = useCallback(() => {
+    if (!drill || drill.source !== 'queue' || !puzzleSession) return;
+    const verdict = drill.verdict;
+    const found = isDrillSuccess(verdict);
+    const cardId = puzzleSession.cardIds[puzzleSession.index];
+    // An answer counts either way; a skip, or a move the engine could not
+    // grade, leaves the card where it was.
+    const graded = verdict !== null && verdict.kind !== 'unavailable';
+    if (graded) {
+      const now = Date.now();
+      updateMistakeQueue((cards) => {
+        const card = cards.find((entry) => entry.id === cardId);
+        return card ? replaceCard(cards, gradeMistake(card, found, now)) : cards;
+      });
+    }
+    const session = { ...puzzleSession, found: puzzleSession.found + (found ? 1 : 0) };
+    let index = session.index + 1;
+    while (index < session.cardIds.length) {
+      const card = mistakeCards.find((entry) => entry.id === session.cardIds[index]);
+      if (card && askPuzzleCard(card, false)) {
+        setPuzzleSession({ ...session, index });
+        return;
+      }
+      index += 1;
+    }
+    setPuzzleSession({ ...session, index: session.cardIds.length });
+    setDrill({ ...drill, attempt: null, verdict: null, found: session.found, finished: true });
+  }, [askPuzzleCard, drill, mistakeCards, puzzleSession, updateMistakeQueue]);
+
+  // A saved mistake is a question about one position. Load another game, or
+  // start a new one, and the question is gone.
+  useEffect(() => {
+    if (drill?.source !== 'queue' || drill.finished || !puzzleSession) return;
+    const cardId = puzzleSession.cardIds[puzzleSession.index];
+    const card = mistakeCards.find((entry) => entry.id === cardId);
+    if (!card || card.fen.split(' ').slice(0, 2).join(' ') !== rootFen.split(' ').slice(0, 2).join(' ')) {
+      setDrill(null);
+      setPuzzleSession(null);
+    }
+  }, [drill, mistakeCards, puzzleSession, rootFen]);
+
+  const playClassicEndgame = useCallback((endgame: ClassicEndgame) => {
+    if (!handleLoadFen(endgame.fen, 'PvAI-Black', `${endgame.chinese} ${endgame.name}: ${endgame.lesson}`)) return;
+    // The game card says whose move it is; the list is one tab away.
+    setLeftPanelTab('graph');
+    setMobileView('board');
+  }, [handleLoadFen]);
 
   const handleImportMoveLine = useCallback(async (text: string, nextGameMode: GameMode = newGameForm.getSnapshot().pendingGameMode) => {
     cancelDirectImport();
@@ -5071,8 +5223,10 @@ function App() {
 
   const stopMistakeDrill = useCallback(() => {
     setDrill(null);
+    setPuzzleSession(null);
     focusBoard();
   }, [focusBoard]);
+  const advanceDrill = drill?.source === 'queue' ? nextPuzzleCard : nextDrillMoment;
 
   const retryDrillMoment = useCallback(() => {
     if (!drill || !drillMoment) return;
@@ -6001,6 +6155,19 @@ function App() {
                 >
                   <IconLibrary />Library
                 </button>
+                <button
+                  type="button"
+                  role="tab"
+                  id="left-panel-tab-train"
+                  className={`analysis-tab-btn ${leftPanelTab === 'train' ? 'active' : ''}`}
+                  onClick={() => setLeftPanelTab('train')}
+                  aria-selected={leftPanelTab === 'train'}
+                  aria-controls="left-panel-content"
+                  data-testid="left-panel-tab-train"
+                >
+                  <IconTarget />Train
+                  {dueMistakeCount > 0 ? <span className="tab-count" aria-label={`, ${dueMistakeCount} due`}>{dueMistakeCount}</span> : null}
+                </button>
               </div>
             </header>
             <div
@@ -6009,7 +6176,16 @@ function App() {
               id="left-panel-content"
               aria-labelledby={`left-panel-tab-${leftPanelTab}`}
             >
-              {leftPanelTab === 'graph' && focusedPlay ? (
+              {leftPanelTab === 'train' ? (
+                <TrainPanel
+                  dueCount={dueMistakeCount}
+                  totalCount={mistakeCards.length}
+                  nextDueAt={nextMistakeDueAt}
+                  now={queueClock}
+                  onPractise={startPuzzleSession}
+                  onPlayEndgame={playClassicEndgame}
+                />
+              ) : leftPanelTab === 'graph' && focusedPlay ? (
                 <PlayOpponentCard
                   playerSide={playerSide}
                   aiStrength={aiStrength}
@@ -6729,7 +6905,9 @@ function App() {
                 >
                   <div className="drill-banner-copy">
                     <span className="drill-banner-kicker">
-                      Learn from mistakes · {Math.min(drill.index + 1, drill.moments.length)} / {drill.moments.length}
+                      {drill.source === 'queue' && puzzleSession
+                        ? <>Your mistakes · {Math.min(puzzleSession.index + 1, puzzleSession.cardIds.length)} / {puzzleSession.cardIds.length}</>
+                        : <>Learn from mistakes · {Math.min(drill.index + 1, drill.moments.length)} / {drill.moments.length}</>}
                     </span>
                     <strong>{drillCopy.headline}</strong>
                     {drillCopy.detail ? <em>{drillCopy.detail}</em> : null}
@@ -6748,7 +6926,7 @@ function App() {
                     <button
                       type="button"
                       className={`chip-btn ${drillVerdictKind === 'best' || drillVerdictKind === 'good' || drillVerdictKind === 'shown' || drillVerdictKind === 'finished' ? 'chip-btn-primary' : ''}`}
-                      onClick={drillVerdictKind === 'finished' ? stopMistakeDrill : nextDrillMoment}
+                      onClick={drillVerdictKind === 'finished' ? stopMistakeDrill : advanceDrill}
                       data-testid={drillVerdictKind === 'finished' ? 'drill-close-btn' : 'drill-next-btn'}
                     >
                       {drillVerdictKind === 'finished' ? 'Close' : drillVerdictKind === 'asking' || drillVerdictKind === 'pending' || drillVerdictKind === 'unavailable' ? 'Skip' : drillIsLast ? 'Finish' : 'Next'}
@@ -6760,7 +6938,8 @@ function App() {
                 </div>
               ) : null}
 
-              {showPhoneEngineStrip ? (
+              {/* The best line is the answer while a mistake is being asked. */}
+              {showPhoneEngineStrip && !drillAsking ? (
                 <PhoneEngineStrip
                   evalScore={evalBarScore}
                   evalText={evalBarText}
@@ -7009,6 +7188,21 @@ function App() {
               data-testid="mobile-analysis-tab-library"
             >
               <IconLibrary /> Library
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="mobile-analysis-tab-train"
+              className={`mobile-tab-btn ${mobileAnalysisTab === 'train' ? 'active' : ''}`}
+              onClick={() => {
+                setLeftPanelTab('train');
+                setMobileAnalysisTab('train');
+              }}
+              aria-selected={mobileAnalysisTab === 'train'}
+              aria-controls="left-panel-content"
+              data-testid="mobile-analysis-tab-train"
+            >
+              <IconTarget /> Train
             </button>
           </div>
         )}

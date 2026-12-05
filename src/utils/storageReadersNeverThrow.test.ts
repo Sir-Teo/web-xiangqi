@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeSavedGames, normalizeSavedGame, normalizeSavedMoveTree } from './gameLibrary';
 import { readAutoSavedGame } from './autoSave';
+import { parseMistakeQueue } from './mistakeQueue';
 
 /**
  * "Storage readers must never throw on bad data; drop the record and move on"
@@ -46,12 +47,14 @@ describe('storage readers never throw', () => {
             expect(() => normalizeSavedGame(value)).not.toThrow();
             expect(() => normalizeSavedMoveTree(value)).not.toThrow();
             expect(() => readAutoSavedGame(storageReturning(value))).not.toThrow();
+            expect(() => parseMistakeQueue(typeof value === 'string' ? value : JSON.stringify(value ?? null))).not.toThrow();
         });
     }
 
     it('returns something usable rather than throwing, for every one of them', () => {
         for (const [, value] of JUNK) {
             expect(Array.isArray(normalizeSavedGames(value))).toBe(true);
+            expect(Array.isArray(parseMistakeQueue(typeof value === 'string' ? value : JSON.stringify(value ?? null)))).toBe(true);
         }
     });
 

@@ -1,0 +1,53 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import { CLASSIC_ENDGAMES } from '../utils/classicEndgames';
+import { TrainPanel } from './TrainPanel';
+
+const NOW = Date.UTC(2026, 11, 5, 12);
+
+function render(overrides: Partial<Parameters<typeof TrainPanel>[0]> = {}) {
+    return renderToStaticMarkup(
+        <TrainPanel
+            dueCount={0}
+            totalCount={0}
+            nextDueAt={null}
+            now={NOW}
+            onPractise={vi.fn()}
+            onPlayEndgame={vi.fn()}
+            {...overrides}
+        />
+    );
+}
+
+describe('TrainPanel', () => {
+    it('explains where saved mistakes come from before there are any', () => {
+        const html = render();
+        expect(html).toContain('Review a game');
+        expect(html).not.toContain('data-testid="train-due-summary"');
+        expect(html).toMatch(/data-testid="train-practise-btn"[^>]*>Nothing due/);
+        expect(html).toMatch(/<button[^>]*disabled=""[^>]*data-testid="train-practise-btn"/);
+    });
+
+    it('offers the due cards and counts them', () => {
+        const html = render({ dueCount: 3, totalCount: 7 });
+        expect(html).toContain('<strong>3 due</strong> of 7 saved');
+        expect(html).toContain('Practise 3');
+        expect(html).toContain('chip-btn-primary');
+    });
+
+    it('says when the next card comes due when none is due now', () => {
+        expect(render({ totalCount: 4, nextDueAt: NOW + 10 * 60_000 })).toContain('next in 10 min');
+        expect(render({ totalCount: 4, nextDueAt: NOW + 26 * 3_600_000 })).toContain('next in 26 h');
+        expect(render({ totalCount: 4, nextDueAt: NOW + 3 * 86_400_000 })).toContain('next in 3 days');
+    });
+
+    it('lists every classic endgame with its goal', () => {
+        const html = render();
+        for (const endgame of CLASSIC_ENDGAMES) {
+            expect(html).toContain(`data-testid="train-endgame-${endgame.id}"`);
+            expect(html).toContain(endgame.chinese);
+        }
+        expect(html).toContain('Win ·');
+        expect(html).toContain('Draw ·');
+    });
+});

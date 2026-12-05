@@ -1418,7 +1418,7 @@ body.resizing * {
 
   /* Hide the panel that isn't active in analysis view */
   [data-mobile-view="analysis"] .main-container:is([data-mobile-tab="moves"], [data-mobile-tab="review"], [data-mobile-tab="engine"]) .panel.left { display: none; }
-  [data-mobile-view="analysis"] .main-container:is([data-mobile-tab="graph"], [data-mobile-tab="library"]) .panel.right { display: none; }
+  [data-mobile-view="analysis"] .main-container:is([data-mobile-tab="graph"], [data-mobile-tab="library"], [data-mobile-tab="train"]) .panel.right { display: none; }
 
   /* No width transition on mobile — panels are shown/hidden by display */
   .panel {
@@ -8725,4 +8725,98 @@ summary:active {
 
 .play-card-review {
   justify-self: start;
+}
+
+/* ── Train tab: saved mistakes and classic endgames (TrainPanel) ── */
+.train-panel {
+  display: grid;
+  gap: 1rem;
+}
+
+.train-section {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+
+.train-section h3 {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.train-copy {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--text-tertiary);
+}
+
+.train-copy strong {
+  color: var(--text-primary);
+}
+
+.train-endgames {
+  display: grid;
+  gap: 0.35rem;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.train-endgame {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+}
+
+.train-endgame-copy {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.train-endgame-copy strong {
+  font-size: 0.84rem;
+  color: var(--text-primary);
+}
+
+.train-endgame-copy span {
+  font-size: 0.74rem;
+  line-height: 1.35;
+  color: var(--text-tertiary);
+}
+
+.train-endgame > .chip-btn {
+  flex: 0 0 auto;
+}
+
+.tab-count {
+  /* Sized to keep "Train 12" whole in the 77px tab of a 1024px window. */
+  min-width: 0.95rem;
+  padding: 0 0.18rem;
+  border-radius: 999px;
+  background: var(--accent-subtle);
+  color: var(--accent);
+  font-size: 0.6rem;
+  font-weight: 700;
+  line-height: 0.95rem;
+  text-align: center;
+}
+
+/* Six analysis tabs since Train joined them: under 360px the icons go so the
+   labels stay on one row (they wrapped Train alone onto a second at 320px). */
+@media (max-width: 359px) {
+  .mobile-analysis-tabs .mobile-tab-btn svg {
+    display: none;
+  }
 }
