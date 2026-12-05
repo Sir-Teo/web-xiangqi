@@ -36,6 +36,7 @@ import './App.css';
 import { Board } from './components/Board/Board';
 import { BoardActionMenu } from './components/BoardActionMenu';
 import { EvalBar } from './components/Board/EvalBar';
+import { PhoneEngineStrip } from './components/Board/PhoneEngineStrip';
 import type { BoardOrientation } from './components/Board/Board';
 import { DeferredEvalGraph as EvalGraph } from './components/DeferredAnalysisPanels';
 import { DeferredReviewPanel } from './components/Panels/DeferredReviewPanel';
@@ -2464,6 +2465,11 @@ function App() {
     [deviceProfile, engineCapabilities]
   );
   const showEvalBar = engineEnabled && !isMobile;
+  // The phone's equivalent sits under the board instead of beside it. Not in a
+  // game against the computer: there the best line is a hint, which has its own
+  // button, and the board should not hand it out unasked.
+  const showPhoneEngineStrip = engineEnabled && isMobile && mobileView === 'board' && !aiPlayActive;
+  const phoneStripPv = threatActive || candidateActive ? null : topAnalysisPv?.moves ?? null;
   // No eval to show, nothing wrong, and not ready yet: the wait itself.
   // AI play needs the same engine download while live analysis stays off.
   const mobileEngineLoading = engineRequired && !isReady && (!engineEnabled || displayEvalScore === null);
@@ -3778,6 +3784,11 @@ function App() {
     clearBoardMarkers();
     applyUciLineAtNode(currentNodeId, moves.slice(0, count));
   }, [applyUciLineAtNode, clearBoardMarkers, currentNodeId, gameResult, isAiTurn]);
+
+  const openPhoneEngineLines = useCallback(() => {
+    setMobileAnalysisTab('engine');
+    setMobileView('analysis');
+  }, []);
 
   const handleKeepPvLine = useCallback((moves: string[]) => {
     if (!isReady || gameResult || isAiTurn || reviewStatus === 'running') return;
@@ -6699,6 +6710,19 @@ function App() {
                 </div>
               ) : null}
 
+              {showPhoneEngineStrip ? (
+                <PhoneEngineStrip
+                  evalScore={evalBarScore}
+                  evalText={evalBarText}
+                  boundText={displayEvalBoundText}
+                  board={board}
+                  pvMoves={phoneStripPv}
+                  notationStyle={notationStyle}
+                  disabled={Boolean(gameResult) || isAiTurn}
+                  onPlay={(count) => { if (phoneStripPv) handlePlayPvLine([...phoneStripPv], count); }}
+                  onOpenLines={openPhoneEngineLines}
+                />
+              ) : null}
               <div className="position-dock" role="region" aria-label="Position status" tabIndex={isMobile ? 0 : undefined}>
                 <div className="position-stat position-stat-turn">
                   <span>Turn</span>
@@ -7364,7 +7388,7 @@ function App() {
         <div className="panel-inner">
           {engineEnabled ? <div className={`analyzing-bar ${isSearching || isSearchQueued ? 'active' : ''}`} /> : null}
           <div className="panel-content bottom-main">
-            <div className="game-controls">
+            <div className="game-controls" data-empty-game={canExportCurrentLine ? undefined : ''}>
               <button
                 className="gc-btn"
                 type="button"
