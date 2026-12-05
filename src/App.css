@@ -8663,3 +8663,66 @@ summary:active {
 [data-assist-mode="coach"] .top-engine-state .engine-variant {
   display: none;
 }
+
+/* ═══════════════════════════════════════════════════
+   Game against the computer (PlayOpponentCard)
+   ═══════════════════════════════════════════════════ */
+.play-card {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.85rem 0.9rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+}
+
+.play-card-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.play-card-player {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.play-card-player strong {
+  font-size: 0.92rem;
+  color: var(--text-primary);
+}
+
+.play-card-player span {
+  font-size: 0.76rem;
+  color: var(--text-tertiary);
+}
+
+.play-card-status {
+  margin: 0.2rem 0 0;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.play-card-status-over {
+  color: var(--accent);
+}
+
+.play-card-move {
+  font-weight: 400;
+  color: var(--text-tertiary);
+}
+
+.play-card-note {
+  margin: 0;
+  font-size: 0.74rem;
+  line-height: 1.4;
+  color: var(--text-tertiary);
+}
+
+.play-card-review {
+  justify-self: start;
+}

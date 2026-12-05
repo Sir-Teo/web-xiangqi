@@ -38,6 +38,7 @@ import { BoardActionMenu } from './components/BoardActionMenu';
 import { EvalBar } from './components/Board/EvalBar';
 import { PhoneEngineStrip } from './components/Board/PhoneEngineStrip';
 import { useEnginePrefetch } from './hooks/useEnginePrefetch';
+import { PlayOpponentCard } from './components/PlayOpponentCard';
 import type { BoardOrientation } from './components/Board/Board';
 import { DeferredEvalGraph as EvalGraph } from './components/DeferredAnalysisPanels';
 import { DeferredReviewPanel } from './components/Panels/DeferredReviewPanel';
@@ -943,6 +944,10 @@ function App() {
       (gameMode === 'PvAI-Black' && sideToMove === 'b') ||
       (gameMode === 'PvAI-Red' && sideToMove === 'w'));
   const engineRequired = engineEnabled || aiPlayActive;
+  // A game against the computer, as opposed to watching two engines: the left
+  // column turns into the game card (see PlayOpponentCard).
+  const focusedPlay = aiPlayActive && gameMode !== 'AIvAI';
+  const playerSide: 'red' | 'black' = gameMode === 'PvAI-Red' ? 'black' : 'red';
   const studyControlsDisabled = isAiTurn && !paused;
 
   const {
@@ -5563,6 +5568,9 @@ function App() {
     setGraphLoadSweepToken((token) => token + 1);
   }, [handleCancelReview, loadMoves, resetReview, stopAnalysis]);
 
+  // Asked for from the end of a game: run the review as soon as the engine
+  // can, rather than leaving the reader on a review tab with a button to find.
+  const [reviewHandoffPending, setReviewHandoffPending] = useState(false);
   const dismissGameOverForReview = useCallback(() => {
     if (gameOverKey) {
       setDismissedGameOverKey(gameOverKey);
@@ -5571,7 +5579,18 @@ function App() {
     setAnalysisTab('review');
     setMobileView('analysis');
     setMobileAnalysisTab('review');
+    setReviewHandoffPending(true);
   }, [gameOverKey, startEngineAnalysis]);
+  useEffect(() => {
+    if (!reviewHandoffPending) return;
+    if (workspaceMode !== 'analysis' || moveHistory.length === 0) {
+      if (workspaceMode !== 'analysis' && !engineRequested) setReviewHandoffPending(false);
+      return;
+    }
+    if (!canStartReview || reviewStatus !== 'idle') return;
+    setReviewHandoffPending(false);
+    startGameReview();
+  }, [canStartReview, engineRequested, moveHistory.length, reviewHandoffPending, reviewStatus, startGameReview, workspaceMode]);
 
   // Board arrows: quality-colored last move + engine recommendation lines
   const selectBoardArrows = useMemo(createBoardArrowSelector, []);
@@ -5968,7 +5987,7 @@ function App() {
                   aria-controls="left-panel-content"
                   data-testid="left-panel-tab-graph"
                 >
-                  <IconBarChart />Graph
+                  <IconBarChart />{focusedPlay ? 'Game' : 'Graph'}
                 </button>
                 <button
                   type="button"
@@ -5990,7 +6009,17 @@ function App() {
               id="left-panel-content"
               aria-labelledby={`left-panel-tab-${leftPanelTab}`}
             >
-              {leftPanelTab === 'graph' ? (
+              {leftPanelTab === 'graph' && focusedPlay ? (
+                <PlayOpponentCard
+                  playerSide={playerSide}
+                  aiStrength={aiStrength}
+                  aiToMove={isAiTurn}
+                  paused={paused}
+                  gameResult={gameResult}
+                  moveNumber={Math.ceil((currentMoveIndex + 1) / 2)}
+                  onReview={dismissGameOverForReview}
+                />
+              ) : leftPanelTab === 'graph' ? (
                 <>
                   {shouldShowWdlBar && <WdlBar wdl={displayWdl} isSearching={isSearching} />}
                   {graphVisible && <EvalGraph
