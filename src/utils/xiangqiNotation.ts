@@ -247,7 +247,7 @@ export function formatLineInStyle(
     return remaining > 0 ? `${text} +${remaining}` : text;
 }
 
-/** One token per move; `remaining` counts moves cut by `maxMoves`. Falls back to UCI after a move that won't apply. */
+/** One token per move; `remaining` counts moves cut by `maxMoves`. UCI after a move that won't apply. */
 export function formatLineTokensInStyle(
     board: BoardState,
     moves: string[],
@@ -437,7 +437,7 @@ export function parseMoveLineInNotation(
     return { moves, rejected };
 }
 
-/** Parses a record from `startFen`; an unreadable FEN falls back to the start position so the moves still import. */
+/** An unreadable `startFen` falls back to the start position so the moves still import. */
 export function parseNotationRecord(
     startFen: string | undefined,
     text: string,

@@ -1,11 +1,6 @@
 import type { ThemeChoice } from './preferences';
 
-/**
- * Puts the chosen theme on the page: `data-theme` on <html>, which
- * theme-light.css keys on, and the two meta tags the browser reads for its own
- * chrome and form controls. "system" follows the OS and keeps following it;
- * the returned function stops listening.
- */
+/** Sets `data-theme` and the color meta tags; "system" tracks the OS until the returned cleanup runs. */
 export function applyTheme(choice: ThemeChoice | undefined): () => void {
     const query = choice === 'system' && typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: light)') : null;
     const paint = () => {

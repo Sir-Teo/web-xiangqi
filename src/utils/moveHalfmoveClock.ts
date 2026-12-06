@@ -4,9 +4,8 @@ type ClockNode = {
 };
 
 /**
- * Pikafish's rule-60 FEN counter. A capture resets it; a quiet soldier move does
- * not. Only the first ten checks by each side and their replies count.
- * Keep the common case to one backward scan ending at the latest capture.
+ * Pikafish's rule-60 counter: a capture resets it (a soldier move does not), and only each side's
+ * first ten checks and their replies count.
  */
 export function halfmoveClockAtNode(
     tree: Record<string, ClockNode | undefined>,
@@ -29,10 +28,7 @@ export function halfmoveClockAtNode(
         }
         cursor = node.parentId;
     }
-    // The engine's check10 counters also increase for excluded replies, but
-    // only crossing ten affects rule60. Actual checks give the same threshold.
-    // Walk back over the excess checks, deducting each excluded ply once even
-    // when a checking reply is excluded for both reasons. No ancestry array.
+    // Deduct plies past either side's tenth check (and their replies), each ply once.
     cursor = nodeId;
     while (cursor && cursor !== rootId && (checks[0] > 10 || checks[1] > 10)) {
         const node: ClockNode | undefined = tree[cursor];

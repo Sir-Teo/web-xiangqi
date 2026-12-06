@@ -8,11 +8,7 @@ const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "web-xiangqi-openings-"));
 
 const compiled = new Set();
 
-/**
- * Relative imports that survive transpiling, so the ones this file will actually
- * require at runtime. Type-only imports are erased, and are skipped here so a
- * `import type { GameMode } from "../App"` does not drag a component tree in.
- */
+/** Relative runtime imports of a module (type-only imports are skipped). */
 function runtimeRelativeImports(source) {
   const found = new Set();
   const pattern = /(?:^|\n)\s*(?:import|export)\s+(?!type\s)[^;]*?from\s*["'](\.[^"']+)["']/g;
@@ -20,13 +16,7 @@ function runtimeRelativeImports(source) {
   return [...found];
 }
 
-/**
- * Compiles a module and everything it imports, rather than a list kept by hand.
- * The hand-kept list went stale the moment a new import was added — the failure
- * was a bare MODULE_NOT_FOUND from the temp directory, and it only showed up in
- * CI. Everything lands flat in tempDir under its basename, which is how the
- * emitted relative requires resolve.
- */
+/** Compiles a module and its relative imports, flat in tempDir under their basenames. */
 function compileTsModule(relativePath) {
   if (compiled.has(relativePath)) return;
   compiled.add(relativePath);

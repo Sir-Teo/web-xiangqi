@@ -18,8 +18,7 @@ function stripParentheticalVariations(text: string): string {
     let depth = 0;
     let start = 0;
     let result = '';
-    // Copy unchanged ranges; visiting every character built large temporary
-    // strings even for plain coordinate records and unrelated pasted text.
+    // Copy unchanged ranges rather than visiting every character.
     for (const match of text.matchAll(/[()]/g)) {
         if (match[0] === '(') {
             if (depth === 0) result += text.slice(start, match.index);
@@ -34,14 +33,7 @@ function stripParentheticalVariations(text: string): string {
     return depth === 0 ? result + text.slice(start) : result;
 }
 
-/**
- * Tags, comments and semicolon remarks removed, so what is left is moves.
- *
- * Exported because the notation importer needs the same treatment: a Chinese
- * record pasted from a database carries the same `[Event "..."]` header and
- * `{...}` annotations as a PGN, and a comment word must not be offered to the
- * move parser.
- */
+/** Removes tags, comments and remarks so only moves remain; the notation importer uses it too. */
 export function stripRecordMetadata(text: string): string {
     return stripPgnMetadata(text);
 }
@@ -79,18 +71,9 @@ export function isMoveImportTextTooLarge(text: string): boolean {
     return String(text).length > MAX_MOVE_IMPORT_TEXT_LENGTH;
 }
 
-/**
- * Whether the text holds more moves than a line may carry.
- *
- * `extractUciMoveLine` stops at the cap so what it returns is always short
- * enough to save, which means its length can no longer signal an oversized
- * source — a caller checking `length > MAX` would never fire. Callers that
- * must *reject* rather than truncate ask here instead. Mirrors the `tooLarge`
- * flag `extractUciMoveTree` already returns.
- */
+/** For callers that must reject rather than truncate: `extractUciMoveLine` stops at the cap. */
 export function hasTooManyUciMoves(text: string): boolean {
-    // A coordinate move requires a square. Skip metadata/variation allocation
-    // for unrelated text and notation records that contain none.
+    // Fast path: no coordinate square, no moves.
     if (!UCI_SQUARE_PATTERN.test(text)) return false;
     const cleaned = stripParentheticalVariations(stripPgnMetadata(text));
     let seen = 0;
@@ -106,10 +89,7 @@ export function extractUciMoveLine(text: string): string[] {
     const cleaned = stripParentheticalVariations(stripPgnMetadata(text));
     const moves: string[] = [];
     for (const match of cleaned.matchAll(UCI_MOVE_PATTERN)) {
-        // Checked before the push, the way extractUciMoveTree does it. Testing
-        // after meant returning one move past the cap, and the library refuses
-        // a line longer than the cap — so the longest importable game could not
-        // then be saved.
+        // Before the push, so the result never exceeds the cap.
         if (moves.length >= MAX_MOVE_IMPORT_UCI_MOVES) break;
         const from = match[1] ?? match[3];
         const to = match[2] ?? match[4];
@@ -123,26 +103,19 @@ function* uciTreeTokens(source: string): Generator<{ comment: string } | { match
     let cursor = 0;
     for (const span of pgnMetadataSpans(source)) {
         const gap = source.slice(cursor, span.start);
-        // Metadata-only lines have no move tokens between their spans. Avoid
-        // creating a regex iterator for every empty remark or escape line.
         if (gap.trim()) for (const match of gap.matchAll(UCI_ANNOTATED_TREE_TOKEN_PATTERN)) yield { match };
-        // Empty remarks carry neither annotations nor prose. Avoid running the
-        // annotation readers for every blank line in comment-heavy records.
         if (span.comment?.trim()) yield { comment: span.comment };
         cursor = span.end;
     }
     for (const match of source.slice(cursor).matchAll(UCI_ANNOTATED_TREE_TOKEN_PATTERN)) yield { match };
 }
 
-/** Later prose cannot alter a full normalized prefix. A truncated trailing
- * space still needs the ordinary merge, which can trim it away. */
+/** A full-length note can't change further (unless it ends in a space the merge may trim). */
 function hasFullComment(comment: string | undefined): boolean {
     return comment?.length === MAX_MOVE_COMMENT_LENGTH && !comment.endsWith(' ');
 }
 
-/** With no coordinate squares, only top-level notes and results can survive.
- * Track parentheses between metadata spans without allocating move tokens or
- * variation paths for every fragment of an unrelated paste. */
+/** Without coordinate squares only top-level notes and results survive; tracks parentheses cheaply. */
 function readRootOnlyMetadata(source: string): { rootComment?: string; rootResult?: RecordedResult } {
     let depth = 0;
     let cursor = 0;
@@ -171,7 +144,7 @@ export function extractUciMoveTree(text: string): {
     moveTree: SavedMoveTreeNode[];
     hasVariations: boolean;
     tooLarge: boolean;
-    /** The paste held more than one game and only the first was read. */
+    /** Only the first of several games was read. */
     hadMoreGames: boolean;
 } {
     const firstGame = firstGameOnly(text);
@@ -254,8 +227,7 @@ export function extractUciMoveTree(text: string): {
         } else {
             root.push(node);
         }
-        // Entering a variation already copies the path. Appending here owns
-        // this array, so a straight line needs no growing per-move copies.
+        // This array is already a copy owned by the line; append in place.
         currentLine.push(node);
     }
 
@@ -271,21 +243,8 @@ export function extractUciMoveTree(text: string): {
 }
 
 
-/**
- * The prose left in a PGN comment once the machine-readable parts are removed.
- *
- * A comment written by this app reads `{ [%eval 0.42] Better was b2e2 Note }`,
- * and the note is the only part a person wrote. Bracketed `[%...]` commands go
- * first -- there are more of them in the wild than this app writes, and none
- * are prose -- then the "Better was <move>" the exporter adds, then anything
- * left is the note.
- *
- * A comment carrying only commands leaves nothing, which is the common case and
- * has to produce no note rather than an empty one.
- */
+/** The human note in a PGN comment: `[%...]` commands and the exporter's "Better was" removed. */
 function parseFreeTextComment(comment: string): string | undefined {
-    // An unclosed command repeated through a large note makes a greedy
-    // bracket regex rescan the suffix at every opener. Scan each run once.
     const prose = stripDelimited(comment, '[%', ']')
         .replace(/\bBetter was\s+[a-i][0-9][a-i][0-9]\b/gi, ' ');
     return normalizeMoveComment(prose);

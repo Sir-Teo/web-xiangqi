@@ -27,11 +27,7 @@ async function waitForEngineReady(page, timeoutMs) {
   }, null, { timeout: timeoutMs });
 }
 
-/**
- * A game with mistakes in it, for a test that needs key moments to exist.
- *
- * Legal and nothing more: reviewed, it produces blunders, which is the point.
- */
+/** A legal game full of mistakes, so the review produces key moments. */
 const REVIEW_FIXTURE_MOVES = [
   "h2e2", "h9g7", "b0c2", "b9c7", "a0b0", "a9b9", "g3g4", "g6g5", "h0g2", "h7i7",
   "b2b4", "g7h5", "b4b1", "h5i3", "e0e1", "b7b2", "e1e0", "i7h7", "g2f4", "h7f7",
@@ -42,9 +38,7 @@ async function main() {
   try {
     playwright = require("playwright");
   } catch (error) {
-    // Keep the cause. `require` throws here for a broken install or a native
-    // binding mismatch as readily as for a missing package, and the old
-    // message named the one answer that would not have helped in those cases.
+    // Keep the cause: require can fail for a broken install or binding mismatch, not just a missing package.
     throw new Error(
       "Could not load playwright. If it is not installed, install it first (e.g. `npm install --no-save playwright`) before running this script.",
       { cause: error }
@@ -82,14 +76,7 @@ async function main() {
       args: ["--no-sandbox"],
     });
     const page = await browser.newPage();
-    // Its own line, loaded through the share-link parameter, rather than a
-    // bundled Classic Game. This used to click `load-historical-hist-1`, which
-    // coupled a review smoke test to whatever happens to be in that list -- and
-    // when the list was emptied, the test failed for a reason that had nothing
-    // to do with reviewing.
-    //
-    // The line is deliberately full of mistakes: the assertions below need key
-    // moments to exist, and a well-played game has none.
+    // Loaded via the share-link parameter, not a bundled Classic Game.
     await page.goto(
       `http://${host}:${port}${basePath}?moves=${REVIEW_FIXTURE_MOVES.join("+")}`,
       { waitUntil: "domcontentloaded", timeout: 60000 }
@@ -142,15 +129,8 @@ async function main() {
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('xiangqi:library:v1') || '[]').length > 0);
     await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 });
 
-    // Reading a saved review does not require restarting the on-demand engine.
-    // The reload finds an auto-save and offers to restore it. The check that
-    // decides whether to offer runs on mount, before the URL's moves are
-    // applied, so it always sees an empty board and always offers -- and the
-    // dialog sits over the toolbar. Take the game from the library instead,
-    // which is what the rest of this test is about.
-    // The dismiss button is named for what dismissing does, so it reads
-    // "Keep the link's game" whenever the address bar carried one in and
-    // "Start fresh" when it did not. Match either.
+    // The reload offers to restore the auto-save; dismiss it ("Start fresh" or "Keep the link's game")
+// and load the game from the library.
     const recovery = page.getByRole("button", { name: /start fresh|keep the link/i });
     if (await recovery.count()) {
       await recovery.first().click();

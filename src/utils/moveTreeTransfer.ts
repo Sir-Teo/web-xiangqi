@@ -1,15 +1,8 @@
 import type { SavedMoveTreeNode } from './gameLibrary';
 
 /**
- * A saved move tree as a flat list, for crossing a worker boundary.
- *
- * The tree nests one level per move, so a 1,000-move line is 1,000 levels deep,
- * and structured clone recurses on nesting: posting a dense backup's parsed
- * games from the PGN worker overflowed the worker's stack ("Maximum call stack
- * size exceeded") and the import failed. A flat list clones at any depth.
- *
- * Nodes are listed in pre-order with the index of their parent (-1 for a root
- * move), which is enough to rebuild the children in their original order.
+ * Flat pre-order move tree for postMessage: structured clone recurses on nesting and overflows on
+ * long lines. `parent` is the parent's index, -1 for a root move.
  */
 export type FlatMoveTreeNode = Omit<SavedMoveTreeNode, 'children'> & { parent: number };
 
@@ -53,7 +46,6 @@ export function inflateMoveTree(flat: readonly FlatMoveTreeNode[]): SavedMoveTre
 type WithMoveTree = { moveTree?: SavedMoveTreeNode[] };
 export type PackedGame<T extends WithMoveTree> = Omit<T, 'moveTree'> & { flatMoveTree?: FlatMoveTreeNode[] };
 
-/** Games as the PGN worker posts them: every move tree flattened. */
 export function packCollectionGames<T extends WithMoveTree>(games: readonly T[]): PackedGame<T>[] {
     return games.map(({ moveTree, ...game }) => (moveTree ? { ...game, flatMoveTree: flattenMoveTree(moveTree) } : game));
 }

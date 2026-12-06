@@ -1,17 +1,6 @@
 /**
- * Your own mistakes, brought back until you stop making them.
- *
- * The review already turns a game's mistakes into questions ("Learn from
- * mistakes"), but only for the game on the board and only once: close the
- * game and the questions go with it. Every puzzle site keeps a queue instead,
- * because finding a move once is not the same as knowing it. This keeps one:
- * each reviewed mistake becomes a card holding the position before it, the
- * move played and the engine's move, scheduled on a five-box Leitner system.
- * A card answered right moves up a box and comes back later; one answered
- * wrong goes back to the first box and comes back soon.
- *
- * Pure functions over a plain array, so the schedule is testable without a
- * clock and the storage is a JSON array the hostile-input sweep can feed.
+ * Persistent queue of reviewed mistakes on a five-box Leitner schedule: a correct answer moves a
+ * card up a box, a wrong one sends it back to box 1.
  */
 import type { ReviewMoveQuality } from './review';
 
@@ -37,7 +26,6 @@ export interface MistakeCard {
     quality: ReviewMoveQuality;
     /** Red-positive centipawns before the mistake, for grading other moves. */
     evalBefore: number;
-    /** Where it came from, as the reader will recognise it. */
     source: string;
     addedAt: number;
     box: number;
@@ -58,7 +46,6 @@ export interface NewMistake {
 
 const QUALITIES: readonly ReviewMoveQuality[] = ['best', 'good', 'inaccuracy', 'mistake', 'blunder'];
 const UCI = /^[a-i][0-9][a-i][0-9]$/;
-/** Board, side, and the optional counters: what `parseFenBoard` reads. */
 const FEN = /^[1-9kabnrcpKABNRCP/]{17,90} [wb](?: [-\w]+ [-\w]+ \d+ \d+)?$/;
 
 export function mistakeCardId(fen: string, bestMove: string): string {
@@ -79,7 +66,6 @@ export function addMistakes(cards: readonly MistakeCard[], mistakes: readonly Ne
             ...mistake,
             addedAt: now,
             box: 1,
-            // Due at once: the review that found it has just been read.
             dueAt: now,
             reps: 0,
             lapses: 0,
@@ -96,7 +82,6 @@ function trimQueue(cards: MistakeCard[]): MistakeCard[] {
     return cards.filter((card) => !dropped.has(card.id));
 }
 
-/** Cards due now, soonest first. */
 export function dueMistakes(cards: readonly MistakeCard[], now: number, limit = Infinity): MistakeCard[] {
     return cards
         .filter((card) => card.dueAt <= now)
@@ -104,12 +89,10 @@ export function dueMistakes(cards: readonly MistakeCard[], now: number, limit = 
         .slice(0, limit);
 }
 
-/** The next time anything comes due, or null for an empty queue. */
 export function nextDueAt(cards: readonly MistakeCard[]): number | null {
     return cards.reduce<number | null>((soonest, card) => (soonest === null || card.dueAt < soonest ? card.dueAt : soonest), null);
 }
 
-/** Move a card after an answer: up a box when found, back to the first when not. */
 export function gradeMistake(card: MistakeCard, found: boolean, now: number): MistakeCard {
     const box = found ? Math.min(LEITNER_BOXES, card.box + 1) : 1;
     return {
@@ -129,7 +112,7 @@ function finite(value: unknown): value is number {
     return typeof value === 'number' && Number.isFinite(value);
 }
 
-/** Read a stored queue, keeping only well-formed cards. Never throws. */
+/** Keeps only well-formed cards; never throws. */
 export function parseMistakeQueue(text: string | null): MistakeCard[] {
     if (!text || text.length > 2_000_000) return [];
     let raw: unknown;

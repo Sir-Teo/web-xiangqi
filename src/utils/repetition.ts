@@ -42,7 +42,10 @@ function verdictFor(redCheckedThroughout: boolean, blackCheckedThroughout: boole
     return 'unforced';
 }
 
-/** The cycle is everything since the previous visit; a side checks perpetually if every one of its moves in it gave check. */
+/**
+ * The cycle is everything since the previous visit; a side checks perpetually if every one of its
+ * moves in it gave check.
+ */
 export function describeRepetition(
     rootBoard: BoardState,
     rootSideToMove: Side,

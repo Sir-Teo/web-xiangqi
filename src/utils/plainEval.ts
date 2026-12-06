@@ -1,20 +1,12 @@
 import { mateDistanceFromScore, type EvaluationScoreKind } from './engineEvalReading';
 
-/**
- * Where the bands start, in centipawns from Red's side. A pawn is 100.
- *
- * The review called out `Red POV −0.41` as a readout only an engine user can
- * read; Coach mode says what it means instead. The cut points follow the usual
- * convention in engine GUIs (a third of a pawn is noise, a pawn is a real edge,
- * three pawns is usually decisive), so the words agree with what a strong
- * player would say looking at the same number.
- */
+/** Band thresholds in centipawns (Red's view) for Coach-mode wording, following usual GUI conventions. */
 export const PLAIN_EVAL_LEVEL_CP = 35;
 export const PLAIN_EVAL_BETTER_CP = 100;
 export const PLAIN_EVAL_CLEAR_CP = 200;
 export const PLAIN_EVAL_WINNING_CP = 400;
 
-/** Red-perspective centipawns in a sentence: "Red is slightly better". */
+/** E.g. "Red is slightly better". */
 export function describeAdvantage(score: number | null | undefined, kind?: EvaluationScoreKind): string | null {
     if (typeof score !== 'number' || !Number.isFinite(score)) return null;
     const side = score < 0 ? 'Black' : 'Red';
@@ -31,13 +23,10 @@ export function describeAdvantage(score: number | null | undefined, kind?: Evalu
     return `${side} is winning`;
 }
 
-/**
- * The engine panel's per-line standing ("1.1 behind", "Not exact") for Coach
- * mode. The numbers stay in Pro, where they are what you want.
- */
+/** Coach-mode wording for the engine panel's per-line standing. */
 export function describeStandingPlain(standing: string): string {
     if (standing === 'Best') return 'Best';
-    // A bound, not an exact score: true whether or not the search is still running.
+    // A bound, not an exact score.
     if (standing === 'Not exact') return 'Approximate';
     if (standing === 'Equal') return 'As good';
     if (standing === 'Gets mated') return 'Loses';

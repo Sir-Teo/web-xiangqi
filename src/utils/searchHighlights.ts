@@ -22,9 +22,7 @@ export function highlightSearchText(text: string, terms: string[], maxMatchesPer
     const graphemes = [...graphemeSegmenter.segment(text)].map(({ segment }) => ({
         text: segment, length: toSearchText([segment]).length,
     }));
-    // Matching uses the whole lowercased string (including contextual Greek
-    // sigma). Map its offsets back through graphemes: NFC and dotted capital I
-    // can change lengths, while a match inside an emoji must keep it intact.
+    // Map match offsets back by grapheme (lowercasing/NFC can change lengths); bail if they disagree.
     if (graphemes.reduce((length, grapheme) => length + grapheme.length, 0) !== searchable.length) return plain;
     const parts: SearchTextPart[] = [];
     let offset = 0;

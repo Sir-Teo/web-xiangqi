@@ -11,8 +11,7 @@ export function formatBreadcrumbLabel(
 ): string {
     if (isRoot) return 'Start';
     if (!record) return 'Node';
-    // Match the move list's notation and fullmove numbering; the accessible
-    // title separately identifies the ply in this one-button-per-ply strip.
+    // Same numbering as the move list; the accessible title names the ply.
     const { label } = describeMoveNumber(rootFen, record.ply);
     return `${label} ${notationStyle === 'uci' ? formatMoveRecordLabel(record) : formatRecordInStyle(record, notationStyle)}`;
 }

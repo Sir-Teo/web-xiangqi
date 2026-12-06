@@ -232,8 +232,7 @@ async function assertFits(page) {
           await results.first().click();
           await noteIs(page, 'Root plan');
         }
-        // Rapid reset/paste used to let the old passive reset erase the first edit.
-        // Reuse the same draft and node ID without waiting for an empty editor.
+        // Rapid reset/paste must not let a stale reset erase the first edit.
         for (let run = 0; run < (width === 320 ? 80 : 1); run++) {
           await command(page, 'New game');
           await command(page, 'Write a note on this move');
@@ -255,10 +254,7 @@ async function assertFits(page) {
         assert.equal(await page.getByRole('combobox', { name: 'Search commands' }).evaluate(element => element === document.activeElement), true);
         await page.keyboard.press('Enter');
         await search.waitFor({ state: 'visible' });
-        // The finder moves focus to its search a moment after it is visible.
-        // Filling the note before that let the move land between fill's focus
-        // and its delete, which then cleared the search instead of the note,
-        // and the panel this waits to disappear stayed (about one run in six).
+        // Wait for the finder to focus its search, or fill() can be split by the focus move.
         await page.waitForFunction(() => document.activeElement?.id === 'study-notes-search');
         // An earlier note command must also stand down after a newer finder
         // command has completed and its dialog has already closed.

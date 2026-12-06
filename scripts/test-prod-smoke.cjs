@@ -2,52 +2,11 @@
 "use strict";
 
 /**
- * The built app, in a browser, once.
- *
- * Every browser suite in this repo drives `vite` — the *dev* server.
- * `test-ui-layout.cjs` spawns `vite.js` with no subcommand, and so does
- * everything that follows it. So the bundle that is uploaded to Pages is the
- * one thing no check has ever loaded.
- *
- * That is the same shape as the emsdk failure recorded in
- * `docs/architecture.md`: what ships is not what is tested. Dev and production
- * differ in minification, tree-shaking, asset URLs under `base`, and every
- * `import.meta.env.DEV` branch — this app has several, including the engine's
- * diagnostic logging.
- *
- * Deliberately shallow. It is not a second UI suite; it asks the three
- * questions that separate a working deploy from a broken one:
- *
- *   1. does the shell paint,
- *   2. does the engine — loaded from `base`-relative URLs — reach `readyok`,
- *   3. did anything throw or log an error on the way.
- *
- * It asks them twice, because there are two production configurations and only
- * one of them was ever being tested.
- *
- * `vite preview` sends COOP and COEP, so the page it serves is cross-origin
- * isolated and the engine loads its threaded core. **GitHub Pages sends
- * neither**, and serves static files with fixed headers, so it cannot be made
- * to. The deployed app therefore always runs the single-threaded core — and
- * every browser check in this repo, this one included, ran on the other side of
- * that branch.
- *
- * What got through was not subtle once seen: the engine dashboard reported
- * `single-simd` and `8T` at the same time, and offered a thread picker whose
- * every rung was 1. So the second pass serves `dist` the way Pages does, from a
- * plain static server with no isolation headers, and checks that the app both
- * works there and says so honestly.
- *
- * Needs `build:react` to have run, because it loads what that produced.
- *
- * Not part of `verify`, deliberately: that command is browser-free so it works
- * offline, and the README lists this one under "Not in `verify`" for exactly
- * that reason. `verify:local` runs it after correctness and performance checks,
- * before pushing. GitHub Actions only builds and deploys Pages.
- *
- * So a green local `verify` has *not* opened the bundle. That is the gap this
- * file exists to describe, and saying otherwise here would have been the same
- * mistake one level up.
+ * Smoke test of the production build (needs `build:react`). Other browser suites use the dev
+ * server. Checks the shell paints, the engine reaches `readyok` from `base`-relative URLs, and
+ * nothing logs an error, under two configurations: `vite preview` (COOP/COEP) and a plain static
+ * server like GitHub Pages, where coi-sw.js must supply isolation and the dashboard must report
+ * the real variant/thread count. Not part of `verify` (needs a browser); run by `verify:local`.
  */
 
 const path = require("node:path");
@@ -62,28 +21,12 @@ const PLAIN_PORT = Number(process.env.PROD_SMOKE_PLAIN_PORT || PORT + 1);
 const PLAIN_URL = `http://127.0.0.1:${PLAIN_PORT}/web-xiangqi/`;
 const READY_TIMEOUT_MS = Number(process.env.PROD_SMOKE_READY_TIMEOUT_MS || 120000);
 
-/**
- * Throws rather than exiting, so the teardown in `main` actually runs.
- *
- * It used to call `process.exit(1)`, which skips `finally` -- so any failed
- * assertion left the preview server holding the port, and the *next* run died
- * with "port 8193 is already in use". That is the failure the spawn below is
- * commented against, arriving by the other door: a suite that stays red for a
- * reason that has nothing to do with the code.
- */
+/** Throws instead of process.exit() so `main`'s teardown runs and frees the port. */
 function fail(message) {
   throw new Error(message);
 }
 
-/**
- * vite colours its startup banner when it believes it is writing to a terminal,
- * and a CI runner makes it believe that. The banner then reads
- * `\x1b[1mLocal\x1b[22m:   \x1b[36mhttp://...`, so a pattern looking for
- * `Local:` followed by `http` never matches and the server is declared dead
- * thirty seconds after it started fine. Locally vite sees a pipe, drops the
- * colour, and the same pattern matches every time -- which is why this passed
- * here for weeks and failed the first time it ran on a runner.
- */
+/** CI makes vite colour its banner, which breaks matching `Local: http...`. */
 function stripAnsi(text) {
   return String(text).replace(/\u001B\[[0-9;]*m/g, "");
 }
@@ -136,8 +79,7 @@ function startPlainServer(port) {
       file = path.join(root, "index.html");
     }
 
-    // Validators, because Pages sends them and the whole point of the weights
-    // cache is that it revalidates against one.
+    // Validators, so the weights cache can revalidate as it does on Pages.
     const stat = fs.statSync(file);
     const etag = `"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
     const name = path.basename(file);
@@ -157,8 +99,7 @@ function startPlainServer(port) {
     });
     fs.createReadStream(file).pipe(res);
   });
-  // What the server actually put on the wire, which is the only way to tell a
-  // cache that works from one that does not.
+  // Bytes actually sent, to tell a working cache from a broken one.
   server.transferred = [];
   return new Promise((resolve, reject) => {
     server.once("error", reject);
@@ -167,20 +108,11 @@ function startPlainServer(port) {
 }
 
 /**
- * The engine's weights, fetched once rather than on every visit.
- *
- * `pikafish.nnue` is over 53MB and a browser HTTP cache will not store an entry
- * that large -- so before `coi-sw.js` kept it in Cache Storage, every visit paid
- * the whole 53MB again. That is around forty seconds on a ten-megabit phone
- * connection, each time the board is opened.
- *
- * Every visit refreshes the small manifest. Unchanged verified assets require
- * no body request; a changed manifest identifies a new compatible asset set.
- * Legacy unversioned weights still use conditional service-worker requests.
+ * The 53MB weights are fetched once, not every visit. The small manifest is refreshed each
+ * visit; unchanged hash-verified assets need no body request.
  */
 async function checkWeightsAreCachedAcrossVisits(browser, server) {
-  // One context for both visits: Cache Storage lives with the context, which is
-  // what makes the second load a returning visitor rather than a new one.
+  // One context: Cache Storage is per context, so the second load is a returning visitor.
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   try {
     const page = await context.newPage();
@@ -212,8 +144,7 @@ async function checkWeightsAreCachedAcrossVisits(browser, server) {
     if (!first.length || bytes(first) === 0) {
       throw new Error(`weights: the first visit never fetched them (${JSON.stringify(first)})`);
     }
-    // The fresh engine manifest authorizes hash-verified reuse. Legacy hosts
-    // without a manifest still revalidate their unversioned weights via 304.
+    // Hash-verified reuse via the manifest; unversioned weights revalidate via 304.
     if (bytes(second) !== 0 || second.some((entry) => entry.status !== 304)) {
       throw new Error(
         `weights: the second visit transferred ${bytes(second)} bytes (${JSON.stringify(second)}). ` +
@@ -239,15 +170,13 @@ async function checkApp(target, url, label) {
   });
   page.on("pageerror", (error) => problems.push(`pageerror: ${String(error.message).slice(0, 200)}`));
   page.on("requestfailed", (request) => {
-    // Favicons and the like are not worth failing a deploy over; engine and
-    // bundle assets are exactly what this exists to catch.
+    // Only engine and bundle assets matter.
     if (/\.(js|css|wasm|nnue)(\?|$)/.test(request.url())) {
       failedAssets.push({ url: request.url(), error: request.failure()?.errorText, navigation: requestNavigation.get(request) });
     }
   });
 
-  // A visible page: the app pauses analysis while the tab is hidden, and a
-  // headless page can report itself hidden.
+  // Report a visible page: analysis pauses while hidden.
   await page.addInitScript(() => {
     Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
     Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
@@ -260,9 +189,7 @@ async function checkApp(target, url, label) {
   await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
   const boardMs = Date.now() - startedAt;
 
-  // On a host without isolation headers, coi-sw.js installs and the page
-  // reloads once. Let that settle so the assertions below read the document
-  // that came back through the worker rather than the one that preceded it.
+  // Without isolation headers, coi-sw.js installs and reloads once; let that settle.
   await page.waitForTimeout(1500);
   await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
 
@@ -281,8 +208,7 @@ async function checkApp(target, url, label) {
   const squares = await page.evaluate(() => document.querySelectorAll("[data-file][data-rank]").length);
   if (squares < 90) fail(`${label}: board rendered ${squares} squares, expected at least 90`);
 
-  // The engine dashboard lives behind the Engine tab, and the thread count is
-  // the whole point of the second pass.
+  // The thread count is on the Engine tab.
   await page.locator("button:visible", { hasText: /^Engine$/ }).first().click().catch(() => {});
   await page.waitForSelector(".engine-dashboard", { timeout: 15000 }).catch(() => {});
 
@@ -301,9 +227,7 @@ async function checkApp(target, url, label) {
   if (!reported.sawDashboard) fail(`${label}: the engine dashboard never rendered, so nothing about the engine was checked`);
 
   for (const asset of failedAssets) {
-    // Installing the isolation worker reloads the page and cancels requests
-    // belonging to the previous document. Failures in the final document still
-    // fail the smoke check, including aborted bundle and engine requests.
+    // The worker's reload aborts the previous document's requests; only the final document counts.
     if (asset.error === "net::ERR_ABORTED" && asset.navigation < navigation) continue;
     problems.push(`request failed: ${asset.url} (${asset.error})`);
   }
@@ -327,10 +251,7 @@ async function main() {
 
     const playwright = require("playwright");
     const viteBin = path.join(ROOT, "node_modules", "vite", "bin", "vite.js");
-    // Its own process group, so the teardown below can take the whole tree.
-    // Killing the wrapper alone left a listener on the port, and the *next* run
-    // then failed to start -- a leaked server turns one bad run into a suite that
-    // stays red until someone notices a stray process.
+    // Own process group so teardown kills the whole tree and frees the port.
     server = spawn(
       process.execPath,
       [viteBin, "preview", "--host", "127.0.0.1", "--port", String(PORT), "--strictPort"],
@@ -349,8 +270,7 @@ async function main() {
       fail("the preview server did not send COOP/COEP, so the isolated pass tested nothing");
     }
 
-    // 2. Served the way GitHub Pages serves it -- no isolation headers on the
-    //    response -- where `public/coi-sw.js` has to put them back.
+    // 2. Served like GitHub Pages: no isolation headers, so coi-sw.js must add them.
     plain = await startPlainServer(PLAIN_PORT);
     const pages = await checkApp(browser, PLAIN_URL, "pages");
 
@@ -361,12 +281,7 @@ async function main() {
         "nodes per second — see public/coi-sw.js and the registration in index.html."
       );
     }
-    // Parity with an isolated host, rather than a named core. Which core the app
-    // picks is a property of the *machine* -- `detectDeviceTier` grades on cores,
-    // memory and viewport, and a two-core CI runner can land on a single-threaded
-    // core perfectly legitimately even when isolated. What the worker promises is
-    // that a host sending no headers ends up where a host sending them does, and
-    // that is the same claim on any machine.
+    // Compare with the isolated host rather than a named core: core choice depends on the machine.
     if (pages.variant !== isolated.variant || pages.threads !== isolated.threads) {
       fail(
         `pages: with coi-sw.js the app got "${pages.variant}" / ${pages.threads}T, but an ` +
@@ -375,10 +290,7 @@ async function main() {
       );
     }
 
-    // The honesty invariant, which is what actually shipped wrong: whatever the
-    // page managed to become, the dashboard has to agree with it. It read
-    // `single-simd` and `8T` at the same time for as long as the app resolved
-    // threads without asking whether it could have any.
+    // The dashboard must agree with what the page actually got.
     for (const [label, result] of [["isolated", isolated], ["pages", pages]]) {
       if (/^threaded/.test(String(result.variant)) !== result.threads > 1) {
         fail(

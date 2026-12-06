@@ -25,9 +25,7 @@ async function main() {
   try {
     playwright = require("playwright");
   } catch (error) {
-    // Keep the cause. `require` throws here for a broken install or a native
-    // binding mismatch as readily as for a missing package, and the old
-    // message named the one answer that would not have helped in those cases.
+    // Keep the cause: require can fail for a broken install or binding mismatch, not just a missing package.
     throw new Error(
       "Could not load playwright. If it is not installed, install it first (e.g. `npm install --no-save playwright`) before running this script.",
       { cause: error }
@@ -46,9 +44,6 @@ async function main() {
   });
 
   let browser;
-  // Straight through rather than buffered: this script streams the server's
-  // output as it arrives, and the two strings that used to collect it as well
-  // were read by nothing and grew for the length of the run.
   server.stdout.on("data", (chunk) => process.stdout.write(chunk));
   server.stderr.on("data", (chunk) => process.stderr.write(chunk));
 
@@ -186,21 +181,8 @@ async function main() {
       if (qualities !== "best,inaccuracy,mistake,blunder") {
         throw new Error(`Unexpected annotation qualities: ${qualities}`);
       }
-      // These were 55 / 70 / 41 when accuracy was the flat mean of the
-      // per-move curve. This repo now weights each move by how volatile the
-      // game was around it (see src/utils/accuracyAggregate.ts), so the numbers
-      // moved and are meant to have moved -- they are not a fudge to make a
-      // failing test pass.
-      //
-      // The fixture is four plies with evals 0 -> 22 -> 148 -> -76 -> 300, so
-      // every window is volatile and the two worst moves land in the two
-      // roughest ones, where the weight clamps at MAX_WEIGHT. Roughly:
-      //   per-move accuracy  ~99, ~70, ~40, ~10   (best, inaccuracy, mistake, blunder)
-      //   weight             ~1.5, ~7.5,  12,  12
-      //   overall  = (99*1.5 + 70*7.5 + 40*12 + 10*12) / 33   ~= 39   (flat mean: 55)
-      //   red      = (99*1.5 + 40*12) / 13.5                  ~= 45   (flat mean: 70)
-      //   black    = (70*7.5 + 10*12) / 19.5                  ~= 34   (flat mean: 41)
-      // Red stays above Black because Red played the better pair.
+      // Accuracy is weighted by volatility (src/utils/accuracyAggregate.ts). Evals 0 -> 22 -> 148 ->
+// -76 -> 300 give per-move ~99/70/40/10 with weights ~1.5/7.5/12/12: overall ~39, red ~45, black ~34.
       if (summary.accuracy !== 39) {
         throw new Error(`Unexpected chance-loss accuracy: ${summary.accuracy}`);
       }

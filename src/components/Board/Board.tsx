@@ -11,7 +11,6 @@ import type { BoardArrow } from '../../utils/boardArrows';
 
 export type BoardOrientation = 'red' | 'black';
 
-// Module-level helpers — defined once, never re-created on render
 function leftFor(file: number, orientation: BoardOrientation) {
     const visualFile = orientation === 'black' ? 8 - file : file;
     return `${(visualFile / 8) * 100}%`;
@@ -50,10 +49,8 @@ const BOARD_FILES = [0, 1, 2, 3, 4, 5, 6, 7, 8] as const;
 const TOUCH_MARKER_DELAY_MS = 480;
 const TOUCH_MARKER_MOVE_TOLERANCE_PX = 10;
 /**
- * How far a mouse must travel before a press becomes a drag rather than a
- * click. Small, because a drag that needs a deliberate shove feels broken, but
- * not zero: a hand resting on a mouse moves a pixel or two while clicking, and
- * treating that as a drag would swallow the click that follows it.
+ * Mouse travel before a press becomes a drag; non-zero so a resting hand's jitter does
+ * not swallow the click.
  */
 const DRAG_THRESHOLD_PX = 4;
 
@@ -72,8 +69,6 @@ function formatSquareAriaLabel(
     const parts = [formatSquareName(file, rank)];
     parts.push(piece ? PIECE_NAMES[piece] ?? piece : 'empty');
     if (isSelected) parts.push('selected');
-    // A marker is drawn on the square but was announced nowhere, so a reader
-    // could place one with Shift+Enter and never hear that it landed.
     if (isHighlighted) parts.push('highlighted');
     if (target) parts.push(target.capture ? 'legal capture' : 'legal move');
     return parts.join(', ');
@@ -92,13 +87,7 @@ function clampSquare(value: number, max: number) {
     return Math.max(0, Math.min(max, value));
 }
 
-/**
- * Where the board's single tab stop sits before anyone has moved focus.
- *
- * The first occupied square in render order, which is where Tab used to land
- * on the way into the board -- so the entry point is unchanged, there is just
- * one of it now.
- */
+/** The board's default tab stop: the first occupied square in render order. */
 function firstOccupiedSquare(
     board: BoardState,
     ranks: readonly number[],
@@ -119,14 +108,8 @@ function firstOccupiedSquare(
 interface BoardProps {
     board: BoardState;
     /**
-     * The side whose pieces may be dragged, or null when none may be.
-     *
-     * One prop rather than two, because the board needs the same answer for
-     * both halves of the question: dragging is only offered for a piece that
-     * could actually move (its owner is to play) and only while the caller is
-     * accepting moves at all -- not during the engine's turn, and not after
-     * the game has ended. The caller already knows both; the board should not
-     * have to infer either.
+     * The side whose pieces may be dragged (it is to move and the caller accepts moves), or
+     * null.
      */
     draggableSide?: 'w' | 'b' | null;
     /** Characters or WXF letters on the pieces; see `utils/pieceStyle`. */
@@ -145,14 +128,6 @@ interface BoardProps {
         from: { file: number; rank: number },
         to: { file: number; rank: number }
     ) => void;
-    /* The one declaration of this shape lives with the function that builds
-       them. It was written out three times -- here, in `BoardArrows`, and in
-       `utils/boardArrows` -- with the six-member `kind` union spelled out in
-       each. Nothing was unsound about that: adding a seventh kind failed the
-       build, checked rather than assumed, with a TS2322 at the call site in
-       `App.tsx` comparing two structural types member by member. It just made
-       the compiler explain a mismatch between two copies of one idea instead
-       of naming the thing that changed. */
     arrows?: BoardArrow[];
 }
 
@@ -176,16 +151,8 @@ export const Board = React.memo(function Board({
     const files = orientation === 'black' ? FILES_BLACK : FILES_RED;
     const hitboxesRef = useRef<HTMLDivElement | null>(null);
     /**
-     * The board is one composite widget with arrow keys inside it, so it gets
-     * one tab stop, not one per square.
-     *
-     * Every occupied square used to be `tabIndex={0}`, which made 32 of the
-     * page's 130 tab stops board squares -- a quarter of the tab order --
-     * even though the arrow keys already walk the grid. Reaching the move list
-     * from the toolbar meant Tab thirty-two times through pieces.
-     *
-     * The stop follows focus, so tabbing out and back returns you to the
-     * square you were on rather than to the corner.
+     * One tab stop for the whole board (arrow keys move inside); it follows focus, so
+     * tabbing back returns to the last square.
      */
     const [rovingSquare, setRovingSquare] = useState<{ file: number; rank: number } | null>(null);
     const markerDragStartRef = useRef<{ file: number; rank: number } | null>(null);
@@ -200,20 +167,9 @@ export const Board = React.memo(function Board({
     } | null>(null);
     const suppressNextClickRef = useRef(false);
     /**
-     * Dragging a piece, which is the interaction every comparable board has and
-     * this one did not.
-     *
-     * Added strictly beside click-to-move rather than instead of it. The piece
-     * is not selected on `pointerdown` -- doing that would make the `click`
-     * that follows a plain click a *second* call on the same square, which
-     * `onSquareClick` reads as "deselect". Selection happens the moment the
-     * pointer crosses the drag threshold, so a press that never moves is still
-     * an ordinary click and every existing path is untouched.
-     *
-     * Mouse only, on purpose. A touch drag needs `touch-action: none` on the
-     * squares, which would take the board out of the page's scrolling, and the
-     * long press is already spoken for by board markers. Tapping a piece and
-     * tapping its destination is the better phone interaction anyway.
+     * Mouse drag beside click-to-move. Selection happens once the drag threshold is crossed,
+     * since selecting on pointerdown would make the following click deselect. Mouse only:
+     * touch drag would need `touch-action: none` and long press is taken by markers.
      */
     const dragStartRef = useRef<{
         pointerId: number;
@@ -230,15 +186,7 @@ export const Board = React.memo(function Board({
     const pieceIds = pieceIdentityRef.current.ids;
     const movedTo = pieceIdentityRef.current.movedTo;
 
-    /**
-     * The pieces to draw, in a stable order.
-     *
-     * Sorted on the id, which never changes for a piece, so the only thing a
-     * move does to this list is change one entry's square. Ranks and files
-     * decide where a piece is drawn, not where it sits in the DOM -- every
-     * piece is absolutely positioned, and the one case where paint order shows
-     * is a cannon crossing its screen, which `.piece.moving` lifts instead.
-     */
+    /** Pieces sorted by their stable id, so a move only changes one entry's square. */
     const renderedPieces = useMemo(() => {
         const list: Array<{ id: string; file: number; rank: number; piece: string }> = [];
         for (let rank = 0; rank < 10; rank += 1) {
@@ -382,11 +330,9 @@ export const Board = React.memo(function Board({
         }
 
         if (event.pointerType === 'mouse' && event.button === 0 && canDragFrom(file, rank)) {
-            // Capture before the first movement: it may already be outside
-            // every hitbox, including outside the board entirely.
+            // Capture now: the pointer may already be outside every hitbox.
             event.currentTarget.setPointerCapture(event.pointerId);
-            // Armed, not started. Whether this is a drag or a click is not yet
-            // known, and it is the pointer's next few pixels that decide.
+            // Armed only; the next few pixels decide drag versus click.
             dragStartRef.current = {
                 pointerId: event.pointerId,
                 file,
@@ -429,10 +375,7 @@ export const Board = React.memo(function Board({
             if (!dragStart.started) {
                 if (Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
                 dragStart.started = true;
-                // Selecting here is what puts the legal destinations on the
-                // board, and it is skipped when this piece is already the
-                // selected one, because `onSquareClick` reads a second call on
-                // the same square as "deselect".
+                // Select to show legal targets, unless already selected (a second call deselects).
                 if (!(selected?.file === dragStart.file && selected?.rank === dragStart.rank)) {
                     onSquareClick(dragStart.file, dragStart.rank);
                 }
@@ -455,19 +398,14 @@ export const Board = React.memo(function Board({
             const wasDragging = dragStart.started;
             endDrag();
             if (wasDragging) {
-                // The click that follows the drag would land on the square the
-                // piece was picked up from and read as "deselect", undoing the
-                // selection the drop just used.
+                // Suppress the following click, which would deselect the piece.
                 suppressNextClickRef.current = true;
-                // The pieces layer takes no pointer events, so the topmost
-                // element under the cursor is the destination square itself.
+                // The pieces layer ignores pointer events, so this hits the destination square.
                 const dropped = squareFromElement(document.elementFromPoint(event.clientX, event.clientY));
                 if (dropped && (dropped.file !== dragStart.file || dropped.rank !== dragStart.rank)) {
                     onSquareClick(dropped.file, dropped.rank);
                 }
-                // Dropped back where it started, or outside the board: the
-                // piece returns and stays selected, which is what a cancelled
-                // drag should leave behind.
+                // Dropped on its origin or off the board: the piece returns and stays selected.
                 return;
             }
         }
@@ -510,12 +448,8 @@ export const Board = React.memo(function Board({
         if (!onToggleHighlight && !onAddArrow) return;
         event.preventDefault();
     }, [onAddArrow, onToggleHighlight]);
-    // Preference order: wherever focus was last left, then the selected piece,
-    // then the default landing square. A board with no pieces at all has no tab
-    // stop, which is correct -- there is nothing on it to reach.
-    // A piece the reader can move, where there is one: reading order starts in
-    // the far corner, which is the opponent's, so a keyboard player's first
-    // Enter picked up a piece that could not move.
+    // Tab stop: last focused square, then the selection, then a movable piece (reading order
+    // starts on the opponent's side).
     const fallbackRovingSquare = firstOccupiedSquare(board, ranks, files, draggableSide ? canDragFrom : undefined);
     const tabStopSquare = rovingSquare ?? selected ?? fallbackRovingSquare;
 
@@ -526,10 +460,7 @@ export const Board = React.memo(function Board({
     return (
         <div className="xiangqi-board-container" data-orientation={orientation}>
             <div className="xiangqi-board" onContextMenu={handleContextMenu}>
-                {/* Single SVG for all grid lines + palace diagonals.
-                    ViewBox "0 0 8 9" matches piece coordinate system exactly:
-                    left=(file/8)*100% ↔ x=file, top=(rank/9)*100% ↔ y=rank-row.
-                    vector-effect: non-scaling-stroke keeps lines crisp at any size. */}
+                {/* One SVG for grid lines and palace diagonals; viewBox 0 0 8 9 matches piece coordinates. */}
                 <svg className="board-svg-grid" viewBox="0 0 8 9" preserveAspectRatio="none" aria-hidden="true" focusable="false">
                     {/* 10 horizontal lines (rank rows 0–9) */}
                     {([0,1,2,3,4,5,6,7,8,9] as const).map(y => (
@@ -545,7 +476,7 @@ export const Board = React.memo(function Board({
                             <line x1={x} y1={5} x2={x} y2={9} className="grid-line" />
                         </React.Fragment>
                     ))}
-                    {/* Palace diagonal lines (board is symmetric; same coords both orientations) */}
+                    {/* Palace diagonals (same coordinates in both orientations) */}
                     <line x1={3} y1={0} x2={5} y2={2} className="palace-line" />
                     <line x1={5} y1={0} x2={3} y2={2} className="palace-line" />
                     <line x1={3} y1={7} x2={5} y2={9} className="palace-line" />
@@ -679,9 +610,7 @@ export const Board = React.memo(function Board({
                         const isSelected = selected?.file === file && selected?.rank === rank;
                         const isRed = piece === piece.toUpperCase();
                         const colorClass = isRed ? 'red' : 'black';
-                        // A cannon captures over a screen, so the one piece that
-                        // slides across an occupied square is lifted above it
-                        // for the length of the slide.
+                        // A cannon slides over its screen, so lift it during the slide.
                         const isMoving = movedTo?.file === file && movedTo?.rank === rank;
                         const isDragging = drag?.file === file && drag?.rank === rank;
 

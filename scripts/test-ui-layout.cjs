@@ -1,12 +1,6 @@
 /**
- * NOTE: the localStorage keys below mirror `src/utils/storageKeys.ts`. They are
- * written as literals because they are used inside page.evaluate closures,
- * which cannot capture Node values. When a key is renamed there it has to be
- * renamed here too, and `storageKeys.test.ts` fails if a legacy name is left
- * behind -- which is how the rename to `xiangqi:thing:v1` was caught: the app
- * migrated fine, and this harness went on clearing a key nothing wrote any
- * more, so preferences leaked between assertions and a Pro-mode check read
- * "coach".
+ * localStorage keys below mirror `src/utils/storageKeys.ts` as literals, because
+ * page.evaluate closures cannot capture Node values. Rename them together.
  */
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
@@ -149,9 +143,7 @@ async function installFakePikafish(page, fakeConfig) {
         engineOptions,
       ];
       if (config.variant === "fake-slow-weights" && typeof engineOptions.onAssetProgress === "function") {
-        // The real wrapper streams the 53MB net inside the worker and posts the
-        // count out; this stands in for that, one step at a time, and holds the
-        // engine back until a test releases it.
+        // Stands in for the worker's weights-download progress; held until a test releases it.
         const total = 53 * 1024 * 1024;
         window.__reportWeights = (loadedMb, done) => {
           engineOptions.onAssetProgress({ loaded: loadedMb * 1024 * 1024, total, done: Boolean(done) });
@@ -266,11 +258,7 @@ async function installFakePikafish(page, fakeConfig) {
               const position = window.__lastPositionCommand || "";
               const count = (window.__reviewPositionCounts[position] || 0) + 1;
               window.__reviewPositionCounts[position] = count;
-              // Positions are identified by the move list, not by the FEN.
-              // The review used to send `position fen <fen>`; it now sends the
-              // same command live analysis does -- `position startpos moves
-              // ...` -- because the engine needs the history to see a
-              // repetition, and in xiangqi a repetition is not a draw.
+              // Identify positions by move list: the engine needs history to detect repetition.
               const movesPart = position.includes(" moves ")
                 ? position.slice(position.indexOf(" moves ") + 7).trim()
                 : "";
@@ -279,9 +267,7 @@ async function installFakePikafish(page, fakeConfig) {
               const isAfterBlackHorse = movesPart === "b2e2 h9g7";
               setTimeout(() => {
                 if (isRoot && count >= 2) {
-                  // More than one move on purpose: the review keeps the whole
-                  // principal variation now, and a one-move line is the
-                  // recommendation printed twice rather than a line.
+                  // Multi-move PV on purpose: the review keeps the whole line.
                   emit("info depth 11 multipv 1 score cp 0 pv b0c2 b9c7 h0g2");
                   emit("bestmove b0c2");
                   return;
@@ -378,20 +364,8 @@ function rectWithinDesktopLayout(rects) {
 }
 
 async function assertNoDanglingAriaControls(page) {
-  // Every aria-controls has to lead somewhere. The one accepted exception is a
-  // collapsed disclosure -- aria-expanded="false" -- whose content is rendered
-  // on demand and legitimately absent until opened. This app has six of those
-  // and they are correct: each resolves to a role="dialog" once expanded.
-  //
-  // Anything else pointing at a missing id promises a screen-reader user a
-  // destination that does not exist, which is worse than saying nothing.
-  // Written after web-katrain shipped exactly that -- a tab whose
-  // aria-controls named a panel React had not mounted -- and now checked in
-  // all three sibling harnesses.
-  //
-  // Checked with the menus open as well as closed: the closed sweep alone
-  // never evaluates a reference whose target is conditionally rendered, which
-  // is precisely the shape of the bug this exists to catch.
+  // Every aria-controls must resolve, except a collapsed disclosure (aria-expanded="false").
+// Checked with menus open too, since conditionally rendered targets only exist then.
   const sweep = () => page.evaluate(() => Array.from(document.querySelectorAll("[aria-controls]"))
     .filter((el) => el.getAttribute("aria-expanded") !== "false")
     .filter((el) => !document.getElementById(el.getAttribute("aria-controls")))
@@ -425,24 +399,7 @@ async function startLayoutAnalysis(page) {
   if (await start.isVisible()) await start.click();
 }
 
-/**
- * A tall display, where the board's ceiling is what it reaches rather than the
- * room it has -- and where the eval bar stops matching it.
- *
- * Both defects here were invisible to this suite because it only ever measured
- * a 1024x720 window, and below roughly 1050px of height the board's width is
- * derived from the height of its row and never touches the ceiling at all.
- *
- * The ceiling was 580px, which every display 1050 tall or more ran into: six
- * separate viewports measured a board exactly 580 wide with the row around it
- * half empty. And because the eval bar is positioned against `.board-wrap` on
- * the assumption that the wrap stays "exactly board-shaped", the moment the
- * board stopped growing and the wrap did not, the bar carried on past the
- * bottom of the board -- 184px at 2560x1440, 495px at the old ceiling.
- *
- * So this asserts the two together: the board uses the height it is given, and
- * the bar is exactly as tall as the board.
- */
+/** On tall displays the board grows to its ceiling and the eval bar stays exactly board-height. */
 async function assertLargeDisplayBoardAndEvalBar(page) {
   for (const viewport of [{ width: 1920, height: 1200 }, { width: 2560, height: 1440 }]) {
     await page.setViewportSize(viewport);
@@ -473,8 +430,7 @@ async function assertLargeDisplayBoardAndEvalBar(page) {
 
     const where = `${viewport.width}x${viewport.height}`;
 
-    // The old ceiling. Anything at or under it here means the board is being
-    // held back rather than sized by the room it has.
+    // At or under 580px means the board is capped rather than sized by its room.
     if (measured.boardWidth <= 580) {
       throw new Error(
         `Board is ${measured.boardWidth}px wide at ${where}, which is the old 580px ceiling or ` +
@@ -504,22 +460,8 @@ async function assertLargeDisplayBoardAndEvalBar(page) {
 }
 
 /**
- * Windows High Contrast, which is a palette the page does not get to choose.
- *
- * Forced colours replace author colours with system ones and *strip background
- * images*, and that second half is what catches CSS out: an element coloured by
- * a `linear-gradient` has no background-colour underneath to fall back to, so it
- * renders fully transparent rather than falling back to anything.
- *
- * That is exactly what happened to the eval bar. Red's share is a gradient, so
- * it vanished, the track showed through, and the bar -- whose entire message is
- * the proportion between the two shares -- became one blank rectangle in both
- * the light and dark high-contrast palettes.
- *
- * So this asserts the things that have to survive the palette: the two shares
- * of the eval bar are different colours, the grid is drawn in the system's own
- * foreground rather than an authored brown that vanishes against it, and the
- * two sides are still told apart -- by ring shape, since hue is not available.
+ * Forced colours strip background images, so gradient-only fills vanish. Checks the eval bar
+ * shares differ, the grid uses the system foreground, and sides differ by ring shape.
  */
 async function assertForcedColoursRemainReadable(browser) {
   for (const colorScheme of ["light", "dark"]) {
@@ -582,19 +524,7 @@ async function assertForcedColoursRemainReadable(browser) {
   }
 }
 
-/**
- * The way past the toolbar for someone using a keyboard.
- *
- * Nineteen controls sit between the start of the page and the board -- the
- * toolbar, the pane resizer, the panel tabs, the graph navigator, the four
- * opening-book buttons -- so the board, which is what the page is for, was the
- * twentieth press of Tab. Every one of those stops is a real control and none
- * of them should be removed; the answer is a way around them.
- *
- * A skip link only works if it is the *first* thing focus reaches and if it is
- * genuinely invisible until then, so both are checked, along with the thing it
- * actually promises: that activating it puts focus on a board square.
- */
+/** The skip link is the first tab stop, hidden until focused, and lands focus on a board square. */
 async function assertSkipLinkReachesTheBoard(page) {
   await page.setViewportSize({ width: 1280, height: 820 });
   await page.goto("http://127.0.0.1:8192/web-xiangqi/", {
@@ -627,11 +557,7 @@ async function assertSkipLinkReachesTheBoard(page) {
   );
   if (!focusedSkipLink) throw new Error("The first tab stop is not the skip link");
 
-  // It slides in over 120ms, so this waits for the transition rather than
-  // reading the rectangle the instant the key is pressed. Measured immediately
-  // it passed locally every time and failed on the first CI run, which is the
-  // same timing fragility either way -- the local machine was just winning the
-  // race.
+  // Wait for the slide-in transition before measuring.
   await page
     .waitForFunction(() => {
       const el = document.querySelector(".skip-link");
@@ -656,23 +582,8 @@ async function assertSkipLinkReachesTheBoard(page) {
 }
 
 /**
- * An open dialog takes the rest of the page away, not just the Tab key.
- *
- * Every dialog here declares `aria-modal="true"` and `keepTabWithin` holds
- * Tab inside it, and neither of those touches browse mode -- the way a screen
- * reader user actually moves around a page. Measured before the fix: with the
- * Settings panel open, **151 controls behind it** were still in the
- * accessibility tree, the whole top bar and every square of the board
- * included, so a reader could work the game underneath a dialog without ever
- * being told it was there.
- *
- * The fix is `inert` on the shell's children that hold no dialog. What is
- * checked here is the outcome rather than the attribute: nothing outside the
- * open dialog answers as a control.
- *
- * The recovery modal is checked too, and over the New Game menu, because two
- * dialogs can be on screen at once and both have to stay live -- inerting by
- * "everything but the topmost" would have taken the menu away underneath it.
+ * An open dialog makes everything outside it inert, not just tab-trapped. Two dialogs can be
+ * open at once (recovery modal over the New Game menu) and both must stay live.
  */
 async function assertAnOpenDialogHidesThePageBehindIt(browser) {
   // An isolated context: the shared page clears the auto-save key on every
@@ -729,11 +640,7 @@ async function assertAnOpenDialogHidesThePageBehindIt(browser) {
     throw new Error(`With the board editor open, ${editor.count} controls behind it are still reachable: ${JSON.stringify(editor.reachable)}`);
   }
 
-  // Two dialogs at once: the New Game menu under the recovery modal. Both
-  // have to stay live, which is why the rule is "children holding no dialog"
-  // rather than "everything but the topmost". Produced the way the recovery
-  // modal is produced elsewhere in this file -- play a game, then arrive with
-  // nothing in the URL -- because the key is written by the app.
+  // Recovery modal over the New Game menu: play a game, then load with nothing in the URL.
   await page.goto("http://127.0.0.1:8192/web-xiangqi/?moves=h2e2,h9g7,b0c2", { waitUntil: "domcontentloaded", timeout: 60000 });
   await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
   await page.waitForTimeout(1500);
@@ -762,29 +669,8 @@ async function assertAnOpenDialogHidesThePageBehindIt(browser) {
 }
 
 /**
- * Everything the keyboard can reach shows that it has been reached.
- *
- * One rule does all of this -- `.app-shell :is(button, summary, input, select,
- * textarea, a, [role="button"], [role="separator"]):focus-visible` in
- * `App.css` -- so the risk is not a ring going missing but a *new kind* of
- * control appearing outside that selector list. A focusable `div` with a
- * `tabindex` and no role, or an `svg`, takes focus and shows nothing, and
- * nothing else in this suite would notice.
- *
- * A pixel sweep of 79 stops across the board, library, new game, settings and
- * review panels found no stop without a visible change on focus, and was
- * proved able to report one (six planted). That sweep takes minutes, so what
- * is kept here is the cheap half: walk the order with real Tab presses and ask
- * each stop for a painted outline.
- *
- * Real Tab presses, not `element.focus()`: `:focus-visible` does not apply to
- * programmatic focus, so a probe that focuses elements itself reports every
- * ring missing.
- *
- * `document.body.focus()` does not reset the tab position -- body is not
- * focusable, the call does nothing, and Tab carries on from wherever focus
- * already was. The first version of this walk started in the middle of the
- * page and never saw the top bar at all.
+ * Every tab stop paints a focus outline. Uses real Tab presses because :focus-visible ignores
+ * programmatic focus; body.focus() doesn't reset the tab position.
  */
 async function assertEveryTabStopShowsItsFocus(page) {
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -856,18 +742,7 @@ async function assertEveryTabStopShowsItsFocus(page) {
   }
 }
 
-/**
- * Where focus goes when a dialog closes.
- *
- * A keyboard reader opens a dialog from a button and expects to be put back on
- * that button when it closes; dropped on `document.body` instead, they have
- * lost their place and must tab in from the top of the page again. The focus
- * trap this suite already checks is only half the contract -- it keeps focus
- * inside while the dialog is open and says nothing about where it lands after.
- *
- * The settings and new-game dialogs restored it. The command palette did not,
- * on either exit: Escape and running a command both dropped focus on the body.
- */
+/** Closing a dialog (including the command palette, by Escape or by running a command) restores focus to its opener. */
 async function assertDialogsReturnFocusOnClose(page) {
   await page.setViewportSize({ width: 1280, height: 820 });
   await page.goto("http://127.0.0.1:8192/web-xiangqi/", {
@@ -912,11 +787,7 @@ async function assertDialogsReturnFocusOnClose(page) {
     }
   }
 
-  // Running a command is the palette's other exit, and it has to behave too.
-  // Flip is run twice so the board is left the way it was found: this page is
-  // shared with the assertions that follow, and board orientation is a stored
-  // preference, so a single flip would reach them as a board with a0 in the
-  // wrong corner.
+  // Flip twice to leave the stored orientation unchanged for later assertions.
   const runFlip = async () => {
     const paletteTrigger = page.getByRole("button", { name: /Open commands/i });
     await paletteTrigger.first().focus();
@@ -939,20 +810,7 @@ async function assertDialogsReturnFocusOnClose(page) {
   await runFlip();
 }
 
-/**
- * The board shows the position for the ply you are standing on.
- *
- * Everything downstream assumes it. `App.tsx` sends the engine
- * `position startpos moves ...` up to the current ply, so a board that is one
- * move out is an evaluation of a position nobody is looking at -- and it looks
- * entirely normal, because the number that comes back is a real evaluation of a
- * real position.
- *
- * The expected board is computed here, by applying the moves to a starting
- * array, rather than by asking the app: a check that uses the app's own rules to
- * decide what the app should be showing agrees with itself no matter what
- * either of them does.
- */
+/** Independent reference: the expected board is computed here, not by the app's own rules. */
 function boardAfterPlies(moves, plies) {
   const START = "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR";
   const rows = START.split("/").map((row) => {
@@ -991,10 +849,7 @@ async function assertBoardMatchesThePlyItIsOn(page) {
 
   await page.setViewportSize({ width: 1280, height: 820 });
 
-  // Each prefix is loaded on its own rather than walked to with the move
-  // controls. This page is shared with every assertion before it, and those
-  // controls depend on where the board already is -- "Go to first position" is
-  // disabled at the first position, which is a click that can never land.
+  // Load each prefix directly; the move controls depend on the current ply.
   for (const plies of [0, 1, 5, 12, MOVES.length]) {
     const query = plies === 0 ? "" : `?moves=${MOVES.slice(0, plies).join("+")}`;
     await page.goto(`http://127.0.0.1:8192/web-xiangqi/${query}`, {
@@ -1033,18 +888,8 @@ async function assertBoardMatchesThePlyItIsOn(page) {
 }
 
 /**
- * The shortcuts the buttons advertise.
- *
- * `WatchControls` puts them in its tooltips -- "First position (↑)", "Previous
- * move (←)", "Next move (→)", "Latest move (↓)" -- which is a promise to the
- * reader, and a global `keydown` listener is an easy thing to break from a long
- * way away. Any new handler that swallows an arrow, or forgets to check
- * `defaultPrevented`, silently turns a documented key into a dead one.
- *
- * The last check is the interesting one. The board uses the same four arrows to
- * move its own cursor, so exactly one of the two has to act on a press: with
- * the board focused the game must not move under it. That arbitration is the
- * `defaultPrevented` guard in `WatchControls`, and nothing else here covers it.
+ * The arrow-key shortcuts advertised in WatchControls tooltips work, and do not move the game
+ * while the board (which uses the same keys) has focus.
  */
 async function assertAdvertisedMoveShortcuts(page) {
   const MOVES = ["h2e2", "h9g7", "b0c2", "b9c7", "a0b0", "a9b9"];
@@ -1067,10 +912,7 @@ async function assertAdvertisedMoveShortcuts(page) {
     () => Number(document.querySelector(".wc-scrubber")?.value ?? -1)
   );
 
-  // Waits for the move to land rather than assuming a fixed delay is enough.
-  // A runner is slower than a laptop, and the whole point of these keys is that
-  // they change the ply -- so the arrival of that change is the thing to wait
-  // on.
+  // Wait for the ply to change rather than a fixed delay.
   const press = async (key, expected, what) => {
     await page.keyboard.press(key);
     const landed = await page
@@ -1114,19 +956,7 @@ async function assertAdvertisedMoveShortcuts(page) {
   }
 }
 
-/**
- * The notation setting, which is the one a reader is most likely to change.
- *
- * Xiangqi is written three ways and players are not interchangeable about it:
- * a Chinese player reads 炮二平五, an English-language database writes C2=5, and
- * the engine speaks h2e2. The setting offers all three, and nothing here
- * checked that choosing one changes what the move list says -- a preference
- * that stores and restores perfectly while rendering the same text either way
- * would pass every existing check.
- *
- * Deliberately engine-free: this is move rendering, so it needs no search and
- * no readiness wait.
- */
+/** Each notation setting (Chinese, WXF, UCI) changes the move list text. Engine-free. */
 async function assertNotationStylesRenderDifferently(page) {
   await page.setViewportSize({ width: 1280, height: 820 });
   await page.goto("http://127.0.0.1:8192/web-xiangqi/?moves=h2e2+h9g7", {
@@ -1154,10 +984,7 @@ async function assertNotationStylesRenderDifferently(page) {
     ["UCI", "H2"],
   ];
 
-  // Each step waits for the thing it is waiting for: the settings dialog to be
-  // there before clicking in it, and the move list to actually carry the new
-  // notation afterwards. Fixed delays here were the most exposed part of this
-  // file -- seven of them in one check -- and a slower machine is all it takes.
+  // Wait for real conditions, not fixed delays.
   const openSettings = async () => {
     await page.getByRole("button", { name: /Open settings/i }).click();
     await page.waitForSelector('button[aria-label*="notation" i]', { timeout: 5000 });
@@ -1188,9 +1015,7 @@ async function assertNotationStylesRenderDifferently(page) {
     throw new Error(`Two notation styles rendered the same move list: ${JSON.stringify(seen)}`);
   }
 
-  // Put it back. Notation is a stored preference and this page is shared with
-  // every assertion after it -- leaving UCI selected reached the opening-book
-  // check as a move list it could not read.
+  // Restore the notation; later assertions on this page read the move list.
   await openSettings();
   await page.locator('button[aria-label*="WXF notation" i]').first().click();
   await page.keyboard.press("Escape");
@@ -1201,30 +1026,14 @@ async function assertNotationStylesRenderDifferently(page) {
 }
 
 /**
- * A reader whose data predates the storage keys being versioned.
- *
- * Three keys were renamed when they were namespaced: preferences, the
- * auto-saved game and the library. `readVersionedStorage` reads the new name,
- * falls back to the old one, promotes what it finds and deletes the old copy,
- * and `storageKeys.test.ts` covers that function closely.
- *
- * What nothing covered is whether the *app* gets the benefit. The function
- * being right is not the same claim as three call sites using it, and the
- * difference is invisible except to somebody who has not cleared their browser
- * since the rename -- which is every returning reader and no test profile.
- *
- * The payloads are what the app itself wrote in a real session, so they cannot
- * drift into a shape it never produces.
+ * Pre-versioning storage keys (preferences, auto-save, library) are migrated by the app itself.
+ * Payloads are real ones the app wrote.
  */
 const LEGACY_PREFERENCES = '{"assistMode":"coach","orientation":"black","showArrows":true,"soundEnabled":true,"searchDepth":22,"analysisEngineMode":"optimized","enginePvLineCount":3,"aiStrength":5,"aiSpeed":"normal","notationStyle":"wxf"}';
 const LEGACY_AUTO_SAVE = '{"version":1,"savedAt":1788216790137,"game":{"gameMode":"PvP","moves":["h2e2","h9g7"],"opening":"Central Cannon vs Horse Defence","finalEval":22,"result":"ongoing","id":"auto-save","savedAt":1788216790137}}';
 const LEGACY_LIBRARY = '[{"id":"f48fad07-521c-4bd6-aacf-1b0eac7a797d","savedAt":1788216787901,"gameMode":"PvP","moves":["h2e2","h9g7"],"result":"ongoing","opening":"Central Cannon vs Horse Defence"}]';
 
-/**
- * The letter set: a setting for the reader who cannot yet tell 仕 from 士.
- * The letters are the WXF ones the move list uses, they survive a reload,
- * and the default is still the characters.
- */
+/** The letter piece set uses WXF letters, survives a reload, and is not the default. */
 async function assertThePieceStyleSettingDrawsLetters(page) {
   await page.setViewportSize({ width: 1280, height: 820 });
   await page.goto("http://127.0.0.1:8192/web-xiangqi/", {
@@ -1273,10 +1082,7 @@ async function assertDataFromBeforeTheKeyRenameStillArrives(page) {
   });
   await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
 
-  // Seeded through `evaluate` and a reload rather than `addInitScript`, which
-  // would re-seed on every navigation for the rest of the suite. The saved
-  // orientation here is black, so leaving it behind would flip the board under
-  // every later check that clicks a square by coordinate.
+  // Seed via evaluate + reload, not addInitScript (which would re-seed on every later navigation).
   await page.evaluate(([prefs, auto, lib]) => {
     localStorage.clear();
     localStorage.setItem("xiangqi-app-preferences", prefs);  // legacy-key-on-purpose
@@ -1301,9 +1107,7 @@ async function assertDataFromBeforeTheKeyRenameStillArrives(page) {
         library: localStorage.getItem("xiangqi-game-library") !== null,  // legacy-key-on-purpose
       },
       offersTheUnfinishedGame: /Unfinished game/i.test(document.body.innerText),
-      // Orientation is the preference with a visible consequence. Read off the
-      // board rather than a class name: the square drawn lowest and leftmost is
-      // i9 when Black is at the bottom and a0 when Red is.
+      // Read orientation off the board: bottom-left is i9 with Black at the bottom, a0 with Red.
       bottomLeftSquare: (() => {
         const squares = [...document.querySelectorAll("[data-file][data-rank]")];
         let best = null;
@@ -1354,20 +1158,7 @@ async function assertDataFromBeforeTheKeyRenameStillArrives(page) {
   }
 }
 
-/**
- * "From your library": what *your own* saved games did from here.
- *
- * It is the one panel that speaks about the reader's own play rather than the
- * engine's opinion, so a wrong count is not a cosmetic slip -- it tells them
- * they have played a line more or less often than they have. And it is derived
- * data: an index built over every saved game, looked up by position, which is
- * exactly the kind of thing that can go quietly wrong while still rendering a
- * confident number.
- *
- * The library is seeded through storage rather than by saving three games
- * through the UI: faster, and it keeps the check about the lookup rather than
- * about the save button.
- */
+/** The library explorer counts the user's own saved games for this position (library seeded via storage). */
 async function assertLibraryExplorerCountsOwnGames(page) {
   const GAMES = [
     ["h2e2", "h9g7", "c3c4", "c6c5", "b0c2"],
@@ -1434,19 +1225,7 @@ async function assertLibraryExplorerCountsOwnGames(page) {
   await page.evaluate(() => { try { localStorage.removeItem("xiangqi:library:v1"); } catch { /* ignore */ } });
 }
 
-/**
- * "Play From Here" has to start from *here*.
- *
- * It hands a position from the analysis board to a game against the engine, and
- * the failure that matters is silent: starting from the opening instead, or
- * handing the reader the wrong colour. Either produces a perfectly working game
- * that is not the one they asked for, and the board looks plausible in both
- * cases.
- *
- * Five plies in it is Black to move, so the reader takes Black and the engine
- * has Red -- "play on from this position" means continuing as whoever is on
- * move, not always as Red.
- */
+/** Play From Here keeps the position and gives the user the side to move (Black after five plies). */
 async function assertPlayFromHereKeepsThePosition(page) {
   const MOVES = ["h2e2", "h9g7", "b0c2", "b9c7", "a0b0"];
   await page.setViewportSize({ width: 1280, height: 820 });
@@ -1489,9 +1268,7 @@ async function assertPlayFromHereKeepsThePosition(page) {
 
   const after = await read();
   if (after.workspace !== "Play") throw new Error(`Play From Here left the workspace on ${after.workspace}`);
-  // Colour first: handing the reader the wrong one puts the engine on move, so
-  // it plays immediately and the position check below fires too -- with a
-  // message about the position, which is the symptom rather than the cause.
+  // Check colour first; the wrong colour also breaks the position check below.
   if (after.mode !== "You play Black") {
     throw new Error(`Black is on move, so the reader should take Black; the mode reads "${after.mode}"`);
   }
@@ -1514,11 +1291,7 @@ async function assertPlayFromHereKeepsThePosition(page) {
   await page.evaluate(() => { try { localStorage.removeItem("xiangqi:preferences:v1"); } catch {} });
 }
 
-/**
- * Single moves preserve piece nodes and animate their painted positions in
- * both directions. Jumps replace them without sliding along paths no move took.
- * Sampling coordinates also catches transitions that never become visible.
- */
+/** Single moves animate in both directions on the same nodes; jumps replace nodes without sliding. */
 async function assertBoardAnimatesAMoveInBothDirections(page) {
   await page.setViewportSize({ width: 1280, height: 820 });
   await page.goto("http://127.0.0.1:8192/web-xiangqi/?moves=h2e2+h9g7+b0c2+c6c5", {
@@ -1537,10 +1310,7 @@ async function assertBoardAnimatesAMoveInBothDirections(page) {
     }
   });
 
-  // Sample for a dozen frames and report the largest displacement seen on any
-  // surviving node, whether it was ever caught part of the way there, and how
-  // many of the marked nodes stopped existing -- a replaced node and a node
-  // that teleports are different defects and want different messages.
+  // Sample frames: report max displacement, mid-flight sightings and replaced nodes separately.
   const sample = () => page.evaluate(async () => {
     let settled = { dx: 0, dy: 0 };
     let sawPartial = false;
@@ -1627,11 +1397,7 @@ async function assertBoardAnimatesAMoveInBothDirections(page) {
   }
 }
 
-/**
- * The move list is one tab stop, and the arrow keys walk it: Left and Right
- * in reading order, Up and Down by row to the nearest chip, Home and End to
- * the ends. Every chip used to be a stop of its own, one per ply.
- */
+/** The move list is one tab stop; arrows, Home and End move between chips. */
 async function assertTheMoveTreeIsOneTabStop(page) {
   const MOVES = ["h2e2", "h9g7", "b0c2", "b9c7", "a0b0", "a9b9", "h0g2", "c6c5"];
   await page.setViewportSize({ width: 1280, height: 820 });
@@ -1662,8 +1428,7 @@ async function assertTheMoveTreeIsOneTabStop(page) {
   await page.keyboard.press("ArrowLeft");
   if (await focusedUci() !== await nodeOf(6)) throw new Error("ArrowLeft did not move to the previous move");
   await page.keyboard.press("ArrowUp");
-  // Row 4 (h0g2 c6c5) is above row 3's Red chip -> Red chip of row 3 (a0b0)? Rows are
-  // [h2e2 h9g7] [b0c2 b9c7] [a0b0 a9b9] [h0g2 c6c5]; from h0g2, Up lands on a0b0.
+  // Rows: [h2e2 h9g7] [b0c2 b9c7] [a0b0 a9b9] [h0g2 c6c5]; Up from h0g2 lands on a0b0.
   if (await focusedUci() !== await nodeOf(4)) throw new Error("ArrowUp did not move to the chip above");
   await page.keyboard.press("ArrowRight");
   if (await focusedUci() !== await nodeOf(5)) throw new Error("ArrowRight did not move to the next move");
@@ -1688,22 +1453,7 @@ async function assertTheMoveTreeIsOneTabStop(page) {
   await page.waitForFunction(() => document.querySelector(".wc-meta strong")?.textContent?.trim() === "1 / 8", null, { timeout: 5000 });
 }
 
-/**
- * The breadcrumb and the move list must call a move by the same number.
- *
- * They did not. `nodeLabel` rendered `${record.ply}.` -- a ply index, written
- * with the full stop a move number uses -- while `MoveListTree` numbered the
- * same moves properly two rows below it. On a 40-ply game the last chip read
- * "39. C8-6" and the move list called that move "20. C8-6", on one screen, in
- * a tool whose users say "move 20" to each other.
- *
- * Asserted as agreement between the two surfaces rather than against a literal,
- * so it holds for a study loaded from a FEN at move 20 as well as for a game
- * from the opening. The chips' `aria-label` still says "Ply N" and is asserted
- * by `assertPlayedMovesAreNumberedFromOne`; a strip with one chip per ply is
- * exactly what that should say, and it is only the visible number that had to
- * agree with the list beside it.
- */
+/** The breadcrumb and the move list show the same move numbers (not ply indices). */
 async function assertBreadcrumbAndMoveListAgreeOnMoveNumbers(page) {
   await page.setViewportSize({ width: 1280, height: 820 });
   await page.goto(
@@ -1742,9 +1492,7 @@ async function assertBreadcrumbAndMoveListAgreeOnMoveNumbers(page) {
     );
   }
 
-  // Red takes the full stop and Black the ellipsis, which is what lets a chip
-  // be read on its own. Without this, numbering every chip "1." twice over
-  // would satisfy the check above.
+  // Red gets "N." and Black "N...".
   const shapes = moveChips.map((text) => (/^\d+\.\.\./.test(text) ? "b" : "w"));
   if (shapes.join("") !== "wbwbwbwb") {
     throw new Error(
@@ -1756,20 +1504,8 @@ async function assertBreadcrumbAndMoveListAgreeOnMoveNumbers(page) {
 }
 
 /**
- * Dragging a piece, and the click paths it must not have disturbed.
- *
- * The board had no drag at all -- every comparable board has one, and two
- * clicks is a slower, less direct way to play a move you have already decided
- * on. It is added strictly beside click-to-move rather than instead of it,
- * which is the part that needs guarding: the piece is deliberately *not*
- * selected on `pointerdown`, because the `click` that follows a plain press
- * would then be a second call on the same square and `onSquareClick` reads that
- * as "deselect". So the two selection assertions below are not padding -- they
- * are the regression the shortcut would cause.
- *
- * Mouse only, on purpose. A touch drag needs `touch-action: none` on the
- * squares, taking the board out of the page's scrolling, and the long press is
- * already spoken for by board markers.
+ * Drag-to-move works beside click-to-move. Pieces are not selected on pointerdown, or the
+ * following click would deselect. Mouse only: touch drag would need touch-action: none.
  */
 async function assertPiecesCanBeDraggedWithoutBreakingClicks(page) {
   await page.setViewportSize({ width: 1280, height: 820 });
@@ -1909,19 +1645,8 @@ async function assertPiecesCanBeDraggedWithoutBreakingClicks(page) {
 }
 
 /**
- * Show Threat: give the opponent the move and read the engine's reply.
- *
- * This is a search of a *different position* from the one on screen, and the
- * whole risk of the feature is that its numbers get mistaken for the position's
- * own. So the assertions are mostly about separation: the threat has its own
- * search tag, so the candidate list and the eval bar must be replaced rather
- * than mixed into, and turning the threat off must bring live analysis *back*
- * -- which is the part that does not happen for free, because the threat search
- * leaves the analysis stage settled with the PV lines cleared underneath it.
- *
- * Uses the real engine, like the other searches here, because the thing being
- * checked is the round trip: a passed FEN goes out, a move comes back, and the
- * app puts it where a reader can tell it apart from advice.
+ * Show Threat searches a different position: its results replace (not mix with) the candidates
+ * and eval bar, and turning it off restores live analysis. Uses the real engine.
  */
 async function assertShowThreatIsSeparateFromTheAnalysis(page) {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -1937,10 +1662,7 @@ async function assertShowThreatIsSeparateFromTheAnalysis(page) {
     if (await button.count()) { await button.first().click().catch(() => {}); break; }
   }
   await page.waitForFunction(() => document.body.innerText.includes("Engine ready"), null, { timeout: 90000 });
-  // `analysis-tab-engine` is what every other engine check here clicks. A
-  // `getByRole("button", { name: /^Engine$/ })` lookup finds nothing reliably --
-  // it was the first thing tried and it timed out waiting for PV lines that
-  // never render outside this tab.
+  // Use the test id; a role/name lookup for this tab is unreliable.
   await page.getByTestId("analysis-tab-engine").click();
   await page.waitForSelector('[data-testid="engine-pv-line-0"]', { timeout: 60000 });
 
@@ -1994,15 +1716,8 @@ async function assertShowThreatIsSeparateFromTheAnalysis(page) {
     throw new Error("The threat arrow outlived the threat.");
   }
 
-  // In check there is no position to pass from, and the control must say so
-  // rather than failing on the press.
-  //
-  // Asserted against a minimal pair -- the same position with the chariot one
-  // file over -- because "the button is disabled" is true in a great many
-  // worlds, including one where the FEN never loaded at all. The control is
-  // what makes the refusal mean the thing it claims to mean. Both carry a
-  // soldier on e5, or the generals face down the open e-file and the control is
-  // refused for the other reason.
+  // In check the control is disabled. Compared against the same position with the chariot one
+// file over, so the disabled state really means "in check" (soldier on e5 keeps generals apart).
   const loadFen = async (fen) => {
     await page.goto(
       "http://127.0.0.1:8192/web-xiangqi/?fen=" + encodeURIComponent(fen),
@@ -2060,25 +1775,8 @@ async function assertShowThreatIsSeparateFromTheAnalysis(page) {
 }
 
 /**
- * The ply number a move gets when a player plays it, rather than loads it.
- *
- * `record.ply` is not decoration. It numbers the move list, the breadcrumb
- * chips and the eval graph, and it is the index `getMovePhaseForRecord` reads
- * to decide whether a move belongs to the opening, the middlegame or the
- * endgame -- which the review then reports against.
- *
- * It does *not* decide which side played the move, though this comment said so
- * when it was written. `getReviewSideForRecord` reads `record.piece` first and
- * takes the side from its case; the `ply % 2` line below it is a fallback for a
- * record with no piece, which the loader and the interactive path both always
- * set. An off-by-one here misnumbers and misphases a game. It does not swap the
- * players over.
- *
- * Nothing covered it, because every other test that needs a game loads one
- * through `?moves=`, and the loader numbers plies on a line of its own.
- * Changing `ply: activePrefix.length + 1` to `activePrefix.length` left the
- * entire suite green: loaded games stayed correctly numbered, and every move a
- * player made was off by one and credited to the wrong side.
+ * Played moves get ply numbers starting from one (they drive numbering and game phase).
+ * Other tests load games via ?moves=, which numbers plies separately.
  */
 async function assertPlayedMovesAreNumberedFromOne(page) {
   await page.setViewportSize({ width: 1280, height: 820 });
@@ -2160,10 +1858,7 @@ async function assertCaptureAndCheckAreRecorded(page, how) {
   if (!state.badge) {
     throw new Error(`The board showed no Check badge after a ${how} move that gives check.`);
   }
-  // The badge and the announcement are both about the position on screen. The
-  // move list and the breadcrumb are how a game is *read*, and a check is not
-  // written into either notation -- in WXF a trailing `+` already means
-  // advance -- so the description is the only place one can appear there.
+  // A check is not written into the notation (in WXF `+` means advance), so only the description shows it.
   for (const [where, text] of [["breadcrumb", state.title], ["move list tooltip", state.listTitle], ["move list label", state.listLabel]]) {
     if (!/giving check/i.test(text)) {
       throw new Error(`A ${how} checking move read as "${text}" in the ${where}; nothing there says it was a check.`);
@@ -2171,18 +1866,7 @@ async function assertCaptureAndCheckAreRecorded(page, how) {
   }
 }
 
-/**
- * The same move, arrived at the other way: loaded rather than played.
- *
- * `loadMoves` builds its own move records, and it is the path behind share
- * links, PGN import and every saved game -- so blanking `captured` there is not
- * a smaller version of the same bug, it is the one that reaches most games.
- * Nothing caught it: the whole suite stayed green with every loaded capture
- * recorded as a quiet move.
- *
- * Same position and same move as the played case next door, so the two paths
- * are being held to one answer rather than to two descriptions of one.
- */
+/** Loaded moves (share links, PGN, saved games) record captures the same as played ones. */
 async function assertALoadedCaptureRecordsWhatItDid(page) {
   const fen = encodeURIComponent(CAPTURE_CHECK_FEN);
   await page.setViewportSize({ width: 1280, height: 820 });
@@ -2205,27 +1889,8 @@ async function assertALoadedCaptureRecordsWhatItDid(page) {
 }
 
 /**
- * What a played move records about itself: that it captured, and that it checks.
- *
- * `record.captured` and `record.inCheck` are both written only on the
- * interactive path, and both are load-bearing well past the label:
- *
- * - `captured` picks the arrow in the move label, names the piece taken in the
- *   accessible title, feeds `getMovePhaseForRecord` (so opening/middlegame/
- *   endgame), and is how `xiangqiNotation` reconstructs the board *before* the
- *   move -- get it wrong and Chinese and WXF notation are written off a
- *   position that never existed.
- * - `inCheck` reaches the board's check overlay, the "Check" badge, this
- *   announcement, and `describeRepetition`, which is what enforces perpetual
- *   check.
- *
- * Neither was pinned anywhere. Blanking `captured`, and inverting `inCheck`,
- * both left the whole suite green -- again because every other test loads its
- * game through `?moves=`, where these fields are filled in by the loader.
- *
- * Red chariot e1 takes the pawn on e5 and, standing on the open e-file,
- * checks the general on e9. Black still has d9 and f9, so this is a check
- * and not a mate, and no result modal covers the board.
+ * A played move records `captured` and `inCheck` (used by notation, phase, the check overlay
+ * and repetition rules). Red chariot e1xe5 checks the general on e9 without mate.
  */
 async function assertAPlayedCaptureRecordsWhatItDid(page) {
   const fen = encodeURIComponent(CAPTURE_CHECK_FEN);
@@ -2256,19 +1921,7 @@ async function assertAPlayedCaptureRecordsWhatItDid(page) {
   await assertCaptureAndCheckAreRecorded(page, "played");
 }
 
-/**
- * The settings that need explaining explain themselves on screen.
- *
- * "Coach" against "Pro", and "Stable" against "Optimized", mean nothing until
- * somebody says what they do. The words were written -- they sat in `title`
- * and `aria-label` on each button -- but `title` is a hover tooltip, and a
- * phone has no hover. So the reader most likely to need the explanation was
- * the one who could not reach it, unless they were using a screen reader.
- *
- * Move Notation already showed its description in the panel; these two now do
- * the same, with the same words and the same class. The hint has to follow the
- * selection, or it is worse than none.
- */
+/** Coach/Pro and Stable/Optimized show their description on screen (phones have no hover), following the selection. */
 async function assertSettingsExplainTheirOwnOptions(page) {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("http://127.0.0.1:8192/web-xiangqi/", {
@@ -2304,9 +1957,7 @@ async function assertSettingsExplainTheirOwnOptions(page) {
     throw new Error(`No visible description of the Analysis Engine setting: ${JSON.stringify(before)}`);
   }
 
-  // A hint that does not follow the selection is worse than no hint.
-  // Matched on the accessible name, which is the aria-label these buttons
-  // carry -- `/^Pro$/` matches the visible text and finds nothing.
+  // Match the aria-label; `/^Pro$/` matches the visible text and finds nothing.
   await page.getByRole("button", { name: /^Pro interface/i }).first().click();
   await page.waitForTimeout(300);
   const after = await hints();
@@ -2319,28 +1970,8 @@ async function assertSettingsExplainTheirOwnOptions(page) {
 }
 
 /**
- * The positions the FEN box has to refuse.
- *
- * `parseRootPositionFromFen` guards the boundary between a pasted or shared
- * FEN and both the board and the engine: exactly one general a side, each
- * inside its own palace, not facing each other down an open file, and the side
- * not to move not already in check. A mutation sweep removed those guards one
- * at a time and only the last was noticed — five of them could be deleted with
- * the whole suite still green.
- *
- * Five of the six positions below are illegal for exactly one reason, and each
- * of those pins one guard: removing that guard alone makes the box accept it.
- *
- * The sixth, the facing generals, pins nothing on its own and is kept for what
- * it documents. `kingsFacing` cannot be pinned by any position, because the
- * condition it catches is a strict subset of the next guard's: generals facing
- * down an open file attack each other, so the side not to move is also in
- * check. Removing `kingsFacing` alone changes nothing; removing it *and* the
- * check guard is what lets the position through. Measured, not assumed.
- *
- * Driven through the FEN box rather than `?fen=`, which keeps this to a single
- * page load rather than one per case, and is the path a reader uses to set a
- * position up.
+ * The FEN box rejects illegal positions. Each of the first five pins one guard. Facing generals
+ * can't be pinned alone (the side-not-to-move-in-check guard also catches it) but is kept.
  */
 const ILLEGAL_POSITIONS = [
   ["two red generals", "5k3/9/9/9/9/9/9/9/9/3KK4 w - - 0 1"],
@@ -2408,24 +2039,10 @@ async function assertTheFenBoxRefusesImpossiblePositions(page) {
 }
 
 /**
- * The halfmove clock a pasted position arrived with, kept and counted.
- *
- * That field is how Pikafish adjudicates the natural limit. The same endgame
- * searched at depth 14 answers mate in 3 when the field says 0 or 45, and 0.00
- * when it says 119 -- so a position pasted mid-endgame whose clock is thrown
- * away is a different position to the engine than the one the reader pasted,
- * and the engine will claim a win in a game that is heading for a draw.
- *
- * The app wrote a flat 0 into every FEN it produced and ignored the one it was
- * given. What the engine is handed for a custom start is `position fen <root>
- * moves ...`, so the root's clock is the part that has to be right; the engine
- * counts the moves itself. The displayed FEN counts them too, which is what
- * this checks, because that is the number a reader copies out.
+ * A pasted FEN's halfmove clock is kept and counted: Pikafish uses it for the move-limit draw,
+ * so dropping it changes the evaluation.
  */
 async function assertAPastedHalfmoveClockIsKeptAndCounted(page) {
-  // Black general e9, red chariot a1, red general d0, and a black soldier on
-  // i1 for the chariot to take. Nobody is in check and the generals do not
-  // face, so the position loads.
   const fen = "4k4/9/9/9/9/9/9/9/R7p/3K5 w - - 45 30";
   await page.setViewportSize({ width: 1280, height: 820 });
   await page.goto(`http://127.0.0.1:8192/web-xiangqi/?fen=${encodeURIComponent(fen)}`, {
@@ -2476,22 +2093,7 @@ async function assertAPastedHalfmoveClockIsKeptAndCounted(page) {
   }
 }
 
-/**
- * Checkmate arrived at by playing the move, rather than loaded already over.
- *
- * The two terminal checks beside this one both `goto` a position that is
- * finished before the page opens, which tests the labelling and nothing else.
- * The path a player actually takes is a legal move that happens to end the
- * game: the move is applied, `gameResultForPosition` is asked about the
- * position it produced, the modal appears, and the live region says what
- * happened. A regression that only detected terminal positions on load would
- * pass both of those and fail every real game.
- *
- * Red chariot a1 to a9 is mate: the chariot arriving on the ninth rank covers
- * the Black general's file and both squares beside it, and the chariot on b8
- * covers the rank behind. The generals stand on different files, so the
- * position is legal before the move as well as after.
- */
+/** Checkmate by playing the move (not loading a finished position) shows the result modal and announcement. */
 async function assertCheckmateByPlayingTheMove(page) {
   const fen = encodeURIComponent("4k4/1R7/9/9/9/9/9/9/R8/3K5 w - - 0 1");
   await page.setViewportSize({ width: 1280, height: 820 });
@@ -2511,10 +2113,7 @@ async function assertCheckmateByPlayingTheMove(page) {
   const square = (file, rank) => `[data-file="${file}"][data-rank="${rank}"]`;
 
   await page.click(square(0, 1));
-  // Wait for the selection to be reflected on the destination rather than
-  // assuming the first click registered: a second click on a square the board
-  // does not consider a target just deselects, and the game would then sit at
-  // ply 0 with no move played and no obvious reason why.
+  // Wait until the board marks the destination as legal, or the second click just deselects.
   await page.waitForSelector(`${square(0, 9)}[aria-label*="legal move"]`, { timeout: 5000 });
   await page.click(square(0, 9));
 
@@ -2663,11 +2262,7 @@ async function assertDesktopBoardLayout(page, viewport) {
   if (layout.decorativeButtonIcons.count === 0 || layout.decorativeButtonIcons.exposed.length > 0) {
     throw new Error(`Button icons should be decorative because the buttons already carry text or labels: ${JSON.stringify(layout.decorativeButtonIcons)}`);
   }
-  // One roving stop, and it starts on a piece rather than on an empty square.
-  // This used to assert 32 -- one per occupied square -- which put the whole
-  // board between the toolbar and the panels for a keyboard user. See the
-  // comment in Board.tsx: arrow keys already walk the grid, so the grid is a
-  // composite widget and takes one stop.
+  // The board is one roving tab stop (arrow keys inside), starting on a piece.
   if (layout.tabbableHitboxCount !== 1 || layout.emptyHitboxTabStops.length > 0) {
     throw new Error(`Board tab order should be a single roving stop on a piece: ${JSON.stringify(layout)}`);
   }
@@ -2788,10 +2383,7 @@ async function assertBoardKeyboardNavigation(page) {
   });
   await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
 
-  // The board is one composite widget with arrow keys inside it, so it takes
-  // one tab stop. It used to take one per occupied piece -- 32 of them, a
-  // quarter of the page's tab order -- which put the whole board between the
-  // toolbar and the move list for anyone navigating by keyboard.
+  // The board is one composite widget, so it takes one tab stop.
   const tabOrder = await page.evaluate(() => {
     const focusable = [...document.querySelectorAll('button,a[href],input,select,textarea,[tabindex]')]
       .filter((el) => el.offsetParent !== null && el.tabIndex >= 0 && !el.disabled);
@@ -2908,10 +2500,7 @@ async function assertBoardKeyboardNavigationFlipped(page) {
 
   await page.getByRole("button", { name: "Flip board orientation" }).click();
 
-  // The board is one composite widget with arrow keys inside it, so it takes
-  // one tab stop. It used to take one per occupied piece -- 32 of them, a
-  // quarter of the page's tab order -- which put the whole board between the
-  // toolbar and the move list for anyone navigating by keyboard.
+  // The board is one composite widget, so it takes one tab stop.
   const tabOrder = await page.evaluate(() => {
     const focusable = [...document.querySelectorAll('button,a[href],input,select,textarea,[tabindex]')]
       .filter((el) => el.offsetParent !== null && el.tabIndex >= 0 && !el.disabled);
@@ -3051,9 +2640,7 @@ async function assertDesktopResizeFeedback(page) {
     const handle = document.querySelector('[data-testid="left-panel-resize-handle"]');
     return handle?.getAttribute("aria-valuenow") === "320" && (handle.getAttribute("aria-label") || "").includes("Resize left graph and library panel");
   }, null, { timeout: 5000 });
-  // The value is 320 at once, but the panel eases out to it over 220ms, and
-  // the handle rides its edge: read the box now and the press lands where the
-  // handle was, which on a loaded runner is off it.
+  // Wait for the panel's 220ms ease so the handle is where it will be pressed.
   await page.evaluate(() => Promise.all(
     document.getAnimations()
       .filter((animation) => animation instanceof CSSTransition)
@@ -3119,19 +2706,7 @@ async function assertPausedAiTurnBlocksManualMove(page) {
   }
 }
 
-/**
- * Reaching for the other side's piece, which used to be answered with silence.
- *
- * Every other refusal this board makes says why -- a horse that cannot reach a
- * square, a move that leaves the general in check. Picking up a piece that is
- * not yours to move said nothing: no selection, no dots, no sentence. It is
- * the commonest thing a beginner does and the one that looks most like the
- * board having stopped working.
- *
- * The empty square is the other half and is why this is not just "say
- * something on every tap": tapping the board where there is nothing is not a
- * mistake, and answering it would make the hint line chatter.
- */
+/** Selecting the other side's piece explains why; tapping an empty square stays silent. */
 async function assertReachingForTheOtherSideSaysWhy(page) {
   await page.setViewportSize({ width: 1280, height: 820 });
   await page.goto("http://127.0.0.1:8192/web-xiangqi/", { waitUntil: "domcontentloaded", timeout: 60000 });
@@ -3161,15 +2736,11 @@ async function assertReachingForTheOtherSideSaysWhy(page) {
   if (state.selected || state.targets > 0) {
     throw new Error(`Tapping the other side's piece selected something: ${JSON.stringify(state)}`);
   }
-  // Coach mode answers the question behind the tap as well: a learner reaching
-  // for the other side's horse wants to know what a horse does, and the hint
-  // line says exactly that for a piece of their own.
+  // Coach mode also explains the piece.
   if (!/Horse:/i.test(state.hint)) {
     throw new Error(`Coach mode should also say what the piece does: ${JSON.stringify(state.hint)}`);
   }
-  // The reason first, the lesson second. This line is `-webkit-line-clamp: 2`
-  // and two lines hold about fifty characters at 320px with 200% text, so
-  // whichever half is second is the half a reader with large text never sees.
+  // Reason first: the hint is clamped to two lines, so the second half may be cut off.
   if (!/^Move the side whose turn it is/i.test(state.hint)) {
     throw new Error(
       `The reason has to survive the two-line clamp, so it comes first: ${JSON.stringify(state.hint)}`
@@ -3499,34 +3070,16 @@ async function assertAiNewGameSwitchesToPlayWorkspace(page) {
   if (state.workspace !== "Play" || !state.aiControls || state.overflowX > 2) {
     throw new Error(`AI New Game did not enter Play workspace cleanly: ${JSON.stringify(state)}`);
   }
-  // The board turns to face the person playing it. "You play Black" used to
-  // leave Red at the bottom, so the human played from the top of the board.
+  // The board faces the human player.
   if (state.orientation !== "black") {
     throw new Error(`Playing Black should put Black at the bottom; the board reads "${state.orientation}"`);
   }
-  // The orientation is a stored preference, and this page is shared with the
-  // assertions that follow; the board keyboard checks walk a red-at-bottom
-  // board and would find their arrows reversed.
+  // Clear the stored orientation; later board keyboard checks expect Red at the bottom.
   await page.evaluate(() => { try { localStorage.removeItem("xiangqi:preferences:v1"); } catch {} });
 }
 
 
-/**
- * A refused FEN says which thing is wrong, and says it until it is answered.
- *
- * `describeSetupProblem` had worked out the reason all along -- the editor,
- * standing one button away from this field, has always said "A Red soldier
- * that has not crossed the river must be on its starting file." -- and the FEN
- * reader threw it away and returned null. Every paste path then printed the
- * same sentence naming four requirements at once, none of them usually the one
- * that failed.
- *
- * The second half matters as much as the first. The message used to clear
- * itself after two seconds, which is short for one sentence and far too short
- * for a specific one, and it left the field looking accepted while nothing had
- * loaded. It now goes when the reader answers it: a keystroke in the field, or
- * closing the dialog.
- */
+/** A refused FEN names the specific problem, and the message stays until the user edits the field or closes the dialog. */
 async function assertARefusedFenSaysWhichThingIsWrong(page) {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("http://127.0.0.1:8192/web-xiangqi/", { waitUntil: "domcontentloaded", timeout: 60000 });
@@ -3573,7 +3126,7 @@ async function assertARefusedFenSaysWhichThingIsWrong(page) {
     await page.waitForSelector(".new-game-menu", { state: "detached", timeout: 5000 });
   }
 
-  // And it waits. Two seconds used to be the whole life of this message.
+  // And the message persists.
   await page.getByRole("button", { name: "Start new game" }).click();
   await page.waitForSelector(".new-game-fen-input", { timeout: 10000 });
   await field.fill("3k5/9/9/9/9/9/1P7/9/9/4K4 w - - 0 1");
@@ -3603,20 +3156,8 @@ async function assertARefusedFenSaysWhichThingIsWrong(page) {
   }
 }
 /**
- * Leaving an AI game for a local board gives back the workspace the AI game
- * took, and only that one.
- *
- * The sibling above covers the half that was always there: an AI mode needs
- * the Play workspace and takes it. The other half was missing, so a reader who
- * played the engine and then started a local board stayed in Play with the
- * analysis engine off -- no eval bar, no Engine tab, the graph panel reading
- * "Analysis off" -- and nothing on screen connected that to the AI game they
- * had just left.
- *
- * The second half of this check is why the fix is narrow rather than a mirror
- * of the AI branch: a Play workspace the reader chose from the pill, with two
- * people at one board and the engine quiet, is theirs and must survive New
- * Game. Only a workspace the app forced is handed back.
+ * Starting a local board after an AI game restores the workspace the AI game forced, but a
+ * Play workspace the user chose survives New Game.
  */
 async function assertLocalNewGameReturnsTheWorkspaceAiTook(page) {
   await page.setViewportSize({ width: 1280, height: 820 });
@@ -4171,13 +3712,7 @@ async function assertEnginePvLineControl(page) {
   }
 }
 
-/**
- * An engine line is one tab stop, and the arrow keys walk it.
- *
- * Each move of a line is a button that plays the line up to it. Three lines
- * of ten and a cloud line of ten made forty tab stops between the line
- * controls and the actions under them; the tab order is a budget.
- */
+/** An engine line is one tab stop; arrow keys move between its moves. */
 async function assertAnEngineLineIsOneTabStop(browser) {
   const { context, page } = await newIsolatedPage(browser);
   try {
@@ -4226,10 +3761,8 @@ async function assertAnEngineLineIsOneTabStop(browser) {
 }
 
 /**
- * An engine line is a line into the position: clicking its second move plays
- * both moves, and Space plays the first choice from wherever the board is,
- * without leaving the Engine panel. The fake engine answers every search
- * with the line b2e2 h9g7.
+ * Clicking an engine line's second move plays both moves; Space plays the top line from the
+ * current position without leaving the Engine panel. The fake engine answers b2e2 h9g7.
  */
 async function assertClickingIntoAnEngineLinePlaysItUpToThere(browser) {
   const { context, page } = await newIsolatedPage(browser);
@@ -4273,20 +3806,11 @@ async function assertClickingIntoAnEngineLinePlaysItUpToThere(browser) {
       () => document.querySelector(".wc-meta strong")?.textContent?.trim() === "Start / 2",
       null, { timeout: 5000 },
     );
-    // Space plays the top line *for the position on screen*, and the lines
-    // are cleared the moment the position changes; wait for the engine to
-    // have answered for the start position before asking.
+    // Lines clear when the position changes; wait for the start position's answer first.
     await page.waitForFunction(
       // b2e2 is the cannon on Red's file 8, so C8=5 -- not the C2=5 of h2e2.
       () => document.querySelector('[data-testid="engine-pv-0-move-0"]')?.textContent?.trim() === "C8=5",
-      // 10s, the deadline the two waits for engine lines earlier in this same
-      // function already use. This one was left at 5s and is the harder of the
-      // three: the others wait for the first search to report, this one waits
-      // for the engine to start over on a new position after ArrowUp. It is
-      // the wait CI timed out on, twice, taking 7.4s over work that takes 0.9s
-      // here. The predicate is untouched -- the line must still read C8=5
-      // before Space is pressed -- so this only changes how long to wait for
-      // something that has to happen, not what counts as happening.
+      // 10s: waits for a restarted search after ArrowUp, which is slow on loaded CI runners.
       null, { timeout: 10000 },
     );
     // Shortcut bindings update before paint; the newly shown line must answer
@@ -4318,9 +3842,7 @@ async function assertTwoEngineLinesFitAtLaptopHeight(browser) {
         emit("bestmove h2e2");
       });`,
     }) });
-    // The Engine tab exists for its lines. At 1280x720 the diagnostics cards
-    // used to sit between the controls and the lines, so the panel showed one
-    // line of the three and the rest lived below the fold.
+    // At 1280x720 all three engine lines must be visible without scrolling.
     await page.goto("http://127.0.0.1:8192/web-xiangqi/", {
       waitUntil: "domcontentloaded",
       timeout: 60000,
@@ -4401,11 +3923,7 @@ async function assertEngineTelemetryDashboard(browser) {
         firstScoreLabel: document.querySelector('[data-testid="engine-pv-score-0"]')?.getAttribute("aria-label") || "",
         firstScoreTitle: document.querySelector('[data-testid="engine-pv-score-0"]')?.getAttribute("title") || "",
         firstScoreText: document.querySelector('[data-testid="engine-pv-score-0"]')?.textContent?.replace(/\s+/g, " ").trim() || "",
-        // The eval bar beside the board, not `.board-stage-chip-eval`: that chip sits
-        // inside `.board-stage-header`, which the stylesheet hides at every width,
-        // so the old check passed on a number nobody could read. The bar's label
-        // carries the same figure and, in the winning-chances percentage, the
-        // direction its fill actually shows.
+        // Read the eval bar's label: the header chip is hidden at every width.
         evalBarLabel: document.querySelector('[data-testid="eval-bar"]')?.getAttribute("aria-label") || "",
         evalBarPainted: (() => {
           const bar = document.querySelector('[data-testid="eval-bar"]');
@@ -4436,9 +3954,7 @@ async function assertEngineTelemetryDashboard(browser) {
       !telemetry.firstLineLabel.includes("Red POV score +0.4") ||
       telemetry.firstScoreLabel !== "Red POV score +0.4" ||
       telemetry.firstScoreTitle !== "Red POV score +0.4" ||
-      // One decimal, as everywhere else. This asserted "+0Red POV" for a
-      // +0.4 evaluation: at zero decimals the badge could not separate a
-      // half-pawn from level, which is most of an opening.
+      // One decimal, so a half-pawn edge is distinguishable from level.
       telemetry.firstScoreText !== "+0.4Red POV" ||
       !telemetry.evalBarPainted ||
       telemetry.evalBarLabel !== "Engine evaluation, Red POV +0.4, red advantage indicator 54 out of 100" ||
@@ -4568,15 +4084,7 @@ async function assertEngineTelemetryDashboard(browser) {
 
     await page.waitForFunction(() => typeof window.__finishFakeTelemetrySearch === "function", null, { timeout: 10000 });
     await page.evaluate(() => window.__finishFakeTelemetrySearch());
-    // 10s rather than the file's usual 5, to match the wait directly above.
-    // This is the one wait in the suite that has actually lost a race: a
-    // queued Clear Hash flushes only after the search it was queued behind
-    // ends, so this is two effect passes and a round trip through the fake
-    // engine, and on a loaded machine that has twice overrun five seconds --
-    // once here, once in a scratchpad subset run. Green immediately on an
-    // idle re-run both times, which is what a race looks like and not what a
-    // stalled flush looks like. The predicate is untouched: a Clear Hash that
-    // never arrives still fails, ten seconds later.
+    // 10s: a queued Clear Hash flushes only after the search it waits behind ends.
     await page.waitForFunction((beforeCount) => {
       const clearHashCommandCount = (window.__engineCommands || []).filter((cmd) => cmd === "setoption name Clear Hash").length;
       const buttonText = document.querySelector('[data-testid="clear-engine-hash-btn"]')?.textContent?.replace(/\s+/g, " ").trim() || "";
@@ -4607,20 +4115,8 @@ async function assertEngineTelemetryDashboard(browser) {
 }
 
 /**
- * A 53MB download has to say how far it has got.
- *
- * `pikafish.nnue` is 97.6% of a first visit and nothing in the app works
- * without it, so "Loading engine" used to stand alone for a minute or more on a
- * phone connection -- indistinguishable from an engine that is never coming.
- * The page cannot see the request either: the weights are fetched inside the
- * engine's worker, whose fetches appear in neither the document's resource
- * timing nor its network events, which is why the count is posted out of the
- * wrapper rather than measured here.
- *
- * The mobile half is the one with a trap. That chip sits in a header measured
- * at 40px against 66px, and a string long enough to wrap it moves the board
- * down for the whole download and back up when the engine arrives -- so the
- * phone gets the percentage *instead of* the word, not beside it.
+ * The weights download reports progress (the worker's fetch is invisible to the page). On
+ * mobile the chip shows the percentage instead of the word so the header doesn't wrap.
  */
 async function assertEngineDownloadReportsItsProgress(browser) {
   for (const viewport of [{ width: 1280, height: 820 }, { width: 390, height: 844 }]) {
@@ -4710,20 +4206,7 @@ async function assertEngineDownloadReportsItsProgress(browser) {
   }
 }
 
-/**
- * The heading outline survives the phone's own tab bar.
- *
- * A screen reader navigating by heading is reading the only structure a phone
- * offers, and the analysis panel's `<h2>Analysis</h2>` sits in the same header
- * as the desktop tab strip. The phone has its own tab bar, so that header was
- * `display: none` -- which takes the heading out of the accessibility tree
- * along with the tabs, leaving the app's `h1` followed by the review panel's
- * `h3`: a section with no heading at all.
- *
- * Asserted on the tree rather than on the pixels: a heading hidden the
- * visually-hidden way is still there, and one behind `display: none` is not,
- * which is exactly the distinction the fix turns on.
- */
+/** On phones the analysis panel's h2 stays in the accessibility tree (visually hidden, not display:none). */
 async function assertTheHeadingOutlineHasNoGaps(browser) {
   for (const viewport of [{ width: 1280, height: 820 }, { width: 390, height: 844 }]) {
     const { context, page } = await newIsolatedPage(browser, viewport);
@@ -4781,19 +4264,7 @@ async function assertTheHeadingOutlineHasNoGaps(browser) {
   }
 }
 
-/**
- * A search the reader asked for by name keeps running when the tab goes away.
- *
- * Live analysis stops when the page is hidden, and should: it runs on its own
- * and nobody is looking. A deep search is different -- it is started by hand,
- * it can run for thirty seconds or until stopped, and the reason to start one
- * is usually so you can do something else while it runs. On a browser, doing
- * something else means another tab, which used to kill it: hiding the page
- * cleared the analysis stage the search was holding and stopped the engine.
- *
- * Asserted on the depth, which is the only thing that proves the search
- * carried on rather than being restarted on return.
- */
+/** A deep search keeps running while the tab is hidden (live analysis stops); checked by search depth. */
 async function assertADeepSearchSurvivesAHiddenTab(browser) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 820 } });
   try {
@@ -4829,18 +4300,13 @@ async function assertADeepSearchSurvivesAHiddenTab(browser) {
       { timeout: 40000 }
     );
 
-    // `D22/1.5s` is the *budget* the tier grants and never moves; `D20/S44` is
-    // the search's own reading. Only the second one says anything about whether
-    // the search carried on.
+    // `D22/1.5s` is the tier's fixed budget; `D20/S44` is the search's progress.
     const depth = () => page.evaluate(() => {
       const match = document.body.innerText.match(/\bD(\d+)\/S(\d+)/);
       return match ? Number(match[1]) : -1;
     });
 
-    // Infinite, not the bounded budget: a bounded search can finish inside the
-    // hidden window on a busy machine, and a finished search is indistinguishable
-    // from a stopped one. This ran green standalone and failed in the full suite
-    // for exactly that reason.
+    // Infinite search: a bounded one could finish while hidden, which looks like a stop.
     await page.getByTestId("deep-infinite-toggle").click();
     await page.evaluate(() => document.body.click());
     await page.keyboard.press("d");
@@ -4874,19 +4340,8 @@ async function assertADeepSearchSurvivesAHiddenTab(browser) {
 }
 
 /**
- * The auto-save stores the line only as far as the cursor, so that restoring
- * puts the reader back on the move they were looking at. Everything past the
- * cursor therefore exists only in the move tree -- and a straight line has no
- * branches, so the tree was not being stored, and the rest of the game was
- * dropped. It came back cut off at wherever the reader happened to be standing.
- *
- * Two halves, and both have to hold: the snapshot has to carry the tree, and
- * the loader has to walk it back onto the active line instead of stopping at
- * the saved cursor.
- *
- * Waits on the write rather than sleeping through it. A fixed wait read
- * storage before the debounce landed and reported the *previous* snapshot,
- * which looks exactly like a pass.
+ * Stepping back and reloading restores the whole game: the auto-save stores the move tree and
+ * the loader walks it back onto the active line. Waits for the debounced write.
  */
 async function assertSteppingBackAndReloadingKeepsTheRestOfTheGame(browser) {
   const { context, page } = await newIsolatedPage(browser, { width: 1280, height: 820 });
@@ -4963,14 +4418,8 @@ async function assertSteppingBackAndReloadingKeepsTheRestOfTheGame(browser) {
 }
 
 /**
- * The auto-save is debounced by 600ms, and a phone does not promise the tab
- * lives long enough to pay it -- iOS discards a backgrounded tab without
- * running an unload handler. `pagehide` is the event that does fire, and this
- * checks the app writes there rather than trusting the timer.
- *
- * Both halves read storage immediately *before* the flush and require the new
- * state to be absent. Without that the test would pass on a slow machine for
- * the wrong reason: the debounce would simply have got there first.
+ * The app flushes the debounced auto-save on `pagehide` (iOS discards background tabs without
+ * unload). Storage is read before the flush to prove the debounce didn't do it.
  */
 async function assertADiscardedTabKeepsTheLastThingDone(browser) {
   // Its own context: the shared page wipes the auto-save between navigations,
@@ -5043,9 +4492,7 @@ async function assertADiscardedTabKeepsTheLastThingDone(browser) {
       throw new Error(`pagehide dropped a note that was still being typed: ${typed.after.slice(0, 300)}`);
     }
 
-    // In storage is not the same as back on the board: the flush writes a move
-    // tree that the normal path would not have written yet, so the restore has
-    // to be able to read it.
+    // The flushed move tree must also restore onto the board.
     await page.goto("http://127.0.0.1:8192/web-xiangqi/", { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
     const restore = page.getByRole("button", { name: /^restore$/i });
@@ -5076,15 +4523,8 @@ async function assertADiscardedTabKeepsTheLastThingDone(browser) {
 }
 
 /**
- * A note is committed by blur, and clicking another move blurs the field --
- * so the blur path covers the way a mouse leaves a note. It does not cover the
- * way the current move changes while the field *keeps* focus, which happens
- * for real every time the engine plays its reply while you are still typing
- * about your own move. That path is held by the effect on `currentNodeId`,
- * which flushes the draft before loading the next move's note.
- *
- * The whole race runs inside one page task, so the 600ms debounce provably
- * cannot fire in between and rescue the note by another route.
+ * A note draft is flushed when the current move changes while the field keeps focus (e.g. the
+ * engine replies). Runs in one task so the 600ms debounce can't save it instead.
  */
 async function assertANoteSurvivesTheMoveChangingUnderIt(page) {
   const NOTE = "Cannon first, or the horse never gets out.";
@@ -5171,23 +4611,9 @@ async function assertANoteSurvivesTheMoveChangingUnderIt(page) {
   }
 }
 
-/**
- * A note a person writes on a move has to survive the app being closed.
- *
- * Everything attached to a move here was written by the engine -- an
- * evaluation, a best move, a review note it overwrites on every re-run -- so a
- * study built on this board carried the line and none of the reasoning for it.
- *
- * The half that is easy to get wrong is storage, not editing. A straight line
- * is auto-saved as a list of moves, which is compact and cannot carry anything
- * else; a note only survives because a game holding one is stored as a tree
- * instead. Written, shown, and silently dropped by the next save is exactly
- * what this asserts against, which is why it reloads rather than reading the
- * field back.
- */
+/** A move note survives a reload (a game with notes is stored as a tree, not a move list). */
 async function assertAMoveNoteSurvivesAReload(browser) {
-  // Its own context, because the shared page carries an init script that wipes
-  // the auto-save on every navigation -- which is exactly the thing under test.
+  // Own context: the shared page's init script wipes the auto-save on every navigation.
   const { context, page } = await newIsolatedPage(browser, { width: 1280, height: 820 });
   try {
   const NOTE = "Chariot belongs here first, or the horse has no square.";
@@ -5291,19 +4717,7 @@ async function assertACommaSeparatedShareLinkLoads(page) {
   console.log("PASS: a comma-separated share link loads its moves");
 }
 
-/**
- * A link that does not load has to say why.
- *
- * The recipient did not write the link and cannot see the sender's console,
- * which is where the reason went: five different failures all produced
- * "Shared link not loaded" and nothing else. The import box beside it has said
- * which move stopped it since it was written.
- *
- * The chip stays short -- its slot is 192px, about 25 characters of the mono
- * face it uses -- so the sentence is on the label and the tooltip, which is the
- * shape the import chip next to it already uses, and it is what the live region
- * announces.
- */
+/** A failed share link says why, on the chip's label and tooltip and in the live region. */
 async function assertShareLinkSaysWhyItDidNotLoad(page) {
   const expectations = [
     {
@@ -5319,8 +4733,7 @@ async function assertShareLinkSaysWhyItDidNotLoad(page) {
       says: ['"zz99"', "ask for it again"],
     },
     {
-      // A line typed by hand, with commas, cut short. The reason used to name
-      // the whole list ("h2e2,h9g7,b2") and blame the messaging app.
+      // A hand-typed, comma-separated line cut short.
       what: "a comma-separated line cut short",
       query: "?moves=h2e2,h9g7,b2",
       says: ['"b2"', "ask for it again"],
@@ -5371,24 +4784,8 @@ async function assertShareLinkSaysWhyItDidNotLoad(page) {
 }
 
 /**
- * The reader who asks for larger text must not get a smaller board than anyone.
- *
- * The desktop board takes its height from the row it sits in, which is what
- * stops it sliding up behind the toolbar. The cost is that it absorbs every
- * pixel the surrounding chrome takes, and the chrome grows with the reader's
- * default font size while the window does not. Measured before the floor
- * below: 1024x600 went 314px at 16px text to 98px at 24px and **36px** at 32px.
- * Ten ranks in 36 pixels is not a small board, it is no board -- and WCAG 1.4.4
- * asks for 200% text without loss of function.
- *
- * The floor is `--board-min-width`, and the stage scrolls where the floor and
- * the chrome do not both fit. Both halves are required: the CSS comments record
- * a floor being tried on its own, which put the board under the toolbar because
- * `.board-stage` clipped what would not fit.
- *
- * Chrome's own font setting is what has to move, not `html { font-size }` --
- * the second moves `rem` but not the `em` basis of a media query, and does not
- * reproduce this at all.
+ * With larger browser text the board keeps `--board-min-width` and the stage scrolls (WCAG 1.4.4).
+ * Uses Chrome's font setting: `html { font-size }` doesn't move media-query em units.
  */
 async function assertLargeTextKeepsAUsableBoard(browser) {
   const FLOOR = 272;
@@ -5426,15 +4823,11 @@ async function assertLargeTextKeepsAUsableBoard(browser) {
         const stage = document.querySelector(".board-stage");
         const box = () => document.querySelector(".xiangqi-board").getBoundingClientRect();
         const before = box();
-        // Start at the far end, then bring the board back into view. Enlarged
-        // status cards can extend well below it, so the end of the scroll area
-        // is no longer necessarily a position that shows the whole board.
+        // Scroll to the end, then bring the board back; enlarged cards can extend below it.
         stage.scrollTop = stage.scrollHeight;
         document.querySelector(".xiangqi-board").scrollIntoView({ block: "center", inline: "nearest" });
         const scrolled = box();
-        // Download progress can grow the enlarged header until the stage is
-        // shorter than the board. Reachability then requires scrolling each
-        // rank into view, not fitting all ranks in the viewport simultaneously.
+        // The stage can be shorter than the board here; each rank must be reachable by scrolling.
         const squares = [...document.querySelectorAll(".hitbox")];
         const unreachable = squares.filter(node => {
           node.scrollIntoView({ block: "center", inline: "nearest" });
@@ -5444,10 +4837,7 @@ async function assertLargeTextKeepsAUsableBoard(browser) {
         const reachable = scrolled.bottom <= window.innerHeight + 1 && scrolled.top >= -1
           && squares.length === 90 && unreachable.length === 0;
         stage.scrollTop = 0;
-        // A floor that only makes the child taller leaves the grid row where it
-        // was, and the board paints straight over the dock below it -- pieces
-        // on top of Turn, Selection and Material. The row has to take the
-        // floor, not the board alone.
+        // The grid row must take the floor too, or the board paints over the dock below.
         const dock = document.querySelector(".position-dock")?.getBoundingClientRect();
         const overlapsDock = Boolean(dock) &&
           Math.min(before.bottom, dock.bottom) - Math.max(before.top, dock.top) > 1 &&
@@ -5498,21 +4888,8 @@ async function assertLargeTextKeepsAUsableBoard(browser) {
 }
 
 /**
- * Rotating a tablet must not flash a 36-pixel board.
- *
- * The stylesheet switches layouts on `@media (max-width: 900px)`, which applies
- * on the resize itself. The markup used to switch on `viewportWidth <= 900`,
- * and that width arrives through a 50ms debounce -- so for about a tenth of a
- * second the desktop dock and toolbars were laid out at phone width, wrapped
- * onto enough rows to eat the stage, and the board (whose height is its row's
- * and whose width follows from 9:10) collapsed to 36x36 before the mobile
- * markup arrived.
- *
- * The bar is one animation frame, which is what the fix actually buys and what
- * a reader can perceive: after it the board is a board. Measured on the code
- * this replaced, the speck was still there two frames later and for about six.
- * A check that settles first cannot see any of it, which is why it went
- * unnoticed.
+ * Crossing the 900px breakpoint never shows a collapsed board, even for one frame: markup and
+ * CSS must switch layouts together.
  */
 async function assertCrossingTheBreakpointKeepsABoard(page) {
   await page.setViewportSize({ width: 1280, height: 820 });
@@ -5550,16 +4927,8 @@ async function assertCrossingTheBreakpointKeepsABoard(page) {
 }
 
 /**
- * A ground-out ending reads level, and the board has to say why.
- *
- * `gameResultForPosition` never adjudicates a draw -- which move-limit edition
- * applies is the tournament's decision. Pikafish has no such reticence: it
- * calls the game drawn at `rule60 >= 120` and shades every evaluation towards
- * level on the way there. Without a notice, a won ending simply drifts to 0.00
- * with nothing on screen to account for it.
- *
- * Page-level, so it runs without an engine: the count is the fifth field of
- * the FEN the board already hands the engine.
+ * The capture-free count explains why an ending drifts to level (Pikafish draws at rule60 >= 120).
+ * Engine-free: the count comes from the FEN.
  */
 async function assertCaptureFreeCountExplainsALevelEnding(page) {
   const ENDING = "3k5/9/9/9/9/9/9/9/4A4/3AK1R2 w - -";
@@ -5624,10 +4993,8 @@ async function assertEngineMateScoresRenderAsMate(browser) {
   try {
     const { context, page } = desktop;
     await installFakePikafish(page, { variant: "fake-mate-telemetry" });
-    // Swing, peaks and the Red POV card are Pro mode's; Coach says the same
-    // mate in words ("Red mates in 3"), which src/utils/plainEval.test.ts pins.
-    // After the fake engine, whose own init script clears the preferences:
-    // init scripts run in the order they were added.
+    // Swing, peaks and the Red POV card are Pro-mode only. Added after the fake engine's init
+// script, which clears preferences.
     await page.addInitScript(() => {
       localStorage.setItem("xiangqi:preferences:v1", JSON.stringify({ assistMode: "pro" }));
     });
@@ -5643,9 +5010,7 @@ async function assertEngineMateScoresRenderAsMate(browser) {
       return document.querySelector('[data-testid="engine-pv-score-0"]')?.textContent?.includes("+M3") &&
         document.querySelector('[data-testid="eval-bar"]')?.getAttribute("aria-label")?.includes("Red POV +M3");
     }, null, { timeout: 15000 });
-    // The graph renders from a deferred copy of its props (DeferredEvalGraph),
-    // so it can trail the engine panel by a render. What is under test is what
-    // it says once it has caught up, not how fast it does.
+    // The graph renders from deferred props and may lag a render behind.
     await page.waitForFunction(() => /M3/.test(document.querySelector(".graph-legend strong")?.textContent || ""), null, { timeout: 5000 }).catch(() => {});
 
     const state = await page.evaluate(() => {
@@ -5659,9 +5024,6 @@ async function assertEngineMateScoresRenderAsMate(browser) {
         firstScoreLabel: document.querySelector('[data-testid="engine-pv-score-0"]')?.getAttribute("aria-label") || "",
         firstScoreTitle: document.querySelector('[data-testid="engine-pv-score-0"]')?.getAttribute("title") || "",
         firstScoreText: document.querySelector('[data-testid="engine-pv-score-0"]')?.textContent?.replace(/\s+/g, " ").trim() || "",
-        // Same substitution as the telemetry gate above, and for the same reason.
-        // "red advantage indicator 100 out of 100" is what `eval-positive` was asserting, said
-        // in terms of the fill a reader can see.
         evalBarLabel: document.querySelector('[data-testid="eval-bar"]')?.getAttribute("aria-label") || "",
         evalBarPainted: (() => {
           const bar = document.querySelector('[data-testid="eval-bar"]');
@@ -5689,11 +5051,7 @@ async function assertEngineMateScoresRenderAsMate(browser) {
       throw new Error(`Engine mate score did not render as mate on desktop: ${JSON.stringify(state)}`);
     }
 
-    // The graph reads a bare number rather than the engine's `scoreStr`, which
-    // is how it came to print a mate in three as `+299.97` -- three hundred
-    // pawns -- beside an eval bar reading `+M3` for the same position. The
-    // Swing card is the one exception: it is a distance between two
-    // evaluations, so it stays a number.
+    // Mate scores must read as mate, not as a huge pawn value; Swing alone stays numeric.
     if (
       state.graphCurrent !== "Red POV +M3" ||
       state.graphLegend !== "Red POV +M3" ||
@@ -6244,23 +5602,7 @@ async function assertBottomNewGameMenuResetsDraft(page) {
   }
 }
 
-/**
- * The Load button says a refusal happened, and stops saying it when answered.
- *
- * The button's own label is half this feedback -- `Load` becomes `Invalid FEN`
- * -- and it used to be all of it that lasted, because the sentence underneath
- * cleared itself after two seconds. Both now stay until the reader answers
- * them, which is what this pins: the pair go up together, survive a wait far
- * longer than that old timer, and come down together on the keystroke that
- * answers them, not on a clock.
- *
- * This is deliberately a change from what this file used to assert. Two
- * seconds was already short for the one generic sentence the field used to
- * show; the sentence now names the thing to fix -- which soldier, which
- * general -- and a reader cannot act on what has been taken away.
- * `assertARefusedFenSaysWhichThingIsWrong` covers the wording and the
- * screen-reader pairing; this covers the button and the waiting.
- */
+/** After a refused FEN, the Load button and the message stay until the next keystroke, not a timer. */
 async function assertARefusedFenMarksTheLoadButtonUntilAnswered(page) {
   await page.setViewportSize({ width: 1280, height: 820 });
   await page.goto("http://127.0.0.1:8192/web-xiangqi/", {
@@ -6284,7 +5626,7 @@ async function assertARefusedFenMarksTheLoadButtonUntilAnswered(page) {
   );
   await page.locator("#new-game-fen-error").waitFor({ timeout: 5000 });
 
-  // Comfortably past the two seconds this used to last.
+  // Well past any short auto-dismiss.
   await page.waitForTimeout(3200);
   const waited = await page.evaluate(() => ({
     button: document.querySelector(".new-game-fen-form button")?.textContent?.trim() || "",
@@ -6481,12 +5823,8 @@ async function assertPanelTabAccessibility(page) {
     engineControls: document.querySelector('[data-testid="mobile-analysis-tab-engine"]')?.getAttribute("aria-controls") || "",
     librarySelected: document.querySelector('[data-testid="mobile-analysis-tab-library"]')?.getAttribute("aria-selected") || "",
     libraryControls: document.querySelector('[data-testid="mobile-analysis-tab-library"]')?.getAttribute("aria-controls") || "",
-    // The property this is for: a phone exposes *one* tablist, its own. It used
-    // to be asserted as "every `.panel-header-tabs` is display:none", which is
-    // the container rather than the strip -- and that container also holds the
-    // panel's `<h2>`, so the assertion quietly required the heading to be gone
-    // from the accessibility tree too. Counting the tabs that are actually
-    // exposed says the same thing about the tabs and nothing about the heading.
+    // A phone exposes exactly one tablist (its own); count exposed tabs, not containers,
+// since the container also holds the panel's h2.
     exposedTabs: [...document.querySelectorAll("[role='tab']")].filter((el) => {
       for (let node = el; node; node = node.parentElement) {
         const style = getComputedStyle(node);
@@ -6515,13 +5853,7 @@ async function assertPanelTabAccessibility(page) {
   }
 }
 
-/**
- * A finished review adds nine chips to the bottom command bar. At 1280px the
- * row measured 1470px and did not wrap, so the mode badge and the opening
- * badge at its end were clipped off the right of the screen. Loads a reviewed
- * game from the library, which is the cheap way to put the summary on screen,
- * and requires every chip in the row to end inside the viewport.
- */
+/** After a review the bottom bar's chips all stay reachable at 1280px (game loaded from the library). */
 async function assertTheBottomBarKeepsItsBadgesAfterAReview(page) {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("http://127.0.0.1:8192/web-xiangqi/", {
@@ -6572,15 +5904,10 @@ async function assertTheBottomBarKeepsItsBadgesAfterAReview(page) {
       return rect.width > 0 && rect.left >= -0.5 && rect.right <= window.innerWidth + 0.5;
     };
     const row = document.querySelector(".game-controls");
-    // Hidden chips are not clipped ones: on a desktop the opening badge is
-    // display:none because the opening is named in the status line under the
-    // board instead.
+    // Hidden chips don't count: on desktop the opening badge is display:none.
     const chips = [...row.children].filter((chip) => getComputedStyle(chip).display !== "none");
-    // The row keeps one line and scrolls sideways rather than wrapping (a
-    // wrapped bar starves the board at large text sizes), so a chip counts
-    // as reachable when it is on screen either before or after the row is
-    // scrolled to its end -- and it must be the row that scrolls, not an
-    // ancestor that clips.
+    // The row scrolls sideways instead of wrapping; a chip counts if visible before or after
+// scrolling the row itself (not a clipping ancestor).
     const clippedAtStart = new Set(chips.filter((chip) => !within(chip)));
     row.scrollLeft = row.scrollWidth;
     const unreachable = chips.filter((chip) => clippedAtStart.has(chip) && !within(chip));
@@ -6845,18 +6172,7 @@ async function assertMoveLineImport(page) {
   }
 }
 
-/**
- * The advice the import error gives, actually carried out.
- *
- * The error next door tells a reader whose record will not load: "if this
- * record does not start from the opening, paste its FEN first." That advice is
- * worth nothing if the flow does not work, and a handicap game -- Red giving
- * odds of a horse, which is a real way xiangqi is played and a real reason a
- * record does not start from the opening -- is the case it is aimed at.
- *
- * So: set the position, then paste a record written in Chinese, and get the
- * game on the handicap board rather than on the opening one.
- */
+/** The import error's advice works: set a handicap position, then paste a Chinese record onto it. */
 async function assertANotationRecordCanStartFromAGivenPosition(page) {
   // Red's left horse removed from b0.
   const handicap = "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/R1BAKABNR w - - 0 1";
@@ -6896,20 +6212,8 @@ async function assertANotationRecordCanStartFromAGivenPosition(page) {
 }
 
 /**
- * What the importer says when it understood the notation but not the game.
- *
- * The reader skips a token it cannot place and carries on, so two things used
- * to happen silently:
- *
- * - a record it could not follow at all reported "No moves found", which reads
- *   as "wrong format" and sends the reader to fix the one thing that was
- *   working. A record for a handicap or set-up game lands here every time,
- *   and the fix is to paste its FEN -- which the old message never mentioned;
- * - a record it could only half-follow imported the half, and looked exactly
- *   like a complete import.
- *
- * The rejected tokens were already being collected for both cases and read by
- * nobody.
+ * When notation is recognised but not the game, the importer says so and suggests a FEN; a
+ * partly readable record imports only its valid prefix and reports the rest.
  */
 async function assertNotationImportSaysWhatItCouldNotRead(page) {
   await page.setViewportSize({ width: 1280, height: 820 });
@@ -6924,12 +6228,7 @@ async function assertNotationImportSaysWhatItCouldNotRead(page) {
   await page.getByRole("button", { name: "Start new game" }).click();
   await page.getByTestId("uci-line-input").fill("R5=9");
   await page.getByTestId("import-uci-line-btn").click();
-  // Wait for the message itself, not merely for the element: the node renders
-  // with the error and is empty for a beat before React fills it, so reading
-  // it straight away returns "" and every assertion below passes vacuously.
-  // Read the message in the same evaluation that waits for it. Waiting and
-  // then reading is two trips, and the message can be cleared between them --
-  // which reported an empty string and made every assertion below vacuous.
+  // Wait for and read the message in one evaluation; it is briefly empty and can be cleared between trips.
   const errorText = String(
     await page.waitForFunction(
       () => {
@@ -6950,10 +6249,7 @@ async function assertNotationImportSaysWhatItCouldNotRead(page) {
     throw new Error(`A readable token was reported as an unreadable format: "${errorText}"`);
   }
 
-  // Half readable: the first two are fine and R5=9 is not. H2+3 after it is
-  // legal in the position the reader is still sitting on, which is exactly why
-  // reading on was wrong -- it used to arrive as move three of a game whose
-  // move three was something else. What imports now is the true prefix.
+  // R5=9 is illegal; H2+3 after it would be legal, so only the true prefix may import.
   await page.getByTestId("uci-line-input").fill("C2=5 H8+7 R5=9 H2+3");
   await page.getByTestId("import-uci-line-btn").click();
   await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
@@ -6969,16 +6265,12 @@ async function assertNotationImportSaysWhatItCouldNotRead(page) {
   if (!notice.text.includes("R5=9")) {
     throw new Error(`A partly-read record imported without saying so: "${notice.text}"`);
   }
-  // The visible slot is about 25 characters wide, so what a screen reader is
-  // given is a different string -- and it used to be one hardcoded sentence
-  // about a multi-game paste, which is not what happened here.
+  // The visible slot is ~25 characters; the accessible label carries the full reason.
   if (/first game/i.test(notice.label) || !notice.label.includes("R5=9")) {
     throw new Error(`A partly-read record was announced as "${notice.label}"`);
   }
 
-  // And the announcement has to come from outside the top bar, because that
-  // bar is display:none below 900px -- which removes it from the
-  // accessibility tree, so a phone was told nothing at all.
+  // Announced outside the top bar, which is display:none below 900px.
   const announced = await page.evaluate(() => {
     const live = document.querySelector('[data-testid="notice-announcement"]');
     if (!live) return { missing: true };
@@ -7002,9 +6294,7 @@ async function assertNotationImportSaysWhatItCouldNotRead(page) {
     throw new Error(`Expected the two moves before the unreadable one, got ${plies}`);
   }
 
-  // A phone needs a visible account of the same problem. The top-bar chip is
-  // intentionally hidden at this width; the compact board header is the one
-  // persistent visual surface that does not cover the position.
+  // On phones the compact board header shows it.
   await page.setViewportSize({ width: 390, height: 844 });
   const mobileNotice = page.getByTestId("mobile-request-notice");
   await mobileNotice.waitFor({ state: "visible", timeout: 5000 });
@@ -7027,11 +6317,8 @@ async function assertNotationImportSaysWhatItCouldNotRead(page) {
 }
 
 /**
- * An XQF file through the file picker: version 10, written in the clear
- * here so the check can say what the file holds -- h2e2 with a note, then
- * h9g7 h0g2 as the main line and h7e7 as a variation on Black's reply.
- * The file is binary, so it loads straight onto the board rather than into
- * the text box.
+ * A version-10 XQF file via the file picker: h2e2 with a note, then h9g7 h0g2, with h7e7 as a
+ * variation on Black's reply. Binary, so it loads straight onto the board.
  */
 async function assertAnXqfFileImports(page) {
   await page.setViewportSize({ width: 1280, height: 820 });
@@ -7167,10 +6454,7 @@ async function assertMoveLineImportRejectsInvalidVariation(page) {
 }
 
 async function assertTheStudyFocusIsAboveTheFoldAtLaptopHeight(page) {
-  // A finished review's most useful line is the study focus: the worst move
-  // and what to play instead. At 1280x720 the summary cards (stacked three
-  // deep) and the quality grid pushed its headline to 628px in a panel that
-  // ends at 592px, so the reader saw numbers and had to scroll for the point.
+  // At 1280x720 the review's study-focus headline must be visible without scrolling.
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("http://127.0.0.1:8192/web-xiangqi/", {
     waitUntil: "domcontentloaded",
@@ -7253,29 +6537,8 @@ async function assertTheStudyFocusIsAboveTheFoldAtLaptopHeight(page) {
 }
 
 /**
- * No row puts two sentences side by side and lets both break their own words.
- *
- * Three rows in this app had the same shape -- `display: flex` with
- * `space-between` and no wrap, two multi-word children -- and all three failed
- * the same way. When the row is too narrow the children shrink and wrap their
- * own text instead of the row wrapping, and the two broken halves sit side by
- * side with nothing between them, so reading across gives
- *
- *     Reviewing      41% complete · 17
- *     line...            of 41 positions
- *
- * They were found by hand, one at a time, in the review progress card, the
- * phase breakdown and the eval graph's peaks. This is the rule rather than a
- * fourth example: the next row written that way fails here instead of being
- * noticed by someone reading a panel.
- *
- * Lines are counted from `Range.getClientRects()`, not box height over
- * line-height -- a padded button is one line in a tall box, and counting that
- * way reported forty rows of which every one was a false positive.
- *
- * Only flagged when the wrapping child shares its line with another *sentence*.
- * A heading beside a count badge -- `BOOK / CONTINUATIONS` with a `4` at the
- * right of the first line -- wraps and reads correctly, and is not this fault.
+ * No flex row lets two multi-word children each wrap their own text side by side. Lines are
+ * counted with Range.getClientRects(); a heading beside a count badge is not flagged.
  */
 async function assertNoRowInterleavesTwoSentences(browser) {
   const scan = `(${function () {
@@ -7337,10 +6600,7 @@ async function assertNoRowInterleavesTwoSentences(browser) {
     try {
       const page = await context.newPage();
       await clearAutoSaveBetweenNavigations(page);
-      // 200% text, the size at which a row runs out of width. Chrome's own
-      // setting rather than `html { font-size }`, for the reason the
-      // board-floor check records: the second moves `rem` and not the `em`
-      // basis of a media query.
+      // 200% text via Chrome's font setting (moves media-query em units, unlike html font-size).
       const cdp = await context.newCDPSession(page);
       await cdp.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 32 } });
 
@@ -7348,14 +6608,7 @@ async function assertNoRowInterleavesTwoSentences(browser) {
         await page.goto(`http://127.0.0.1:8192${route}`, { waitUntil: "domcontentloaded", timeout: 60000 });
         await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
         await page.waitForTimeout(500);
-        // The phone's five analysis sub-tabs are deliberately not swept here.
-        // Measured: with no review loaded they contain exactly one wrapping
-        // multi-child flex row between them -- the sub-tab strip itself, whose
-        // children are single words -- so the pass cost eight seconds and
-        // could not have reported anything. The rows that *do* live in that
-        // panel, and that actually broke, are the review progress card and the
-        // phase breakdown; both have assertions of their own with the saved
-        // review a real one needs.
+        // The phone's analysis sub-tabs are skipped: their real rows have dedicated assertions.
         for (const state of ["plain", "library", "newgame"]) {
           if (state === "library") await page.evaluate(() => document.querySelector('button[aria-label="Open game library"]')?.click());
           if (state === "newgame") await page.evaluate(() => [...document.querySelectorAll("button")]
@@ -7382,30 +6635,9 @@ async function assertNoRowInterleavesTwoSentences(browser) {
   }
 }
 
-/**
- * Two texts sharing a row wrap as a row, not as two columns of broken words.
- *
- * `.review-progress-copy` is `display: flex` with `space-between` and no
- * wrap, so both children shrank to fit one line and then broke their own
- * text. The two wrapped halves sat side by side and interleaved. At the
- * analysis panel's own width this read
- *
- *     Reviewing      41% complete · 17
- *     line...            of 41 positions
- *
- * -- neither sentence readable, for the whole length of a review, and at 200%
- * text a block of it 178px tall. It was not a narrow-screen case: the desktop
- * panel is 192px and showed the worst of it.
- *
- * The property, stated so it survives a re-layout: while a child is sharing
- * its line with another, it must not be broken across lines. Either they fit
- * side by side, or the second goes to a line of its own and may then use the
- * full width.
- */
+/** The review progress text wraps as a row: a child sharing its line with another must not break. */
 async function assertAReviewInProgressReadsAsTwoSentences(browser) {
-  // Its own page and an engine that never finishes a review. The shared page
-  // runs the real engine, which reviews these three moves in a few seconds, so
-  // by the 900px measurement the progress card had often become the result.
+  // Own page with an engine that never finishes, so the progress card stays up.
   const { context, page } = await newIsolatedPage(browser);
   try {
     await installFakePikafish(page, { variant: "fake-review-hangs" });
@@ -7477,38 +6709,8 @@ async function measureReviewInProgress(page) {
 }
 
 /**
- * Clearing a review takes back what the engine said, and nothing the reader
- * wrote.
- *
- * `clearReviewData` strips six fields -- `bestMove`, `bestLine`, `quality`,
- * `swing`, `winPercentLoss`, `reviewNote` -- and deliberately leaves `comment`
- * and `nags` alone. That line is the whole difference between Clear being a
- * cheap action and an expensive one: everything it removes comes back from
- * `Re-run`, sitting right beside it, while a reader's note and glyphs have no
- * other copy anywhere.
- *
- * Nothing enforced it. Adding `comment: undefined` and `nags: undefined` to
- * that list -- so pressing Clear silently eats every note on the line --
- * passed the whole unit suite and every review and note assertion in this
- * file.
- *
- * Driven from a saved review because this file's engine never answers a `go`,
- * so no review started here can finish and offer its Clear.
- *
- * What each half is worth, since the two are not equal. The reader's note and
- * glyphs are the point, and both are pinned: adding `comment: undefined` or
- * `nags: undefined` to `clearReviewData` fails here. The engine-note half is
- * weaker than it looks -- the tree renders `.mtree-review-note` only when the
- * record has *both* a critical quality and a `reviewNote`, so its absence
- * afterwards proves `reviewNote` was cleared and says nothing about `quality`.
- * Dropping `quality: undefined` from that list passes this assertion.
- *
- * `quality` is deliberately not checked through the dots either: clearing the
- * review leaves the eval scores in place and the tree then shows an
- * *estimated* grade from them -- the fallback the legend calls "Estimates
- * compare separate position scores", not a mark Clear failed to remove.
- * Measured: four graded moves before, and after Clear the same four chips
- * reading pending/best/best/inaccuracy.
+ * Clearing a review removes engine data but keeps the user's comments and NAGs. The engine-note
+ * check proves `reviewNote` is cleared, not `quality`. Uses a saved review (the fake engine never finishes).
  */
 async function assertClearingAReviewKeepsWhatTheReaderWrote(page) {
   const NOTE = "My own note: the chariot has to come out first.";
@@ -7563,11 +6765,7 @@ async function assertClearingAReviewKeepsWhatTheReaderWrote(page) {
     NOTE, { timeout: 5000 });
 
   const look = () => page.evaluate(() => ({
-    // What the engine wrote, and what the reader wrote. Deliberately not the
-    // quality dots: clearing the review leaves the eval scores on the records,
-    // and the tree then shows an *estimated* grade from them -- which is the
-    // documented fallback the legend calls "Estimates compare separate
-    // position scores", not a mark Clear failed to remove.
+    // Not the quality dots: after clearing, the tree shows estimated grades from the eval scores.
     engineNotes: [...document.querySelectorAll(".mtree-review-note")].map((el) => (el.textContent || "").trim()),
     readerNotes: [...document.querySelectorAll(".mtree-comment")].map((el) => el.getAttribute("title")),
     glyphs: [...document.querySelectorAll(".mtree-glyphs")].map((el) => (el.textContent || "").trim()),
@@ -7599,28 +6797,8 @@ async function assertClearingAReviewKeepsWhatTheReaderWrote(page) {
 }
 
 /**
- * The five review grades are told apart by something other than their colour.
- *
- * Each reviewed move in the tree carries a dot, and the dot's background was
- * the whole of the distinction: `best` green, `good` a lighter green,
- * `inaccuracy` amber, `mistake` orange, `blunder` red. Two of those pairs are
- * the ones colour vision most often cannot separate, and the legend is no help
- * because comparing two similar colours against a swatch is exactly the
- * comparison that fails. WCAG 2.1 SC 1.4.1.
- *
- * The app already answered this for `forced-colors: active`, where the dot
- * becomes `?!` / `?` / `??`; everyone else got the disc. Now severity is in
- * the dot's size too -- bigger is worse, which reads without the legend at
- * all -- and `best` is a ring rather than a fill so that it and `good`, the
- * two grades that share a size, are still two different marks.
- *
- * Checked as "no two grades look the same with colour removed", not as a list
- * of pixel sizes, so the sizes can be retuned without editing this.
- *
- * Row height is checked in the same pass: the size ramp must not move the
- * rows. A 320px injected fragment *does* show them moving, because
- * `.mtree-chip` wraps and the dot takes a line of its own at that width --
- * which is why this measures the real list.
+ * Review grades differ by shape and size, not colour alone (WCAG 1.4.1): bigger is worse, `best`
+ * is a ring. Checks that no two grades look alike without colour, and that rows don't move.
  */
 async function assertReviewGradesAreNotColourAlone(page) {
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -7698,9 +6876,7 @@ async function assertReviewGradesAreNotColourAlone(page) {
     throw new Error(`The grade marks changed the row height: ${grades.rowHeights.sort((a, b) => a - b).join(", ")}px.`);
   }
 
-  // The eval graph rings the same three critical grades, and had the same
-  // fault: one radius, one stroke weight, three colours. `best` and `good` get
-  // no ring at all, so those two are already separated from these by presence.
+  // The eval graph's rings for the three critical grades also differ beyond colour.
   const rings = await page.evaluate(() => {
     const byGrade = new Map();
     const circles = [];
@@ -7712,8 +6888,7 @@ async function assertReviewGradesAreNotColourAlone(page) {
       if (byGrade.has(grade)) continue;
       byGrade.set(grade, `r:${mark.getAttribute("r")}|w:${style.strokeWidth}`);
     }
-    // Growing a ring must not push the closest pair further into each other
-    // than the largest ring allows; the old design used 6.4 for all three.
+    // Larger rings must not overlap the closest pair beyond the largest ring's radius.
     let widest = 0;
     for (const c of circles) widest = Math.max(widest, c.r);
     return { grades: [...byGrade], widest };
@@ -7736,27 +6911,7 @@ async function assertReviewGradesAreNotColourAlone(page) {
   }
 }
 
-/**
- * `R 62%` is one reading and breaks as one.
- *
- * The phase rows are a three-column grid -- label, the two scores, the move
- * count -- and the scores are the only column that may shrink. Middlegame has
- * both the longest label and the widest count, so it was the only row that ran
- * out of width, and it broke *inside* the scores: `62%` and `65%` dropped to a
- * second line, away from the `R` and `B` they belong to, between two rows that
- * stayed on one line. The reader is left matching numbers to letters by
- * position.
- *
- * Same fault as `assertAReviewInProgressReadsAsTwoSentences` one card above:
- * a text allowed to break its own words when the row should have broken
- * instead. Stated as a property rather than a pixel count: each score is one
- * line, whatever the row has to do around it.
- *
- * The review is loaded from a saved snapshot because this file's engine never
- * answers a `go`, so no review started here can finish. Thirty moves and a
- * lot of captures, so the game reaches a second phase and the block renders
- * at all -- it is hidden for a game that never leaves the opening.
- */
+/** Each phase score (`R 62%`) stays on one line; the row wraps instead. Uses a saved 30-move review. */
 async function assertEachPhaseScoreStaysOnOneLine(page) {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("http://127.0.0.1:8192/web-xiangqi/", { waitUntil: "domcontentloaded", timeout: 60000 });
@@ -7842,10 +6997,7 @@ async function assertEachPhaseScoreStaysOnOneLine(page) {
 }
 
 async function assertTheReviewMomentsAreOneTabStop(page) {
-  // Every critical move is a moment and each carried three stops (card,
-  // Practice, Try best), so a long game's list was most of the page's tab
-  // order. One stop now: Up and Down move between cards, and only the stop
-  // card's actions are in the order.
+  // Critical moments are one tab stop: Up/Down move between cards.
   await page.setViewportSize({ width: 1280, height: 820 });
   await page.goto("http://127.0.0.1:8192/web-xiangqi/", {
     waitUntil: "domcontentloaded",
@@ -8058,14 +7210,7 @@ async function assertReviewBestMoveBranchAction(page) {
     focusEvalTitle: document.querySelector('[data-testid="review-focus-eval"]')?.getAttribute("title") || "",
     focusChance: document.querySelector('[data-testid="review-focus-chance"]')?.textContent?.replace(/\s+/g, " ").trim() || "",
     focusChanceLabel: document.querySelector('[data-testid="review-focus-chance"]')?.getAttribute("aria-label") || "",
-    /**
-     * The chance figure is a loss by construction -- "0%" or a leading minus,
-     * never anything else -- and its own label says the winning chance dropped.
-     * It used to be painted in --accent, which is the green the engine's
-     * suggested move wears two lines below it: the cost of a blunder in the
-     * colour of a good thing. Compared against the eval transition beside it
-     * rather than against a literal, so a theme change moves both together.
-     */
+    /** The chance figure is a loss, so it must not use the accent green; compared to the eval transition beside it. */
     focusChanceColour: getComputedStyle(document.querySelector('[data-testid="review-focus-chance"] strong')).color,
     evalTransitionColour: getComputedStyle(document.querySelector(".review-eval-transition strong")).color,
     accentColour: (() => {
@@ -8120,19 +7265,12 @@ async function assertReviewBestMoveBranchAction(page) {
     bottomClearLabel: document.querySelector('[data-testid="clear-review-bottom-btn"]')?.getAttribute("aria-label") || "",
     bottomClearTitle: document.querySelector('[data-testid="clear-review-bottom-btn"]')?.getAttribute("title") || "",
     graphTooltip: document.querySelector(".graph-tooltip")?.textContent?.replace(/\s+/g, " ").trim() || "",
-    // The tooltip's own chance figure, which sits directly under a quality line
-    // coloured by severity. Unlike the review panel's, this one was never green:
-    // its rule asked for --accent and was outranked by `.graph-tooltip em`.
-    // So this guards a property that already holds rather than one just fixed --
-    // it goes red only if that declaration is ever given the specificity to
-    // win, which was checked by giving it exactly that.
+    // The tooltip's chance figure must not be accent green either.
     tooltipChanceColour: (() => {
       const el = document.querySelector(".graph-tooltip-chance");
       return el ? getComputedStyle(el).color : "";
     })(),
-    // Against the token rather than a sibling: the tooltip's only unclassed
-    // <em> is the "Engine: ..." line, which this fixture does not produce,
-    // so there is nothing beside it to compare with.
+    // Compared to the token: the fixture has no sibling <em> to compare with.
     tooltipSecondaryColour: (() => {
       const probe = document.createElement("span");
       probe.style.color = "var(--text-secondary)";
@@ -8194,11 +7332,7 @@ async function assertReviewBestMoveBranchAction(page) {
     reviewReadout.rerunTitle !== "Start engine analysis to review this line" ||
     reviewReadout.clearReviewLabel !== "Clear completed game review" ||
     reviewReadout.clearReviewTitle !== "Clear completed game review" ||
-    // 42, not the 66 a plain mean of 39 and 93 gives. The game figure is
-    // weighted by how volatile the game was around each move: Red's mistake
-    // cost 21 points of winning chances and carries a weight of 10.4, Black's
-    // quiet reply 0.75. Per-side figures are unchanged -- a single move has the
-    // same mean either way. See utils/accuracyAggregate.
+    // 42, not the plain mean 66: the game figure is weighted by volatility (utils/accuracyAggregate).
     !reviewReadout.bottomSummaryText.includes("42% accuracy") ||
     !reviewReadout.bottomSummaryText.includes("Avg loss 130cp") ||
     !reviewReadout.bottomSummaryText.includes("Red 39%") ||
@@ -8312,10 +7446,7 @@ async function assertReviewBestMoveBranchAction(page) {
   }
 
   await page.getByTestId("review-practice-0").click();
-  // Was the `.board-stage-kicker`, which reads "Play board" inside a container
-  // the stylesheet hides at every width -- so this waited on text the reader
-  // could never see, and would have gone on passing if the board stage rendered
-  // nothing at all. The workspace pill carries the same state, visibly.
+  // The workspace pill shows this state visibly (the board-stage kicker is always hidden).
   await page.waitForFunction(
     () => [...document.querySelectorAll(".top-mode-pills button")]
       .find((button) => button.textContent?.trim() === "Play")?.getAttribute("aria-pressed") === "true",
@@ -8343,9 +7474,7 @@ async function assertReviewBestMoveBranchAction(page) {
     throw new Error(`Review practice did not start before the mistake with Red to move: ${JSON.stringify(practiceState)}`);
   }
 
-  // Load the fixture again to leave the existing branch-analysis assertion
-  // independent from the new practice route, which intentionally clears the
-  // completed review and starts a new game from that position.
+  // Reload the fixture: the practice route clears the review and starts a new game.
   await page.locator('button[aria-label="Open game library"]').click();
   await page.getByTestId("load-saved-review-best-branch").click();
   await page.getByTestId("review-try-best-0").waitFor({ timeout: 5000 });
@@ -8356,10 +7485,7 @@ async function assertReviewBestMoveBranchAction(page) {
     variations: [...document.querySelectorAll(".mtree-variation")].map((el) => el.textContent?.trim() || "").join(" "),
     selectedTab: document.querySelector('[data-testid="analysis-tab-tree"]')?.getAttribute("aria-selected") || "",
     overflowX: document.body.scrollWidth - document.body.clientWidth,
-    // The review used to be thrown away by this very click: trying the
-    // engine's move put the board on a different line, and a finished
-    // review only lived on the line it was run on. It stays now, with its
-    // quality dots, for as long as the reviewed moves are in the tree.
+    // The review and its quality dots survive trying the engine's move.
     summaryKept: Boolean(document.querySelector('[data-testid="bottom-review-summary"]')),
     mistakeDotKept: Boolean(document.querySelector(".mtree-chip.quality-mistake")),
   }));
@@ -8372,14 +7498,9 @@ async function assertReviewBestMoveBranchAction(page) {
 }
 
 /**
- * Learn from mistakes: the review's key moments asked as questions. Loads a
- * reviewed game whose one key moment is a Red mistake at ply 3 (b0c2, where
- * the engine preferred h0g2), starts the drill, and checks that the board is
- * put on the position before the mistake with the engine's arrows hidden,
- * that the engine's move is recognised without a search, that the run
- * finishes with a count, and that a move which is neither the engine's nor
- * the game's is graded once the real engine has evaluated it. The review has
- * to survive all of it.
+ * Learn from mistakes: the drill starts before the ply-3 mistake (b0c2; engine h0g2) with arrows
+ * hidden, accepts the engine move without a search, grades other moves with the real engine,
+ * ends with a count, and keeps the review.
  */
 async function assertLearnFromMistakesAsksAndGrades(page) {
   await page.setViewportSize({ width: 1280, height: 820 });
@@ -8467,10 +7588,7 @@ async function assertLearnFromMistakesAsksAndGrades(page) {
   }
   await page.getByTestId("drill-close-btn").click();
 
-  // A move of the reader's own waits for the engine and is graded on the
-  // review's scale. Moving the chariot up one is neither the game's move nor
-  // the engine's; the real engine decides which of good and wrong it is, and
-  // either answer is a graded one.
+  // A move that is neither the game's nor the engine's is graded by the real engine.
   await page.getByTestId("learn-from-mistakes-btn").click();
   await page.getByTestId("mistake-drill").waitFor({ timeout: 5000 });
   await page.waitForTimeout(800);
@@ -8586,23 +7704,13 @@ async function assertRunningReviewCancelsOnLineChange(browser) {
     await page.getByTestId("import-uci-line-btn").click();
     await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
     await page.getByTestId("analysis-tab-review").click();
-    // Live analysis and the review now send the same command for the same
-    // position -- that is the fix being checked elsewhere -- so the counter
-    // cannot tell them apart by string any more. Reset it here and everything
-    // counted from now on belongs to the review.
+    // Live analysis and the review send identical commands, so reset the counter here.
     await page.evaluate(() => { window.__reviewPositionCounts = {}; });
     await page.evaluate(() => { window.__engineCommands.length = 0; });
     await page.getByTestId("start-review-btn").click();
     await page.getByTestId("cancel-review-bottom-btn").waitFor({ timeout: 5000 });
-    // The review's own search has to be left running. It was not: the
-    // analysis effect re-runs when `isSearching` flips, lands in its "not
-    // mine to run" branch because a review is active, and used to stop
-    // whatever was searching -- the review's search, two milliseconds in.
-    // This engine never answers `go`, so a review that is genuinely running
-    // has sent one `go` after its last `stop` and is waiting on it; a review
-    // that was stopped shows `stop` after `go`, and would have *finished*
-    // here rather than been cancelled below, which is what this check used
-    // to pass on.
+    // The review's search must keep running: this engine never answers `go`, so a live review
+// shows `go` after its last `stop`.
     await page.waitForTimeout(400);
     const reviewCommands = await page.evaluate(() => window.__engineCommands.slice());
     const lastGo = reviewCommands.lastIndexOf(reviewCommands.filter((command) => /^go\b/.test(command)).pop() ?? "");
@@ -8632,10 +7740,6 @@ async function assertRunningReviewCancelsOnLineChange(browser) {
       !state.lastMoveArrow ||
       state.cancelExists ||
       !state.restartExists ||
-      // The panel offers the run affordance again once the review is cancelled.
-      // Was "Run a review", which the copy stopped saying on 2026-08-26; the
-      // assertion was not updated and the Playwright ordering bug above failed
-      // first, so this never got a chance to be seen.
       !state.reviewPanelText.includes("Run Review") ||
       !state.stopSent ||
       state.overflowX > 2
@@ -8647,14 +7751,7 @@ async function assertRunningReviewCancelsOnLineChange(browser) {
   }
 }
 
-/**
- * A review is started by hand, like a deep search, and hiding the tab must
- * not touch it. It used to stop the search the review was on -- grading that
- * one node shallow -- while the nodes after it were searched in full in the
- * background, because nothing paused the pass itself. This engine never
- * answers `go`, so a review left alone is still waiting on its one search
- * after the tab is hidden, with no `stop` sent.
- */
+/** Hiding the tab does not stop a running review (no `stop` sent; this engine never answers `go`). */
 async function assertARunningReviewSurvivesAHiddenTab(browser) {
   const { context, page } = await newIsolatedPage(browser);
   try {
@@ -8880,19 +7977,13 @@ async function assertReviewRevisitRefreshesDecisionBestMove(browser) {
     await page.getByTestId("import-uci-line-btn").click();
     await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
     await page.getByTestId("analysis-tab-review").click();
-    // Live analysis and the review now send the same command for the same
-    // position -- that is the fix being checked elsewhere -- so the counter
-    // cannot tell them apart by string any more. Reset it here and everything
-    // counted from now on belongs to the review.
+    // Live analysis and the review send identical commands, so reset the counter here.
     await page.evaluate(() => { window.__reviewPositionCounts = {}; });
     await page.getByTestId("start-review-btn").click();
     await page.getByTestId("review-try-best-0").waitFor({ timeout: 10000 });
 
     const state = await page.evaluate(() => {
-      // The root is the position command with no move list after it. It used
-      // to be recognised by its FEN; the review now sends `position startpos
-      // moves ...` like live analysis does, so the root is the one with
-      // nothing to append.
+      // The root search is the position command with no moves appended.
       const rootSearches = Object.entries(window.__reviewPositionCounts || {})
         .filter(([position]) => !position.includes(" moves "))
         .reduce((sum, [, count]) => sum + Number(count || 0), 0);
@@ -8916,11 +8007,7 @@ async function assertReviewRevisitRefreshesDecisionBestMove(browser) {
       throw new Error(`Review revisit did not refresh the decision-point best move: ${JSON.stringify(state)}`);
     }
 
-    // The line under the recommendation. It says what the better move was
-    // *for*, which is the half the review used to leave out, and it is written
-    // in the reader's notation like everything else on this card -- the second
-    // and third moves are read against the boards the ones before them left,
-    // which a per-move formatter cannot do.
+    // The recommendation's follow-up line, in the user's notation (each move read in sequence).
     const line = await page.evaluate(
       () => document.querySelector('[data-testid="review-focus-best-line"]')?.textContent?.replace(/\s+/g, " ").trim() || ""
     );
@@ -8950,10 +8037,7 @@ async function assertReviewRevisitIgnoresGoodScoreSwings(browser) {
     await page.getByTestId("import-uci-line-btn").click();
     await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
     await page.getByTestId("analysis-tab-review").click();
-    // Live analysis and the review now send the same command for the same
-    // position -- that is the fix being checked elsewhere -- so the counter
-    // cannot tell them apart by string any more. Reset it here and everything
-    // counted from now on belongs to the review.
+    // Live analysis and the review send identical commands, so reset the counter here.
     await page.evaluate(() => { window.__reviewPositionCounts = {}; });
     await page.getByTestId("start-review-btn").click();
     await page.getByTestId("rerun-review-btn").waitFor({ timeout: 10000 });
@@ -9137,25 +8221,8 @@ async function assertRootMoveVariationsVisible(page) {
 }
 
 /**
- * Replaying a move keeps the evaluation the move already had.
- *
- * `applyUciMoveAtNode`, on the branch for a move already in the tree, carries
- * the stored evaluation forward when no new one is supplied:
- * `evalScore: evalScore ?? existingChild.record.evalScore`. Dropping that
- * fallback survived the whole suite, and the reason it survived is worth
- * recording: the browser suite runs against a stubbed engine, and where a real
- * one is running it re-evaluates the position within milliseconds, so the loss
- * heals before anything could see it. Testing it against an engine at all is a
- * race.
- *
- * There is no race if the evaluations never came from an engine. A PGN
- * carrying `[%eval ...]` gives every move a stored evaluation and nothing is
- * running to replace it, so a dropped one stays dropped.
- *
- * The signal is the tree's own `quality-pending` class, which is exactly what
- * it shows for a move it has no evaluation for. Deliberately no NAGs in the
- * fixture: a stored `quality` takes precedence over the evaluation when the
- * colour is chosen, and would mask the very thing being checked.
+ * Replaying an existing move keeps its stored evaluation. Uses PGN `[%eval]` so no engine
+ * re-evaluates and hides a loss. No NAGs: a stored quality would mask the evaluation.
  */
 async function assertReplayingAMoveKeepsItsEvaluation(page) {
   await page.setViewportSize({ width: 1280, height: 820 });
@@ -9204,22 +8271,8 @@ async function assertReplayingAMoveKeepsItsEvaluation(page) {
 }
 
 /**
- * Replaying a move keeps the line you are reading, not the one you added last.
- *
- * `applyUciMoveAtNode` has a branch for playing a move that is already in the
- * tree, and inside it a choice: if the line you are on continues with that very
- * move, keep the rest of your line; otherwise follow the most recently explored
- * branch. Collapsing that choice to "always follow the most recent branch"
- * survived the whole suite.
- *
- * `assertReplayedMoveKeepsChosenContinuation` next door does not reach it,
- * because there the line being kept and the most recent branch are the same
- * thing, so both sides of the choice give the same answer.
- *
- * Telling them apart needs the reader sitting on the *older* branch: build two
- * replies to the same move, go back to the first one, then replay the move
- * leading into them. Keeping the line means the first reply is still ahead;
- * following the newest branch means being moved silently onto the second.
+ * Replaying a move keeps the line being read: sitting on the older of two branches, replaying
+ * the move into them must not jump to the newest branch.
  */
 async function assertReplayingAMoveKeepsTheLineBeingRead(page) {
   await page.setViewportSize({ width: 1280, height: 820 });
@@ -10074,9 +9127,7 @@ async function assertInvalidShareLinkFeedback(page) {
   ) {
     throw new Error(`Impossible checked-side FEN did not show feedback: ${JSON.stringify(impossibleFenState)}`);
   }
-  // And which impossibility. A recipient cannot fix the link, but this is what
-  // tells them whether it arrived damaged or the sender built something no
-  // game could reach -- two problems with different answers.
+  // The detail says which impossibility, so the recipient can tell damage from a bad position.
   if (!/Black's general is in check, but it is Red's move/.test(impossibleFenState.detail)) {
     throw new Error(`The share notice named no reason: ${JSON.stringify(impossibleFenState.detail)}`);
   }
@@ -10119,19 +9170,8 @@ async function assertMoveLineFileImport(page) {
 }
 
 /**
- * The analysis tabs cut their own labels once a reader scales their text up:
- * at a 24px root font on a 1024px window the right panel gave "Review" and
- * "Engine" 47px of box for 56px of word, and the icons beside them had already
- * been squeezed from 16px to 7px trying to make room. A container step at 16.25rem
- * of panel per root em drops the icons and tightens the padding, which is what
- * this gate pins -- from both sides, since a step that fires at the default
- * size would be its own regression.
- *
- * It gates the mechanism, not the pixels. Nothing in the DOM tells the truth
- * about clipped text here: scrollWidth reports overflow that is not painted,
- * and a Range measured with the clip lifted re-lays the text out wider than it
- * renders. Both were tried; the visual claim was settled by screenshot instead,
- * and this assertion holds the rule that produced it.
+ * At a 24px root on 1024px, a container step drops the tab icons so labels aren't cut, and must
+ * not fire at the default size. Gates the mechanism; clipping isn't measurable in the DOM.
  */
 async function assertScaledUpTextDoesNotCutTheTabLabels(page) {
   const tabState = async (rootPx) => {
@@ -10141,9 +9181,7 @@ async function assertScaledUpTextDoesNotCutTheTabLabels(page) {
       timeout: 60000,
     });
     await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
-    // Through the cascade rather than an inline style: a container query in rem
-    // is re-evaluated on a style recalculation, and a stylesheet is what
-    // reliably triggers one here.
+    // Via a stylesheet: it reliably triggers re-evaluation of rem container queries.
     await page.addStyleTag({ content: `html { font-size: ${rootPx}px; }` });
     // Font-size changes also transition the tab padding. A fixed delay can
     // expire before a loaded CI browser starts that transition.
@@ -10187,18 +9225,7 @@ async function assertScaledUpTextDoesNotCutTheTabLabels(page) {
   }
 }
 
-/**
- * Every control the app gives a single-letter shortcut says so on itself: Flip
- * carries `aria-keyshortcuts="F"`, deep dive "D", the threat "X", the hint "H".
- * The three analysis tabs had the shortcuts -- T, R and E switch them from
- * anywhere, and the palette lists all three -- and were the only ones not
- * saying it, so a reader who tabs to one was told less than a reader who tabs
- * to Flip.
- *
- * Checked as a pair, because the attribute is only worth anything if the key
- * works: each tab is opened by pressing its letter, and each button is asked
- * whether it advertises that letter.
- */
+/** The analysis tabs advertise T/R/E via aria-keyshortcuts, and each key opens its tab. */
 async function assertTheAnalysisTabsAdvertiseTheirShortcuts(page) {
   await page.setViewportSize({ width: 1280, height: 820 });
   await page.goto("http://127.0.0.1:8192/web-xiangqi/?moves=h2e2,h9g7", {
@@ -10243,19 +9270,8 @@ async function assertTheAnalysisTabsAdvertiseTheirShortcuts(page) {
 }
 
 /**
- * The chase question, asked where it is open.
- *
- * `repetition.ts` classifies perpetual check and stops: a chase needs a
- * rulebook this app does not carry, and chessdb has it. But the only way to
- * reach that ruling was the Cloud book card, which lives in the other panel --
- * and on a phone, on another tab entirely -- so a reader looking at "this is a
- * draw unless one side is perpetually chasing" was told the question was open
- * and given nothing to open it with.
- *
- * Three things are gated, and the last two are the design rather than the
- * feature: nothing may reach chessdb before the reader presses it, and it is
- * not offered on a perpetual check, where the verdict is already decided and
- * an offer to look it up would be noise.
+ * A repeated position offers a chase ruling from chessdb, sends nothing before the user asks,
+ * and is not offered on perpetual check.
  */
 async function assertARepeatedPositionCanAskAboutAChase(browser) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -10351,19 +9367,7 @@ async function assertARepeatedPositionCanAskAboutAChase(browser) {
   }
 }
 
-/**
- * "chessdb has no ruling" is an answer, not a failure.
- *
- * The service says `unknown` for a position it does not hold. Two of the three
- * parsers reading its replies have always understood that; `parseCloudRuleResponse`
- * did not, so an `unknown` fell through to `unreadable`, the hook threw on it,
- * and the reader was told the ruling was "unavailable" -- as though the request
- * had failed. Worse, the throw skipped the cache, so every return to that line
- * asked again, and every ask sent the moves off the machine.
- *
- * Both halves are checked here: the wording, and the asking. The count is the
- * one that would have caught the old behaviour on its own.
- */
+/** chessdb's `unknown` is shown as "no ruling", not a failure, and is cached (no repeated identical queries). */
 async function assertACloudRulingItDoesNotHaveIsNotAFailure(browser) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   try {
@@ -10415,10 +9419,7 @@ async function assertACloudRulingItDoesNotHaveIsNotAFailure(browser) {
       throw new Error("No ruling was ever requested, so this check proves nothing.");
     }
 
-    // Step away from the repeated position and back onto it, twice. Counting
-    // requests will not do: the position one ply back repeats as well, so
-    // stepping there is a legitimately different query. The claim is that no
-    // *identical* query is sent twice -- that is what the cache is for.
+    // Step away and back twice; no identical query may be sent twice (the previous ply repeats too).
     for (let lap = 0; lap < 2; lap++) {
       await page.keyboard.press("ArrowLeft");
       await page.waitForTimeout(700);
@@ -10441,17 +9442,8 @@ async function assertACloudRulingItDoesNotHaveIsNotAFailure(browser) {
 }
 
 /**
- * The cloud book is the one feature that sends anything anywhere, and its own
- * copy makes a promise about it: "Sends this position -- and, once a position
- * repeats, the moves that led to it -- and nothing else, to chessdb.cn." This
- * gates that promise, and the failure the reader sees when the answer never
- * comes.
- *
- * Both halves matter and neither is covered elsewhere. A stray parameter would
- * quietly break a privacy claim the reader was shown before agreeing to turn it
- * on; and a request that fails with no reply must not leave the card saying
- * "Asking chessdb.cn..." for ever, because the reader would be waiting on
- * something that is never coming.
+ * The cloud book sends only what its copy promises (the position, plus the move list once a
+ * position repeats), and a request with no reply ends in a visible failure.
  */
 async function assertTheCloudBookKeepsItsPromiseAndSaysWhenItFails(browser) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -10469,9 +9461,7 @@ async function assertTheCloudBookKeepsItsPromiseAndSaysWhenItFails(browser) {
       return route.continue();
     });
 
-    // A line that shuffles back to a position it has already been in, so the
-    // repetition ruling fires as well as the two position lookups. That is the
-    // half of the promise that sends moves, and it is the half worth watching.
+    // A repeating line, so the repetition ruling (which sends moves) fires too.
     await page.goto("http://127.0.0.1:8192/web-xiangqi/?moves=h2e2,h9g7,e2h2,g7h9,h2e2,h9g7,e2h2,g7h9", {
       waitUntil: "domcontentloaded",
       timeout: 60000,
@@ -10514,12 +9504,7 @@ async function assertTheCloudBookKeepsItsPromiseAndSaysWhenItFails(browser) {
     if (attempted.length === 0) {
       throw new Error("Turning the cloud book on sent nothing, so the promise below is untested.");
     }
-    /**
-     * The promise has two halves and so does this. A position lookup carries the
-     * position and nothing else; the repetition ruling is the "once a position
-     * repeats, the moves that led to it" clause, and carries `movelist` as well.
-     * Anything beyond those is a parameter the reader was not told about.
-     */
+    /** Position lookups carry only the position; the repetition ruling adds `movelist`. */
     const actions = new Set();
     for (const url of attempted) {
       const parsed = new URL(url);
@@ -10546,16 +9531,8 @@ async function assertTheCloudBookKeepsItsPromiseAndSaysWhenItFails(browser) {
 }
 
 /**
- * The app is installable, which for a board people use on a phone is worth
- * having: launched from the home screen it opens standalone, and the vertical
- * space the browser chrome gives back is space the board gets.
- *
- * Checked through Chrome's own manifest parser rather than by reading the JSON,
- * because JSON parsing is the part least likely to be wrong. What breaks is
- * resolution: `start_url` and `scope` are relative so they work at the
- * /web-xiangqi/ subpath and at the demo's root alike, and a change to vite's
- * `base` or a stray leading slash would leave a manifest that parses perfectly
- * and installs nothing.
+ * The manifest is installable, checked with Chrome's own parser: relative `start_url` and
+ * `scope` must resolve under the app's base path.
  */
 async function assertTheAppIsInstallable(browser) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -10614,10 +9591,7 @@ async function assertTheAppIsInstallable(browser) {
       throw new Error(`iOS needs apple-mobile-web-app-capable="yes" to launch standalone; found ${JSON.stringify(appleCapable)}.`);
     }
 
-    // And the icon it launches with, which is the one icon the manifest does
-    // not cover. iOS does not read SVG here: given one it falls back to a
-    // screenshot of the page, so the home screen gets a thumbnail of the board
-    // rather than the icon. A raster type and a 200 are the whole check.
+    // The apple-touch-icon must be raster (iOS ignores SVG here).
     const appleIcon = await page.evaluate(async () => {
       const link = document.querySelector('link[rel="apple-touch-icon"]');
       if (!link) return { missing: true };
@@ -10635,10 +9609,7 @@ async function assertTheAppIsInstallable(browser) {
     if (appleIcon.status !== 200) {
       throw new Error(`The apple-touch-icon does not resolve: ${JSON.stringify(appleIcon)}`);
     }
-    // Must be a raster image, and that is two failures in one test: an SVG,
-    // which iOS cannot read, and a path that 404s into the dev server's
-    // index.html fallback -- which answers 200 with `text/html` and would
-    // otherwise pass as a working icon.
+    // Must be an image type: a 404 falls back to index.html with status 200.
     if (!/^image\/(png|jpeg|webp)\b/i.test(appleIcon.type)) {
       throw new Error(`The apple-touch-icon must be a raster image iOS can read; it is served as ${JSON.stringify(appleIcon)}`);
     }
@@ -10648,21 +9619,8 @@ async function assertTheAppIsInstallable(browser) {
 }
 
 /**
- * A phone reader must be able to pinch the board. It is the densest thing on
- * the screen and the one part of it worth magnifying, the viewport meta
- * deliberately permits zooming, and the board covers 30-53% of a phone
- * viewport -- so a rule that opts it out of zooming takes the gesture away
- * exactly where it is wanted. `.board-wrap` carried `touch-action: none`,
- * inherited from the web-chess layout in df1a233 where a touch drag needed it;
- * this board has no touch drag, and Board.tsx names that exact CSS value as the
- * reason it was never built.
- *
- * Gated on the behaviour rather than the declaration, because the declaration
- * is a proxy and this needed a real two-finger gesture to settle. Note the
- * instrument: `Input.synthesizePinchGesture` zooms whatever the CSS says, so it
- * passes identically before and after the fix and proves nothing. Raw
- * `Input.dispatchTouchEvent` goes through hit testing and honours touch-action;
- * measured 1 -> 5 with the fix and 1 -> 1 without it.
+ * Pinch-zoom works on the board (no touch-action: none). Uses raw Input.dispatchTouchEvent;
+ * Input.synthesizePinchGesture ignores touch-action and proves nothing.
  */
 async function assertAPhoneCanPinchTheBoard(browser) {
   const context = await browser.newContext({
@@ -10726,20 +9684,7 @@ async function assertAPhoneCanPinchTheBoard(browser) {
   }
 }
 
-/**
- * Choosing an option does not rename it.
- *
- * The engine's thread and hash pills are `aria-pressed` toggles, and they also
- * appended ", in use" to their own `aria-label` when selected. A screen reader
- * then heard the state twice -- "Engine threads 4, in use, toggle button,
- * pressed" -- and, worse, the name of the control changed underneath the
- * reader, which is announced as though they had landed somewhere new.
- *
- * The check is a comparison rather than a fixed string: read every pill's name
- * before and after selecting one, and require the set to be identical while
- * `aria-pressed` moves. That way it holds whatever the names are, and fails
- * for exactly the thing that was wrong.
- */
+/** Selecting an engine option changes aria-pressed, not the control's accessible name. */
 async function assertChoosingAnEngineOptionDoesNotRenameIt(page) {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("http://127.0.0.1:8192/web-xiangqi/", { waitUntil: "domcontentloaded", timeout: 60000 });
@@ -10797,22 +9742,8 @@ async function assertChoosingAnEngineOptionDoesNotRenameIt(page) {
 }
 
 /**
- * The two destructive actions that could not be taken back now can be.
- *
- * Removing a move has offered an Undo for a long time. The two actions that
- * destroy far more offered none:
- *
- * - **Start fresh**, on the recovery modal, throws away the only copy of an
- *   unfinished game. Measured before the fix: six moves of play, one click,
- *   gone -- from a button that arrives unbidden as the page opens, sits beside
- *   Restore with the same weight, and is the kind of thing a reader dismisses
- *   reflexively.
- * - **Deleting a saved study**, which may be an evening of analysis with its
- *   variations, notes and review. It asks twice, which guards the click you
- *   did not mean; it did nothing about the one you meant and regret.
- *
- * Checked through to storage in both cases, because an undo that only repairs
- * the screen leaves the loss in place the moment the tab is reloaded.
+ * "Start fresh" on the recovery modal and deleting a saved study can be undone, verified in
+ * storage so the undo survives a reload.
  */
 async function assertDestructiveActionsCanBeTakenBack(browser) {
   // Isolated: the shared page clears the auto-save key on every navigation,
@@ -10853,10 +9784,7 @@ async function assertDestructiveActionsCanBeTakenBack(browser) {
       throw new Error(`The discard notice should say how much is at stake: ${await toast.textContent()}`);
     }
     await page.getByTestId("discard-undo-btn").click();
-    // Inside the auto-save debounce (600ms), on purpose. Undo has to write the
-    // game down immediately: leaving it to the debounced effect means closing
-    // the tab in the next half second loses it again, which is the loss the
-    // undo exists to prevent. Waiting longer here would pass either way.
+    // Inside the 600ms debounce on purpose: undo must write immediately.
     await page.waitForTimeout(250);
     const restored = await page.evaluate(() => ({
       board: (document.querySelector(".wc-meta strong")?.textContent || "").trim(),
@@ -10902,13 +9830,7 @@ async function assertDestructiveActionsCanBeTakenBack(browser) {
     // Its own id, so an open study or a saved review still points at it.
     if (after[0] !== id) throw new Error(`Undo restored a copy (${after[0]}) rather than the study that was deleted (${id}).`);
 
-    // ── And when storage refuses the undo ────────────────────────────────
-    //
-    // An undo that cannot be carried out is the one moment the toast must not
-    // look like the cheerful "Deleted X — Undo" it replaces: the deletion
-    // stands, and a reader who reads the old wording walks away believing it
-    // did not. Keep the failure visible and replace ordinary Undo with an
-    // explicit retry action, retaining the record for a later attempt.
+    // When storage refuses the undo, the toast shows the failure and offers a retry.
     await page.getByTestId(`delete-saved-${id}`).click();
     await page.waitForTimeout(300);
     await page.getByTestId(`confirm-delete-saved-${id}`).click();
@@ -10962,18 +9884,7 @@ async function assertDestructiveActionsCanBeTakenBack(browser) {
   }
 }
 
-/**
- * The auto-save recovery modal keeps Tab inside it.
- *
- * It is the first thing a returning reader meets, it is `aria-modal="true"`,
- * and its focus trap was the one hand-rolled copy nothing tested — the
- * new-game dialog's trap and the game-over modal's are both gated, this one
- * never was. Focus escaping it would leave a screen reader walking a page it
- * has been told is inert.
- *
- * Its own context, because the shared page clears the auto-save between
- * navigations and that is the state this needs to exist.
- */
+/** The recovery modal traps Tab. Own context: the shared page clears the auto-save. */
 async function assertTheRecoveryModalHoldsTheKeyboard(browser) {
   const { context, page } = await newIsolatedPage(browser, { width: 1280, height: 820 });
   try {
@@ -11047,23 +9958,8 @@ async function assertTheRecoveryModalHoldsTheKeyboard(browser) {
 }
 
 /**
- * The bottom bar's chips stay reachable once a review fills it.
- *
- * A finished review adds a long summary to that row -- accuracy, average loss,
- * per-side accuracy, three issue counts, and two buttons -- and it pushes the
- * game-mode badge and the detected opening past the right edge: 84px of the
- * opening name at 1440, 158px at 1366, and at 1280 the whole name plus part of
- * "Local board". `.game-controls` is `overflow-x: auto` precisely so that is a
- * scroll rather than a loss, and its comment says so; nothing checked it.
- *
- * Checked the way a reader would find out: scroll the row to its end and ask
- * whether the badge is inside the row's own box. A rect that pokes past the
- * viewport proves nothing on its own -- a child of a scroller reports its
- * position in the scrolled frame, so it looks identical whether the row
- * scrolls or the content is simply clipped away.
- *
- * The no-review case is measured in the same run, because a row that never
- * overflows would pass the reachability check while proving nothing at all.
+ * After a review fills the bottom bar, the row scrolls so its last chips stay reachable. Also
+ * measures the no-review case so the check can't pass vacuously.
  */
 async function assertTheBottomBarChipsSurviveAReview(browser) {
   const withReview = (moves) => ({
@@ -11096,14 +9992,7 @@ async function assertTheBottomBarChipsSurviveAReview(browser) {
   // A line the opening book names, so there is a badge at the end of the row.
   const MOVES = ["h2e2", "h9g7", "b0c2", "b9c7", "a0b0", "a9b9"];
 
-  /**
-   * Scrolled by a wheel, not by assignment.
-   *
-   * `row.scrollLeft = row.scrollWidth` moves an `overflow: hidden` box just as
-   * happily as an `auto` one -- `hidden` blocks the *user*, not script -- so a
-   * check built on it stays green when the scrollbar is taken away, which is
-   * the regression worth catching. A wheel is what a reader has.
-   */
+  /** Scroll with a wheel: script can scroll an `overflow: hidden` box, a user can't. */
   const read = async (page, cdp) => {
     const before = await page.evaluate(() => {
       const row = document.querySelector(".game-controls");
@@ -11191,19 +10080,8 @@ async function assertTheBottomBarChipsSurviveAReview(browser) {
 }
 
 /**
- * The board editor's brushes are sized by the hand using them.
- *
- * The palette is the editor's most tap-heavy control: pick a piece, tap the
- * board, pick another. It was laid out as eight fixed columns below 640px,
- * which sized each brush by the viewport instead — 37px on a 375px phone and
- * 30px at 320px, the smallest targets in the app, while the desktop's
- * four-column side panel gave a mouse the full 44px.
- *
- * Three assertions, because the obvious fix breaks the other two. A brush must
- * clear 44x44 on a phone; the desktop's must stay 44 rather than being shrunk
- * to make one rule fit both; and the board and the palette must both be fully
- * visible without scrolling, since a bigger palette buys its room from
- * somewhere and the thing a reader works between must not be what pays.
+ * Board editor brushes are at least 44x44 on phones, stay 44 on desktop, and the board and
+ * palette both fit without scrolling.
  */
 async function assertTheBoardEditorBrushesAreThumbSized(browser) {
   const measure = async (page) => {
@@ -11284,21 +10162,8 @@ async function assertTheBoardEditorBrushesAreThumbSized(browser) {
 }
 
 /**
- * The board actions answer to a thumb, not to their own chrome.
- *
- * They are drawn 36px so five of them read right in a 40px header, and each
- * carries a `::after` bleeding the hit area out to 44x44. The bleed was being
- * clipped away vertically: the row is `overflow-x: auto`, which computes
- * overflow-y to `auto` as well, and the header above it was `overflow: hidden`
- * -- so the buttons answered to 44x36, four pixels short on the axis a thumb
- * on a top bar misses on.
- *
- * Gated by clicking three pixels *above* the painted button and asking whether
- * the button fired. The point is asserted to be outside the button's own box
- * first, so a pass cannot come from having hit the chrome; and the chrome is
- * asserted to still be 36px, so the bleed cannot be "fixed" by growing the
- * button and taking the header's height with it. Loaded with no moves, which
- * is the header at its shortest and the tightest the clip gets.
+ * Board action buttons (36px) accept taps in their 44px bleed: a click 3px above the painted
+ * button must fire it, and the header must stay 36px.
  */
 async function assertAPhoneCanTapTheBoardActionsSlightlyHigh(browser) {
   const context = await browser.newContext({
@@ -11342,14 +10207,7 @@ async function assertAPhoneCanTapTheBoardActionsSlightlyHigh(browser) {
     await page.waitForTimeout(500);
     const opened = await page.evaluate(() => Boolean(document.querySelector('#mobile-board-action-menu[role="menu"]')));
     if (!opened) {
-      // Say what was actually there rather than naming a cause. The old message
-      // asserted the bleed had been clipped back to the chrome, and that is not
-      // established by the tap missing: measured on a passing run the geometry
-      // is identical to the failing one -- button {x:312,y:10,w:36,h:36}, tap
-      // {x:330,y:7} -- and `elementFromPoint` returns the button, so the bleed
-      // was there. Whatever differs on CI, the message was pointing away from
-      // it. The margin is one pixel: `--tap-bleed` is 4px and the tap is 3px
-      // above, so sub-pixel layout decides this.
+      // Report the geometry rather than guess a cause; the margin is 1px, so sub-pixel layout decides it.
       const why = await page.evaluate(([x, y]) => {
         const hit = document.elementFromPoint(x, y);
         const chain = [];
@@ -11383,17 +10241,7 @@ async function assertAPhoneCanTapTheBoardActionsSlightlyHigh(browser) {
   }
 }
 
-/**
- * Notation is the setting a bilingual audience changes most, and it lived only
- * in the settings dialog. Three commands rather than one that cycles, so
- * Chinese does not have to be reached through WXF, and so each is findable by
- * the word a reader would type -- "chinese", "coordinates", "wxf" -- rather
- * than by the label alone. The style in use is listed but disabled, which is
- * how the palette answers "which am I on?".
- *
- * Gated on the move list actually changing, not on the command's own label: a
- * command that relabels itself and does nothing would pass the latter.
- */
+/** Palette commands set each notation (findable by "chinese", "coordinates", "wxf"); the current one is disabled. */
 async function assertNotationCanBeChosenFromThePalette(page) {
   await page.setViewportSize({ width: 1280, height: 820 });
   await page.goto("http://127.0.0.1:8192/web-xiangqi/?moves=h2e2,h9g7", {
@@ -11431,9 +10279,7 @@ async function assertNotationCanBeChosenFromThePalette(page) {
   await pick("chinese", "Write moves in Chinese");
   await page.waitForFunction(() => {
     const row = document.querySelector('[data-testid="move-tree-row-label-0"]')?.parentElement;
-    // The whole move, not just the piece: the piece glyph is a column of its
-    // own and stays put in every notation, so matching \u70ae alone would pass
-    // in UCI too.
+    // Match the whole move: the piece glyph alone appears in every notation.
     return /\u70ae\u4e8c\u5e73\u4e94/.test(row?.textContent || "");
   }, null, { timeout: 5000 });
 
@@ -11463,14 +10309,7 @@ async function assertNotationCanBeChosenFromThePalette(page) {
   await page.keyboard.press("Escape");
   await page.waitForSelector("[data-command-input]", { state: "detached", timeout: 5000 });
 
-  /**
-   * Back to WXF, which is both the third leg of the round trip and the reason
-   * this assertion can share a page with the rest of the suite. Notation is a
-   * *persisted* preference: leaving it on UCI followed the shared page into
-   * every later assertion, and `assertMobileSaveLibraryActions` failed a
-   * hundred lines further down reading a move list as "1.\u70ae B2\u2192E2".
-   * An assertion that changes a stored preference has to put it back.
-   */
+  /** Restore WXF: notation is persisted and later assertions read the move list. */
   await pick("wxf letters", "Write moves in WXF letters");
   await page.waitForFunction(() => {
     const row = document.querySelector('[data-testid="move-tree-row-label-0"]')?.parentElement;
@@ -11488,17 +10327,7 @@ async function assertNotationCanBeChosenFromThePalette(page) {
   }
 }
 
-/**
- * Sound is on by default, and its only control was a row inside the settings
- * dialog. Muting is the preference a reader reaches for in a hurry, so it is
- * now in the palette too. Gated on the three things that make that worth
- * having: the command is what "mute" finds, it actually silences the app rather
- * than only relabelling itself, and it survives a reload -- a mute that comes
- * undone on the next visit is worse than no mute at all.
- *
- * The settings row is checked alongside, because two controls for one
- * preference are only an improvement while they agree.
- */
+/** "mute" finds a palette command that silences the app, survives a reload, and agrees with the settings row. */
 async function assertSoundCanBeMutedFromThePalette(page) {
   await page.setViewportSize({ width: 1280, height: 820 });
   await page.goto("http://127.0.0.1:8192/web-xiangqi/", {
@@ -11581,19 +10410,7 @@ async function assertSoundCanBeMutedFromThePalette(page) {
   }
 }
 
-/**
- * Arrows and markers are a persisted preference, so a board left covered in
- * engine suggestions stays that way across visits and the control that clears
- * it has to be findable. At 390px the top bar carrying it is gone --
- * MOBILE_LAYOUT_QUERY drops that bar at 900px -- and the phone has two other
- * routes instead: "Hide arrows" in the board's More menu, and the palette.
- *
- * Both are gated here, because the More menu had no coverage at all and the
- * palette command was added on the mistaken belief that it was the only way.
- * It is not; it is the searchable one. Each route is checked both ways, since
- * a preference a reader cannot restore is a worse trap than one they cannot
- * reach.
- */
+/** On a 390px phone arrows can be toggled both ways from the board's More menu and from the palette. */
 async function assertArrowsCanBeTurnedOffOnAPhone(page) {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("http://127.0.0.1:8192/web-xiangqi/?moves=h2e2,h9g7", {
@@ -11603,8 +10420,7 @@ async function assertArrowsCanBeTurnedOffOnAPhone(page) {
   await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
   await page.waitForSelector(".board-arrow-group", { timeout: 10000 });
 
-  // The top bar's own Arrows button is not what a phone uses; state that rather
-  // than assume it, so this gate cannot end up testing a layout that changed.
+  // Assert the top-bar toggle is absent rather than assume the phone layout.
   const toolbarToggle = await page.evaluate(() => {
     const el = document.querySelector('[aria-label="Toggle board arrows and markers"]');
     if (!el) return "absent";
@@ -11615,10 +10431,7 @@ async function assertArrowsCanBeTurnedOffOnAPhone(page) {
     throw new Error("The 390px layout now shows the top bar Arrows button; this gate's premise is stale.");
   }
 
-  // Route one: the board's More menu, which is the control a phone reader
-  // actually reaches for.
-  // Toggling arrows leaves the menu open -- it is a setting, not a command --
-  // so opening it unconditionally would close it again on the second pass.
+  // Route one: the board's More menu. It stays open after toggling.
   const openBoardMenu = async () => {
     const more = page.getByTestId("mobile-more-actions-btn");
     if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
@@ -11677,15 +10490,7 @@ async function assertArrowsCanBeTurnedOffOnAPhone(page) {
   );
 }
 
-/**
- * The palette is a combobox, and a combobox that lies about its popup is worse
- * than one with no ARIA at all. The listbox element is not rendered when
- * nothing matches, so aria-expanded="true" was announcing a popup that had left
- * the document and aria-controls was naming its id -- while the live region an
- * inch below said "No commands match". Gated in both states, and on the
- * aria-autocomplete that says typing filters a list rather than completes a
- * word.
- */
+/** The palette combobox reports aria-expanded/aria-controls only while its listbox exists, and has aria-autocomplete. */
 async function assertTheCommandPaletteDoesNotClaimAnEmptyPopup(page) {
   await page.setViewportSize({ width: 1280, height: 820 });
   await page.goto("http://127.0.0.1:8192/web-xiangqi/", {
@@ -11735,15 +10540,7 @@ async function assertTheCommandPaletteDoesNotClaimAnEmptyPopup(page) {
   }
 }
 
-/**
- * The palette takes a record *out* five ways and, until this command, brought
- * one back in by none: the paste field lives inside New game, which is where a
- * reader goes to throw a game away rather than to open one. Gated on three
- * things -- the command exists, "import" is the word that finds it, and
- * running it leaves the caret in the field. That last one is the fragile part:
- * the palette restores focus to whatever opened it as it closes, so a command
- * that merely opens the panel hands focus back to the toolbar button.
- */
+/** An "import" palette command opens the paste field with the caret in it (the palette restores focus on close). */
 async function assertPaletteImportsAGameRecord(page) {
   await page.setViewportSize({ width: 1280, height: 820 });
   await page.goto("http://127.0.0.1:8192/web-xiangqi/", {
@@ -11890,10 +10687,7 @@ async function assertFenTaggedMoveLineImport(page) {
   }
 
   const fen = await page.locator(".bottombar-fen").getAttribute("title");
-  // ` 1 18`, not ` 0 18`. The tag says the clock was 0 and h9g7 is a horse
-  // move, so one ply has passed with nothing captured. This read ` 0 18` for
-  // as long as `boardToFen` wrote a flat zero into every FEN it produced; the
-  // expectation was describing that, not the position.
+  // ` 1 18`: the clock tag was 0 and h9g7 is a quiet move.
   if (!fen || !fen.includes(" w - - 1 18")) {
     throw new Error(`FEN-tagged import did not advance from the tagged root FEN: ${fen}`);
   }
@@ -11933,18 +10727,8 @@ async function assertDialogsBlockMoveShortcuts(page) {
 }
 
 /**
- * A dialog is open and the reader has clicked something inside it that is not
- * focusable -- the palette prints its match count as ordinary text, and a click
- * there blurs to `body`. The arrow keys then reached the global move-navigation
- * handler, which stepped the game to the start position behind the open dialog,
- * losing the reader's place in the analysis.
- *
- * The handlers had a guard: ignore a key aimed inside a `[role="dialog"]`. It
- * only helps while focus is inside one, which is exactly what a click on plain
- * text ends. The real gate is the dialog's own open state, and this asserts it
- * from all three sides -- the shortcut works with nothing open, does nothing
- * with the palette up and focus on `body`, and works again once it closes, so
- * the fix cannot be "shortcuts are off now".
+ * With a dialog open and focus on body, arrow keys must not navigate the game behind it.
+ * Shortcuts work before and after.
  */
 async function assertAnOpenDialogHoldsTheMoveShortcuts(page) {
   await page.setViewportSize({ width: 1280, height: 820 });
@@ -12020,20 +10804,8 @@ async function assertAnOpenDialogHoldsTheMoveShortcuts(page) {
 }
 
 /**
- * A FEN refused for breaking a rule can be carried into the editor to be fixed.
- *
- * Two kinds of refusal come out of `describeFenProblem` and only one is a dead
- * end. A layout that will not parse leaves nothing to show. A layout that
- * parses and breaks a rule of the game is a board -- and being told "the
- * generals face each other on an open file" and then having to rebuild that
- * whole position by hand, to move one general one square, is the long way
- * round when the editor holds illegal boards on purpose, says the same
- * sentence about them, and keeps Done disabled until they are answered.
- *
- * So the button under the refusal changes what it says and what it carries,
- * and this pins both halves: it carries the refused board when there is one,
- * and it still means the old thing -- start from the game on screen -- when
- * the paste drew no board at all.
+ * A FEN that parses but breaks a rule can be opened in the editor to fix by hand; an unparseable
+ * one still opens the editor on the current game.
  */
 async function assertARefusedFenCanBeFixedByHand(page) {
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -12111,9 +10883,7 @@ async function assertARefusedFenCanBeFixedByHand(page) {
     throw new Error(`Done loaded ${JSON.stringify(onBoard)} rather than the position as fixed.`);
   }
 
-  // And the carried board does not outlive its errand. The command palette is
-  // the other way in and says nothing about a seed, so whatever the last
-  // refusal left behind is what it would open on.
+  // The carried board is one-shot: opening the editor from the palette must not reuse it.
   const openFromPalette = async () => {
     await page.keyboard.press("Control+k");
     await page.waitForTimeout(400);
@@ -12148,19 +10918,7 @@ async function assertARefusedFenCanBeFixedByHand(page) {
   }
 }
 
-/**
- * The editor's FEN box, which used to print a position and take none.
- *
- * A position is set up here for one of two reasons: it came from somewhere --
- * a book diagram, a puzzle, a message -- or it is going somewhere. Neither
- * direction worked: the text was inert, so a position had to be pasted into
- * New Game's own FEN field before the editor could adjust it, and taking one
- * out meant pressing Done first and finding the board's copy button.
- *
- * The third case is the one that makes it a field rather than a display: a
- * half-typed FEN must survive the next keystroke, and must stop pretending to
- * describe the board the moment a piece is placed.
- */
+/** The editor's FEN box accepts a pasted FEN, can be copied out, and keeps a half-typed FEN until a piece is placed. */
 async function assertTheBoardEditorTakesAndGivesAFen(page) {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("http://127.0.0.1:8192/web-xiangqi/", { waitUntil: "domcontentloaded", timeout: 60000 });
@@ -12240,19 +10998,7 @@ async function assertTheBoardEditorTakesAndGivesAFen(page) {
   }
 }
 
-/**
- * The FEN field at the size it is least usable: 320px with 200% text.
- *
- * A field and two buttons on one row is fine until the row is 237px and the
- * buttons want 95px each. Written as `flex: 1 1 auto` the field gives up
- * everything they ask for: measured, it was **31 pixels** wide and the second
- * button hung 6px past the row. A FEN cannot be read or corrected in 31px, and
- * this is the reader most likely to be correcting one.
- *
- * Chrome's own font setting rather than `html { font-size }`, for the reason
- * the board-floor check above records: the second moves `rem` and not the `em`
- * basis of a media query, so it does not reproduce what a reader actually has.
- */
+/** At 320px with 200% text (Chrome's font setting) the editor's FEN field stays usably wide. */
 async function assertTheBoardEditorFenFieldSurvivesLargeText(browser) {
   const context = await browser.newContext({ viewport: { width: 320, height: 640 } });
   try {
@@ -12309,29 +11055,8 @@ async function assertTheBoardEditorFenFieldSurvivesLargeText(browser) {
 }
 
 /**
- * Every text field a thumb reaches is 16px and 44px tall.
- *
- * Two separate rules, checked together because one fix serves both and one
- * regression breaks both.
- *
- * The 16px is not a readability preference. iOS Safari zooms the whole page in
- * when it focuses a field computing under 16px, and it does not zoom back out
- * when the field is blurred: tapping the library's search box leaves the
- * reader on a board they have to pinch to see. Four of this app's dialogs
- * already carry `font-size: max(16px, 1rem)` for this reason and say so; the
- * fields here were written before that and missed it.
- *
- * The 44px is WCAG 2.5.5 and the size every other tappable thing in this app
- * is built to -- board hitboxes, editor brushes, library buttons all state it
- * in their own comments. A text field is the one control that has to be hit
- * exactly rather than anywhere inside a card.
- *
- * Measured with `offsetHeight`, not `getBoundingClientRect`. The new-game menu
- * animates in from `scale(0.97)`, so a rect read on the opening frame reports
- * a 44px field as 42.68px and every control in that dialog 3% short. That
- * reading cost three fixes to a field that was already the right size.
- *
- * Each dialog gets its own page: an open panel covers the button for the next.
+ * Text fields are 16px on touch (iOS zooms smaller fields and never zooms back) and 44px tall.
+ * Measured with offsetHeight: the new-game menu animates from scale(0.97). One page per dialog.
  */
 async function assertThumbSizedTextFields(browser) {
   const measure = (page, selector) =>
@@ -12395,16 +11120,8 @@ async function assertThumbSizedTextFields(browser) {
 }
 
 /**
- * "Set up the board by hand" is reached from inside the New Game menu, and the
- * menu used to stay open behind the editor -- two `aria-modal` dialogs at once,
- * which is a state a screen reader has no answer for, and one Tab out of the
- * editor landed on the close button of the menu it could not see.
- *
- * The menu was open for a reason: the mode a hand-built position starts in was
- * read as `showNewGameMenu ? pendingGameMode : gameMode`, so a dialog's
- * visibility was carrying the reader's choice. The choice is now captured when
- * the editor opens, which is what lets the menu close -- and which is why this
- * gate ends by checking the choice actually survives.
+ * "Set up the board by hand" closes the New Game menu (no two modals at once) and keeps the
+ * mode chosen in it, captured when the editor opens.
  */
 async function assertTheBoardEditorStandsAloneAndKeepsTheChosenMode(page) {
   await page.setViewportSize({ width: 1280, height: 820 });
@@ -12413,9 +11130,7 @@ async function assertTheBoardEditorStandsAloneAndKeepsTheChosenMode(page) {
     timeout: 60000,
   });
   await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
-  // The bottom bar badge, not the board stage heading: that heading lives
-  // inside `.board-stage-header`, which the stylesheet hides at every width, so
-  // reading it asserts on text no reader can see.
+  // The bottom bar badge; the board stage heading is hidden at every width.
   const modeHeading = async () =>
     String((await page.locator(".game-mode-badge").first().textContent()) || "").trim();
   if ((await modeHeading()) !== "Local board") {
@@ -12452,8 +11167,7 @@ async function assertTheBoardEditorStandsAloneAndKeepsTheChosenMode(page) {
   await page.getByTestId("editor-done").click();
   await page.waitForSelector("[data-testid=\"board-editor\"]", { state: "detached", timeout: 5000 });
 
-  // The whole reason the menu used to stay open. If closing it lost the choice,
-  // this reads "Local board" and the fix traded one bug for a worse one.
+  // The chosen mode must survive the menu closing.
   await page.waitForFunction(() => {
     const badge = document.querySelector(".game-mode-badge");
     return badge && badge.textContent.trim() === "You play Red";
@@ -12567,21 +11281,8 @@ async function assertMobileBoardLayout(page, viewport) {
 }
 
 /**
- * Keyboard shortcuts drive the board, and must not do so while the reader is
- * typing. Two separate window listeners: arrow keys in `WatchControls`, and
- * the letter shortcuts in `App.tsx`.
- *
- * `WatchControls` registers its navigation shortcuts on `window`, so every
- * keystroke anywhere on the page reaches them. The guard that spares text
- * fields is a `tagName` test inside that listener, and nothing held it: the
- * unit suite renders components with `renderToStaticMarkup`, which never runs
- * effects, and this gate had no assertion for it either. Removing the `INPUT`
- * arm passes all 174 checks -- and leaves a reader who types in the library
- * search watching the board jump to the start of the game under their hands.
- *
- * The library search is the field to use: it is a plain `input` outside any
- * dialog, so it is decided by this guard alone. A field inside a dialog is
- * spared twice over, by the dialog arm here and by `shortcutsEnabled`.
+ * Typing in a field never triggers board shortcuts (arrow keys in WatchControls, letters in
+ * App.tsx). The library search is outside any dialog, so only the tagName guard protects it.
  */
 async function assertTypingDoesNotDriveTheBoard(page) {
   await page.setViewportSize({ width: 1280, height: 820 });
@@ -12624,10 +11325,7 @@ async function assertTypingDoesNotDriveTheBoard(page) {
     );
   }
 
-  // The letter shortcuts are a second window listener, in `App.tsx`, with a
-  // text-field guard of its own: `f` flips the board, `t`/`r`/`e` switch
-  // panels, space plays the engine's move. Typing a player's name into the
-  // search must not do any of it.
+  // Letter shortcuts (f, t/r/e, space) are a separate listener with their own guard.
   const piecePlacement = () => page.evaluate(() =>
     document.querySelector('[class*="piece"][style]')?.getAttribute("style") || "");
   const placedBefore = await piecePlacement();
@@ -12643,9 +11341,7 @@ async function assertTypingDoesNotDriveTheBoard(page) {
     throw new Error("The search field took none of the typing, so the check above proves nothing");
   }
 
-  // The note field, which is a textarea on the analysis panel rather than in a
-  // dialog -- so it is spared by the `TEXTAREA` arm alone, exactly as the
-  // search field is by the `INPUT` arm.
+  // The note textarea is spared by the TEXTAREA arm alone.
   await page.locator('button[aria-label="Open game library"]').click();
   const note = page.locator('[data-testid="move-comment-input"]');
   if (await note.count()) {
@@ -12663,15 +11359,9 @@ async function assertTypingDoesNotDriveTheBoard(page) {
     throw new Error("Move note field not found; this check no longer covers the textarea guard");
   }
 
-  // The annotation dropdown, a `select` on the analysis panel. Arrow keys in a
-  // select change the option; navigating the game as well would do two things
-  // for one press.
+  // Arrow keys in the annotation select change the option only.
   await page.evaluate(() => {
-    // Opened directly rather than by clicking the summary: a click *toggles*,
-    // so if the panel is already open the click shuts it, `focus()` on the
-    // hidden select does nothing, and the key lands on the summary instead --
-    // which is not a field the guard spares, so the check reports a bug that
-    // is really its own setup.
+    // Open via the attribute: clicking the summary toggles and could close it.
     document.querySelector('[data-testid="imported-glyphs"]')?.setAttribute("open", "");
   });
   const picker = page.getByLabel("Add study annotation");
@@ -12691,8 +11381,7 @@ async function assertTypingDoesNotDriveTheBoard(page) {
     }
   }
 
-  // A modifier chord belongs to the browser, not to us: Cmd+Left and Alt+Left
-  // are Back. Navigating the game as well would do two things for one press.
+  // Modifier chords (Cmd/Alt+Left = Back) belong to the browser.
   await page.locator(".board-grid, .board-wrap, body").first().click({ position: { x: 5, y: 5 } });
   await page.keyboard.press("Control+ArrowLeft");
   await page.keyboard.press("Alt+ArrowLeft");
@@ -12716,21 +11405,7 @@ async function assertTypingDoesNotDriveTheBoard(page) {
   }
 }
 
-/**
- * Arrow keys at the ends of the line do nothing.
- *
- * `WatchControls` binds Left/Right to `onPrev`/`onNext` **unconditionally** --
- * the buttons are disabled at the ends, the key handler is not -- so at the
- * last move `goToNextMove` calls `jumpToMove(activeLineNodeIds.length)`. The
- * only thing that stops it is the bound check at the top of `jumpToMove`, and
- * nothing held it: `useXiangqi.ts` is not loadable by the unit suite, and
- * widening `index >= length` to `index > length` **passed all 175 checks
- * here**.
- *
- * Widened, pressing Right at the end of a game shows "Move 5 / 4" and leaves
- * the move list with nothing selected, because `activeLineNodeIds[length]` is
- * undefined and the board falls back to the start position.
- */
+/** Arrow keys at either end of the line do nothing (only jumpToMove's bound check prevents it). */
 async function assertArrowsStopAtTheEndsOfTheLine(page) {
   await page.setViewportSize({ width: 1280, height: 820 });
   await page.goto("http://127.0.0.1:8192/web-xiangqi/?moves=h2e2,h9g7,b0c2,b9c7", {
@@ -12774,16 +11449,8 @@ async function assertArrowsStopAtTheEndsOfTheLine(page) {
 }
 
 /**
- * The two ways this page can come up blank, and what it says instead.
- *
- * `#root` is empty until React fills it, so a reader who never gets that far
- * sees the background colour and nothing else. `noscript` covers scripting
- * being off; a `nomodule` script covers a browser older than this app's floor,
- * which skipped the module bundle for the same reason it will run this.
- *
- * The second half of the check matters as much as the first: a `nomodule`
- * script that loses its attribute, or a fallback moved out of `noscript`,
- * would print "this browser is too old" underneath a perfectly working board.
+ * A blank page explains itself: `noscript` when scripting is off, a `nomodule` script for old
+ * browsers. Neither message may appear over a working board.
  */
 async function assertABlankPageExplainsItself(browser) {
   const withoutJs = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
@@ -12809,10 +11476,7 @@ async function assertABlankPageExplainsItself(browser) {
       throw new Error("A fallback message is showing on a browser that ran the app.");
     }
 
-    // The attribute itself, because the rendered page cannot show its loss:
-    // without `nomodule` the script runs, writes its message into `#root`, and
-    // React overwrites it a moment later -- a flash on every load that leaves
-    // no trace to assert on afterwards.
+    // Check the attribute itself: without `nomodule` React would overwrite the message too fast to see.
     const guarded = await page.evaluate(() => {
       const fallback = [...document.querySelectorAll("script")]
         .find((script) => /too old for Web Xiangqi/.test(script.textContent || ""));
@@ -12957,9 +11621,7 @@ async function assertLibraryRespondsToStorageChanges(page) {
 }
 
 async function assertTheSavedLibraryIsOneTabStop(page) {
-  // A page of the library holds a hundred games with five buttons each, all
-  // in the tab order. One card's buttons now; Up and Down move to the same
-  // button of the card above or below.
+  // One card's buttons are in the tab order; Up/Down move to the same button on adjacent cards.
   await page.setViewportSize({ width: 1280, height: 820 });
   await page.goto("http://127.0.0.1:8192/web-xiangqi/", {
     waitUntil: "domcontentloaded",
@@ -13009,20 +11671,7 @@ async function assertTheSavedLibraryIsOneTabStop(page) {
   console.log(`PASS: the saved library is one tab stop (${JSON.stringify(before)})`);
 }
 
-/**
- * A finished review says when the board has left the line it covers.
- *
- * The figures stay on screen once a reader steps into a variation, and that is
- * deliberate -- `reviewedHistory` keeps reading the reviewed line's records so
- * the key moments and phase accuracy still describe the game that was
- * reviewed, which is what a reader jumping between moments needs. But the
- * panel said nothing about it, so "Accuracy 94%" sat above a line the review
- * had never seen. The app already knew: `reviewMatchesActiveLine` was computed
- * and used for saving, and never reached the UI.
- *
- * Both directions in one run. A notice that is always on would pass the first
- * half of this on its own.
- */
+/** A finished review says when the board has left the reviewed line, and stops saying it on return. */
 async function assertAReviewSaysWhenTheBoardHasLeftItsLine(page) {
   await page.setViewportSize({ width: 1440, height: 950 });
   await page.goto("http://127.0.0.1:8192/web-xiangqi/", { waitUntil: "domcontentloaded", timeout: 60000 });
@@ -13072,11 +11721,7 @@ async function assertAReviewSaysWhenTheBoardHasLeftItsLine(page) {
     throw new Error(`The review never rendered, so the half below proves nothing: ${JSON.stringify(onLine)}`);
   }
 
-  // Step back with the buttons, not the arrow keys: focus is on the Review tab
-  // after the click above, and a tab strip claims Left and Right to move
-  // between tabs -- which walks off this panel instead of back through the
-  // game, and then the move below extends the reviewed line rather than
-  // leaving it.
+  // Use the buttons: focus is on the Review tab, where arrow keys switch tabs.
   await page.locator('button[aria-label="Go to previous move"]').first().click();
   await page.waitForTimeout(350);
   await page.locator('button[aria-label="Go to previous move"]').first().click();
@@ -13099,11 +11744,7 @@ async function assertAReviewSaysWhenTheBoardHasLeftItsLine(page) {
     throw new Error(`The figures should stay -- they are the reviewed game's: ${JSON.stringify(offLine)}`);
   }
 
-  /**
-   * And what a save from here will do with it. Verified against the library
-   * rather than taken from the copy: the moves are written, the review is not.
-   * A promise on screen that the storage does not keep is worse than silence.
-   */
+  /** The save tooltip's claim (moves saved, review not) is verified against the library. */
   const saveTitle = await page.locator('[data-testid="save-game-btn"]').getAttribute("title");
   if (!/different line/i.test(saveTitle || "")) {
     throw new Error(`The Save button should say the review will not go with the moves: ${JSON.stringify(saveTitle)}`);
@@ -13131,19 +11772,8 @@ async function assertAReviewSaysWhenTheBoardHasLeftItsLine(page) {
 }
 
 /**
- * The two saved-game sorts the sorting gate does not reach, on data that can
- * tell them apart.
- *
- * `assertLibrarySavedGameSorting` covers five of the seven. `oldest` and
- * `black-accuracy-high` are not among them -- and its fixture could not have
- * covered the second one usefully anyway: its three reviewed games rank
- * 90/88/35 by red and 99/95/70 by black, which is the same order, so a
- * `black-accuracy-high` that read `redAccuracy` by a copy-paste slip would
- * sort identically and pass.
- *
- * Here the two are deliberately opposed -- red ascends as black descends --
- * and the run asserts red's order as well, so the check carries its own proof
- * that the two sorts are distinguishable on this data.
+ * The `oldest` and `black-accuracy-high` sorts, on data where red and black accuracy orders are
+ * opposed (so a red/black mix-up fails).
  */
 async function assertLibrarySortsByBlackAccuracyAndByAge(page) {
   await page.setViewportSize({ width: 1280, height: 820 });
@@ -13422,11 +12052,7 @@ async function assertLargeLibraryRendersProgressively(page) {
   const initial = await page.evaluate(() => ({
     savedCards: document.querySelectorAll('[data-testid="saved-game-list"] .lib-card').length,
     historicalCards: document.querySelectorAll('[data-testid="historical-game-list"] .lib-card').length,
-    // What the panel says it is showing, so this checks the list agrees with
-    // its own summary rather than with a count of whatever happens to be
-    // bundled. It used to require exactly 10, which is a fact about the data
-    // set and not about progressive rendering, which is what this asserts.
-    // With nothing bundled the pill is not drawn, which claims none.
+    // Compare against the panel's own count, not a fixed number of bundled games.
     historicalClaimed: Number(document.querySelector('[data-testid="library-classics-count"] strong')?.textContent || "0"),
     showMoreText: document.querySelector('[data-testid="library-show-more-saved"]')?.textContent?.trim() || "",
     needleVisible: document.body.textContent?.includes("Needle hidden QA") || false,
@@ -14117,12 +12743,7 @@ async function assertMobileSaveLibraryActions(page) {
     throw new Error("Mobile board action menu reopened after switching away from the board view.");
   }
 
-  // The palette used to be reachable only through Cmd/Ctrl+K, which a phone
-  // does not have -- so every command in it was unreachable on touch, not
-  // merely undiscoverable. This asserts the menu route end to end, because it
-  // is the only route mobile has: the top-bar button is display:none here,
-  // which the last check below pins so this test cannot quietly stop covering
-  // the thing it was written for.
+  // On phones the palette is reached via the More menu (no Cmd/Ctrl+K, top-bar button hidden).
   await moreButton.click();
   const mobilePaletteButton = page.getByTestId("mobile-command-palette-btn");
   await mobilePaletteButton.waitFor({ timeout: 5000 });
@@ -14157,9 +12778,7 @@ async function assertMobileSaveLibraryActions(page) {
     );
   }
 
-  // Commands naming a panel need to take a phone to that panel, not merely
-  // change the desktop tab hidden behind the Board view. This used to close
-  // the palette and leave the reader staring at exactly the same board.
+  // Panel commands must switch a phone to that panel.
   const commandSearch = page.getByRole("combobox", { name: "Search commands" });
   await commandSearch.fill("engine panel");
   await page.getByRole("option", { name: /^Engine panel/ }).click();
@@ -14225,21 +12844,8 @@ async function assertMobileSaveLibraryActions(page) {
 }
 
 /**
- * A perpetual check, read off a real game rather than assembled by hand.
- *
- * `repetition.test.ts` covers the classifier thoroughly, but it hands
- * `describeRepetition` the `inCheck` flag itself. Nothing checked that the app
- * *derives* that flag correctly from moves and puts the verdict on screen, and
- * the gap was measurable: inverting `inCheck` inside `loadMoves` -- the path
- * behind share links, PGN import and every saved game -- left the whole suite
- * green. A game loaded with a perpetual check in it would have been reported as
- * an ordinary repetition, which in xiangqi is the difference between a draw and
- * a loss.
- *
- * Red chariot checks the general along the rank, the general steps between e9
- * and e8, and the chariot follows between a9 and a8. Every red move in the
- * cycle gives check and no black move does, so the rules bind Red: vary or be
- * ruled to have lost.
+ * A perpetual check loaded from moves is named and binds the checking side (the app must derive
+ * `inCheck` itself). Red's chariot checks along the rank (a9/a8) as the general shuffles e9/e8.
  */
 async function assertPerpetualCheckIsNamedAndBinding(page) {
   const fen = encodeURIComponent("R3k4/9/9/9/9/9/9/9/9/3K5 b - - 0 1");
@@ -14485,9 +13091,7 @@ async function assertStalemateLossIsLabeled(page) {
     timeout: 60000,
   });
   await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
-  // The heading, not any text saying it: a screen-reader live region also
-  // announces "Red wins.", and getByText matches it case-insensitively, so a
-  // bare text locator hits two elements and Playwright refuses in strict mode.
+  // By heading role: the live region also says "Red wins.", which breaks strict text matching.
   await page.getByRole("heading", { name: "Red Wins" }).waitFor({ timeout: 5000 });
 
   const stalemateState = await page.evaluate(() => ({
@@ -14521,9 +13125,7 @@ async function assertGameOverReviewPreservesResult(page) {
   await page.getByLabel("FEN string").fill(terminalFen);
   await page.getByRole("button", { name: "Load" }).click();
 
-  // The heading, not any text saying it: a screen-reader live region also
-  // announces "Red wins.", and getByText matches it case-insensitively, so a
-  // bare text locator hits two elements and Playwright refuses in strict mode.
+  // By heading role: the live region also says "Red wins.", which breaks strict text matching.
   await page.getByRole("heading", { name: "Red Wins" }).waitFor({ timeout: 5000 });
   await page.waitForFunction(() => document.activeElement?.classList.contains("game-over-btn-primary"), null, { timeout: 5000 });
   const dialogState = await page.evaluate(() => {
@@ -14586,9 +13188,7 @@ async function assertMobileGameOverReviewOpensReviewTab(page) {
     timeout: 60000,
   });
   await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
-  // The heading, not any text saying it: a screen-reader live region also
-  // announces "Red wins.", and getByText matches it case-insensitively, so a
-  // bare text locator hits two elements and Playwright refuses in strict mode.
+  // By heading role: the live region also says "Red wins.", which breaks strict text matching.
   await page.getByRole("heading", { name: "Red Wins" }).waitFor({ timeout: 5000 });
   await page.getByRole("button", { name: "Review", exact: true }).click();
   await page.waitForFunction(() => document.querySelector('[data-testid="mobile-analysis-tab-review"]')?.getAttribute("aria-selected") === "true", null, { timeout: 5000 });
@@ -14612,17 +13212,7 @@ async function assertMobileGameOverReviewOpensReviewTab(page) {
   }
 }
 
-/**
- * The app auto-saves a game in progress and offers to restore it on the next
- * load. These assertions share one page across dozens of navigations, so a game
- * left on the board by an earlier assertion brought the recovery modal up in a
- * later one, and its backdrop swallowed the clicks — which is how
- * assertBoardKeyboardNavigationFlipped started failing on "auto-save-backdrop
- * intercepts pointer events".
- *
- * Clear the slot before every navigation. These tests are about layout; the
- * recovery flow has its own coverage.
- */
+/** Clears the auto-save before every navigation so the recovery modal doesn't block later layout tests. */
 async function clearAutoSaveBetweenNavigations(page) {
   await page.addInitScript(() => {
     try {
@@ -14674,39 +13264,15 @@ async function assertAppErrorBoundaryFallback(browser) {
 }
 
 /**
- * The audio device is not built on the reader's first tap.
- *
- * Sound is on by default, and unlocking it used to mean calling
- * `new AudioContext()` from the `pointerdown` listener that arms it. That
- * constructor starts the audio device, which is ~125ms of blocked main thread
- * and stays ~125ms under 4x CPU throttling because it is device startup rather
- * than script. So it landed, in full, on the first tap of every visit -- the
- * frame answering it ran 131ms unthrottled and 186ms at 4x, against 0ms for
- * every tap after. That is the one interaction a reader judges the app by.
- *
- * The context is built at idle instead, leaving the gesture with `resume()`.
- * Three things have to hold, and the first two are what a regression would
- * break: a context must exist *before* the tap, or the cost has only been
- * deferred to some later tap rather than moved off the interaction path; none
- * may be built *during* the tap; and the tap must still unlock the one that is
- * there, because moving the work must not cost the sound.
- *
- * The wrapper suspends each context as it is built. Under a real browser's
- * autoplay policy that is already its state -- a context built without user
- * activation cannot start -- but Playwright's own page evaluations grant the
- * document activation, so a context built after one starts "running" and the
- * resume path would never be exercised here. Forcing the state makes the third
- * check test the app rather than the harness.
+ * The AudioContext is built at idle, not on the first tap (device startup blocks ~125ms); the tap
+ * only resumes it. Contexts are forced to start suspended because Playwright's evaluations grant
+ * user activation.
  */
 async function assertSoundUnlockIsNotOnTheFirstTap(browser) {
   const page = await browser.newPage();
   await clearAutoSaveBetweenNavigations(page);
   try {
-    // Count AudioContext constructions and resumes, and note which of them
-    // happen inside the task an input event is dispatched in. The capture-phase
-    // listeners are installed before any of the app's code runs, so they see
-    // the event first; the flag is cleared in a task of its own, once every
-    // synchronous listener for that event has returned.
+    // Count AudioContext constructions/resumes and whether each happens inside an input event task.
     await page.addInitScript(() => {
       window.__audio = { built: 0, builtDuringInput: 0, resumedDuringInput: 0, last: null };
       let inInput = false;
@@ -14741,10 +13307,7 @@ async function assertSoundUnlockIsNotOnTheFirstTap(browser) {
       timeout: 60000,
     });
     await page.waitForSelector('[aria-label="Flip board orientation"]', { timeout: 20000 });
-    // The prime is scheduled with requestIdleCallback, so it lands once the
-    // load stops competing for the thread rather than at a fixed moment.
-    // Waited for rather than assumed, and the timeout is the failure that
-    // matters: code that builds the context on the gesture never gets here.
+    // The idle prime runs via requestIdleCallback; time out if it never happens.
     await page.waitForFunction(
       () => window.__audio.built > 0 && window.__audio.last.state === "suspended",
       null,
@@ -14793,33 +13356,8 @@ async function assertSoundUnlockIsNotOnTheFirstTap(browser) {
 }
 
 /**
- * The eval graph's tooltip is not re-measured on every move.
- *
- * The tooltip is positioned from its own rendered box, so the box has to be
- * measured. It used to be measured in a layout effect keyed on the point --
- * and `points` is rebuilt from `currentEval`, so a streaming engine hands the
- * tooltip a new point several times a second. Each of those read geometry
- * straight after React mutated the DOM, forcing a layout, for a box that
- * barely ever changes: across a load it takes two sizes, 96x48 and 103x48, in
- * seven measurements, and a single move step measured five times for the same
- * two.
- *
- * Now it is measured once when it appears and a ResizeObserver reports the
- * rest -- ten move steps on a phone went from 72 forced reads costing 36ms to
- * 60 costing 32ms, the tooltip's own twelve going to none. Two things have to
- * hold. Stepping through moves must not read the box from anywhere but an
- * observer callback: that callback runs after the browser's own layout, so it
- * is free, while the same read straight after React mutated the DOM is the
- * forced one. And the size in use must still be the real one: at the first
- * point the clamp always binds, pinning the tooltip's left edge to the y-axis
- * gutter, which it can only reach if the half-width it subtracted matches the
- * box that rendered. A stale size misses by half the difference -- 3.28px
- * between those two widths -- so this fails if the observer is dropped and
- * only the mount measurement is left.
- *
- * The gutter is read from the labels rather than written down: they are drawn
- * with textAnchor="end" at exactly the x the clamp reserves, so their right
- * edge is that x, and a change to the padding moves both together.
+ * The eval graph tooltip is measured once on appear and then only by a ResizeObserver, not per
+ * move. The first point's clamp to the y-axis gutter (read from the labels) proves the size is current.
  */
 async function assertEvalGraphTooltipIsNotMeasuredPerMove(browser) {
   const MOVES = ["h0i2", "b7g7", "h2h0", "i9i8", "f0e1", "h7h6", "b2a2", "i8d8",
@@ -14827,12 +13365,7 @@ async function assertEvalGraphTooltipIsNotMeasuredPerMove(browser) {
   const page = await browser.newPage();
   await clearAutoSaveBetweenNavigations(page);
   try {
-    // Split the tooltip's own measurements by where they are called from. A
-    // ResizeObserver callback runs after the browser's own layout, so reading
-    // the box there is free; anywhere else it is read straight after React
-    // mutated the DOM, which forces a layout. V8 names the observer frame
-    // "ResizeObserver.<fn>", so the receiver is in the stack whatever the
-    // function is called.
+    // Split tooltip measurements by caller: inside ResizeObserver ("ResizeObserver.<fn>" in the stack) is free.
     await page.addInitScript(() => {
       window.__tip = { measured: 0, forced: 0 };
       const native = Element.prototype.getBoundingClientRect;
@@ -14855,9 +13388,7 @@ async function assertEvalGraphTooltipIsNotMeasuredPerMove(browser) {
     const graph = page.locator(".winrate-graph");
     await graph.focus();
     await page.waitForSelector(".graph-tooltip", { timeout: 20000 });
-    // The engine streams evals into the tooltip for a while after the board is
-    // up; let that settle so what follows is measuring the click and not the
-    // tail of the load.
+    // Let load-time eval streaming settle first.
     await page.waitForTimeout(2500);
 
     const mounted = await page.evaluate(() => window.__tip.measured);
@@ -14872,8 +13403,7 @@ async function assertEvalGraphTooltipIsNotMeasuredPerMove(browser) {
     }
     await page.waitForTimeout(600);
 
-    // Four steps produce two observer callbacks, one for each size the box
-    // takes. The layout effect this replaced measured five times per step.
+    // Four steps produce two observer callbacks, one per box size.
     const stepping = await page.evaluate(() => window.__tip);
     if (stepping.forced !== 0) {
       throw new Error(
@@ -15165,19 +13695,8 @@ async function main() {
       }
     }
 
-    // This shared page is navigated some eighty times over the run and boots
-    // the real engine on each one, and every console error from any of them
-    // lands here, checked once at the end. One boot in eighty failing under
-    // load therefore fails the whole suite -- observed in roughly a fifth of
-    // runs when the browser suites run back to back, and never when this one
-    // runs alone.
-    //
-    // A boot that fails and is recovered from is the app working as designed:
-    // `useEngine` retries, and `coi-sw.js` re-fetches a core that arrived as
-    // something else. What must not be tolerated is an engine that *stays*
-    // broken, and nothing here has to tolerate that, because nine assertions
-    // above wait for the real engine to report ready and fail if it never
-    // does. So this one message is filtered and the rest are not.
+    // Ignore recovered engine boot failures (useEngine retries); assertions above already fail
+// if the engine never becomes ready.
     const RECOVERED_ENGINE_BOOT = /Failed to boot Pikafish engine/i;
     const unexpected = pageConsole.filter((line) => !RECOVERED_ENGINE_BOOT.test(line));
     if (unexpected.length > 0) {

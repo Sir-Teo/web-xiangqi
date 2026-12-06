@@ -2,8 +2,7 @@ import { normalizeSavedMoveTree, type SavedMoveTreeNode } from './gameLibrary';
 
 const MAX_SHARE_TREE_JSON_LENGTH = 8000;
 const MAX_SHARE_TREE_PARAM_LENGTH = Math.ceil(MAX_SHARE_TREE_JSON_LENGTH * 4 / 3) + 4;
-// Legacy links encode Latin-1 directly. An explicit prefix prevents valid
-// UTF-8-looking legacy bytes from changing meaning when those links are read.
+// Older links encode Latin-1; the prefix marks UTF-8 so those still decode unchanged.
 const UTF8_PREFIX = 'u.';
 
 function toBase64Url(value: string): string | null {

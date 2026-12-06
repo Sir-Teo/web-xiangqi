@@ -60,13 +60,7 @@ export function parseFenBoard(fen: string): BoardState {
     return out;
 }
 
-/**
- * `halfmove` is the count of plies since the last capture, and it is not
- * decoration. Pikafish adjudicates the natural limit from it: the same endgame
- * searched at depth 14 reports mate in 3 when the field says 0 or 45, and 0.00
- * when it says 119. Writing a flat 0 tells the engine no progress-free moves
- * have happened and can turn a drawn position into a claimed win.
- */
+/** `halfmove` (plies since the last capture) matters: Pikafish adjudicates the move limit from it. */
 export function boardToFen(state: BoardState, stm: Side, fullmove: number = 1, halfmove: number = 0): string {
     const rows = [];
     for (let rank = 9; rank >= 0; rank--) {
@@ -362,7 +356,6 @@ export function legalMovesFrom(state: BoardState, file: number, rank: number, si
     return out;
 }
 
-/** Returns true if the given side has at least one legal move. */
 export function hasAnyLegalMove(state: BoardState, side: Side): boolean {
     for (let rank = 0; rank < 10; rank++) {
         for (let file = 0; file < 9; file++) {

@@ -88,8 +88,7 @@ async function compositionKeyboard(browser, viewport) {
     assert.equal(await input.evaluate(node => node.selectionStart), 0, 'Ctrl+Home must retain native text editing');
     assert.equal(await input.getAttribute('aria-activedescendant'), selectedCommand, 'Moving the text caret must preserve the selected command');
     await input.fill('Settings');
-    // Synthetic native key events exercise both the standard IME flag and
-    // WebKit's composition-ending event, whose flag may already be false.
+    // Covers both the standard IME flag and WebKit's keyCode 229 composition end.
     for (const flags of [{ isComposing: true }, { keyCode: 229 }]) {
       const active = await input.getAttribute('aria-activedescendant');
       for (const key of ['ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter', 'Escape']) {
@@ -141,9 +140,7 @@ async function closedDisclosureKeyboard(browser, viewport) {
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Settings', exact: true });
     await dialog.waitFor();
-    // End the dialog in a collapsed disclosure. Chromium can report boxes for
-    // its descendants even though they cannot receive focus. Exercise the real
-    // dialog listener, including the transition to an expanded last control.
+    // End the dialog in a collapsed disclosure whose hidden descendants Chromium may still report boxes for.
     await dialog.evaluate(body => {
       const details = document.createElement('details');
       details.dataset.testid = 'focus-disclosure';
@@ -236,14 +233,8 @@ async function modalShortcutGuard(browser, viewport) {
     const assertPaletteBlocked = async (target = page) => {
       const dialog = target.getByRole('dialog');
       await dialog.waitFor();
-      // Settled, not merely present. A lazily loaded dialog -- Set up a
-      // position is one -- mounts `dialog-load` first and swaps the real one
-      // in underneath when its chunk resolves. Focus transits `body` across
-      // that swap, so a shortcut pressed on the placeholder read as having
-      // escaped the modal: one run in three, and the same failure on main.
-      // The guard being tested still held every time, as the two assertions
-      // below it record -- no second modal, no palette -- so what fails here
-      // is the wait, not the app.
+      // Wait for the real dialog: lazy dialogs mount a `dialog-load` placeholder first and focus
+// passes through body during the swap.
       await target.waitForFunction(() => {
         const open = document.querySelector('[role="dialog"]');
         if (!open || !open.contains(document.activeElement)) return false;
@@ -295,9 +286,7 @@ async function modalShortcutGuard(browser, viewport) {
     await page.getByRole('heading', { name: 'Red Wins' }).waitFor();
     await assertPaletteBlocked();
     await page.keyboard.press('Escape');
-    // Recovery owns independent draft slots and flushes on pagehide. Give
-    // this case a fresh context instead of clearing only the legacy mirror
-    // while the terminal position can still write its own draft back.
+    // Fresh context: recovery drafts flush on pagehide and could write back.
     const recoveryPage = await browser.newPage({ viewport });
     try {
       await recoveryPage.goto(base + '?moves=h2e2');

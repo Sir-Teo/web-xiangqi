@@ -201,8 +201,7 @@ async function importPgn(page, width, source, fromFile = false) {
         assert.deepEqual(cancelledReview.moveTree, beforeReview, 'A cancelled review changed saved annotations');
         assert.equal(cancelledReview.review, undefined, 'A scoreless engine search became a completed review');
         assert.equal(cancelledReview.moveTree[0].evalScore, 42, 'A scoreless engine search overwrote a supplied evaluation');
-        // Complete two positions, then hold the third to exercise explicit Cancel
-        // after the old implementation would already have written scores and PVs.
+        // Complete two positions, then hold the third to test an explicit Cancel mid-review.
         const beginControlledReview = async responses => {
           await page.evaluate(responses => { window.__reviewResponses = responses; window.__reviewSearches = 0; }, responses);
           await page.locator('.review-panel [data-testid="start-review-btn"], .review-panel [data-testid="rerun-review-btn"]').click();

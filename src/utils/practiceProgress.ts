@@ -33,15 +33,13 @@ export function readPracticeProgress(game: SavedGame, study: PracticeStudy, side
     let eligible = practiceLineIndices(study, chosen);
     if (!eligible.length) {
       if (side) return null;
-      // Older clients could remember a color with no moves. Keep the valid
-      // color's own saved session instead of copying or resetting its scores.
+      // Stored color has no moves: use the study's side and its own session.
       chosen = study.side;
       eligible = practiceLineIndices(study, chosen);
     }
     let session = restorePracticeSession(study, entry.sessions[chosen]);
     if (session && !eligible.includes(session.line)) {
-      // Older progress can select an opponent-only line in a mixed study.
-      // Resume a playable exercise while retaining this side's own history.
+      // Saved line is not playable for this side: resume another, keeping history.
       const completed = new Set(session.completed);
       const next = eligible.find(line => !completed.has(line)) ?? eligible[0];
       session = startPracticeLine(study, next, session);

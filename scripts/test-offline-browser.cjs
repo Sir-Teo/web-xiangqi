@@ -2,14 +2,8 @@
 "use strict";
 
 /**
- * The built app, opened again with no network.
- *
- * Serves `dist` the way GitHub Pages does -- static files, validators, no
- * COOP/COEP -- so `coi-sw.js` installs, as it does for real visitors. One
- * visit with the network starts the engine, which leaves the engine files in
- * the wrapper's cache and the app shell in the worker's offline cache. Then
- * the browser goes offline and reloads: the board has to paint, and the
- * engine has to reach "Engine ready" from what was kept.
+ * The built app works offline: served like GitHub Pages (so coi-sw.js installs), visited once
+ * online, then reloaded offline; the board must paint and the engine reach "Engine ready".
  *
  *   npm run build:react && node scripts/test-offline-browser.cjs
  */

@@ -4,17 +4,7 @@ import type { BoardState } from './xiangqi';
 
 type RecordLike = { uci: string; piece: string; captured?: string; board: BoardState; ply: number };
 
-/**
- * The game as a numbered record in the reader's notation -- the text a player
- * pastes into a chat, a forum post or a notebook.
- *
- * A PGN carries the same moves as coordinates plus tags nobody outside an
- * engine wants to read, and a Chinese-speaking player writes a game as
- * `1. 炮二平五 馬８進７` and nothing else. One move pair per line, which is how
- * every printed record lays it out; a line that starts with Black -- a game
- * set up from a FEN with Black to move -- gets the ellipsis a printed record
- * uses for the same case.
- */
+/** Plain numbered record in the reader's notation, one move pair per line; a Black-first line gets `1...`. */
 export function formatRecordText(
     records: RecordLike[],
     rootFen: string,

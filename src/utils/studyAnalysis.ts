@@ -10,19 +10,18 @@ export type StudyAnalysis = {
   score: number; // Red-positive centipawns, with the existing mate sentinel.
   scoreKind: 'cp' | 'mate';
   bounded: boolean;
-  /** Red-perspective direction. Older bounded snapshots may not include it. */
+  /** Red-perspective; absent on older snapshots. */
   bound?: ScoreBound;
   depth: number;
   savedAt: number;
   engine: { name: string; variant: string; threads: number; hashMB: number };
   multiPv: number;
-  /** Whole-search counters reported alongside this reading, not per-candidate work. */
+  /** Whole-search counters, not per-candidate. */
   effort?: EngineSearchEffort;
   candidates?: string[];
 };
 const MOVE = /^[a-i][0-9][a-i][0-9]$/;
-// Storage bound, not a search setting. The pinned engine's MAX_PLY is 246;
-// its iterative deepening can legitimately report depths above 128.
+// Storage bound, not a search setting; the engine can report depths above 128.
 const MAX_SNAPSHOT_DEPTH = 256;
 const POSITION = /^position (?:startpos|fen [^\r\n]{10,120}?)(?: moves(?: [a-i][0-9][a-i][0-9]){1,1024})?$/;
 const integer = (value: unknown, min: number, max: number): value is number =>

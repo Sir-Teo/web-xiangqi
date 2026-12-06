@@ -1,10 +1,6 @@
 /**
- * The cloud book reads a solved endgame as a result, not a pawn count.
- *
- * chessdb.cn answers a tablebase position with a score of 30000 less the plies
- * to mate and a note such as "! (W-M-0009)"; written as pawns that was
- * "+299.9". The replies below are the ones chessdb gave for rook against two
- * advisors on 2026-12-06, served from a route so the check needs no network.
+ * The cloud book shows a solved endgame as a result, not a pawn count (chessdb scores mate as
+ * 30000 minus plies). Replies are recorded chessdb answers served from a route; no network needed.
  *
  *   XIANGQI_QA_URL=http://127.0.0.1:5173/web-xiangqi/ node scripts/test-cloud-tablebase-browser.cjs
  */

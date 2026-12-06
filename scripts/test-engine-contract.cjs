@@ -2,39 +2,11 @@
 "use strict";
 
 /**
- * The shipped engine against what the wrapper assumes about it.
- *
- * This exists because of a failure nothing else in the pipeline could see.
- * `install-emsdk.sh` used `EMSDK_VERSION=latest`, so the Pages deploy compiled
- * the engine with whatever emsdk was current that morning. Emscripten 6.0.2
- * dropped `mainScriptUrlOrBlob` from INCOMING_MODULE_JS_API, and
- * `templates/pikafish.js` passes exactly that -- the module is constructed
- * inside a worker, where `document.currentScript` does not exist, so
- * Emscripten's own `_scriptName` is undefined and every pthread worker it
- * spawns becomes `new Worker(undefined)`. A 404, a thread pool whose load
- * dependency never clears, and a threaded core that answers `uci` and then
- * never answers `readyok`.
- *
- * Every existing gate missed it:
- *
- * - the changelog promises an error in *debug* builds, and this build sets
- *   ASSERTIONS=0, so the ignored key is silent;
- * - `test:smoke` and `test:parity` pass, because they run under Node, which
- *   never takes the worker path;
- * - the browser suite in ci.yml runs `PIKAFISH_BROWSER_VARIANT=single`, so it
- *   never loads a threaded core at all;
- * - and the deploy does not wait for ci.yml regardless.
- *
- * So this is a *static* check on the built artifact, which is what lets it run
- * everywhere the others cannot: no browser, no toolchain, no engine boot.
- * It is deliberately cheap enough to sit inside `npm run verify`, which the
- * deploy already runs before it publishes.
- *
- * It also enforces the coupling `docs/architecture.md` describes and nothing
- * checked: the thread pool baked into the artifact and
- * `ENGINE_PTHREAD_POOL_SIZE` in `analysisProfile.ts` "must move as one". A
- * source-only raise would let a tier ask for more threads than the shipped core
- * was built to hold, which hangs it in the same silent way.
+ * Static check of the built engine against the wrapper's assumptions; cheap enough for `verify`.
+ * The threaded core must accept `mainScriptUrlOrBlob` (otherwise pthread workers load from
+ * `undefined` and the engine never answers `readyok`), and the thread pool baked into the
+ * artifact must match `ENGINE_PTHREAD_POOL_SIZE` in analysisProfile.ts, the wrapper and the
+ * build script.
  */
 
 const fs = require("fs");
@@ -104,16 +76,14 @@ function checkCore(dir, core, expectedPool) {
   const poolMatch = source.match(/pthreadPoolSize\s*=\s*(\d+)/);
 
   if (!core.threaded) {
-    // The non-isolated fallback must be genuinely single-threaded: it is what
-    // loads where SharedArrayBuffer is unavailable, including GitHub Pages.
+    // The non-isolated fallback (e.g. GitHub Pages) must be single-threaded.
     if (poolMatch) {
       fail(`${where}: single-threaded core carries a pthread pool (${poolMatch[0]})`);
     }
     return;
   }
 
-  // The one that was silently dropped. Without it the pool spawns workers from
-  // `undefined` and the engine never becomes ready.
+  // Without it the pool spawns workers from `undefined` and the engine never becomes ready.
   if (!/Module\[["']mainScriptUrlOrBlob["']\]/.test(source)) {
     fail(
       `${where}: does not honour Module["mainScriptUrlOrBlob"]. ` +
@@ -188,9 +158,7 @@ function main() {
     fail('public and dist wrappers disagree about SIMD build availability');
   }
 
-  // The wrapper carries its own copy, because it clamps a caller's explicit
-  // thread count and is a published helper -- `Pikafish.createWorkerEngine` is
-  // in the README, so someone outside this repo can ask for 16 threads.
+  // The wrapper clamps explicit thread counts with its own copy of the pool size.
   const wrapper = fs.readFileSync(path.join(ROOT, "templates/pikafish.js"), "utf8");
   const wrapperPool = wrapper.match(/const WASM_PTHREAD_POOL_SIZE = (\d+);/);
   if (!wrapperPool) {
@@ -204,11 +172,7 @@ function main() {
     );
   }
 
-  // The shipped copies match the template except for the generated SIMD flag.
-  // `build-pikafish.sh` writes them into `public/` and `dist/`, so editing the template without rebuilding
-  // leaves the app running the old wrapper -- which is not a subtle difference
-  // when the edit is a thread clamp. Nothing checked this, and the copies were
-  // 35 lines behind when it was added.
+  // Shipped copies in `public/` and `dist/` must match the template apart from the SIMD flag.
   for (const dir of SHIPPED_DIRS) {
     const shipped = path.join(ROOT, dir, "pikafish.js");
     if (!fs.existsSync(shipped)) {
@@ -225,8 +189,7 @@ function main() {
     }
   }
 
-  // The build script's default has to agree too, or a plain `npm run build`
-  // silently produces artifacts the app will over-ask.
+  // The build script's default must agree too.
   const buildScript = fs.readFileSync(path.join(ROOT, "scripts/build-pikafish.sh"), "utf8");
   const buildDefault = buildScript.match(/WASM_PTHREAD_POOL_SIZE="\$\{WASM_PTHREAD_POOL_SIZE:-(\d+)\}"/);
   if (!buildDefault) {

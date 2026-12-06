@@ -1,13 +1,4 @@
-/**
- * How a piece is drawn: the traditional character, or the WXF letter.
- *
- * The characters are the game, and a player who knows them wants nothing
- * else. A beginner does not know them, and 仕/士, 相/象, 傌/馬, 俥/車 are
- * pairs that differ by a stroke -- so a board of thirty-two characters is a
- * board they cannot read, and the move list beside it, written in WXF by
- * default, uses letters they have already met. The letter set is the WXF
- * one for that reason: the K on the board is the K in `K5+1`.
- */
+/** Pieces drawn as traditional characters or as WXF letters (matching the move list). */
 export type PieceStyle = 'traditional' | 'letters';
 
 export const PIECE_STYLES: PieceStyle[] = ['traditional', 'letters'];
@@ -31,12 +22,7 @@ const TRADITIONAL: Record<string, string> = {
     k: '將', a: '士', b: '象', n: '馬', r: '車', c: '砲', p: '卒',
 };
 
-/**
- * The two generals, named rather than repeated. They are easy to swap by eye --
- * 帥 is Red's and 將 is Black's, and the Game Over modal had them the wrong way
- * round for long enough to ship -- so anything outside the board that needs one
- * takes it from here, where it sits beside the set it belongs to.
- */
+/** Named because 帥 (Red) and 將 (Black) are easy to swap by eye. */
 export const RED_GENERAL_GLYPH = TRADITIONAL.K;
 export const BLACK_GENERAL_GLYPH = TRADITIONAL.k;
 
@@ -45,7 +31,7 @@ const LETTERS: Record<string, string> = {
     K: 'K', A: 'A', B: 'E', N: 'H', R: 'R', C: 'C', P: 'P',
 };
 
-/** What to draw on a piece; the piece code itself for anything unknown. */
+/** Falls back to the piece code for anything unknown. */
 export function pieceLabel(piece: string, style: PieceStyle): string {
     if (style === 'letters') return LETTERS[piece.toUpperCase()] ?? piece;
     return TRADITIONAL[piece] ?? piece;

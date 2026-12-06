@@ -173,15 +173,7 @@ export function getWinPercentLossForMove(evalBefore: number, evalAfter: number, 
     return Math.max(0, loss);
 }
 
-/**
- * A number that can be rendered, and a type guard so TypeScript agrees.
- *
- * `typeof x === 'number'` narrows but admits NaN; `Number.isFinite(x)` rejects
- * NaN but does not narrow. Reaching for the first is how a non-finite value
- * gets past a check into a renderer that assumes it has a number -- which is
- * what put "NaN%" on the review panel and, in the eval graph, erased the whole
- * chart. This is both.
- */
+/** `Number.isFinite` that also narrows the type. */
 export function isFiniteNumber(value: unknown): value is number {
     return typeof value === 'number' && Number.isFinite(value);
 }
@@ -238,16 +230,8 @@ export function getReviewSideForRecord(record: ReviewRecordLike, moveIndex: numb
 }
 
 /**
- * A mate is encoded as a sentinel score (`MATE_SCORE_BASE - mateIn`, 30000) and
- * not as an evaluation, so subtracting it from an ordinary score gives a delta
- * of hundreds of pawns — two different kinds of statement in the same units.
- * One such move took a six-move review to an average loss of 5017.
- *
- * Bounding what gets reported keeps a forced mate at the top of the scale
- * without letting it stand in for the rest of the game. web-chess uses the same
- * bound, from Lichess. Deliberately not applied to the swing itself: move
- * quality reads winning chances, which are bounded already, and the raw swing
- * stays raw for anything that wants it.
+ * Caps reported loss so a mate sentinel score doesn't dominate averages (as Lichess does). The raw
+ * swing is left unbounded.
  */
 export const MAX_REPORTED_CENTIPAWN_LOSS = 1000;
 
@@ -267,13 +251,7 @@ export function getMoveQualityClassName(quality?: ReviewMoveQuality): string {
     return quality ? `quality-${quality}` : 'quality-pending';
 }
 
-/**
- * The quality with the article that fits it, for prose like "the review found
- * an inaccuracy". Only "inaccuracy" of the five words begins with a vowel, and
- * this is a letter test rather than a sound test -- the wrong tool for English
- * in general ("an hour", "a unicorn"), and exactly right for a closed set of
- * five words nobody is going to add "hour" to.
- */
+/** "an inaccuracy", "a mistake": a letter test is enough for this closed set of words. */
 export function formatReviewQualityWithArticle(quality: ReviewMoveQuality): string {
     const word = formatReviewQuality(quality).toLowerCase();
     return `${/^[aeiou]/.test(word) ? 'an' : 'a'} ${word}`;
@@ -353,18 +331,8 @@ export function getReviewQualityPriority(quality: ReviewMoveQuality): number {
 }
 
 /**
- * The moves, and deliberately not the position they were played from.
- *
- * Two lines with the same moves from different roots therefore share a
- * signature, and the freshness check in `App.tsx` would call a review of one
- * current for the other. That is unreachable today because every path that
- * changes the root -- loading a FEN, importing, loading a saved game, a new
- * game, playing on from a position -- calls `resetReview()` first.
- *
- * Written down because it is a coupling rather than a guarantee: a new
- * root-changing path that forgets that call would not fail loudly, it would
- * show one game's accuracy beside another game's board. If that ever happens,
- * the fix is to put the root in here rather than to remember harder.
+ * Excludes the root position: every root-changing path must call `resetReview()`, or a review could
+ * be reused for the same moves from another root.
  */
 export function makeReviewLineSignatureFromMoves(moves: string[]): string {
     return moves.join(' ');
@@ -393,15 +361,7 @@ export function buildReviewNote({
     swing: number;
     retainedDecisiveAdvantage?: boolean;
 }): string {
-    // Bounded like the averages, with a "+" rather than a bound presented as a
-    // measurement — a forced mate is genuinely off this scale.
-    //
-    // The marker asks whether the cap was reached, not whether the bounded
-    // value came out below the input. Those differ for an input the guard
-    // rejects: `reportedCentipawnLoss` turns a non-finite swing into 0, and
-    // `0 < Infinity` is true, so an infinite swing read as "0+cp" — a bound of
-    // at least nothing. Not reachable today, since swings come from two bounded
-    // evaluations, but the marker should mean what it says.
+    // "+" marks a capped value; a non-finite swing is reported as 0 without it.
     const bounded = reportedCentipawnLoss(swing);
     const reachedTheCap = Number.isFinite(swing) && swing > MAX_REPORTED_CENTIPAWN_LOSS;
     const cpSwing = `${Math.round(bounded)}${reachedTheCap ? '+' : ''}cp`;

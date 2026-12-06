@@ -1,10 +1,6 @@
 /**
- * Short labels describing the shape of a game — "Comeback", "Wire-to-wire" —
- * derived from the evaluations a review already produced.
- *
- * Ported from web-chess's narrativeTags.ts, which took it from web-katrain.
- * The reading is done in winning chances rather than centipawns, reusing
- * getWinningChancePercent so it agrees with the review's own scoring.
+ * Labels for a game's shape ("Comeback", "Wire-to-wire") from review evaluations, read in winning
+ * chances so they agree with the review's scoring.
  */
 
 import { getWinningChancePercent } from './review';
@@ -18,7 +14,6 @@ export interface NarrativeTag {
     title: string;
 }
 
-/** Red-positive centipawns, in move order. */
 export type NarrativeGameResult = 'red-wins' | 'black-wins' | 'draw' | null;
 
 /** The eventual winner dipped to or below this win percentage. */
@@ -29,15 +24,14 @@ const MISSED_WIN_HIGH = 85;
 const WIRE_LEVEL = 50;
 /** A decisive game that never strayed further than this from even. */
 const TIGHT_BAND = 15;
-/** Below this many evaluated moves a game has no arc worth describing. */
+/** Minimum evaluated moves. */
 const MIN_POINTS = 6;
 
 export function narrativeTags(
     evalScores: Array<number | undefined>,
     result: NarrativeGameResult
 ): NarrativeTag[] {
-    // Carry the last known evaluation forward so an unevaluated move does not
-    // read as a swing back to even.
+    // Carry the last evaluation forward so a gap doesn't read as a swing to even.
     const series: number[] = [];
     let previous = 0;
     for (const score of evalScores) {
@@ -48,10 +42,6 @@ export function narrativeTags(
 
     const finalRed = series[series.length - 1];
     // An unfinished game borrows a winner only from a decisive final reading.
-    // Inferring one from a position that is merely a little off even labelled
-    // a seven-move opening "Nail-biter: the game stayed close throughout
-    // before Black won", and an unfinished level game "Draw" -- neither game
-    // was over. Below the decisive line there is no arc to describe yet.
     const winner: NarrativeGameResult = result
         ?? (finalRed >= MISSED_WIN_HIGH ? 'red-wins' : finalRed <= 100 - MISSED_WIN_HIGH ? 'black-wins' : null);
     if (winner === null) return [];

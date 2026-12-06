@@ -8,11 +8,7 @@ const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "web-xiangqi-library-"));
 
 const compiled = new Set();
 
-/**
- * Relative imports that survive transpiling, so the ones this file will actually
- * require at runtime. Type-only imports are erased, and are skipped here so a
- * `import type { GameMode } from "../App"` does not drag a component tree in.
- */
+/** Relative runtime imports of a module (type-only imports are skipped). */
 function runtimeRelativeImports(source) {
   const found = new Set();
   const pattern = /(?:^|\n)\s*(?:import|export)\s+(?!type\s)[^;]*?from\s*["'](\.[^"']+)["']/g;
@@ -20,13 +16,7 @@ function runtimeRelativeImports(source) {
   return [...found];
 }
 
-/**
- * Compiles a module and everything it imports, rather than a list kept by hand.
- * The hand-kept list went stale the moment a new import was added — the failure
- * was a bare MODULE_NOT_FOUND from the temp directory, and it only showed up in
- * CI. Everything lands flat in tempDir under its basename, which is how the
- * emitted relative requires resolve.
- */
+/** Compiles a module and its relative imports, flat in tempDir under their basenames. */
 function compileTsModule(relativePath) {
   if (compiled.has(relativePath)) return;
   compiled.add(relativePath);
@@ -249,8 +239,7 @@ try {
   assert(boundedTextSave.label.length === 120, "Saved labels should be trimmed and capped.");
   assert(boundedTextSave.opening.length === 160, "Saved openings should be trimmed and capped.");
   assert(boundedTextSave.review.summary.totalMoves === 1, "Review totalMoves should not exceed the saved line length.");
-  // Bounded to the same figure a review can now produce per move, so a record
-  // saved before that bound cannot outrank a fresh one. Was 100000.
+  // Capped at the per-move bound, so old saves can't outrank fresh ones.
   assert(boundedTextSave.review.summary.averageCentipawnLoss === 1000, "Review average centipawn loss should be capped at the reported bound.");
   assert(boundedTextSave.review.summary.redAccuracy === 100, "Review red accuracy should be clamped.");
   assert(boundedTextSave.review.summary.blackAccuracy === 0, "Review black accuracy should be clamped.");
@@ -331,11 +320,7 @@ try {
   });
   assert(corruptReviewedSave?.review, "Corrupt but shape-valid review snapshots should normalize.");
   assert(corruptReviewedSave.review.summary.totalMoves === 2, "Negative reviewed move counts should fall back to the saved line length.");
-  // The figure is now derived from the annotations on read rather than taken
-  // from the file and clamped, so a corrupt stored accuracy no longer survives
-  // as the clamp value -- it is replaced by one computed from the per-move
-  // records, garbage in and all. What has to hold either way is that nothing
-  // outside 0-100 reaches the screen, which is what this asserts.
+  // Accuracy is derived from per-move records on read; whatever it is, it must stay within 0-100.
   const corruptAccuracy = corruptReviewedSave.review.summary.accuracy;
   assert(
     Number.isFinite(corruptAccuracy) && corruptAccuracy >= 0 && corruptAccuracy <= 100,
@@ -459,21 +444,10 @@ try {
     `Library export fallback should preserve the saved mainline instead of exporting a wrong tree branch:\n${mismatchedSavedTreeFallbackPgn}`
   );
 
-  // The key the app writes under, read from the app rather than copied here.
-  // It was spelled out as a literal, so versioning the key broke this script
-  // and not the behaviour it checks.
-  // The browser harness writes and clears these keys from inside page.evaluate
-  // closures, which cannot capture Node values, so it spells them out. That is
-  // a copy of a rule storageKeys.ts owns, and the rename to `xiangqi:thing:v1`
-  // left the harness clearing names nothing wrote any more: preferences leaked
-  // between assertions and a Pro-mode check read "coach". The suite that caught
-  // it is not in `verify`, so it caught it late. This check is.
+  // The key the app writes under, read from the app. The browser harness must spell keys out
+// (page.evaluate can't capture Node values), so check its literals match storageKeys.ts.
   {
-    // One script may name them on purpose: the check that a reader whose
-    // profile predates the rename still gets their games has to write the old
-    // names to have anything to migrate. Those lines say so, and only those
-    // lines are exempt -- the rule is "do not treat a legacy key as current",
-    // not "never write the characters".
+    // Lines marked with this may write legacy keys (the migration check needs them).
     const ON_PURPOSE = "legacy-key-on-purpose";
     const scriptsDir = __dirname;
     const legacyNames = Object.values(storageKeys.LEGACY_STORAGE_KEYS);

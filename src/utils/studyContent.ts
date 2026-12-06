@@ -21,11 +21,9 @@ export function studyContentParts(study: Study): { moves: string; details: strin
 
 /** Compare details separately so editing a player name can reuse the move content. */
 export function studyDetailsContent(study: Omit<Study, 'moves' | 'moveTree'>): string {
-  // Key moments use fresh runtime node IDs after loading; their move indices
-  // carry the saved meaning. Reassigning an ID is navigation, not an edit.
+  // Key-moment node IDs are regenerated on load; only move indices are content.
   const review = study.review && { ...study.review,
-    // Loading a summary-only review materializes an empty row for each move.
-    // Those placeholders carry no annotation to compare.
+    // Skip the empty placeholder rows a summary-only review creates on load.
     annotations: study.review.annotations.filter(annotation => Object.entries(annotation)
       .some(([field, value]) => field !== 'moveIndex' && value !== undefined)),
     summary: { ...study.review.summary,

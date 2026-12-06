@@ -1,46 +1,14 @@
 /**
- * A seeded random walk over the app, checking invariants as it goes.
- *
- * `test-ui-layout.cjs` asserts specific behaviours: it knows what it is looking
- * for and fails when that one thing is wrong. This asks the opposite question
- * -- drive the app the way nobody planned for, and see whether anything that
- * should always be true stops being true. The two find different bugs, and the
- * ones this finds are the ones nobody thought to write a case for.
- *
- * **This is not a gate**, and is deliberately not in `verify` or in `ci.yml`.
- * A random walk that fails tells you a seed and a round number, not a
- * behaviour, and a suite that sometimes fails for reasons nobody has named is
- * worse than no suite. Run it when changing something structural -- layout,
- * navigation, the review, storage -- and when it does fail, the seed reproduces
- * it exactly.
+ * Seeded random walk over the app, checking invariants in every state. Not a gate (not in
+ * `verify` or CI); a failure reports a seed that reproduces it exactly.
  *
  *     node scripts/test-ui-soak.cjs                 # three seeds, both profiles
  *     node scripts/test-ui-soak.cjs --seeds 1,2,3,4 --rounds 200
  *     node scripts/test-ui-soak.cjs --profile mobile --seeds 7
  *
- * ## What it checks, and why each one
- *
- * Everything here is a property of *any* state the app can be in, which is what
- * makes it usable from a random walk:
- *
- * - **The FEN parses.** Ten ranks of nine points with exactly two generals. The
- *   board and the engine both read this string; a malformed one means the two
- *   are looking at different games.
- * - **The board keeps its 9:10 box** and stays inside the viewport. The board
- *   is sized from the height of its row, and every layout change in this repo
- *   has had to be checked against that -- see "The board paid for the reader's
- *   text size" in docs/architecture.md.
- * - **Nothing overflows sideways.** A phone that scrolls horizontally is a
- *   layout bug that no single-state check catches, because it takes a
- *   particular combination of panel, notice and viewport to produce.
- * - **No `NaN` or `undefined` reaches the screen.** The review is arithmetic on
- *   engine output, and a non-finite value has reached a `d` attribute here
- *   before.
- * - **The error boundary has not fired**, and no page error was thrown.
- *
- * The board check is skipped when the stage is `display: none`, which is what
- * the phone's analysis view does -- a zero-width board there is the layout
- * working, not failing.
+ * Invariants: the FEN parses (10x9, two generals); the board keeps 9:10 inside the viewport
+ * (skipped when the stage is display:none); no horizontal overflow; no NaN/undefined on
+ * screen; no error boundary or page error.
  */
 const { spawn } = require("child_process");
 const http = require("http");
@@ -124,16 +92,7 @@ function checkInvariants() {
   return out;
 }
 
-/**
- * Whatever state the walk reached, saving it and restoring it has to give it
- * back. This is the shape of a bug that was real: the auto-save stored the
- * line only as far as the cursor, and for a game with no branches and no notes
- * the tree was not stored at all, so everything past the cursor was dropped.
- *
- * It asks only whether anything got *smaller*, so a snapshot that legitimately
- * gains a field is not a finding, and reports the counts rather than a diff --
- * a seed is only useful if the failure says what to look at.
- */
+/** Saving and restoring the reached state loses nothing (counts only, so added fields are fine). */
 async function roundTripLoss(page) {
   const read = () => page.evaluate((k) => {
     let parsed;
@@ -174,11 +133,7 @@ async function roundTripLoss(page) {
   if (!after) return ["round trip: nothing was stored after restoring"];
 
   const out = [];
-  // Not equality: the stored line is a function of where the cursor is *and*
-  // of whether a review has finished -- a finished review stores the whole
-  // line on purpose, so its annotations line up with it -- and a restore can
-  // legitimately cross that boundary. Losing moves off the line is the
-  // invariant; gaining them is the review.
+  // Not equality: a finished review stores the whole line, so a restore may gain moves.
   const lost = before.line ? before.line.split(" ").filter((m) => !after.line.split(" ").includes(m)) : [];
   if (lost.length) {
     out.push(`round trip: the line lost ${lost.join(", ")} -- came back as "${after.line}" rather than "${before.line}"`);
@@ -214,8 +169,7 @@ async function runOne(browser, playwright, { seed, rounds, profile }) {
       problems.push(`console error: ${text.slice(0, 180)}`);
     });
     await page.addInitScript(() => {
-      // Once per seed rather than on every navigation: the round-trip check at
-      // the end reloads on purpose and needs the auto-save to survive it.
+      // Once per seed: the round-trip check reloads and needs the auto-save to survive.
       try {
         if (!window.sessionStorage.getItem("__soak_started")) {
           window.sessionStorage.setItem("__soak_started", "1");
@@ -314,9 +268,7 @@ async function runOne(browser, playwright, { seed, rounds, profile }) {
       }
       await page.waitForTimeout(90 + Math.floor(random() * 220));
       if (round % 5 === 0) {
-        // The check itself can lose its execution context if the page is
-        // mid-reload; that is the harness losing its footing rather than the
-        // app breaking, so it is not a finding.
+        // A lost execution context mid-reload is the harness, not the app.
         const broken = await page.evaluate(checkInvariants).catch(() => []);
         if (broken.length) problems.push(`round ${round}: ${broken.join("; ")}`);
       }

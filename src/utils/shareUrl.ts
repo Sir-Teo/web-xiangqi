@@ -1,15 +1,5 @@
 import { normalizeRecordedResult, type RecordedResult } from './recordedResult';
-/**
- * The share link: which of a position's four facts a URL has to carry, and
- * which it can leave out because the app would have assumed them anyway.
- *
- * Split out of `App.tsx` and given the current href as an argument rather than
- * reading `window.location`, which is what makes the rules testable without a
- * browser. They are rules worth testing: three of the four parameters are
- * conditional, and the fourth can be dropped mid-build when a variation tree
- * does not fit the encoder's budget -- a caller that ignores `treeOmitted`
- * hands someone a link quietly missing their variations.
- */
+/** Share-link building and reading; parameters the app would assume anyway are omitted. */
 import { normalizeMoveComment } from './moveComment';
 import { encodeSavedMoveTreeParam } from './shareTree';
 import type { SavedMoveTreeNode } from './gameLibrary';
@@ -29,7 +19,7 @@ export function readShareParams(location: Pick<Location, 'search' | 'hash'>): UR
 
 export type ShareUrlBuildResult = {
   url: string;
-  /** A tree was asked for and would not fit. The link is still valid without it. */
+  /** The tree did not fit; the link is valid without it and callers should say so. */
   treeOmitted: boolean;
 };
 
@@ -84,11 +74,6 @@ export function buildShareUrl(
   };
 }
 
-/**
- * Whether a tree already holds the line, walked move by move from the root.
- * A link carrying both has to agree with itself; one that does not is the
- * mismatched-tree case the loader falls back from.
- */
 export function moveTreeContainsLine(moveTree: SavedMoveTreeNode[] | undefined, moves: string[]) {
   return findSavedTreePath(moveTree, moves) !== null;
 }

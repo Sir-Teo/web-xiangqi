@@ -39,8 +39,7 @@ async function setup(page) {
         await setup(page);
         const requests = [];
         page.on('request', request => { if (cases.some(item => isModule(request.url(), item.module))) requests.push(request.url()); });
-        // Hold code, allowing styles to settle. A pending stylesheet can block
-        // browser restyling and hide the enlarged-text layout from this check.
+        // Hold code but let styles load: a pending stylesheet hides the enlarged-text layout.
         await page.route(url => isModule(url.href, item.module) && /\.(?:js|tsx)(?:\?|$)/.test(url.href), async route => { await gate; await route.continue(); });
         await page.goto(base); const launcher = page.locator('.board-stage .hitbox[tabindex="0"]').first(); await launcher.focus();
         assert.deepEqual(requests, [], 'Optional dialog code and styles must not be requested at startup');
@@ -109,12 +108,8 @@ async function setup(page) {
         await page.getByTestId('start-engine-analysis').click();
         await page.locator('.board-stage .hitbox[tabindex="0"]').first().focus();
         await open(page, 'Settings');
-        // The shared link opens analysis. Count only searches started after
-        // switching to Play, so the held reply belongs to an actual AI turn.
-        // Wait for the analysis search to start first: under load the engine
-        // becomes ready late, its analysis `go` landed after this reset and was
-        // taken for the AI's, and the reply was released into a search that
-        // had already been stopped.
+        // Count only searches started after switching to Play; wait for the analysis `go` first so it
+// isn't mistaken for the AI's.
         await page.waitForFunction(() => window.__goCount > 0);
         await page.evaluate(() => { window.__goCount = 0; });
         await page.locator('#settings-workspace-mode').selectOption('play');
@@ -126,8 +121,7 @@ async function setup(page) {
         await page.waitForFunction(fen => document.querySelector('.bottombar-fen').getAttribute('title') !== fen, before);
         const after = await page.locator('.bottombar-fen').getAttribute('title');
         release(); await page.getByTestId('editor-fen').waitFor();
-        // The FEN is an editable field now, not a paragraph; innerText on an
-        // input is always empty, which read as "the editor opened blank".
+        // The FEN is an input; read its value.
         assert.equal((await page.getByTestId('editor-fen').inputValue()).split(' ').slice(0, 2).join(' '), before.split(' ').slice(0, 2).join(' '));
         await page.keyboard.press('Escape'); await page.getByTestId('board-editor').waitFor({ state: 'hidden' });
         assert.equal(await page.locator('.bottombar-fen').getAttribute('title'), after, 'Cancel must leave the main game at its latest position');

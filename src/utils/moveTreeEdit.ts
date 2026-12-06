@@ -1,11 +1,6 @@
 import type { MoveTreeNode } from '../hooks/useXiangqi';
 
-/**
- * Every node under `nodeId`, itself included, in no particular order.
- *
- * Iterative rather than recursive: a study tree can be long, and a line of a
- * few hundred plies is nothing unusual in a game record.
- */
+/** `nodeId` and its descendants, unordered; iterative because lines can be long. */
 export function collectSubtreeIds(treeNodes: Record<string, MoveTreeNode>, nodeId: string): string[] {
     if (!treeNodes[nodeId]) return [];
     const ids: string[] = [];
@@ -18,14 +13,7 @@ export function collectSubtreeIds(treeNodes: Record<string, MoveTreeNode>, nodeI
     return ids;
 }
 
-/**
- * The tree with `nodeId` and everything under it removed.
- *
- * Returns the same object when there is nothing to do -- the root, or an id
- * the tree does not hold -- so a caller can compare by identity. Every node on
- * the way is a fresh object, and the untouched nodes are shared, which is what
- * the React state update expects.
- */
+/** Returns the same object when nothing changes (root or unknown id); untouched nodes are shared. */
 export function removeSubtree(
     treeNodes: Record<string, MoveTreeNode>,
     rootNodeId: string,

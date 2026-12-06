@@ -1,16 +1,4 @@
-/**
- * The moves from the root of the move tree down to a node.
- *
- * The engine needs these, not just the position it reaches. Pikafish detects
- * repetition from the move list, and in xiangqi a repetition is not a draw:
- * perpetual check and perpetual chase lose for the side forcing them. Handed a
- * bare FEN the engine has no history to apply those rules to, so it answers a
- * different question from the one the board is asking.
- *
- * Takes a structural node type rather than importing `MoveTreeNode` from the
- * hook, the way `review.ts` takes `ReviewTreeNodeLike`: it keeps this testable
- * without a React render and keeps utils from importing hooks.
- */
+/** Moves from the root to a node; the engine needs the history to apply xiangqi repetition rules. */
 export interface MoveTreePathNode {
     parentId: string | null;
     record?: { uci?: string } | null;
@@ -28,9 +16,7 @@ export function getMovesToNode(
     let current: string | null = nodeId;
 
     while (current && current !== rootId) {
-        // A tree that somehow points at itself must not hang the app; stopping
-        // returns a short line, which the engine reads as a shallower history
-        // rather than as nothing at all.
+        // Guard against a cyclic tree.
         if (seen.has(current)) break;
         seen.add(current);
 

@@ -12,7 +12,6 @@ import { MATE_SCORE_BASE, emptyEvalReading, takeEvalReading } from '../utils/eng
 import { shouldPublishAssetProgress, type EngineAssetProgress } from '../utils/engineAssetProgress';
 import { requestPersistentStorage } from '../utils/persistentStorage';
 
-// Advanced wrapper hook for Pikafish engine communication in Web Worker
 const OUTPUT_LINE_LIMIT = 100;
 const INFO_FLUSH_MS = 200;
 const ENGINE_SCRIPT_LOAD_TIMEOUT_MS = 12000;
@@ -79,22 +78,8 @@ function detectSIMDSupport(): boolean {
 }
 
 /**
- * How much of the machine the engine gets, when the caller has not said.
- *
- * This used to be two functions here that read `window.innerWidth <= 900` and
- * decided threads and hash from it. App.tsx already explains, next to
- * `detectDeviceScreen`, why that is wrong: a window made short -- dragged
- * smaller, or with devtools opened -- crosses the threshold and reboots the
- * engine single-threaded on hardware that has not changed, and an off-screen
- * tab reports 0 and looks like the weakest device there is. The repo had
- * learned that lesson in one file and left the same mistake in the other,
- * because the judgement was written down twice.
- *
- * The two disagreed by 3x on threads on the machine this was written on: 18
- * cores and 32GB, where the device tier says 3 threads and 64MB and the window
- * said 1 thread and 16MB. Nothing reached the wrong one -- App.tsx is the only
- * caller and it always passes a config from `analysisProfile` -- so this was a
- * default waiting for a second caller to find it.
+ * Fallback engine resources from the device tier (not the window size) when the caller
+ * passes none.
  */
 function defaultEngineBootConfig() {
     return detectEngineBootConfig();
@@ -170,15 +155,8 @@ export function isBoundedScoreLine(line: string): boolean {
 }
 
 /**
- * Whether a freshly parsed line should replace the one already in its multipv
- * slot.
- *
- * Almost always yes -- later lines are deeper or better informed. The exception
- * is a bound arriving after the exact score at the same depth, which is what an
- * aspiration re-search produces. web-chess had the same last-line-wins shape
- * and put "at least +9" on its eval bar for a +3 position; the browser test
- * there reproduced it. A deeper bound still wins, because depth is the stronger
- * signal and it is the most the engine has said about the position.
+ * Whether a new line replaces its multipv slot: yes, except a bound arriving after the
+ * exact score at the same depth (aspiration re-search). A deeper bound still wins.
  */
 export function shouldReplacePvLine(previous: PvLine | undefined, next: PvLine): boolean {
     if (!previous) return true;
@@ -216,10 +194,7 @@ export function useEngine(options: EngineInitOptions = {}) {
     const setPvLines = useCallback((update: StoreUpdate<PvLine[]>) => recommendations.set(update), [recommendations]);
     const wdlRef = useRef<WdlStats | null>(null);
     const [isSearchQueued, setIsSearchQueued] = useState(false);
-    /**
-     * How far the engine's 53MB weights have got. Null before the first byte
-     * and after the engine is up; see `utils/engineAssetProgress`.
-     */
+    /** Download progress of the engine weights; null before the first byte and once ready. */
     const [assetProgress, setAssetProgress] = useState<EngineAssetProgress | null>(null);
     const enabled = options.enabled ?? true;
     const enabledRef = useRef(enabled);
@@ -247,29 +222,12 @@ export function useEngine(options: EngineInitOptions = {}) {
     const getLatestPvLines = useCallback(() => pvLinesRef.current, []);
     const pvSlotRef = useRef<Record<number, PvLine>>({});
     /**
-     * The evaluation this search has most recently read, handed to
-     * `onBestMove` when it finishes. Reset to 0 when a search starts, so a
-     * search that never reports a score cannot carry the previous position's
-     * number. The completion callback separately says whether a score arrived;
-     * its numeric zero default must never be mistaken for an evaluation.
-     *
-     * A `useState` mirrored this and was returned from the hook, and nothing
-     * ever read it: App.tsx takes its evaluation off the top PV line, which
-     * carries a search tag and so cannot be mistaken for another position's.
-     * The state was a re-render of the whole app on every buffered info flush
-     * -- five a second while a search runs -- for a number with no reader, and
-     * it was quietly wrong as well: the reset above cleared the ref but not the
-     * state, so a position evaluating to exactly 0 compared equal to the reset
-     * and left the previous position's evaluation standing.
+     * Latest evaluation for the running search, passed to `onBestMove`. Reset to 0 per search;
+     * the callback separately reports whether a score arrived, so 0 is never read as an eval.
      */
     const latestEvalRef = useRef(0);
     const pendingInfoLineRef = useRef<string | null>(null);
-    /**
-     * The evaluation buffered for the search now running, and whether it came
-     * from an exact score or a bound -- see `utils/engineEvalReading`. One
-     * value rather than two refs, because starting a search has to discard both
-     * and used to discard only the number.
-     */
+    /** Buffered evaluation for the running search and whether it is exact or a bound. */
     const pendingEvalRef = useRef(emptyEvalReading());
     const pendingWdlRef = useRef<WdlStats | null>(null);
     const pendingSearchStatsRef = useRef<EngineSearchStats | null>(null);
@@ -284,12 +242,7 @@ export function useEngine(options: EngineInitOptions = {}) {
     const initTokenRef = useRef(0);
     const isSearchingRef = useRef(false);
     const stopRequestedRef = useRef(false);
-    /**
-     * The last reading handed to React. A chunk is a few hundred kilobytes, so
-     * the download reports a few hundred times and the readout moves in
-     * megabytes; publishing every chunk would re-render the app for a number
-     * nobody could see change.
-     */
+    /** Last progress published to React; throttled so every chunk does not re-render the app. */
     const publishedAssetProgressRef = useRef<EngineAssetProgress | null>(null);
     const pendingSearchRef = useRef<SearchRequest | null>(null);
     const pendingOptionCommandsRef = useRef<Map<string, string>>(new Map());
@@ -510,8 +463,7 @@ export function useEngine(options: EngineInitOptions = {}) {
         sendCommand(cmd);
     }, [sendCommand]);
 
-    // Only send `stop` when actually searching — calling stop on an idle engine
-    // causes a WASM function signature mismatch crash.
+    // Never send `stop` to an idle engine: it crashes the WASM build (signature mismatch).
     const stopSearch = useCallback(() => {
         if (!isSearchingRef.current || stopRequestedRef.current) return;
         stopRequestedRef.current = true;
@@ -519,11 +471,8 @@ export function useEngine(options: EngineInitOptions = {}) {
     }, [sendCommand]);
 
     /**
-     * The tag of the search now running, or null when nothing is. A ref
-     * rather than state because the caller that needs it is an effect
-     * deciding whether the running search is its own to stop; App.tsx used
-     * to answer that question with "is anything searching", and stopped the
-     * review's searches two milliseconds after each one started.
+     * Tag of the running search, or null. A ref so callers' effects can tell whether the
+     * running search is theirs to stop.
      */
     const getActiveSearchTag = useCallback(() => activeSearchTagRef.current, []);
 
@@ -652,7 +601,7 @@ export function useEngine(options: EngineInitOptions = {}) {
         stopRequestedRef.current = false;
         isSearchingRef.current = false;
 
-        // Wait for the constructor. We'll use "auto" variant as default.
+        // Wait for the constructor; "auto" variant by default.
         const pikafishFactory = (window as any).Pikafish;
         const fallbackBootConfig = options.threads === undefined || options.hashMB === undefined
             ? defaultEngineBootConfig()
@@ -669,7 +618,6 @@ export function useEngine(options: EngineInitOptions = {}) {
         setVariant('unknown');
         setEngineName(null);
 
-        // Boot engine using the wrapper component
         const readyTimeoutMs = getEngineReadyTimeoutMs();
         // A first download can take longer than this budget. Keep its watchdog
         // alive while bytes advance; the UCI-ready phase has its own deadline.
@@ -754,7 +702,6 @@ export function useEngine(options: EngineInitOptions = {}) {
                 instanceKeys.current.set(engineInstance, runtimeKey);
                 setVariant(String(engineInstance?.variant || options.variant || 'auto'));
 
-                // Listen to stdout from the worker
                 const listener = (msg: string) => {
                     if (initToken !== initTokenRef.current) return;
                     handleUciOutRef.current(msg);
@@ -762,7 +709,6 @@ export function useEngine(options: EngineInitOptions = {}) {
                 instanceListeners.current.set(engineInstance, listener);
                 engineInstance.addMessageListener(listener);
 
-                // Send initialization commands
                 engineReadyTimerRef.current = window.setTimeout(() => {
                     if (initToken !== initTokenRef.current || engineRef.current !== engineInstance) return;
                     engineReadyTimerRef.current = null;
@@ -1017,7 +963,6 @@ export function useEngine(options: EngineInitOptions = {}) {
             appendOutputLine(msg);
         }
 
-        // Parse PV info line
         if (msg.startsWith('info')) {
             pendingInfoLineRef.current = msg;
             const depthMatch = msg.match(/\bdepth (\d+)/);
@@ -1073,12 +1018,9 @@ export function useEngine(options: EngineInitOptions = {}) {
                 finalScore = mateIn > 0 ? MATE_SCORE_BASE - mateIn : -MATE_SCORE_BASE - mateIn;
             }
 
-            // Only update eval and WDL from the primary PV line (multipv 1)
             if (multipvIndex === 0) {
                 if (scoreMatch || mateMatch) {
-                    // A bound is taken only while nothing exact has arrived for
-                    // this search -- better than no reading at all -- and never
-                    // in place of one that has.
+                    // A bound is used only until an exact score arrives for this search.
                     pendingEvalRef.current = takeEvalReading(
                         pendingEvalRef.current,
                         finalScore,
@@ -1125,9 +1067,7 @@ export function useEngine(options: EngineInitOptions = {}) {
                         ...(timeMatch ? { timeMs: parseInt(timeMatch[1], 10) } : {}),
                         ...(seldepthMatch ? { seldepth: parseInt(seldepthMatch[1], 10) } : {}),
                     } } : {}),
-                    // Every multipv line carries its own wdl; only the first
-                    // feeds the bar, but a reader comparing candidates wants
-                    // each line's chances beside its score.
+                    // Each line keeps its own WDL for candidate comparison; only the first feeds the bar.
                     ...(wdlMatch ? { wdl: {
                         win: parseInt(wdlMatch[1], 10),
                         draw: parseInt(wdlMatch[2], 10),
@@ -1135,9 +1075,7 @@ export function useEngine(options: EngineInitOptions = {}) {
                     } } : {}),
                 };
 
-                // Direct slot assignment — no array manipulation in hot path.
-                // A bound may not displace the exact score for the same depth;
-                // see shouldReplacePvLine.
+                // A bound may not displace the same-depth exact score (see shouldReplacePvLine).
                 const heldPv = pvSlotRef.current[multipvIndex];
                 const heldThisSearch = heldPv?.searchTag === activeSearchTagRef.current;
                 if (!heldThisSearch || shouldReplacePvLine(heldPv, newPv)) {

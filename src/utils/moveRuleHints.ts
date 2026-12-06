@@ -1,20 +1,6 @@
 /**
- * The sentence a player sees when a move is refused.
- *
- * `validatePieceMove` returns a `reason` written for the code that reads it --
- * "rook moves orthogonally", "pawn move is illegal" -- and those are the wrong
- * words to put in front of someone learning the game. There is no rook in
- * xiangqi, and "illegal" does not say what would have been legal.
- *
- * Lifted out of `App.tsx` on the rule the invariants set: new pure logic lives
- * in `utils/` with a colocated test, and the moment to move an old helper is
- * when you are about to edit it. This was one of the three that note names.
- *
- * A record rather than a `switch`, so that "is this reason handled?" is a fact
- * the test can read. The test holds no list of reasons: it drives the rules
- * engine until it has *seen* every reason the engine produces, then asserts
- * each is a key here. A `switch` cannot be asked that, and a hand-written list
- * would pass forever after someone added the twenty-fifth reason.
+ * Player-facing sentences for `validatePieceMove` reasons. A record, not a switch, so the test can
+ * assert every reason the rules engine produces has a key.
  */
 export const MOVE_RULE_HINTS: Record<string, string> = {
     'horse leg blocked':
@@ -71,8 +57,5 @@ export function formatMoveRuleHint(reason?: string): string {
     if (!reason) return UNKNOWN_MOVE_RULE_HINT;
     const hint = MOVE_RULE_HINTS[reason];
     if (hint) return hint;
-    // A reason with no sentence reaches the player as the engine's own words.
-    // The test beside this file exists to make sure that never happens for a
-    // reason the engine can actually produce.
     return `${reason.charAt(0).toUpperCase()}${reason.slice(1)}.`;
 }

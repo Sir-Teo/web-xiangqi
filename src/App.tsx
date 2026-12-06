@@ -1058,9 +1058,8 @@ function App() {
 
   const engineBootKey = `${engineRestartToken}:${engineBootConfig.variant}:${engineBootConfig.allowSIMD}:${engineBootConfig.threads}:${engineBootConfig.hashMB}`;
   useEffect(() => {
-    // A replacement worker cannot finish the review search its predecessor
-    // owned. Drop provisional work before the new engine starts; otherwise
-    // currentNodeId keeps the review waiting forever for the terminated search.
+    // A replacement worker cannot finish its predecessor's review search; drop provisional
+    // work or the review waits forever.
     if (!reviewControllerRef.current.active) return;
     reviewLineSignatureRef.current = '';
     resetReviewController();
@@ -1719,7 +1718,6 @@ function App() {
     candidateActive,
   ]);
 
-  // AI move effect
   useEffect(() => {
     if (!isReady) return;
     if (!isPageVisible) {
@@ -1981,7 +1979,6 @@ function App() {
     resetReview();
     setAiMoveError(null);
     setPaused(false);
-    // The mode names the *engine's* side, so the human gets the other one.
     setGameMode(sideToMove === 'w' ? 'PvAI-Black' : 'PvAI-Red');
     setOrientation(sideToMove === 'w' ? 'red' : 'black');
     setWorkspaceMode('play');
@@ -2034,10 +2031,8 @@ function App() {
     setRightWidth((width) => stepPanelWidth(width, delta, initialPanelWidth(DEFAULT_RIGHT_PANEL_WIDTH)));
   }, []);
 
-  // The tab strips announce role="tablist"; arrow, Home and End keys are part of
-  // that contract. Activating on focus is fine here — switching a panel is cheap
-  // and reversible. Claiming the key also keeps it from reaching the global move
-  // shortcuts while a tab has focus.
+  // role="tablist" contract: arrows, Home and End switch tabs (activation on focus is
+  // cheap), and the key does not reach the global move shortcuts.
   const handleTablistKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || isComposingKey(event.nativeEvent)) return;
     const { key } = event;
@@ -2149,9 +2144,8 @@ function App() {
     return pvLines.filter(pv => parseCandidateTag(pv.searchTag) === candidateSearch.key && candidateSearch.moves.includes(pv.moves[0]));
   }, [candidateActive, candidateSearch, engineEnabled, pvLines]);
   /**
-   * The engine's answer to the threat question, kept apart from the analysis of
-   * the position on screen -- they are evaluations of two different positions
-   * and must never be read as one.
+   * The threat search result, kept apart from the on-screen position's analysis: they
+   * evaluate different positions.
    */
   const threatPvLines = useMemo(() => {
     if (!engineEnabled || !threatActive) return [];
@@ -2191,10 +2185,8 @@ function App() {
   );
   const displayEvalScoreKind = liveEvalScore === null ? undefined
     : evaluationKindOverride(liveEvalScore, currentAnalysisPvLines[0]?.scoreStr.includes('M') ? 'mate' : 'cp');
-  // Use the same position-tagged PV as the evaluation. An old search may emit
-  // WDL after navigation has cleared the bar, and an untagged reading would
-  // assign its chances to the new side. This also keeps WDL consistent when an
-  // exact PV is retained over a later bounded score.
+  // WDL from the same position-tagged PV as the eval, so a stale search cannot paint
+  // the new position's bar.
   const displayWdl = useMemo(
     () => (threatActive || candidateActive ? null : normalizeWdlForSide(topAnalysisPv?.wdl ?? null, sideToMove)),
     [candidateActive, sideToMove, threatActive, topAnalysisPv]
@@ -2208,32 +2200,20 @@ function App() {
   const displayEvalBoundText = topAnalysisPv?.bounded
     ? `${displayEvalBound === 'lower' ? 'Lower bound' : displayEvalBound === 'upper' ? 'Upper bound' : 'Bound'}, not an exact score`
     : undefined;
-  // The bar and the phone's chip read the live line, and there is not always
-  // one: a mated position has none (the engine answers `score mate 0` with no
-  // pv, and a moveless line is dropped), and a finished review leaves the
-  // engine idle. Either way the bar sat at a dimmed 50/50 reading "—" beside
-  // a graph and a Current card that already had this position's score. With
-  // no live line, fall back to that stored reading -- the same one they show.
-  // Not while comparing candidates or showing a threat: those pause the
-  // position's reading on purpose, and "—" is what says so.
+  // With no live line (mate, idle after review), fall back to the stored eval; not while
+  // comparing candidates or showing a threat, where "—" is intentional.
   const currentNodeRecord = treeNodes[currentNodeId]?.record;
   const storedEvalScore = !topAnalysisPv && !candidateActive && !threatActive
     && typeof currentNodeRecord?.evalScore === 'number'
     ? currentNodeRecord.evalScore : null;
-  // The database's own line, to a depth no browser reaches. Same switch,
-  // same position sent, same rule about a stale answer. Also asked while the
-  // local engine is still downloading, whatever panel is open: see below.
+  // Cloud PV: also requested while the local engine is still downloading (see below).
   const engineStillLoading = engineEnabled && !isReady;
   const cloudPvReading = useCloudPv(currentFen, cloudBookEnabled && (cloudPanelVisible || (engineStillLoading && isPageVisible)));
   const cloudPv = cloudPvReading.fen === currentFen || cloudPvReading.status === 'off'
     ? cloudPvReading
     : { status: 'loading' as const, line: null, fen: currentFen };
-  // A first visit waits on a 54MB download before the first local reading
-  // (24s at 20 Mbps). A reader who has switched the cloud book on has already
-  // agreed to send positions to chessdb.cn, and it answers in about a second,
-  // so until the engine is ready its line stands in for the engine's -- in the
-  // eval bar, the phone's chip and strip -- marked as the cloud's. It goes the
-  // moment the engine has anything to say.
+  // While the engine downloads, an opted-in cloud line stands in for the eval (marked
+  // as the cloud's) until the engine reports.
   const cloudStandIn = engineStillLoading && displayEvalScore === null && storedEvalScore === null
     && cloudPv.status === 'ok' && cloudPv.line ? cloudPv.line : null;
   const cloudStandInScore = cloudStandIn ? (sideToMove === 'b' ? -cloudStandIn.score : cloudStandIn.score) : null;
@@ -2246,9 +2226,7 @@ function App() {
     ? `Live engine evaluation, ${redPerspectiveEvalText}${displayEvalBoundText ? `, ${displayEvalBoundText}` : ''}`
     : cloudStandIn && evalBarText ? `${CLOUD_BOOK_SITE_NAME} evaluation while the engine loads, Red POV ${evalBarText}`
     : evalBarText ? `Engine evaluation, Red POV ${evalBarText}` : undefined;
-  // Only where the board leaves room beside it. On a phone the board is the
-  // full width of the screen and there is no gutter to sit in; the eval is on
-  // the mobile header chip and in the analysis tab there instead.
+  // Only where the board leaves a gutter; phones show the eval elsewhere.
   const engineHashChoices = useMemo(() => hashChoicesForTier(deviceProfile.tier), [deviceProfile.tier]);
   const deepDiveBudget = useMemo(() => resolveDeepDiveBudget(deviceProfile.tier), [deviceProfile.tier]);
   const engineThreadChoices = useMemo(
@@ -2256,13 +2234,10 @@ function App() {
     [deviceProfile, engineCapabilities]
   );
   const showEvalBar = engineEnabled && !isMobile;
-  // The phone's equivalent sits under the board instead of beside it. Not in a
-  // game against the computer: there the best line is a hint, which has its own
-  // button, and the board should not hand it out unasked.
+  // Phone equivalent under the board; hidden in AI games, where the best line is a hint.
   const showPhoneEngineStrip = engineEnabled && isMobile && mobileView === 'board' && !aiPlayActive;
   const phoneStripPv = threatActive || candidateActive ? null : topAnalysisPv?.moves ?? null;
-  // No eval to show, nothing wrong, and not ready yet: the wait itself.
-  // AI play needs the same engine download while live analysis stays off.
+  // Waiting for the engine (AI play needs the same download).
   const mobileEngineLoading = engineRequired && !isReady && (!engineEnabled || displayEvalScore === null);
 
   const displayEvalClass = evalBarScore === null
@@ -2273,8 +2248,7 @@ function App() {
         ? 'eval-negative'
         : '';
 
-  // English for the sentences still written in English; the dock's own words
-  // are translated.
+  // English names for sentences not yet translated.
   const sideToMoveLabel = sideToMove === 'w' ? 'Red' : 'Black';
   const sideToMoveText = sideToMove === 'w' ? t('side.red') : t('side.black');
   const selectedPieceRaw = selected ? board[selected.rank][selected.file] : '';
@@ -2292,17 +2266,12 @@ function App() {
     ? `${assistMode === 'coach' ? `${PIECE_MOVE_HINTS[selectedPiece]} · ` : ''}${legalMoveCountText}`
     : t('dock.toMove', { side: sideToMoveText });
 
-  // A screen reader needs one thing from the board: what just happened. The
-  // dock used to be the live region, so a move announced the selection being
-  // cleared ("No piece selected") and never the move itself. Announce the
-  // selection while a piece is held, and otherwise the move now in view.
+  // The live region announces the held piece, otherwise the move now in view.
   const boardAnnouncement = useMemo(() => {
     if (selectedPiece) return `${selectedPieceText}. ${legalMoveText}.`;
     const record = currentMoveIndex >= 0 ? moveHistory[currentMoveIndex] : null;
     const move = record ? `${formatMoveRecordTitle(record)}.` : 'Start position.';
-    // Once the game is over there is no side to move, and saying "Check. Black
-    // to move." after a mate contradicts the result the modal is showing.
-    // Read the outcome the same way the modal derives its subtitle.
+    // After game end there is no side to move; read the outcome as the modal does.
     if (gameResult) {
       if (gameResult === 'draw') return `${move} Draw.`;
       const winner = gameResult === 'red-wins' ? 'Red' : 'Black';
@@ -2318,9 +2287,7 @@ function App() {
     gameResult, board, sideToMove,
   ]);
 
-  // The start position, not the standard opening set: a game loaded from a FEN
-  // began where its FEN says, and subtracting from the standard set reported
-  // every piece that setup never had as one this game captured.
+  // Captures are counted from the start position, not the standard set, for FEN games.
   const rootBoardSnapshot = useMemo(() => {
     try {
       return parseFenBoard(rootFen.split(/\s+/)[0]);
@@ -2337,8 +2304,6 @@ function App() {
     ? t('dock.materialAhead', { side: t('sideShort.red'), amount: formatMaterialValue(materialSummary.deltaTenths) })
     : materialSummary.deltaTenths < 0
       ? t('dock.materialAhead', { side: t('sideShort.black'), amount: formatMaterialValue(Math.abs(materialSummary.deltaTenths)) })
-      // The card is already labelled Material; repeating the word here made the
-      // level case read differently from "Red +1.4" for no reason.
       : t('dock.materialEven');
   const rootComment = treeNodes[rootNodeId]?.comment;
   const rootResult = treeNodes[rootNodeId]?.recordedResult;
@@ -2354,17 +2319,13 @@ function App() {
   const hasGameMetadata = Boolean(normalizeGameMetadata(gameMetadata));
   const canShareCurrentPosition = (currentMoveIndex >= 0 && moveHistory.length > 0) || hasMoveTreeMoves || Boolean(rootComment || rootResult) || rootFen !== START_POSITION_FEN;
   const canExportCurrentLine = canShareCurrentPosition || hasGameMetadata;
-  // A finished game has nothing to play on from, and the starting position is
-  // already what "New game" gives you.
   const canPlayFromHere = !gameResult && (currentMoveIndex >= 0 || rootFen !== START_POSITION_FEN);
 
 
   const gameOverKey = gameResult ? `${gameResult}:${currentFen}:${moveHistory.length}` : null;
   const [dismissedGameOverKey, setDismissedGameOverKey] = useState<string | null>(null);
   const visibleGameResult = gameResult && gameOverKey !== dismissedGameOverKey ? gameResult : null;
-  // The tab's title was fixed, so a game against the engine left in a
-  // background tab never said the engine had replied, or that the game had
-  // ended. Lead with what wants the reader back; the name stays after it.
+  // Lead the tab title with what wants the reader back (engine reply, game over).
   useEffect(() => {
     const prefix = gameResult === 'draw' ? 'Draw'
       : gameResult === 'red-wins' ? 'Red wins'
@@ -2384,10 +2345,7 @@ function App() {
       ? 'AI paused'
       : aiMoveSearchActive && applyBestMoveRef.current
         ? 'AI thinking'
-        // The AI cannot search until the engine is ready. Without this the board
-        // said nothing at all on its turn -- while booting, while recovering
-        // after a crash, and for as long as an engine that never loads keeps
-        // the turn -- so the game simply appeared to stop.
+        // Say the AI is waiting for the engine, or the game looks stalled.
         : isAiTurn && !isReady
           ? 'Waiting for engine'
           : '');
@@ -2401,8 +2359,7 @@ function App() {
     isSearching,
   });
   const analysisIsStalled = isAnalysisActivityStalled(analysisActivity);
-  // A boot failure has a message of its own and it is more specific than
-  // "Loading engine", so it still wins that slot.
+  // A boot failure message is more specific than "Loading engine".
   const bottomEngineStatus = !isReady
     ? engineNotice?.text ?? formatAnalysisActivity(analysisActivity)
     : formatAnalysisActivity(analysisActivity);
@@ -2410,12 +2367,7 @@ function App() {
   const engineRecoveryHint = engineRecoveryNotice?.tone === 'danger'
     ? 'Select Restart to try again.'
     : 'Analysis resumes when the engine is ready.';
-  /**
-   * The engine's weights are 53MB and the whole app waits on them, so "Loading
-   * engine" used to stand alone for a minute or more on a phone connection --
-   * indistinguishable from an engine that is never coming. The count comes out
-   * of the worker, which is the only place that can see the request at all.
-   */
+  /** Download progress from the worker, so a slow engine load is not mistaken for a hang. */
   const engineDownloadText = formatEngineDownload(assetProgress);
   const engineDownloadShortText = formatEngineDownloadShort(assetProgress);
   const topEngineStatusText = engineNotice?.text ?? (
@@ -2429,11 +2381,8 @@ function App() {
     ? `${topEngineStatusText}, runtime ${engineVariant}`
     : topEngineStatusText;
   /**
-   * One move of the reviewed line, in the reader's notation.
-   *
-   * A key moment carries node ids rather than boards, and both real notations
-   * need the position the move was played in -- so the lookup happens here,
-   * where the tree is, rather than by handing every moment a board copy.
+   * One move of the reviewed line in the reader's notation; key moments carry node ids,
+   * so the board is looked up here.
    */
   const formatReviewMoveText = useCallback((nodeId: string, uci: string) => {
     if (notationStyle === 'uci') return formatUciMove(uci);
@@ -2442,12 +2391,7 @@ function App() {
     return before ? formatMoveInStyle(before, uci, notationStyle) : formatUciMove(uci);
   }, [notationStyle, moveStructure]);
 
-  /**
-   * The engine's line from the position before a move, in the reader's
-   * notation. Every move after the first needs the board the one before it
-   * left, which is what `formatLineInStyle` walks -- a per-move formatter
-   * cannot do this, since it only ever has one board.
-   */
+  /** The engine's line from the position before a move, in the reader's notation. */
   const formatReviewLineText = useCallback((nodeId: string, moves: string[]) => {
     if (notationStyle === 'uci') return moves.map((uci) => formatUciMove(uci)).join(' ');
     const record = moveStructure[nodeId]?.record;
@@ -2456,27 +2400,14 @@ function App() {
     return formatLineInStyle(before, moves, notationStyle, moves.length);
   }, [notationStyle, moveStructure]);
 
-  /**
-   * Whether this position has stood here before, and what the rules say about
-   * how it got back.
-   *
-   * Read off the played line rather than the whole tree: a repetition is a
-   * property of the moves actually made, and a variation explored and left is
-   * not one of them.
-   */
+  /** Repetition status of this position, read off the played line (not explored variations). */
   const analyzeRepetition = useMemo(createRepetitionAnalyzer, []);
   const repetition = useMemo(() => {
     const line = moveHistory.slice(0, currentMoveIndex + 1);
-    // The root comes from its FEN rather than from the hook, which does not
-    // expose the board -- and the FEN is already the hook's own description of
-    // that position, so there is nothing to keep in step.
     const sideChar = rootFen.trim().split(/\s+/)[1];
     return analyzeRepetition(rootBoardSnapshot, sideChar === 'b' ? 'b' : 'w', line);
   }, [analyzeRepetition, currentMoveIndex, moveHistory, rootBoardSnapshot, rootFen]);
-  /**
-   * chessdb.cn's ruling on the moves from here, once the position has stood
-   * here before. It is the part `describeRepetition` cannot do: a chase.
-   */
+  /** chessdb.cn's repetition ruling, which covers chases that `describeRepetition` cannot. */
   const repetitionLineMoves = useMemo(
     () => moveHistory.slice(0, currentMoveIndex + 1).map((record) => record.uci),
     [currentMoveIndex, moveHistory]
@@ -2485,34 +2416,14 @@ function App() {
     cloudBookEnabled && isPageVisible && (!isMobile || mobileView === 'board' || mobileAnalysisTab === 'graph'));
   const repetitionNoticeRef = useRef<HTMLDivElement>(null);
   const cloudRuleHasVerdict = cloudRule.status === 'ok' && (cloudRule.banned.length > 0 || cloudRule.drawing.length > 0);
-  // A forbidden move is worth saying at the first repetition, before it is
-  // played, whatever the threshold for an unforced one.
+  // Report a forbidden move at the first repetition.
   const visibleRepetition = shouldReportRepetition(repetition) || cloudRuleHasVerdict ? repetition : null;
   /**
-   * The one question about a repetition this app will not answer, offered
-   * where it is open.
-   *
-   * `repetition.ts` classifies perpetual check and deliberately stops there:
-   * deciding a chase needs to know which piece is being chased, whether it is
-   * protected, and whether the chaser is threatening it, with a rulebook of
-   * exceptions. chessdb has that machinery and `useCloudRule` asks it -- but
-   * only once the reader has the cloud book on, and a reader who has not is
-   * simply told the position "is a draw unless one side is perpetually
-   * chasing" with nothing saying who could settle it.
-   *
-   * A button rather than a lookup, because turning the book on sends the
-   * position and the moves that reached it off the machine. That is the one
-   * thing this app does that leaves it, and it stays the reader's choice.
-   *
-   * Only for an unforced cycle: a perpetual check is already adjudicated
-   * above, and offering to look one up would be noise on a verdict that is
-   * not in doubt.
+   * Offer the cloud ruling for an unforced repetition when the cloud book is off. A button,
+   * not an automatic lookup, because enabling it sends the position off the machine.
    */
   const canAskCloudAboutChase = visibleRepetition?.verdict === 'unforced' && !cloudBookEnabled;
-  /**
-   * Why a won ending reads level. The clock is already the fifth field of the
-   * FEN the board hands the engine, so this needs no state of its own.
-   */
+  /** Why a won ending reads level (the halfmove clock is in the FEN). */
   const captureFree = useMemo(
     () => describeCaptureFree(readCaptureFreePlies(currentFen)),
     [currentFen]
@@ -2520,9 +2431,7 @@ function App() {
   const cloudRuleText = useMemo(() => {
     if (cloudRule.status === 'loading') return `${CLOUD_BOOK_SITE_NAME}: checking the repetition ruling…`;
     if (cloudRule.status === 'error') return `${CLOUD_BOOK_SITE_NAME}: repetition ruling unavailable. Perpetual chase has not been checked.`;
-    // Answered, with nothing to say. The reader still needs telling that chase
-    // went unchecked -- silence there reads as "no ruling means legal" -- but
-    // not that something failed, because nothing did.
+    // No ruling is not a failure, but chase still went unchecked.
     if (cloudRule.status === 'unknown') return `${CLOUD_BOOK_SITE_NAME} has no ruling for this repetition. Perpetual chase has not been checked.`;
     if (!cloudRuleHasVerdict) return null;
     const name = (uci: string) => formatMoveInStyle(board, uci, notationStyle);
@@ -2578,10 +2487,7 @@ function App() {
     const record = treeNodes[currentNodeId]?.record;
     const currentEval = record?.evalScore;
     const parentId    = treeNodes[currentNodeId]?.parentId;
-    // Same baseline the move tree and the eval graph use for a first move: the
-    // root holds no record, so `parentId ? lookup : 0` found nothing and left
-    // the opening move's arrow grey while every later one was coloured. The
-    // root's id is truthy, so the zero was unreachable.
+    // The root holds no record, so a first move is compared against 0.
     const parentIsRoot = !parentId || parentId === rootNodeId;
     const parentEval  = parentIsRoot ? 0 : treeNodes[parentId]?.record?.evalScore;
     if (!record || typeof currentEval !== 'number' || typeof parentEval !== 'number') return '#94a3b8';
@@ -2590,9 +2496,8 @@ function App() {
     return getQualityArrowColor(classifyMoveQualityForEval(delta, parentEval, currentEval, side));
   }, [currentNodeId, rootNodeId, treeNodes]);
 
-  // Opening recognition
-  // Both pass the root: the book names lines from the standard array, and the
-  // same four moves from somewhere else are four moves, not that opening.
+  // Opening recognition from the root FEN: the same moves from another setup are not
+  // that opening.
   const detectedOpening = useMemo(() => {
     return matchOpening(currentLineMoves, rootFen);
   }, [currentLineMoves, rootFen]);
@@ -2603,14 +2508,8 @@ function App() {
     return getOpeningCandidates(currentLineMoves, assistMode === 'pro' ? 6 : 4, rootFen);
   }, [assistMode, currentLineMoves, rootFen]);
 
-  // The cloud book answers the same question the local book does -- what is
-  // played here -- from a database no bundled table could match. Asked only
-  // when switched on, and only for the position on the board.
   const cloudBookReading = useCloudBook(currentFen, cloudBookEnabled && cloudPanelVisible);
-  // The hook answers for the position it was last asked about, and for the
-  // frame between a navigation and its effect that is the previous one.
-  // Drawing that list under the new side's label would put Red's moves
-  // beside 'for Black', so anything not for this position reads as loading.
+  // Treat a reply for another position (the frame after navigation) as loading.
   const cloudBook = cloudBookReading.fen === currentFen || cloudBookReading.status === 'off'
     ? cloudBookReading
     : { status: 'loading' as const, moves: [], fen: currentFen };
@@ -2620,7 +2519,6 @@ function App() {
     [board, cloudPv.line, notationStyle]
   );
 
-  // Game library
   const { games: savedGames, loading: libraryLoading, save: saveGameToLibrary, update: updateGameInLibrary, saveError: librarySaveError, libraryState, refresh: refreshGameLibrary, remove: deleteGameFromLibrary, restore: restoreGameToLibrary, rename: renameGameInLibrary } = useGameLibrary();
 
   const { report: libraryPositionReport, status: loadedLibraryExplorerStatus, skipped: libraryExplorerSkipped, retry: retryLibraryExplorer } =
@@ -2636,8 +2534,7 @@ function App() {
   const [engineHashFeedback, setEngineHashFeedback] = useState<EngineHashFeedback>(null);
   const [copiedPvIndex, setCopiedPvIndex] = useState<number | null>(null);
   const [exportFailureKey, setExportFailureKey] = useState<ExportFailureKey | null>(null);
-  // Clipboard permission requests can finish out of order. Only the latest
-  // export action may publish feedback, including after a download attempt.
+  // Clipboard requests can resolve out of order; only the latest export reports.
   const exportRequestRef = useRef(0);
   const [savedToast, setSavedToast] = useState(false);
   const [saveFailedToast, setSaveFailedToast] = useState(false);
@@ -2653,16 +2550,9 @@ function App() {
   const copiedShareToastTimerRef = useRef<number | null>(null);
   const downloadedPgnTimerRef = useRef<number | null>(null);
   const clearedHashTimerRef = useRef<number | null>(null);
-  // A paste can hold a whole database. Only the first game is read, and saying
-  // so is the difference between a deliberate choice and silently losing the
-  // rest -- which is what it looked like before the importer stopped running
-  // the games together.
   /**
-   * The slot is capped at about 25 characters, so what is shown and what is
-   * read out cannot be the same string. They used to be one hardcoded pair
-   * describing a multi-game paste, which became wrong the moment a second kind
-   * of notice started using this slot: a reader was told "imported the first
-   * game only" about a record that was nothing of the sort.
+   * Short visible text plus a full label for screen readers; the slot fits about 25
+   * characters.
    */
   const [importNotice, setImportNotice] = useState<{ text: string; label: string } | null>(null);
   const importNoticeTimerRef = useRef<number | null>(null);
@@ -2848,8 +2738,8 @@ function App() {
         gameMode,
         metadata: gameMetadata,
         opening: exportOpeningName,
-        // A tree export includes the continuation beyond the cursor. Its
-        // standard result cannot come from an earlier board position.
+        // A tree export includes moves past the cursor, so the result cannot come from an
+        // earlier board.
         result: currentMoveIndex === activeLineNodeIds.length - 1 ? gameResult : undefined,
         startFen: rootFen,
       });
@@ -2925,9 +2815,8 @@ function App() {
     const request = ++exportRequestRef.current;
     clearToastTimer(copiedShareToastTimerRef);
     setCopiedShareToast(false);
-    // Notes travel with the link for the same reason variations do: what is
-    // being shared is a study. Move notes share the tree's 8000-character
-    // budget; the bounded starting-position note has its own URL parameter.
+    // Notes travel with the link. Move notes share the tree's 8000-character budget; the
+    // start-position note has its own URL parameter.
     const moveTree = hasMoveTreeMoves && (mainLinePinned || hasStudyBranches || hasAnnotatedStudyMoves || currentLineMoves.length === 0)
       ? serializeSavedMoveTree(treeNodes, rootNodeId)
       : undefined;
@@ -2971,11 +2860,7 @@ function App() {
     moveLineFileInputRef.current?.click();
   }, []);
 
-  /**
-   * An XQF file, already read: the format most xiangqi records on disk are
-   * in. Unlike a paste it has nowhere to be shown before it is loaded, so
-   * it goes straight onto the board, variations and notes with it.
-   */
+  /** An already-read XQF file, loaded straight onto the board with variations and notes. */
   const handleImportXqf = useCallback((record: XqfRecord, nextGameMode: GameMode = newGameForm.getSnapshot().pendingGameMode) => {
     showImportNotice(null);
     const recordedResult = record.mainLineComplete && record.result !== 'unknown'
@@ -2996,7 +2881,6 @@ function App() {
       return;
     }
     if (record.moves.length === 0) {
-      // Through the ref: the FEN loader is declared further down.
       if (handleLoadFenRef.current?.(record.startFen || START_POSITION_FEN, nextGameMode, record.rootComment)) {
         restoreRecordedResult(rootNodeId, recordedResult);
         setGameMetadata(metadata);
@@ -3084,8 +2968,7 @@ function App() {
     setMoveLineFileName(moveLineFileUndo.name);
     setMoveLineError(null);
     setMoveLineFileUndo(null);
-    // The Undo button leaves the DOM. Reveal the restored text after layout,
-    // unless another edit or focused control has superseded this action.
+    // The Undo button leaves the DOM; refocus after layout unless superseded.
     requestAnimationFrame(() => {
       if (generation !== directImportGenerationRef.current) return;
       const input = document.getElementById('new-game-line-input');
@@ -3134,34 +3017,20 @@ function App() {
     }, 2000);
   }, [clearExportFailure, currentFen, showExportFailure]);
 
-  /**
-   * The line on the board as a numbered record in the reader's notation --
-   * `1. 炮二平五 馬8進7` -- which is what gets pasted into a chat or a notebook.
-   * A PGN is for another program; this is for another person.
-   */
-  // Formatting the whole line belongs to Copy, not every navigation step.
+  // The numbered record is formatted on Copy, not on every navigation step.
   const canCopyRecord = currentMoveIndex >= 0 && moveHistory.length > 0;
 
   /**
-   * The reader's note on the move they are standing on.
-   *
-   * Held as a draft rather than written on every keystroke: a comment lives in
-   * the move tree, and the tree is what auto-save and the library serialize, so
-   * a keystroke that reached it would re-render the app and rewrite storage
-   * once per character. The draft is committed when the field loses focus, when
-   * the reader steps to another move, and 600ms after they stop typing -- the
-   * last one because a note is worth keeping even if the tab is closed with the
-   * cursor still in the box.
+   * Draft of the current move's note, committed on blur, on navigation and 600ms after
+   * typing stops, so keystrokes do not re-render the tree or rewrite storage.
    */
   const [moveCommentDraft, setMoveCommentDraft] = useState('');
   const [moveCommentRestoreVersion, setMoveCommentRestoreVersion] = useState(0);
   const moveCommentEditRef = useRef<{ gameIdentity: object; nodeId: string; draft: string } | null>(null);
   const moveCommentTimerRef = useRef<number | null>(null);
   const treeNodesRef = useRef(treeNodes);
-  // Synced in a layout effect rather than during render, immediately above
-  // the effect that reads it: effects run in declaration order, so a
-  // commit that adds a move and steps onto it has the new tree in hand by the
-  // time the note below is loaded from it.
+  // Synced in a layout effect declared before its reader, so a new move's tree is
+  // visible when the note below loads.
   useLayoutEffect(() => {
     treeNodesRef.current = treeNodes;
   }, [treeNodes]);
@@ -3180,8 +3049,7 @@ function App() {
     if (isAiTurn && !paused) {
       const editor = document.getElementById('move-comment-input');
       pause();
-      // Pause can change the bottom bar's height. Reveal the field after that
-      // layout settles, provided the reader is still editing this note.
+      // Pausing can resize the bottom bar; re-reveal the field after layout.
       requestAnimationFrame(() => {
         if (editor && editor === document.activeElement) editor.scrollIntoView({ block: 'center', inline: 'nearest' });
       });
@@ -3196,12 +3064,8 @@ function App() {
     }, 600);
   }, [gameIdentity, isAiTurn, pause, paused, setNodeComment]);
 
-  // Stepping to another move writes the note being edited before loading the
-  // next one, so a note is never lost by navigating away from it. The tree is
-  // read through a ref because it changes on every move and this must not
-  // re-run -- and re-reset the draft -- while someone is typing into it.
-  // Initialize before paint: a passive effect can run after a quick paste
-  // into the new game's editor and erase that first edit with the stored note.
+  // Flush the edited note before loading the next one. The tree is read via a ref so
+  // typing does not re-run this. Layout effect: a passive one could erase a quick paste.
   useLayoutEffect(() => {
     const previous = moveCommentEditRef.current;
     if (moveCommentTimerRef.current !== null) {
@@ -3281,63 +3145,28 @@ function App() {
   }, [clearExportFailure, showExportFailure]);
 
   /**
-   * Stop on this position and go as deep as the machine can in a bounded wait.
-   *
-   * Live analysis is budgeted to keep up with someone stepping through a game.
-   * This is the other thing a strong player wants and could not ask for. It
-   * rides the same queue and the same tag as the live searches, so the position
-   * changing cancels it exactly as it cancels any other search.
+   * Search this position as deep as a bounded wait allows. Shares the live searches' queue
+   * and tag, so changing position cancels it.
    */
-  // `!threatActive` closes a race rather than expressing a preference. Starting
-  // a deep dive while a threat is showing makes `canShowThreat` false, which
-  // fires the guard effect, which calls `stopThreat`, which puts the analysis
-  // stage back to `idle` -- and the analysis effect then queues an ordinary
-  // primary search straight over the deep search that was just asked for. The
-  // two are mutually exclusive in both directions instead: `canShowThreat`
-  // carries `!deepDiveActive` for the same reason from the other side.
+  // Deep dive and threat are mutually exclusive (see `canShowThreat`): otherwise stopping
+  // the threat would queue a primary search over the deep one.
   const canDeepDive = isReady && engineEnabled && !isAiTurn
     && reviewStatus !== 'running' && !threatActive && (!candidatePickerOpen || candidateActive);
 
   /**
-   * Give the opponent the move and let the engine answer: what is the threat?
-   *
-   * The question every player has and that the best move does not answer. A
-   * beginner asks it as "why is this losing?" and a professional as "what am I
-   * being asked to stop?", and the same output serves both.
-   *
-   * `passMoveFen` refuses when the side to move is in check, because a side
-   * that is not to move may not be under attack -- and because a player in
-   * check is not being threatened with something, they are being hit with it.
-   * So `canShowThreat` is false there and the control says so rather than
-   * failing on the press.
-   *
-   * The command is a bare `position fen`, not the root plus the game's moves,
-   * because no move reaches this position. That costs the engine its repetition
-   * history for this one search, which is the honest price of the question:
-   * repetition in xiangqi decides games, and a passed position is not one the
-   * game can arrive at.
+   * Pass the move and let the engine answer: what is the threat? Unavailable in check
+   * (`passMoveFen` refuses). Bare `position fen`: no move reaches this position, so there
+   * is no repetition history to send.
    */
   const threatFen = useMemo(() => passMoveFen(currentFen), [currentFen]);
-  // `isPageVisible` belongs here for the same reason it gates live analysis: a
-  // backgrounded tab has its searches stopped and its queue cleared, so without
-  // it the threat card sits on "Searching…" for a search that was cancelled
-  // before it began. The guard effect below then takes the card away rather
-  // than leaving it lying about what the engine is doing.
+  // A background tab cancels searches, so hide the threat card rather than leave it on
+  // "Searching…".
   const canShowThreat = isReady && engineEnabled && !isAiTurn && isPageVisible
     && reviewStatus !== 'running' && !deepDiveActive && !candidatePickerOpen && Boolean(threatFen);
 
   const stopThreat = useCallback(() => {
-    // Live analysis restarts only from `idle`, and the threat search left the
-    // stage `settled` with the analysis PV lines cleared underneath it -- so
-    // without this the eval bar and the candidate list would stay blank until
-    // the reader navigated somewhere else.
-    //
-    // Written outside the state updater on purpose. React invokes an updater
-    // twice in development, so a ref write inside one runs twice; this one is
-    // idempotent and would have survived that, but the pattern does not
-    // generalise and the guard it needed to be correct is not worth keeping.
-    // Every caller already checks that a threat is showing, and the worst a
-    // stray call could do is queue one redundant search.
+    // Live analysis restarts only from `idle`; without this the eval bar and candidates
+    // stay blank after a threat. Kept outside the state updater (dev runs updaters twice).
     analysisStageRef.current = 'idle';
     setThreatActive(false);
   }, []);
@@ -3354,17 +3183,13 @@ function App() {
     );
   }, [analysisRequestKey, canShowThreat, liveAnalysisPolicy.primary.goCmd, queueSearch, threatFen]);
 
-  // Navigating away or replacing the worker invalidates the threat search.
-  // Use session identity too: a fast restart can skip an isReady=false render,
-  // leaving the availability guard below unable to detect the interruption.
+  // Session identity too: a fast restart can skip the isReady=false render.
   useEffect(() => {
     setThreatActive(false);
   }, [analysisRequestKey, engineBootKey, readySessionId]);
 
-  // Anything that takes the analysis engine away -- the opponent's turn
-  // starting, a review beginning, the engine going down -- takes the threat
-  // with it. Without this the card stays on screen over a search that has been
-  // stopped, and `stopThreat` is what lets live analysis start again after.
+  // Anything that takes the engine away also ends the threat, which lets live analysis
+  // restart.
   useEffect(() => {
     if (threatActive && !canShowThreat) stopThreat();
   }, [canShowThreat, stopThreat, threatActive]);
@@ -3419,8 +3244,7 @@ function App() {
       ? deepSearchMode === 'infinite' ? 'Until stopped' : `Up to ${deepDiveBudget.moveTimeMs / 1000}s · target depth ${deepDiveBudget.depth}`
       : candidateBudgetLabel;
     setCandidateSearch({ requestKey: analysisRequestKey, key, moves: [...moves], completed: false, backgroundAllowed: deep, budgetLabel });
-    // Queue options before the search so a running predecessor stops before
-    // MultiPV changes, and all selected roots receive a line.
+    // Options before the search, so the predecessor stops before MultiPV changes.
     currentMultiPvRef.current = moves.length;
     currentShowWdlRef.current = false;
     setOption('MultiPV', moves.length);
@@ -3441,7 +3265,7 @@ function App() {
   }, [engineEnabled, gameResult, isAiTurn, isPageVisible, isReady, leaveCandidateSearch, retainCandidateInBackground, reviewStatus]);
 
   const stopDeepDive = useCallback(() => {
-    // Stop must also cancel a search waiting for its predecessor's bestmove.
+    // Also cancel a search still waiting on its predecessor's bestmove.
     clearQueuedSearch();
     stopSearch();
     setDeepDiveActive(false);
@@ -3469,12 +3293,8 @@ function App() {
     : `for up to ${Math.round(deepDiveBudget.moveTimeMs / 1000)}s`;
 
   /**
-   * Ask the engine what it would play for the human, in a game against it.
-   *
-   * Analysis is off while playing on purpose -- the point of a game is to find
-   * the move yourself -- but a beginner who is stuck wants one nudge, not the
-   * whole evaluation. The search rides the same queue as the opponent's own
-   * moves and it is the human's turn, so the two cannot collide.
+   * Ask the engine for the human's move in an AI game. Shares the opponent's queue, and
+   * it is the human's turn, so they cannot collide.
    */
   const canHint = aiPlayActive && !isAiTurn && !gameResult && isReady && !paused
     && !isSearching && !isSearchQueued && !hintPending;
@@ -3487,9 +3307,8 @@ function App() {
   }, [canHint, currentPositionCommand, queueSearch]);
 
   useEffect(() => {
-    // Pending and completed hints belong to this position and engine session.
-    // A terminated worker never sends the bestmove that clears hintPending;
-    // a fast replacement may become ready without rendering isReady=false.
+    // Hints belong to this position and engine session; a dead worker never clears
+    // hintPending.
     setHintMove(null);
     setHintPending(false);
     setHintUnavailable(false);
@@ -3559,13 +3378,8 @@ function App() {
   }, [applyUciMove, clearBoardMarkers, gameResult]);
 
   /**
-   * Play an engine line up to one of its moves, from the position on screen.
-   *
-   * An engine line is a line *into* the position, and following it to its
-   * third move to see what the engine means is how an analysis board is
-   * used; the Play button beside a line plays only its first move. The
-   * panel stays where it is, because the next line to click is the one the
-   * engine reports for the new position.
+   * Play an engine line up to the chosen move. The panel stays, since the next line to
+   * click is the one reported for the new position.
    */
   const handlePlayPvLine = useCallback((moves: string[], count: number) => {
     if (gameResult || isAiTurn || count <= 0) return;
@@ -3609,7 +3423,6 @@ function App() {
     }
   }, [applyUciMoveAtNode, clearBoardMarkers, gameResult, treeNodes]);
 
-  /** Start an engine game from immediately before a reviewed mistake. */
   const handlePracticeReviewMoment = useCallback((nodeId: string) => {
     const parentNodeId = treeNodes[nodeId]?.parentId;
     if (!parentNodeId) return;
@@ -3636,16 +3449,9 @@ function App() {
   }, [gameMetadata, setGameMetadata, getNodeFen, getNodeMoves, handleCancelReview, loadMoves, resetReview, rootFen, rootNodeId, setGameResult, stopAnalysis, treeNodes]);
 
   /**
-   * Learn from your mistakes.
-   *
-   * The review says which move was a mistake and which the engine preferred,
-   * and "Try best" plays the engine's move for you. Neither asks the reader
-   * to find it, which is the part that teaches. This walks the key moments
-   * in game order, puts the position before each mistake on the board with
-   * the engine's arrows hidden, and grades whatever the reader plays on the
-   * review's own scale -- the engine's move needs no search, anything else
-   * waits for the live analysis of the position it reaches. Attempts stay in
-   * the tree as variations, which is what a study of the game wants anyway.
+   * Learn from mistakes: walk the key moments, put the position before each on the board
+   * with engine arrows hidden, and grade the reader's move on the review's scale.
+   * Attempts stay in the tree as variations.
    */
   const [drill, setDrill] = useState<MistakeDrillState | null>(null);
   const drillMoments = useMemo(
@@ -3657,7 +3463,6 @@ function App() {
   const drillParentNodeId = !drillMoment ? null
     : drill?.source === 'queue' ? rootNodeId
     : treeNodes[drillMoment.nodeId]?.parentId ?? null;
-  // A run through saved mistakes: which cards, where it is, how many found.
   const [puzzleSession, setPuzzleSession] = useState<{ cardIds: string[]; index: number; found: number } | null>(null);
   const drillAsking = Boolean(drillMoment && !drill?.verdict);
 
@@ -3684,9 +3489,8 @@ function App() {
     askDrillMoment(drill.moments[index]);
   }, [askDrillMoment, drill]);
 
-  // A move played from the asked position is the attempt. The engine's move
-  // and the game's move are graded at once; anything else waits for the
-  // evaluation, which arrives through drillJudgeRef.
+  // The engine's and the game's moves grade immediately; others wait for the evaluation
+  // via drillJudgeRef.
   useEffect(() => {
     if (!drill || drill.finished || drill.verdict || drill.attempt || !drillMoment || !drillParentNodeId) return;
     if (currentNodeId === drillParentNodeId) return;
@@ -3710,8 +3514,7 @@ function App() {
     runDeepDive();
   }, [canRetryDrillAnalysis, drill, runDeepDive]);
 
-  // The drill is a reading of the review; it goes when the review does. A
-  // saved mistake is not, and loads a position that resets the review.
+  // Review drills end with the review; queue drills load their own position.
   useEffect(() => {
     if (drill && drill.source !== 'queue' && reviewStatus !== 'done') setDrill(null);
   }, [drill, reviewStatus]);
@@ -3732,8 +3535,7 @@ function App() {
     }
     if (!drillMoment) return null;
     const side = drillMoment.side === 'red' ? t('side.red') : t('side.black');
-    // A saved mistake is asked from the root of a freshly loaded position, so
-    // its moves are written from that board rather than from a review node.
+    // Queue drills are asked from the root, so format from that board.
     const formatDrillMove = (uci: string) => fromQueue
       ? notationStyle === 'uci' ? formatUciMove(uci) : formatMoveInStyle(rootBoardSnapshot, uci, notationStyle)
       : formatReviewMoveText(drillMoment.nodeId, uci);
@@ -3791,31 +3593,17 @@ function App() {
   const handleApplyEditedPosition = useCallback((fen: string) => {
     setShowBoardEditor(false);
     setEditorSeed(null);
-    // The editor only offers Done for a legal position, so this succeeds;
-    // the mode is the one picked in the New Game dialog, or the current one
-    // when the editor was opened from the palette.
+    // The editor only offers Done for a legal position. Mode: New Game choice, else current.
     handleLoadFenRef.current?.(fen, editorGameMode ?? gameMode);
   }, [editorGameMode, gameMode]);
-
-  /**
-   * The board behind a refused FEN, when there is one to show.
-   *
-   * Only while the refusal is on screen, and only for a FEN whose layout
-   * parsed -- a broken layout draws nothing, and the editor would silently
-   * open on the current game instead, which looks like the button ignoring
-   * the paste.
-   */
 
 
   const handleLoadFen = useCallback((fen: string, nextGameMode: GameMode = gameMode, note?: string, options?: { skipCheckpoint?: boolean }) => {
     if (!options?.skipCheckpoint && !describeFenProblem(fen.trim()) && !checkpointBeforeReplaceRef.current()) return false;
     const ok = loadFen(fen.trim(), note);
     if (!ok) {
-      // No timer on this one. The message is now a specific thing to fix --
-      // which soldier, which general -- and two seconds was already short for
-      // the old one sentence. It goes when the reader answers it: typing in
-      // the field clears it, and so does opening or closing the dialog, which
-      // is what keeps a refusal from an import or a share link out of the way.
+      // No timer: the specific message stays until the reader edits the field or the dialog
+      // opens or closes.
       if (fenErrorTimerRef.current !== null) {
         window.clearTimeout(fenErrorTimerRef.current);
         fenErrorTimerRef.current = null;
@@ -3846,9 +3634,8 @@ function App() {
   handleLoadFenRef.current = handleLoadFen;
 
   /**
-   * Saved mistakes (utils/mistakeQueue). A finished review feeds the queue,
-   * the Train tab draws from it, and each card is asked through the same
-   * banner as "Learn from mistakes", from its own position at the root.
+   * Saved mistakes (utils/mistakeQueue): fed by finished reviews, drawn by the Train tab,
+   * asked through the drill banner from the root.
    */
   const { cards: mistakeCards, update: updateMistakeQueue } = useMistakeQueue();
   const trainVisible = leftPanelTab === 'train' && (isMobile ? mobileView === 'analysis' && mobileAnalysisTab === 'train' : leftPanelOpen);
@@ -3866,7 +3653,7 @@ function App() {
   useEffect(() => {
     const previous = previousReviewStatusRef.current;
     previousReviewStatusRef.current = reviewStatus;
-    // Only a review that just ran: reopening a saved one is not new evidence.
+    // Only a review that just ran adds cards; reopening a saved one does not.
     if (previous !== 'running' || reviewStatus !== 'done' || !reviewSummary || gameMode === 'AIvAI') return;
     const humanSide = gameMode === 'PvAI-Black' ? 'red' : gameMode === 'PvAI-Red' ? 'black' : null;
     const reviewedOn = new Date(reviewSummary.reviewedAt).toLocaleDateString(i18n.locale === 'en' ? undefined : i18n.locale, { day: 'numeric', month: 'short' });
@@ -3923,8 +3710,7 @@ function App() {
     const verdict = drill.verdict;
     const found = isDrillSuccess(verdict);
     const cardId = puzzleSession.cardIds[puzzleSession.index];
-    // An answer counts either way; a skip, or a move the engine could not
-    // grade, leaves the card where it was.
+    // A skip, or an ungradable move, leaves the card in place.
     const graded = verdict !== null && verdict.kind !== 'unavailable';
     if (graded) {
       const now = Date.now();
@@ -3947,8 +3733,7 @@ function App() {
     setDrill({ ...drill, attempt: null, verdict: null, found: session.found, finished: true });
   }, [askPuzzleCard, drill, mistakeCards, puzzleSession, updateMistakeQueue]);
 
-  // A saved mistake is a question about one position. Load another game, or
-  // start a new one, and the question is gone.
+  // A queue drill ends when another position is loaded.
   useEffect(() => {
     if (drill?.source !== 'queue' || drill.finished || !puzzleSession) return;
     const cardId = puzzleSession.cardIds[puzzleSession.index];
@@ -3961,7 +3746,6 @@ function App() {
 
   const playClassicEndgame = useCallback((endgame: ClassicEndgame) => {
     if (!handleLoadFen(endgame.fen, 'PvAI-Black', `${endgame.chinese} ${endgame.name}: ${endgame.lesson}`)) return;
-    // The game card says whose move it is; the list is one tab away.
     setLeftPanelTab('graph');
     setMobileView('board');
   }, [handleLoadFen]);
@@ -4016,8 +3800,7 @@ function App() {
     restoreRecordedResult(loadedNodeIds[moves.length - 1] ?? rootNodeId, plan.recordedResult, true);
     setGameMetadata(metadata);
     if (notationRejected.length > 0) {
-      // More pressing than the first-game notice: that one says the rest of a
-      // file was left, this one says part of *this* game was.
+      // Takes precedence over the first-game notice.
       showImportNotice(
         `Stopped at ${notationRejected[0]}`,
         `Imported ${moves.length} ${moves.length === 1 ? 'move' : 'moves'}. The record then reads ${notationRejected[0]}, which names no legal move in the position it had reached, so the rest was not imported.`
@@ -4029,8 +3812,7 @@ function App() {
       );
     }
 
-    // Coordinate PGN annotations are already loaded with plan.moveTree,
-    // including a straight line. DhtmlXQ keeps its separate move-indexed notes.
+    // PGN annotations already arrived with plan.moveTree; DhtmlXQ notes are move-indexed.
     if (plan.dhtmlComments.length > 0) {
       const comments = plan.dhtmlComments
         .map(([moveNumber, comment]) => {
@@ -4054,12 +3836,7 @@ function App() {
     if (shareLinkLoadedRef.current || typeof window === 'undefined') return;
     shareLinkLoadedRef.current = true;
 
-    /**
-     * The recipient did not write this link and cannot see the sender's
-     * console, which is where the reason used to go. The import box has said
-     * which move stopped it since it was written; a share link said "Shared
-     * link not loaded" for five different failures and nothing else.
-     */
+    /** Tell the recipient why the link failed; they cannot see the sender's console. */
     const failShareLink = (failure: ShareLinkFailure) => {
       setShareLinkNotice({
         tone: 'warning',
@@ -4083,23 +3860,15 @@ function App() {
     }
     const moves = extractUciMoveLine(rawMoves);
     const mode = isGameMode(rawMode) ? rawMode : 'PvP';
-    // Asked of the source text, not of the extracted line: extraction stops at
-    // the cap so the line it returns can always be saved, which means its own
-    // length can no longer tell us the link was too long.
+    // Check the raw text: extraction stops at the cap, so its length cannot tell.
     if (hasTooManyUciMoves(rawMoves)) {
       failShareLink({ kind: 'too-many-moves' });
       logDiagnosticWarning('Ignored oversized shared Xiangqi line.');
       return;
     }
-    // extractUciMoveLine is lenient because the import box takes pasted PGN,
-    // where numbering and annotations must be skipped. A share link's moves are
-    // machine-written bare UCI, so a token that is not a move means the link was
-    // damaged in transit -- and silently dropping it handed the recipient a
-    // shorter game than was sent, with nothing said.
-    // Split on commas and semicolons as well as spaces. The app writes spaces,
-    // but a line typed by hand into the address bar is written with commas as
-    // often as not, and it used to be refused as "h2e2,h9g7,b2 is not a move"
-    // -- which named the whole list and blamed the messaging app.
+    // Share-link moves are machine-written UCI, so any non-move token means the link was
+    // damaged; refuse rather than silently drop moves. Commas and semicolons separate too,
+    // for hand-typed links.
     const sharedMoveTokens = rawMoves.trim().split(/[\s,;|]+/).filter(Boolean);
     const unreadableToken = sharedMoveTokens.find((token) => !/^[a-i][0-9][a-i][0-9]$/i.test(token));
     if (unreadableToken !== undefined) {
@@ -4108,8 +3877,7 @@ function App() {
       return;
     }
     if (!rawFen && moves.length === 0 && !sharedMoveTree?.length && !sharedRootComment && !sharedRootResult) {
-      // Every move token read as a move above, so an empty line here means the
-      // `tree` parameter was the only content and it did not decode.
+      // Every token parsed, so only an undecodable `tree` parameter remains.
       if (rawTree || rawMoves.trim()) {
         failShareLink({ kind: 'variations-only' });
       }
@@ -4190,22 +3958,10 @@ function App() {
   }, [reviewedHistory, reviewSummary]);
 
   /**
-   * The game as it stands, in the shape both the library and the auto-save
-   * store. Built in one place so a recovered game matches a saved one.
+   * Live eval read through a ref at write time, not as a memo dep, so streaming info does
+   * not rebuild the snapshot or keep resetting the auto-save debounce.
    */
-  /**
-   * The live evaluation, read at the moment a snapshot is written rather than
-   * memoised into it. It used to be a dependency of the snapshot below, which
-   * meant every buffered info flush -- five a second while the engine searches
-   * -- rebuilt the snapshot, re-serialized the move tree of a study, and reset
-   * the auto-save debounce. Under an infinite search the write never landed at
-   * all. The value the stored game wants is the one that has settled, and a
-   * finished search changes the tree (`setCurrentNodeEval`), which is what
-   * rewrites the snapshot anyway.
-   */
-  // Ordinary game evaluations have no bound metadata. While a bound is live,
-  // retain this position's existing exact reading, including its score kind.
-  // Explicit Keep Line snapshots preserve uncertain scores separately.
+  // While a bound is live, keep the position's stored exact reading.
   const storedCurrentEval = treeNodes[currentNodeId]?.record;
   const snapshotEval = {
     score: topAnalysisPv?.bounded ? storedCurrentEval?.evalScore : displayEvalScore ?? undefined,
@@ -4213,14 +3969,11 @@ function App() {
   };
   const snapshotEvalRef = useRef(snapshotEval);
   snapshotEvalRef.current = snapshotEval;
-  // The cursor and game details change the snapshot, not the stored tree.
-  // Serialize only when the tree changes or a compact line first needs its
-  // unplayed continuation. Keep the memo local so old studies can be released.
+  // Serialize only when the tree changes or a compact line needs its continuation.
   const savedLineLength = reviewMatchesActiveLine ? activeLineNodeIds.length : currentMoveIndex + 1;
   const needsSnapshotTree = hasMoveTreeMoves && Boolean(mainLinePinned || hasStudyBranches || hasAnnotatedStudyMoves
     || savedLineLength === 0 || savedLineLength < activeLineNodeIds.length);
-  // Recovery and the saved-study indicator share one immutable serialization.
-  // A new compact line needs neither a tree nor a saved-content comparison.
+  // Recovery and the saved-study indicator share one serialization.
   const [serializeStudyTree] = useState(createSavedMoveTreeSerializer);
   const fullStudyTree = useMemo(() => {
     if (needsSnapshotTree || loadedSavedStudy) return serializeStudyTree(treeNodes, rootNodeId);
@@ -4232,10 +3985,8 @@ function App() {
     ? distinctMoveTreePath(moveStructure, rootNodeId, activeLineNodeIds.slice(0, savedLineLength)) : undefined,
   [needsSnapshotTree, moveStructure, rootNodeId, activeLineNodeIds, savedLineLength]);
   const currentGameSnapshot = useMemo(() => {
-    // The whole line when it is the reviewed one, so the annotations line up
-    // with it; otherwise the line as far as the cursor, and no review -- a
-    // review of one line saved beside the moves of another would be read
-    // back onto the wrong moves.
+    // The whole line when it is the reviewed one; otherwise up to the cursor and no
+    // review, so annotations are never attached to the wrong moves.
     const saveNodeIds = reviewMatchesActiveLine
       ? activeLineNodeIds
       : activeLineNodeIds.slice(0, currentMoveIndex + 1);
@@ -4282,7 +4033,6 @@ function App() {
   const studySaveLabel = libraryWritePending ? t('study.saving') : !loadedSavedStudy ? t('study.unsaved') : studyModified ? t('study.modified') : t('study.saved');
   const mobileStudySaveLabel = libraryWritePending ? t('study.saving') : !loadedSavedStudy ? t('mobile.saveStudy') : studyModified ? t('mobile.saveChanges') : t('study.saved');
 
-  /** Include the live note even when Save runs before blur or its debounce. */
   const snapshotForStorage = useCallback((snapshot: typeof currentGameSnapshot) => {
     let stored = {
       ...snapshot,
@@ -4313,8 +4063,7 @@ function App() {
     }
     setSavedToast(Boolean(saved));
     setSaveFailedToast(!saved);
-    // Recovery instructions stay until dismissal, a successful save, or a
-    // different game. A brief success confirmation can fade on its own.
+    // Recovery instructions persist until dismissed, saved or replaced; success fades.
     if (saved) savedToastTimerRef.current = window.setTimeout(() => {
       savedToastTimerRef.current = null;
       setSavedToast(false);
@@ -4335,8 +4084,7 @@ function App() {
       const saved = update && loadedSavedStudy
         ? await updateGameInLibrary(loadedSavedStudy, snapshot)
         : await saveGameToLibrary(mode, moves, rest);
-      // A queued save belongs to the study that requested it, even if another
-      // study was opened while a different tab held the library lock.
+      // A queued save belongs to the study that requested it.
       if (currentSaveIdentityRef.current === gameIdentity) reportSaveResult(saved);
     } finally {
       libraryWritePendingRef.current = false;
@@ -4347,27 +4095,14 @@ function App() {
   const handleUpdateSavedStudy = useCallback(() => saveCurrentStudy(true), [saveCurrentStudy]);
 
 
-  /**
-   * Cutting the tree is the one edit a study needs that the board cannot
-   * express. A running review is over the line as it stands, so it is cancelled
-   * first; a finished one goes when a move it describes does, by the effect
-   * that watches the reviewed line.
-   */
-  /**
-   * A deletion can be taken back for a few seconds. The cross on a variation
-   * row and the palette command both remove a move and everything after it,
-   * which on the main line can be a whole game, with no confirmation -- a
-   * confirmation would slow down the pruning the cross exists for. An undo
-   * costs nothing until it is needed.
-   */
+  /** Deletions are undoable for a few seconds instead of confirmed up front. */
   const [deleteUndo, setDeleteUndo] = useState<{ snapshot: MoveTreeSnapshot; removed: number; nodeId: string } | null>(null);
   const deleteUndoTimeout = useUndoTimeout(10000, () => setDeleteUndo(null));
   const dismissDeleteUndo = useCallback(() => {
     deleteUndoTimeout.cancel();
     setDeleteUndo(null);
   }, [deleteUndoTimeout]);
-  // A new game may have the same root FEN, but its predecessor's undo cannot
-  // be applied to it. Identity changes on reset, import, and library load.
+  // A new game may share the root FEN; identity changes on reset, import and load.
   useEffect(() => { dismissDeleteUndo(); }, [dismissDeleteUndo, gameIdentity]);
 
   const handleDeleteNode = useCallback((nodeId: string) => {
@@ -4388,18 +4123,8 @@ function App() {
   }, [captureTreeSnapshot, clearBoardMarkers, deleteNode, deleteUndoTimeout, handleCancelReview, reviewStatus, rootNodeId, treeNodes]);
 
   /**
-   * Deleting a saved study is the most expensive thing a reader can do here,
-   * and it was the only destructive action with no way back.
-   *
-   * Removing a move offers ten seconds of Undo; removing a *study* -- which
-   * may be an evening of analysis, its variations, notes and review -- offered
-   * a confirm step and then nothing. A confirm guards against the click you
-   * did not mean to make; it does nothing about the one you did mean and
-   * regret. This is the same toast, on the more valuable object.
-   *
-   * The record is captured before the delete rather than read back after, and
-   * `restoreGameToLibrary` puts it back under its own id, so an open study or
-   * a saved review still points at the same game.
+   * Deleting a saved study gets the same undo toast as deleting a move. The record is
+   * captured first and restored under its own id, so references to it stay valid.
    */
   const [libraryUndo, setLibraryUndo] = useState<{
     game: SavedGame; failed?: boolean; pending?: boolean; downloadFailed?: boolean;
@@ -4411,8 +4136,7 @@ function App() {
   useLayoutEffect(() => {
     if (!focusUndoRetryRef.current || libraryUndo?.pending) return;
     focusUndoRetryRef.current = false;
-    // Disabling the pending button can blur it. Restore the retry action only
-    // if the reader has not moved focus elsewhere while storage was busy.
+    // Disabling the pending button can blur it; refocus only if focus did not move on.
     if (libraryUndo?.failed && (document.activeElement === document.body || document.activeElement === libraryUndoButtonRef.current)) {
       libraryUndoButtonRef.current?.focus({ preventScroll: true });
       libraryUndoButtonRef.current?.scrollIntoView({ block: 'nearest' });
@@ -4436,8 +4160,7 @@ function App() {
 
   const handleUndoLibraryDelete = useCallback(async () => {
     if (!libraryUndo || libraryUndo.pending) return;
-    // Once accepted, Undo must survive its original expiry while another tab
-    // holds the library lock. A later deletion owns its own toast and timer.
+    // Undo outlives its expiry while another tab holds the library lock.
     const version = libraryUndoVersionRef.current;
     const hadFocus = document.activeElement === libraryUndoButtonRef.current;
     libraryUndoTimeout.cancel();
@@ -4448,8 +4171,7 @@ function App() {
       dismissLibraryUndo();
       return;
     }
-    // Storage can refuse -- it is full, or blocked, or unreadable. Say so and
-    // leave the toast up rather than closing it on a delete that stands.
+    // Storage can refuse; keep the toast up and say so.
     focusUndoRetryRef.current = hadFocus;
     setLibraryUndo({ game: libraryUndo.game, failed: true });
   }, [dismissLibraryUndo, libraryUndo, libraryUndoTimeout, restoreGameToLibrary]);
@@ -4459,7 +4181,6 @@ function App() {
     if (reviewStatus === 'running') handleCancelReview();
     clearBoardMarkers();
     if (restoreDeletedSubtree(deleteUndo.snapshot, deleteUndo.nodeId)) {
-      // Undo may restore a note on a replayed move without changing its ID.
       setMoveCommentRestoreVersion(version => version + 1);
     }
     dismissDeleteUndo();
@@ -4467,15 +4188,8 @@ function App() {
   const canDeleteCurrentMove = currentNodeId !== rootNodeId && !isAiTurn;
 
   /**
-   * Take back, in a game against the engine.
-   *
-   * The move you regret and the reply it earned, removed together so the
-   * board is yours to move on again -- or only your move, when the engine
-   * has not answered it yet, in which case its search is cancelled first.
-   * Every board a beginner has played on has this; here the only way back
-   * was to step through the moves, which leaves them in the game and hands
-   * the engine the turn. It rides the same deletion as the tree's cross,
-   * undo toast included.
+   * Take back in an AI game: removes the reader's last move and the reply (or just the
+   * move, cancelling the pending search). Uses the tree deletion, undo toast included.
    */
   const takeBackPlies = isAiTurn ? 1 : 2;
   const canTakeBack = aiPlayActive && !gameResult && currentMoveIndex - takeBackPlies >= -1;
@@ -4497,7 +4211,7 @@ function App() {
     if (!moveCommentTarget) return;
     const request = ++studyEditorFocusRequestRef.current;
     const source = dialogLauncherRef.current ?? document.activeElement;
-    // Revoke permission before opening the panel; stop can return a bestmove.
+    // Stop can still return a bestmove, so pause first.
     if (isAiTurn && !paused) pause();
     openAnalysisPanel('tree');
     window.setTimeout(() => {
@@ -4560,19 +4274,12 @@ function App() {
       run: handleDownloadPgn,
     },
     {
-      /**
-       * The palette could take a record *out* five ways -- PGN, WXF, FEN, a
-       * file, a share link -- and bring one back in by none of them. Pasting
-       * a game meant knowing the field lives under New game, which is where a
-       * reader goes to throw the current game away, not to open one.
-       */
       id: 'import-record',
       label: 'Import a game record',
       hint: 'Paste WXF, Chinese or coordinate moves',
       keywords: ['paste', 'load', 'open', 'pgn', 'wxf', 'uci', 'record', 'moves', 'line', 'notation', '\u68cb\u8c31'],
       run: () => {
         openNewGameMenu();
-        // After the panel is up, or the field is not in the document yet.
         newGameInitialFocus.current = 'import';
       },
     },
@@ -4660,9 +4367,6 @@ function App() {
       disabled: !mainLinePinned || studyControlsDisabled, run: unpinMainLine,
     },
     {
-      // The palette is where a keyboard-first player reaches for anything, and
-      // these five lived only as buttons -- two of them in the engine panel,
-      // which has to be open before they can be clicked at all.
       id: 'deep-dive',
       label: deepDiveActive ? 'Stop deep search' : 'Go deep on this position',
       hint: deepDiveActive
@@ -4753,11 +4457,6 @@ function App() {
     },
     { id: 'flip-board', label: 'Flip board', keywords: ['orientation', 'turn', 'rotate', 'side'], shortcut: 'F', run: () => setOrientation((side) => side === 'red' ? 'black' : 'red') },
     {
-      /**
-       * The same toggle the top bar carries, and the board menu's "Hide arrows"
-       * on touch -- reachable here by name rather than by knowing which of the
-       * two places it lives in at this width, the way Flip board already is.
-       */
       id: 'toggle-arrows',
       label: showArrows ? 'Hide arrows and markers' : 'Show arrows and markers',
       hint: showArrows
@@ -4776,13 +4475,7 @@ function App() {
       disabled: !userArrows.length && !userHighlights.length,
       run: clearBoardMarkers,
     },
-    /**
-     * One command per notation, rather than one that cycles: a reader who wants
-     * Chinese should not have to pass through WXF to get there, and naming each
-     * style makes it findable by the word they would actually type. The one in
-     * use is listed but disabled, so the palette answers "which am I on?" as
-     * well as "how do I change it?".
-     */
+    /** One command per notation, named so it is findable; the one in use is listed disabled. */
     ...NOTATION_STYLES.map((style) => ({
       id: `notation-${style}`,
       label: NOTATION_PALETTE_LABELS[style],
@@ -4801,14 +4494,6 @@ function App() {
       run: () => setPieceStyle((style) => (style === 'letters' ? 'traditional' : 'letters')),
     },
     {
-      /**
-       * Sound is on by default and its only control was inside the settings
-       * dialog. Muting is the one preference a reader reaches for in a hurry --
-       * usually because someone else is in the room -- and "open settings,
-       * find the row, press Off" is three steps too many for it. Running a
-       * palette command is itself a gesture, so `handleSoundToggle` can still
-       * unlock the audio device on the way back on.
-       */
       id: 'toggle-sound',
       label: soundEnabled ? 'Turn sound off' : 'Turn sound on',
       hint: soundEnabled
@@ -4910,9 +4595,8 @@ function App() {
     restoreRecordedResult(loadedNodeIds[game.moves.length - 1] ?? rootNodeId, recordedResultFromSavedResult(game.result));
     setGameMetadata(game.metadata);
     if (!selectedMoves && (initialPly === undefined || initialPly >= (navigation?.moves.length ?? game.moves.length))) {
-      // The loader has already derived checkmate/stalemate from the selected
-      // board. Saved metadata may be stale or contradictory; only use it for
-      // results the position cannot prove, such as resignation or an agreed draw.
+      // The loader already derived mate/stalemate from the board; saved metadata only fills
+      // results the position cannot prove (resignation, agreed draw).
       setGameResult(loadedResult => loadedResult ?? recordedResultFromSavedResult(navigation ? navigation.result : savedGamePositionResult(game)) ?? null);
     }
     if (game.review) {
@@ -4935,9 +4619,7 @@ function App() {
           })
           .filter((annotation): annotation is NonNullable<typeof annotation> => Boolean(annotation))
       );
-      // Rebuilt from the annotations rather than trusted as stored. A summary
-      // saved before a scoring change would otherwise sort and average in the
-      // library beside summaries computed on the current scale.
+      // Rebuilt from annotations, so summaries saved under an older scoring stay comparable.
       hydrateReview(remapReviewSummaryToLine({
         ...rebuildSummaryFromAnnotations(game.review.annotations, game.review.summary, reviewSideFromStartFen(game.startFen)),
         lineSignature: makeReviewLineSignatureFromMoves(game.moves),
@@ -4955,17 +4637,10 @@ function App() {
     return true;
   }, [restoreRecordedResult, rootNodeId, handleCancelReview, hydrateReview, loadMoves, loadMoveTree, resetReview, savedGames, setGameMetadata, setGameResult, setNodeReviewDataBulk, stopAnalysis, validateMoveSequence, validateMoveTree]);
 
-  // ── Auto-save ────────────────────────────────────────
-  // Offer whatever was in progress when the tab last closed, then keep the
-  // slot current. The check runs once, before the first write, so a fresh
-  // board cannot clear the snapshot it is about to offer.
+  // Auto-save: offer the last draft once, before the first write, so a fresh board
+  // cannot overwrite it.
   const autoSaveCheckedRef = useRef(false);
-  // Read once, from the address the tab was opened with, so the recovery modal
-  // can tell a cold start from a followed link. Only the shape matters here --
-  // the link's own loader above does the validating.
-  // The board carries a single roving tab stop, so the square to focus is
-  // whichever one currently holds it -- the last square the player used, not a
-  // fixed corner.
+  // The board's roving tab stop marks the square to focus.
   const focusBoard = useCallback(() => {
     if (typeof document === 'undefined') return;
     setMobileView('board');
@@ -5000,15 +4675,13 @@ function App() {
     if (!drill || !drillMoment?.bestMove || !drillParentNodeId) return;
     if (!applyUciMoveAtNode(drillParentNodeId, drillMoment.bestMove)) {
       showImportNotice('Answer unavailable', 'The saved answer could not be played here. Try another move or skip this question.');
-      // A capacity warning can reduce the mobile workspace after this click.
       const button = event.currentTarget;
       requestAnimationFrame(() => {
         if (button === document.activeElement) button.scrollIntoView({ block: 'nearest' });
       });
       return;
     }
-    // Batch the revealed verdict with the accepted move, so the attempt
-    // effect does not grade the engine's own answer as the reader's move.
+    // Batch the verdict with the move so the attempt effect does not grade the answer.
     setDrill({ ...drill, verdict: { kind: 'shown' } });
     clearBoardMarkers();
     focusBoard();
@@ -5029,52 +4702,17 @@ function App() {
   const [recoveryDownloadFailed, setRecoveryDownloadFailed] = useState(false);
   const [autoSaveRecovery, setAutoSaveRecovery] = useState<RecoveryDraft | null>(null);
   /**
-   * One list, because there were two. Every keyboard shortcut that moves
-   * through the game is held off while a dialog is up, and that condition was
-   * written out twice -- once for the letter shortcuts below, once as
-   * WatchControls' `shortcutsEnabled` prop -- and the second copy was missing
-   * the command palette and this modal.
-   *
-   * Both handlers also ignore a key aimed inside a `[role="dialog"]`, which is
-   * what hid the gap: it only opens when focus is *not* inside one. Clicking
-   * the palette's own count line -- ordinary text, not focusable -- blurs to
-   * `body`, and the next arrow key stepped the game to the start position
-   * behind the open palette, losing the reader's place in the analysis.
+   * Dialogs that hold off the game's keyboard shortcuts; shared with WatchControls so the
+   * two lists cannot diverge.
    */
   const aDialogIsOpen = Boolean(
     showSettings || showNewGameMenu || showCommandPalette || visibleGameResult || autoSaveRecovery || showBoardEditor || showRuleLessons || practiceStudy
   );
   /**
-   * While a dialog is up, take the rest of the page out of the accessibility
-   * tree as well as out of the tab order.
-   *
-   * Every dialog here already declares `aria-modal="true"`, which is what the
-   * spec says to do, and `keepTabWithin` already holds the Tab key inside. But
-   * `aria-modal` is honoured unevenly -- VoiceOver in particular has long let
-   * a reader swipe straight past it -- and neither of those two things touches
-   * browse mode. Measured with a dialog open: **151 controls behind it were
-   * still reachable**, including the whole top bar and every square of the
-   * board. A reader navigating by control or by heading could work the game
-   * underneath a Settings panel without ever being told it was there.
-   *
-   * `inert` is the one attribute that covers focus, browse mode and pointer
-   * events together, and it is supported everywhere this app runs.
-   *
-   * Applied to the shell's children rather than the shell, because the dialogs
-   * render inside it -- inerting the shell would inert the dialog too. A child
-   * holding *any* open dialog is left alone, so two stacked dialogs (the
-   * recovery modal over the New Game menu, which is reachable) both stay live.
-   *
-   * A *layout* effect, and that is load-bearing. Closing a dialog restores
-   * focus to whatever opened it, from the cleanup of the `useEffect` at the
-   * top of this file -- and `focus()` on an inert element does nothing, so
-   * with a passive effect here the launcher was still inert at that moment
-   * and focus fell to `document.body`. Layout-effect cleanups run before
-   * passive ones in the same commit, which is a guarantee about phases rather
-   * than about which effect happens to be declared first.
-   *
-   * Re-run whenever a dialog opens or closes: the dialog has to be in the DOM
-   * for `contains` to find it.
+   * While a dialog is open, make the rest of the page `inert` (aria-modal alone is not
+   * honoured everywhere). Children holding an open dialog are skipped, so stacked dialogs
+   * stay live. A layout effect so the launcher is no longer inert when dialogs restore
+   * focus from their cleanups.
    */
   const dialogLauncherRef = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
@@ -5082,23 +4720,17 @@ function App() {
     const shell = document.querySelector('.app-shell');
     if (!shell) return;
     const marked: Element[] = [];
-    // Inerting an ancestor of the focused element blurs it to `body`, and every
-    // dialog reads `document.activeElement` to learn who opened it. Remember
-    // the launcher here, before that happens, and hand focus back when the page
-    // stops being inert -- otherwise `body` propagates into each dialog's
-    // "restore" and the opener is lost for good.
+    // Inerting the focused element's ancestor blurs it to `body`; remember the launcher
+    // first and restore it afterwards.
     const launcher = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (aDialogIsOpen) {
-      // Keep the original page control through palette → dialog transitions.
-      // The palette input can be removed before the next dialog records focus.
+      // Keep the original launcher across palette → dialog transitions.
       if (!dialogLauncherRef.current && launcher && launcher !== document.body
         && !launcher.closest('[role="dialog"]')) {
         dialogLauncherRef.current = launcher;
       }
       const dialogs = [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')];
-      // Nothing found means the dialog has not rendered yet; the next run of
-      // this effect catches it, and inerting everything meanwhile would take
-      // the whole app away for a frame.
+      // Dialog not rendered yet; the next run catches it.
       if (dialogs.length) {
         for (const child of shell.children) {
           if (dialogs.some((dialog) => child.contains(dialog))) continue;
@@ -5112,8 +4744,7 @@ function App() {
     const originalLauncher = dialogLauncherRef.current;
     return () => {
       for (const child of marked) child.removeAttribute('inert');
-      // Only when nothing else has claimed focus: a dialog that tracked its own
-      // launcher restores from a passive cleanup, which runs after this.
+      // Only when nothing else claimed focus; dialogs restore from passive cleanups after this.
       if (!marked.length) return;
       if (document.activeElement && document.activeElement !== document.body) return;
       const destination = launcher && launcher !== document.body && launcher.isConnected
@@ -5129,8 +4760,7 @@ function App() {
   useEffect(() => {
     if (autoSaveCheckedRef.current) return;
     autoSaveCheckedRef.current = true;
-    // Credentialless previews keep temporary drafts only for the parent page's
-    // lifetime. Reopening one should show its shared position, not a recovery dialog.
+    // Credentialless previews keep drafts only for the parent page's lifetime.
     const isolatedPreview = (window as Window & { credentialless?: boolean }).credentialless === true;
     if (recoveryDrafts.length && !isolatedPreview) setAutoSaveRecovery(recoveryDrafts[0]);
     setAutoSaveChecked(true);
@@ -5145,10 +4775,8 @@ function App() {
     setAutoSaveIssue(result === 'failed' || result === 'too-large' ? result : null);
   }, []);
 
-  // currentGameSnapshot is a dependency on purpose: it carries the detected
-  // opening and every evaluation a finished search stored on the tree, so as
-  // those settle the stored snapshot is rewritten and a recovered game carries
-  // them. The live evaluation is deliberately not in it -- see the ref above.
+  // Rewritten as the stored evaluations and opening settle; the live eval is excluded
+  // (see the ref above).
   useEffect(() => {
     if (!autoSaveChecked || autoSaveRecovery) return;
     const controller = new AbortController();
@@ -5177,17 +4805,8 @@ function App() {
   }, [currentGameSnapshot]);
 
   /**
-   * The debounce above assumes the tab lives another 600ms, and a phone does
-   * not promise that: iOS discards a backgrounded tab without warning and
-   * without running an unload handler. What it does run first is `pagehide`,
-   * so the snapshot is written there too. The cost of a duplicate write is one
-   * localStorage set; the cost of missing one is the move just played -- or the
-   * whole game, when it was the first move and nothing had been stored yet.
-   *
-   * A note being typed is rewritten into the snapshot on the way out rather
-   * than read from the tree, because it has not reached the tree yet: it is
-   * sitting in the draft ref waiting for its own debounce, and it would
-   * otherwise be the one thing this flush failed to save.
+   * Also flush on `pagehide`: mobile browsers can discard a background tab before the
+   * debounce fires. The note draft is merged in since it has not reached the tree yet.
    */
   const recoverySnapshot = useCallback(() => snapshotForStorage(currentGameSnapshotRef.current), [snapshotForStorage]);
 
@@ -5230,18 +4849,8 @@ function App() {
   }, [autoSaveChecked, autoSaveRecovery, persistAutoSave, recoverySnapshot]);
 
   /**
-   * "Start fresh" throws away the only copy of an unfinished game.
-   *
-   * It is the sharpest of the app's destructive actions and had the least
-   * around it. The library's delete asks twice and now offers an undo; a
-   * deleted move offers an undo. This deleted six moves of play -- measured --
-   * on one click of a button that arrives unbidden the moment the page opens,
-   * sits beside Restore with the same weight, and is the kind of thing a
-   * reader dismisses reflexively. The game was never saved anywhere else;
-   * there is nothing to go back to.
-   *
-   * So the snapshot is kept for the length of the toast instead of dropped on
-   * the spot, and Undo restores it the way Restore would have.
+   * "Start fresh" discards the only copy of an unfinished game, so keep the snapshot for
+   * the length of an undo toast.
    */
   const [discardedAutoSave, setDiscardedAutoSave] = useState<{
     snapshot: AutoSavedGame; failed?: boolean; downloadFailed?: boolean;
@@ -5259,31 +4868,21 @@ function App() {
     setAutoSaveRecovery(null);
     if (!discarded || !isWorthAutoSaving(discarded.game)) return;
     setDiscardedAutoSave({ snapshot: discarded });
-    // Longer than the ten seconds the other two undos run for: this one has to
-    // survive the reader starting to look at the fresh board and realising
-    // what they have lost, rather than an immediate "no, not that one".
+    // Longer than the other undos: the loss may only sink in after a look at the board.
     discardedAutoSaveTimeout.start();
   }, [autoSaveRecovery, discardedAutoSaveTimeout]);
 
   const undoDiscardedAutoSave = useCallback(() => {
     if (!discardedAutoSave) return;
-    // The same path Restore takes, so an undone discard and a Restore leave
-    // the board in the same state.
+    // Same path as Restore.
     if (!handleLoadGame(discardedAutoSave.snapshot.game)) {
-      // Keep the toast. Dismissing it here would throw away the only copy of
-      // the game a second time, with nothing on the board to show for it.
+      // Keep the toast; it is the only copy of the game.
       discardedAutoSaveTimeout.cancel();
       setDiscardedAutoSave({ snapshot: discardedAutoSave.snapshot, failed: true });
       return;
     }
-    // Written back at once rather than left to the effect below, which is
-    // debounced by `AUTO_SAVE_DEBOUNCE_MS`. Putting the game on the board and
-    // waiting six hundred milliseconds to write it down leaves a window in
-    // which closing the tab loses it again -- which is the exact loss this
-    // undo exists to prevent. Through `persistAutoSave` so that a storage
-    // refusal is reported the way every other auto-save failure is: the game
-    // is on the board by then, so that notice and its Download PGN are the
-    // right place for it rather than a second message here.
+    // Write back immediately rather than after the debounce, so closing the tab cannot lose
+    // the game again; `persistAutoSave` reports storage failures as usual.
     setLoadedSavedStudy(resolveLibrarySource(discardedAutoSave.snapshot.sourceLibrary, libraryLoading ? loadLibraryState().games : savedGames));
     persistAutoSave({ ...discardedAutoSave.snapshot.game, sourceLibrary: discardedAutoSave.snapshot.sourceLibrary });
     dismissDiscardedAutoSave();
@@ -5322,22 +4921,12 @@ function App() {
   }, [aDialogIsOpen, canSaveCurrentPosition, handleSaveGame, handleUpdateSavedStudy, loadedSavedStudy]);
 
   /**
-   * Single-key shortcuts for the things a player reaches for mid-analysis.
-   *
-   * The letters are the ones lichess taught a generation of analysis-board
-   * users: F flips, X asks what the opponent threatens, and the panel keys
-   * follow the tab labels. Held off any text field, any dialog and any
-   * modifier, and off the palette's own chord, so they cannot swallow typing.
-   *
-   * X and D switch to the Engine panel first when the reader is elsewhere,
-   * because that is where the answer is drawn -- and switching panels changes
-   * the analysis request key, which cancels a threat or a deep search started
-   * in the same breath. So the request is held in a ref and run by the effect
-   * below once the panel is up, rather than fired and then cancelled.
+   * Single-key shortcuts (lichess-style), ignored in text fields, dialogs and with
+   * modifiers. X and D open the Engine panel first, which changes the request key, so the
+   * request waits in a ref until the panel is up.
    */
   const pendingShortcutRef = useRef<'threat' | 'deep' | null>(null);
-  // A displayed engine line must answer the very next key. Passive effects
-  // could leave the shortcut reading the previous line after the DOM updated.
+  // Layout effect so the shortcut always reads the engine line currently shown.
   useLayoutEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (isComposingKey(event)) return;
@@ -5348,8 +4937,7 @@ function App() {
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || target?.isContentEditable || target?.closest('[role="dialog"]')) {
         return;
       }
-      // Space activates a focused button on its own; playing the engine's
-      // move as well would do two things for one press.
+      // Space on a focused button already activates it.
       if (event.key === ' ' && (tag === 'BUTTON' || tag === 'A' || target?.closest('[role="button"]'))) {
         return;
       }
@@ -5393,8 +4981,7 @@ function App() {
           runHint();
           break;
         case ' ':
-          // The lichess binding: the engine's first choice, played, with the
-          // panel left where it is so the next press walks the line on.
+          // Play the engine's first choice; the panel stays so the next press walks the line.
           if (!canPlayBestMove || !topAnalysisPv?.moves[0]) return;
           handlePlayPvLine(topAnalysisPv.moves, 1);
           break;
@@ -5431,7 +5018,6 @@ function App() {
       pendingShortcutRef.current = null;
       runDeepDive();
     } else if (!isReady) {
-      // Still booting: keep the request until the engine can take it.
       return;
     } else {
       pendingShortcutRef.current = null;
@@ -5445,12 +5031,6 @@ function App() {
     [reviewStatus, reviewedHistory, gameResult],
   );
 
-  /**
-   * Where the game was played well, not just how well. Derived rather than
-   * stored: a review restored from the library carries the per-move losses, and
-   * the tree always carries the boards, so this reads the same either way.
-   */
-  /** The phase each move belongs to, so key moments can be filtered by one. */
   const reviewPhaseByMoveIndex = useMemo(() => {
     if (reviewStatus !== 'done') return [];
     const offset = plyOffsetFromRootFen(rootFen);
@@ -5483,8 +5063,7 @@ function App() {
     setGraphLoadSweepToken((token) => token + 1);
   }, [handleCancelReview, loadMoves, resetReview, stopAnalysis]);
 
-  // Asked for from the end of a game: run the review as soon as the engine
-  // can, rather than leaving the reader on a review tab with a button to find.
+  // From the game-over dialog: start the review as soon as the engine can.
   const [reviewHandoffPending, setReviewHandoffPending] = useState(false);
   const dismissGameOverForReview = useCallback(() => {
     if (gameOverKey) {
@@ -5507,7 +5086,6 @@ function App() {
     startGameReview();
   }, [canStartReview, engineRequested, moveHistory.length, reviewHandoffPending, reviewStatus, startGameReview, workspaceMode]);
 
-  // Board arrows: quality-colored last move + engine recommendation lines
   const selectBoardArrows = useMemo(createBoardArrowSelector, []);
   const allBoardArrows = useMemo(() => !showArrows ? undefined : selectBoardArrows({
     showArrows,
@@ -5519,10 +5097,7 @@ function App() {
     analysisPvLines: candidateActive ? candidatePvLines : currentAnalysisPvLines,
     spotlightPvIndex,
     spotlightPvLine,
-    // Not in a game against the engine. The book drew the moves the player
-    // might make and, on the engine's turn, the replies it was weighing -- the
-    // same help the rest of play mode withholds until Hint is asked for. The
-    // book continuations list in the side panel is still there to read.
+    // No book arrows in a game against the engine; hints are opt-in there.
     openingCandidates: aiPlayActive ? NO_OPENING_CANDIDATES : openingCandidates,
     assistMode,
     userArrows,
@@ -5530,7 +5105,6 @@ function App() {
   const boardArrows = useMemo(() => selected
     ? allBoardArrows?.filter((arrow) => arrow.kind === 'last' || arrow.kind === 'user')
     : allBoardArrows, [allBoardArrows, selected]);
-  // The hint is drawn in the focused-line colour, so name it for what it is.
   const boardArrowHint = hintMove && boardArrows?.some((arrow) => arrow.kind === 'engine-focus')
     ? t('arrows.hint')
     : boardArrows?.some((arrow) => arrow.kind === 'engine-focus')
@@ -5576,45 +5150,22 @@ function App() {
     >
       <h1 className="sr-only">Web Xiangqi</h1>
 
-      {/*
-        The notices live in the top bar, and the whole top bar is `display:
-        none` below 900px -- which takes them out of the accessibility tree
-        as well, so a phone got no account of them at all, seen or heard.
-        They are exactly the messages that must not be missed: a shared link
-        that did not load, a paste whose second game was left behind, a record
-        that stopped partway.
-
-        This region is outside that bar and is the only thing that announces
-        them, at every width; the chips themselves are visual. The phone sees
-        them too, in `.mobile-request-notice` under the board header, which is
-        marked aria-hidden so this region stays the only voice.
-      */}
-      {/* `aria-live` without `role="status"` on purpose: the board's own
-          announcer is found by `.sr-only[role="status"]`, and a second match
-          for that selector silently becomes the one a query returns. A live
-          region needs only the attribute. */}
+      {/* The top bar (and its notice chips) is display:none on phones, so this region is the
+         only announcer of notices at every width; the phone's visual copy is aria-hidden. */}
+      {/* No role="status": the board announcer is located by `.sr-only[role="status"]`. */}
       <div className="sr-only" aria-live="polite" data-testid="notice-announcement">
-        {/* Engine trouble is deliberately not here. The chip in the bar is
-            hidden on a phone like everything else in it, but `.mobile-engine-notice`
-            already carries that text on a phone and is a live region itself --
-            so adding it would announce every engine problem twice. Checked,
-            not assumed: with the engine forced to fail at 390px, both regions
-            read "Recovering engine". */}
+        {/* Engine trouble is announced by `.mobile-engine-notice` on phones; adding it here would
+           announce it twice. */}
         {importNotice?.label
           ?? (shareLinkNotice ? `${shareLinkNotice.text}. ${shareLinkNotice.detail}` : '')}
       </div>
 
-      {/* Nineteen controls stand between the start of the page and the board:
-          the toolbar, the pane resizer, the panel tabs, the graph navigator and
-          the opening-book buttons. None of them is waste -- they are all things
-          a player uses -- but the board is what the page is for, and reaching it
-          took twenty presses of Tab. This is the standard way out, and it is the
-          first thing focus lands on. */}
+      {/* Skip link: the board is many tab stops in. */}
       <button type="button" className="skip-link" onClick={focusBoard}>
         {t('app.skipToBoard')}
       </button>
 
-      {/* ── Top bar ── */}
+      {/* Top bar */}
       <section className={`panel top ${topPanelOpen ? '' : 'hidden'}`}>
         <div className="panel-inner">
           <div className="panel-content compact-grid">
@@ -5668,8 +5219,7 @@ function App() {
               <div
                 className={`top-engine-state top-engine-state-${shareLinkNotice.tone}`}
                 data-testid="share-link-warning"
-                /* Same shape as the import chip beside it: the slot is 192px,
-                   so the sentence lives on the tooltip and the label. */
+                /* The 192px slot fits a short label; the sentence is on the tooltip and label. */
                 title={`${shareLinkNotice.text}. ${shareLinkNotice.detail}`}
                 aria-label={`${shareLinkNotice.text}. ${shareLinkNotice.detail}`}
               >
@@ -5681,11 +5231,7 @@ function App() {
               <div
                 className="top-engine-state top-engine-state-warning"
                 data-testid="import-notice"
-                /* This slot is capped at 192px, which is about 25 characters
-                   of the mono face it uses, so a sentence here is clipped
-                   mid-word at every viewport width. The visible text is the
-                   short form and the whole of it lives on the label and the
-                   tooltip -- which is why each notice carries its own. */
+                /* The ~25-character slot shows the short form; the full text is on the label and tooltip. */
                 title={importNotice.label}
                 aria-label={importNotice.label}
               >
@@ -5746,10 +5292,7 @@ function App() {
                 <IconLibrary />
                 <span className="btn-label-desktop">{t('top.library')}</span>
               </button>
-              {/* The palette was keyboard-only until now, which on a phone means
-                  unreachable: there is no Cmd+K on a touch keyboard, and nothing
-                  anywhere in the UI said the chord existed. web-katrain surfaces
-                  its palette in three places and names the shortcut in each. */}
+              {/* Visible palette entry: touch keyboards have no Cmd+K. */}
               <button
                 type="button"
                 className="top-action-btn"
@@ -5837,7 +5380,7 @@ function App() {
         resetGame={resetGame}
       />}
 
-      {/* ── New game menu ── */}
+      {/* New game menu */}
       {showNewGameMenu && <NewGameDialog
         closeNewGameMenu={closeNewGameMenu}
         newGameDialogRef={newGameDialogRef}
@@ -5865,10 +5408,8 @@ function App() {
 
       <div className="main-container" data-mobile-tab={isMobile ? mobileAnalysisTab : undefined}>
         <div className="main-workspace">
-        {/* ── Left panel: Eval Graph ── */}
-        {/* Named so it becomes a region landmark. Its twin on the right is an
-            <aside> (complementary) carrying an <h2>, so without a name here the
-            graph/library panel was reachable by neither landmark nor heading. */}
+        {/* Left panel: graph and library */}
+        {/* Named so it is a region landmark, like its <aside> twin. */}
         <section className="panel left" aria-label="Graph and library">
           <div
             className="resize-handle resize-handle-right"
@@ -5884,10 +5425,8 @@ function App() {
             aria-valuemax={PANEL_MAX_WIDTH}
             aria-valuenow={Math.round(leftWidth)}
             title={leftPanelOpen ? 'Drag to resize. Press arrow keys to adjust, Home to collapse, End to restore.' : 'Click, press Enter, or press End to expand the left panel.'}
-            /* The grip is the only visible way back to a collapsed panel, and
-               under 1280px this one starts collapsed. `aria-expanded` is not
-               available on a separator that carries a value, so the state is
-               carried here for the stylesheet to read. */
+            /* The grip is the only way back to a collapsed panel; `aria-expanded` is not
+               allowed on a valued separator, so the state is exposed to CSS here. */
             data-collapsed={leftPanelOpen ? undefined : 'true'}
             data-testid="left-panel-resize-handle"
           >
@@ -6037,7 +5576,6 @@ function App() {
                           const moveText = formatLineInStyle(board, [move.uci], notationStyle, 1);
                           const scoreText = formatCloudBookScore(move.score, sideToMove, move.note);
                           const forced = readCloudForcedResult(move.score, move.note);
-                          // A proved result says more than a win rate, and reads better than its code.
                           const winrateText = forced ? describeCloudForcedResult(forced, sideToMove) : move.winrate === null ? '' : `${move.winrate.toFixed(1)}% for ${sideToMoveLabel}`;
                           return (
                             <button
@@ -6096,9 +5634,7 @@ function App() {
                             depth {cloudPv.line.depth} · {formatCloudBookScore(cloudPv.line.score, sideToMove)}
                           </em>
                         </div>
-                        {/* Each move plays the line up to it, like an engine line;
-                            the database's line is the one a strong player wants to
-                            walk into, and it usually runs far past the engine's. */}
+                        {/* Each move plays the line up to it, like an engine line. */}
                         <div className="cloud-pv-moves">
                           <MoveLineStrip
                             tokens={cloudPvTokens.tokens}
@@ -6236,16 +5772,9 @@ function App() {
           </div>
         </section>
 
-        {/* ── Board stage ── */}
+        {/* Board stage */}
         <section className="board-stage" aria-label="Xiangqi board">
-          {/* The board stage header -- a kicker, the mode as a heading, a
-              description, and turn/ply/eval/opening chips -- was removed here.
-              A top-level `.board-stage-header { display: none }` had hidden it at
-              every width since 8f8f897 ("Polish xiangqi board UX"), so it had
-              been built on every render and painted on none. Everything it said
-              is still on screen elsewhere: the mode in the bottom bar badge,
-              turn and ply in the position dock, the evaluation in the eval bar
-              beside the board, and the opening in its own pill. */}
+          {/* No stage header: mode, turn, eval and opening are shown elsewhere. */}
           {isMobile && mobileView === 'board' && (
             <div className="mobile-board-header">
               <div className="mobile-board-turn-info">
@@ -6255,8 +5784,7 @@ function App() {
                   <button type="button" className="gc-pill" data-testid="start-engine-analysis" onClick={handleStartBoardAnalysis}
                     aria-label={t('mobile.analyzeLabel')} title={t('engine.startTitle')}>{t('mobile.analyze')}</button>
                 )}
-                {/* The phone's stand-in for the eval bar, so it reads the same
-                    value, the stored one included when no line is live. */}
+                {/* Phone stand-in for the eval bar; same value, including the stored fallback. */}
                 {engineEnabled && evalBarScore !== null && (
                   <span
                     className={`mobile-eval-chip ${displayEvalClass}`}
@@ -6268,11 +5796,8 @@ function App() {
                     {evalBarSource && <span className="board-eval-bound" data-testid="board-eval-source" aria-hidden="true">{evalBarSource}</span>}
                   </span>
                 )}
-                {/* The desktop engine status lives in .panel.top and is repeated in
-                    .panel.bottom; both panels are display:none on a phone, so a failed
-                    engine was completely silent there -- in every mobile view, forever.
-                    This slot is free exactly when it matters: a dead engine produces no
-                    eval, so the chip above is absent. */}
+                {/* Phones hide both engine-status panels; a dead engine shows no eval chip, so the notice
+                   uses that slot. */}
                 {engineNotice ? (
                   <span
                     className={`mobile-engine-notice mobile-engine-notice-${engineNotice.tone}`}
@@ -6282,19 +5807,8 @@ function App() {
                     {engineNotice.text}
                   </span>
                 ) : mobileEngineLoading ? (
-                  // The same slot, for the wait rather than the failure. The
-                  // engine's weights are 53MB, so on a phone connection this is
-                  // a minute or more during which the chip above cannot appear
-                  // -- and a board with no evaluation and no explanation reads
-                  // as an app whose analysis is simply broken. Desktop has said
-                  // "Loading engine" in the top bar all along; both panels that
-                  // carry it are display:none here.
-                  //
-                  // "Loading" rather than "Loading engine" because the longer
-                  // string wraps this header onto a second row -- 40px to 66px
-                  // at 390px wide -- which moves the board down and then back
-                  // up when the engine arrives. The full phrase is on the label
-                  // for anything reading it aloud.
+                  // Same slot while the engine downloads. "Loading" not "Loading engine": the longer text
+                  // wraps the header and shifts the board; the label has the full phrase.
                   <span
                     className="mobile-engine-notice"
                     role="status"
@@ -6303,12 +5817,8 @@ function App() {
                       : 'Loading engine'}
                     title={engineDownloadText ? `Loading engine · ${engineDownloadText}` : 'Loading engine'}
                   >
-                    {/* The percentage *instead of* the word, not beside it.
-                        This slot is the one measured at 40px against 66px:
-                        "Loading 24%" wraps the header onto a second row, which
-                        moves the board down for the whole download and back up
-                        when the engine arrives. What it is saying is on the
-                        label and the title. */}
+                    {/* The percentage replaces the word so the header does not wrap; the label and title
+                       carry the meaning. */}
                     {engineDownloadShortText ?? 'Loading'}
                   </span>
                 ) : null}
@@ -6379,14 +5889,7 @@ function App() {
                   <span>{importNotice?.text ?? shareLinkNotice?.text}</span>
                 </div>
               ) : null}
-              {/* A row of its own, like the notice above it, rather than a
-                  fourth item in the turn info. Inside that group the name was
-                  what pushed the header onto a second row -- the one the engine
-                  status a few lines up is worded tersely to avoid -- and it
-                  pushed the *buttons* down there, left-aligned, while the name
-                  kept the line the buttons had. An opening name is too long to
-                  share a 390px row with five controls at any useful length, so
-                  give it the row instead of a truncation to "C...". */}
+              {/* Own row: the opening name would push the header controls onto a second row. */}
               {detectedOpening && (
                 <span className="mobile-opening-pill" title={detectedOpening.name}>
                   {detectedOpening.name}
@@ -6410,9 +5913,7 @@ function App() {
                   data-testid="mobile-write-note-btn">
                   <IconNote /><span>Write note</span>
                 </button>
-                {/* The desktop bar this mirrors is hidden at these widths, so
-                    without an entry here the only way to it on a phone is the
-                    command palette. */}
+                {/* The desktop bar this mirrors is hidden here; otherwise only the palette reaches it. */}
                 {engineEnabled && canPlayFromHere ? (
                   <button
                     className="mobile-action-menu-btn"
@@ -6441,9 +5942,7 @@ function App() {
                     <span>{t('game.takeBack')}</span>
                   </button>
                 ) : null}
-                {/* The bottom bar carries Hint on a desktop and is hidden on a
-                    phone, where the only way to it was the palette. The answer
-                    is the arrow on the board, which the phone can see. */}
+                {/* The bottom bar's Hint is hidden on phones. */}
                 {aiPlayActive ? (
                   <button
                     className="mobile-action-menu-btn"
@@ -6458,10 +5957,7 @@ function App() {
                     <span>{t('game.hint')}</span>
                   </button>
                 ) : null}
-                {/* Copying is the useful half on a phone: an exported file lands
-                    in the Files app, while the clipboard is what a game gets
-                    pasted into. Desktop has had both; here there was only the
-                    download. */}
+                {/* Copy matters most on phones, where a downloaded file is hard to reuse. */}
                 {showMobilePgnAction ? (
                   <button
                     className={`mobile-action-menu-btn ${copiedToast ? 'mobile-action-menu-btn-active' : ''} ${exportFailureKey === 'copy-pgn' ? 'mobile-action-menu-btn-warn' : ''}`}
@@ -6539,10 +6035,7 @@ function App() {
                   onClick={() => setShowArrows(v => !v)}
                   role="menuitem" tabIndex={-1}
                   title="Toggle arrows and markers"
-                  // No aria-label: the visible text already names the action and
-                  // carries the state. "Toggle board arrows and markers" replaced
-                  // both, so this item announced no state at all -- unlike the
-                  // toolbar button, which is icon-led and says so via aria-pressed.
+                  // No aria-label: the visible text names the action and its state.
                 >
                   <IconArrow />
                   <span>{showArrows ? 'Hide arrows' : 'Show arrows'}</span>
@@ -6598,10 +6091,7 @@ function App() {
           <div className="mobile-board-center">
             <div className={`board-workspace${drill ? ' board-workspace-drill' : ''}${isMobile && aiPlayActive && hintText ? ' board-workspace-hint' : ''}`}>
               <div className="board-wrap">
-                {/* Absolutely positioned against .board-wrap, which the
-                    aspect-ratio sizing keeps exactly board-shaped, so the bar
-                    is board-height without joining the grid that took such
-                    care to derive that height. */}
+                {/* Positioned against .board-wrap, which stays board-shaped, so the bar is board-height. */}
                 {showEvalBar ? (
                   <EvalBar
                     evalScore={evalBarScore}
@@ -6618,10 +6108,7 @@ function App() {
                     aria-live={boardAiStatusText ? 'polite' : undefined}
                     aria-label={boardAiStatusText || undefined}
                   >
-                    {/* Without a status to announce, this was just an unlabelled bot
-                        icon hovering over the board. Keep the live region mounted
-                        so announcements stay stable, but show nothing until there
-                        is something to say. */}
+                    {/* Keep the live region mounted, but show nothing until there is something to say. */}
                     {boardAiStatusText ? <IconBot /> : null}
                     {aiMoveError ? (
                       <span className="ai-status-paused"><IconPause /> {aiMoveError}</span>
@@ -6645,12 +6132,7 @@ function App() {
                   validTargets={validTargets}
                   onSquareClick={handleSquareClick}
                   onCancelSelection={handleCancelBoardSelection}
-                  // Dragging is offered for exactly the pieces a click could
-                  // move: the side to play, and only while the board is taking
-                  // moves at all. `handleSquareClick` already refuses the other
-                  // cases, but refusing them after the piece has been dragged
-                  // across the board and dropped is not the same as never
-                  // offering the grab cursor.
+                  // Offer dragging only for pieces a click could move.
                   draggableSide={!gameResult && !isAiTurn ? sideToMove : null}
                   pieceStyle={pieceStyle}
                   notationStyle={notationStyle}
@@ -6727,9 +6209,7 @@ function App() {
                 <div className="position-stat position-stat-turn">
                   <span>{t('dock.turn')}</span>
                   <strong>{sideToMoveText}</strong>
-                  {/* On a phone the floating board pill would land on top of the
-                      mobile header, so the AI's state rides in this line instead
-                      of the static mode label it would otherwise repeat. */}
+                  {/* On phones the floating pill would cover the header, so the AI state goes here. */}
                   <em data-live-state={isMobile && aiPlayActive && !inCheck && boardAiStatusText ? 'ai' : undefined}>
                     {inCheck ? t('dock.check') : (isMobile && aiPlayActive && boardAiStatusText) || t(`gameMode.${gameMode}`)}
                   </em>
@@ -6744,10 +6224,7 @@ function App() {
                     {boardDetailText}
                   </em>
                 </div>
-                {/* Desktop only (see App.css): the bottom bar's badge cut the
-                    name to "Central Cannon — ..." once the engine buttons
-                    joined that row, and this line has the room. The phone
-                    names the opening in its own header. */}
+                {/* Desktop only (see App.css): the bottom bar's badge truncates the opening name. */}
                 {detectedOpening ? (
                   <div className="position-stat position-stat-opening" title={`${detectedOpening.chinese} ${detectedOpening.name}`}>
                     <span>{t('dock.opening')}</span>
@@ -6759,11 +6236,7 @@ function App() {
                   <strong>{materialText}</strong>
                   <em>{t('dock.materialDetail', { red: formatMaterialValue(materialSummary.redMaterialTenths), black: formatMaterialValue(materialSummary.blackMaterialTenths) })}</em>
                 </div>
-                {/* A repeated position is not a draw in xiangqi, and which it is
-                    depends on what the repeating moves were doing. The board
-                    said nothing at all about it before, so a player shuffling
-                    into a perpetual check had no way to know the rules were
-                    about to decide the game against them. */}
+                {/* Xiangqi repetition is not automatically a draw; warn before the rules decide the game. */}
                 {visibleRepetition ? (
                   <div
                     className={`position-stat position-stat-repetition${visibleRepetition.mustVary ? ' position-stat-repetition-binding' : ''}`}
@@ -6800,11 +6273,8 @@ function App() {
                       }}>Retry cloud ruling</button>}
                   </div>
                 ) : null}
-                {/* The other rule the app will not adjudicate but the engine
-                    does. Pikafish can draw at sixty counted capture-free moves
-                    and discounts its evaluation all the way there, so without
-                    this a ground-out ending simply reads flatter than it is
-                    with nothing on screen to say why. */}
+                {/* Pikafish can draw at sixty capture-free moves and discounts its eval toward it; say
+                   why a ground-out ending reads flat. */}
                 {captureFree ? (
                   <div
                     className={`position-stat position-stat-repetition${captureFree.reached ? ' position-stat-repetition-binding' : ''}`}
@@ -6875,7 +6345,7 @@ function App() {
             onReturn={focusBoard} />
         )}
 
-        {/* ── Mobile analysis sub-tab strip (analysis view only) ── */}
+        {/* Mobile analysis sub-tabs (analysis view only) */}
         {isMobile && (
           <div className="mobile-analysis-tabs" role="tablist" aria-label={t('tabs.mobile')} onKeyDown={handleTablistKeyDown}>
             <button
@@ -6974,7 +6444,7 @@ function App() {
           </div>
         )}
 
-        {/* ── Right panel: Move tree / Engine ── */}
+        {/* Right panel: move tree and engine */}
         <aside className="panel right" aria-labelledby="right-panel-heading">
           <div
             className="resize-handle resize-handle-left"
@@ -6990,8 +6460,7 @@ function App() {
             aria-valuemax={PANEL_MAX_WIDTH}
             aria-valuenow={Math.round(rightWidth)}
             title={rightPanelOpen ? 'Drag to resize. Press arrow keys to adjust, Home to collapse, End to restore.' : 'Click, press Enter, or press End to expand the right panel.'}
-            /* Same as its twin: this one is never collapsed by default, but a
-               reader who collapses it has the same one grip to find. */
+            /* Same as its twin: the grip is the way back when collapsed. */
             data-collapsed={rightPanelOpen ? undefined : 'true'}
             data-testid="right-panel-resize-handle"
           >
@@ -7001,10 +6470,7 @@ function App() {
             <header className="panel-header panel-header-tabs">
               <h2 id="right-panel-heading">Analysis</h2>
               <div className="analysis-tab-strip" role="tablist" aria-label="Analysis panels" onKeyDown={handleTablistKeyDown}>
-                {/* T, R and E switch these tabs from anywhere, and the palette
-                    lists all three as shortcuts -- but only the buttons for F,
-                    D, X and H were saying so. A reader who tabs to one now hears
-                    the key, the way they already do on Flip. */}
+                {/* Announce the T/R/E shortcuts, as the other shortcut buttons do. */}
                 <button
                   type="button"
                   role="tab"
@@ -7072,13 +6538,7 @@ function App() {
             >
               {analysisTab === 'tree' ? (
                 <>
-                  {/* One tab stop with arrow keys inside it, the way the board
-                      works and for the same reason -- except this list grows
-                      with the game. Measured on a 30-ply game before the
-                      change: 91 tab stops on the page, 83 of them before the
-                      bottom command bar, half of those breadcrumb chips. A real
-                      100-ply game put a hundred of them between the toolbar and
-                      "Save". */}
+                  {/* One tab stop with arrow keys inside, like the board; the list grows with the game. */}
                   {breadcrumbVisible && <TreeBreadcrumb treeNodes={treeNodes} rootNodeId={rootNodeId}
                     rootFen={rootFen} currentNodeId={currentNodeId} currentMoveIndex={currentMoveIndex}
                     activeLineNodeIds={activeLineNodeIds} notationStyle={notationStyle} onNavigate={jumpToNode} />}
@@ -7101,19 +6561,14 @@ function App() {
                   {hasMoveTreeMoves && (hasStudyBranches || mainLinePinned || Boolean(treeNodes[rootNodeId]?.mainLineRevision)) && <StudyMainLineControls
                     pinned={Boolean(mainLinePinned)} viewingMainLine={viewingStudyMainLine} disabled={studyControlsDisabled}
                     onPin={pinActiveStudyLine} onOpen={openStudyMainLine} onUnpin={unpinMainLine} />}
-                  {/* The thinking, beside the moves. Everything attached to a
-                      move here was written by the engine -- an evaluation, a
-                      best move, a review note it overwrites on every re-run --
-                      so a study built on this board carried the line and none of
-                      the reasoning for it. The note is the reader's, kept in a
-                      separate field for exactly that reason. */}
+                  {/* The reader's own note, separate from the engine-written review note. */}
                   <GameMetadataEditor metadata={gameMetadata} onChange={setGameMetadata}>
                     <PositionResultEditor value={selectedRecordedResult} automaticResult={automaticPositionResult}
                       target={moveCommentTarget ?? 'Selected position'} disabled={studyControlsDisabled}
                       onChange={result => {
                         setNodeRecordedResult(currentNodeId, result);
-                        // A legacy resignation/draw is metadata. Replacing it
-                        // must also release the old game-wide result fallback.
+                        // A resignation/draw result is metadata; replacing it also releases the game-wide
+                        // fallback.
                         setGameResult(automaticPositionResult ?? null);
                       }} />
                   </GameMetadataEditor>
@@ -7146,13 +6601,8 @@ function App() {
                       onChange={(event) => handleMoveCommentChange(event.target.value)}
                       onBlur={commitMoveComment}
                       onKeyDown={(event) => {
-                        // Every single-key shortcut stands down while this has
-                        // focus, and nothing but the mouse gave it back: Escape
-                        // kept the caret here. Escape, or Ctrl/Cmd+Enter, now
-                        // leaves the note -- the blur saves it -- so F, T and
-                        // the arrows answer again. Not mid-composition: an IME
-                        // uses Escape to cancel its candidate, and pinyin is how
-                        // many readers write these notes.
+                        // Escape or Ctrl/Cmd+Enter leaves the note (blur saves) so single-key shortcuts work
+                        // again; not mid-composition, where IMEs use Escape.
                         if (isComposingKey(event.nativeEvent)) return;
                         if (event.key === 'Escape' || (event.key === 'Enter' && (event.ctrlKey || event.metaKey))) {
                           event.preventDefault();
@@ -7172,9 +6622,7 @@ function App() {
                   </div>
                   {canCopyRecord ? (
                     <div className="tree-actions">
-                      {/* The record as a person reads it, in the notation the
-                          list above is written in. Copy PGN in the bottom bar
-                          is the same moves for another program. */}
+                      {/* The record in the list's notation, for people; Copy PGN is for programs. */}
                       <button
                         type="button"
                         className={`chip-btn ${exportFailureKey === 'copy-record' ? 'chip-btn-warning' : ''}`}
@@ -7291,8 +6739,7 @@ function App() {
           </div>
         </aside>
         </div>
-        {/* Notices take their own row above the bottom chrome. A persistent
-            recovery warning must leave board navigation and panels usable. */}
+        {/* Notices take their own row so a persistent warning leaves the board usable. */}
         <div className="app-notice-stack">
           {discardedAutoSave ? (
             <div {...discardedAutoSaveTimeout.bindings} className={`undo-toast ${discardedAutoSave.failed ? 'undo-toast-failed' : ''}`} role="status" data-testid="discard-undo-toast">
@@ -7397,7 +6844,7 @@ function App() {
         </div>
       </div>
 
-      {/* ── Bottom bar ── */}
+      {/* Bottom bar */}
       <section className={`panel bottom ${bottomPanelOpen ? '' : 'hidden'}`}>
         <button
           type="button"
@@ -7467,10 +6914,8 @@ function App() {
               >
                 {exportFailureKey === 'copy-share' ? <><IconX /> {t('game.copyFailed')}</> : copiedShareToast ? <><IconCheck /> {t('game.copied')}</> : <><IconLink /> {t('game.copyLink')}</>}
               </button>
-              {/* Next to Review Game on purpose: the review is what tells you a
-                  move was a mistake, and this is what lets you try the position
-                  again. Analysis workspace only -- in Play you are already
-                  playing the position. */}
+              {/* Next to Review Game: the review finds the mistake, this replays the position.
+                 Analysis workspace only. */}
               {engineEnabled && canPlayFromHere && (
                 <button
                   type="button"
@@ -7516,8 +6961,7 @@ function App() {
                   className="gc-btn"
                   onClick={startGameReview}
                   title={reviewStartTitle}
-                  // Enabled, the visible text is the name; overriding it would stop
-                  // "Review Game" matching by voice. Disabled, say why instead.
+                  // When enabled the visible text is the name (keeps voice control matching).
                   aria-label={canStartReview ? undefined : `Game review unavailable: ${reviewStartTitle}`}
                   disabled={!canStartReview}
                   data-testid="start-review-bottom-btn"
@@ -7526,9 +6970,7 @@ function App() {
                 </button>
               )}
               {reviewStatus === 'running' && (
-                // The bar is the glance and the panel is the detail: there is no
-                // room here for a count beside a cancel button on a phone. The
-                // title carries it for anyone who asks.
+                // No room for a step count on phones; the title carries it.
                 <span
                   className="review-progress"
                   title={formatReviewProgressDetail(reviewCompletedSteps, reviewTotalSteps) ?? undefined}
@@ -7624,10 +7066,7 @@ function App() {
               </span>
               {detectedOpening && (
                 <span className="opening-badge" title={detectedOpening.name}>
-                  {/* Wrapped rather than left as a bare text node: as a bare
-                      node it is an anonymous flex item, which cannot be given
-                      a flex-shrink of its own, and it gave way alongside the
-                      English name instead of holding its ground. */}
+                  {/* Wrapped so it can have its own flex-shrink. */}
                   <span className="opening-badge-chinese">{detectedOpening.chinese}</span>
                   <span className="opening-badge-name">{detectedOpening.name}</span>
                 </span>
@@ -7684,7 +7123,7 @@ function App() {
         </div>
       </section>
 
-      {/* ── Persistent bottom tab bar (mobile only) ── */}
+      {/* Mobile bottom tab bar */}
       {isMobile && (
         <nav className="mobile-tab-bar" aria-label="Mobile view">
           {studySaveControl}
@@ -7750,10 +7189,7 @@ function App() {
           onSelectDraft={id => { setRecoveryError(null); setAutoSaveRecovery(recoveryDrafts.find(draft => draft.draftId === id) ?? null); }}
           savedAt={autoSaveRecovery.savedAt}
           moveCount={autoSaveRecovery.game.moves.length}
-          /* The link's `moves` are only the path to where it opens; a shared
-             tree carries the rest of the line, so "the 1-move game this link
-             opened" was said of a two-move game opened at its first move. By
-             now the link's game is on the board: count its line instead. */
+          /* The link's `moves` only reach where it opens; count the loaded line instead. */
           incomingLink={incomingLink && { moveCount: Math.max(incomingLink.moveCount, moveHistory.length) }}
           onRestore={restoreAutoSavedGame}
           onDismiss={dismissAutoSaveRecovery}
@@ -7765,6 +7201,5 @@ function App() {
   );
 }
 
-// Keep the controller identifiable in production React profiles and render checks.
 App.displayName = 'App';
 export default App;

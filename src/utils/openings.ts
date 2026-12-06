@@ -1,11 +1,10 @@
-// Xiangqi opening recognition — WXF/standard classification
-// Move sequences are UCI strings from the starting position.
+// Opening recognition; move sequences are UCI from the standard start.
 import { START_FEN } from './xiangqi';
 
 export interface OpeningEntry {
     name: string;
     chinese: string;
-    moves: string[]; // UCI move sequence
+    moves: string[];
 }
 
 export interface OpeningCandidate {
@@ -15,8 +14,7 @@ export interface OpeningCandidate {
     chinese: string[];
 }
 
-// Curated Xiangqi opening recognition entries. Each line is validated from
-// the start position so the UI never advertises an unplayable book move.
+// Each line is validated from the start position (in tests) so no book move is unplayable.
 export const OPENINGS: OpeningEntry[] = [
     { name: 'Central Cannon', chinese: '中炮', moves: ['h2e2'] },
     { name: 'Central Cannon vs Screen Horse Defence', chinese: '中炮對屏風馬', moves: ['h2e2', 'h9g7', 'b0c2', 'b9c7'] },
@@ -90,41 +88,19 @@ export const OPENINGS: OpeningEntry[] = [
     { name: 'Mirror Horse Opening', chinese: '對起馬', moves: ['b0c2', 'b9c7', 'h0g2', 'h9g7', 'a0b0', 'a9b9'] },
     { name: 'Mirror Pawn Opening', chinese: '對仙人指路', moves: ['c3c4', 'c6c5', 'g3g4', 'g6g5'] },
 ];
-/**
- * The one position these lines are named from.
- *
- * Every entry here is a move sequence from the standard opening array, so a
- * game that began anywhere else cannot be in the book -- the same four moves
- * from a different position are not that opening, they are four moves.
- */
+/** Only games from this position can match the book. */
 export const OPENING_BOOK_START_FEN = `${START_FEN} w - - 0 1`;
 
-/**
- * Whether a root position is one the book can say anything about.
- *
- * Exported and taken as an argument rather than left to callers, because it was
- * left to callers and one of them forgot: `getOpeningCandidates` checked the
- * root and `matchOpening` did not, so a study set up from a FEN was named
- * "Central Cannon" after one move -- in the board header, in the saved game's
- * label, and in the PGN's `[Opening]` tag.
- */
 export function isOpeningBookStart(startFen?: string): boolean {
     if (startFen === undefined) return true;
     return String(startFen).trim() === OPENING_BOOK_START_FEN;
 }
 
-/**
- * Find the longest named opening that matches a prefix of the given move history.
- * `moveHistory` is an array of UCI strings from the start of the game.
- *
- * Pass `startFen` whenever the game may not have begun from the standard array;
- * without it this assumes it did.
- */
+/** Longest opening matching a prefix of `moveHistory`; pass `startFen` for non-standard starts. */
 export function matchOpening(moveHistory: string[], startFen?: string): OpeningEntry | null {
     if (moveHistory.length === 0) return null;
     if (!isOpeningBookStart(startFen)) return null;
-    // Lowercased for the same reason getOpeningCandidates does it: the book is
-    // written in lowercase UCI and the two should not disagree about a match.
+    // The book is lowercase UCI.
     const normalizedHistory = moveHistory.map((move) => String(move).toLowerCase());
 
     let best: OpeningEntry | null = null;
@@ -176,9 +152,7 @@ export function getOpeningCandidates(moveHistory: string[], limit = 6, startFen?
     return Array.from(byMove.entries())
         .map(([move, { entries, longestLine }]) => ({
             move,
-            // Distinct lines, not entries. The book carries a few lines under
-            // more than one name, and counting entries let those sort above
-            // genuinely more-branched moves.
+            // Distinct lines, not entries: some lines carry more than one name.
             count: new Set(entries.map((entry) => entry.moves.join(' '))).size,
             names: Array.from(new Set(entries.map((entry) => entry.name))).slice(0, 3),
             chinese: Array.from(new Set(entries.map((entry) => entry.chinese))).slice(0, 3),

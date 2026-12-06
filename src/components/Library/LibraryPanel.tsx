@@ -76,8 +76,7 @@ function getDateFormatter(): Intl.DateTimeFormat {
     batchDateFormatter = new Intl.DateTimeFormat(undefined, {
       year: 'numeric', month: 'short', day: 'numeric',
     });
-    // Share locale setup across the cards/search in this synchronous batch.
-    // Release it afterward so later renders use current locale/time-zone defaults.
+    // Shared for this synchronous batch only, so later renders pick up locale changes.
     queueMicrotask(() => { batchDateFormatter = undefined; });
   }
   return batchDateFormatter;
@@ -251,11 +250,8 @@ export function LibraryPanel({
   }, []);
   const [savedVisibleLimit, setSavedVisibleLimit] = useState(initialViewState?.visibleLimit ?? SAVED_PAGE_SIZE);
   /**
-   * The saved-game list is one tab stop. A page of it holds a hundred games
-   * with five buttons each, and every one was in the tab order, so reaching
-   * the historical games below meant Tab five hundred times. The stop is
-   * one card (wherever focus was last, else the first); Up and Down move to
-   * the same button of the card above or below, Home and End to the ends.
+   * Roving tab stop over the saved-game list: one card holds the stop; Up/Down move to the
+   * same button on the neighbouring card, Home/End to the ends.
    */
   const [rovingSavedIndex, setRovingSavedIndex] = useState<number | null>(null);
   const savedListRef = useRef<HTMLDivElement | null>(null);
@@ -305,8 +301,7 @@ export function LibraryPanel({
   const previousPageFilter = useRef(pageFilterKey);
 
   useEffect(() => {
-    // A remounted library keeps pages the reader already revealed. A different
-    // query, filter or sort starts with the first page of its own results.
+    // Keep revealed pages across remounts; a new query, filter or sort starts at page one.
     if (previousPageFilter.current === pageFilterKey) return;
     previousPageFilter.current = pageFilterKey;
     setSavedVisibleLimit(SAVED_PAGE_SIZE);
@@ -321,18 +316,13 @@ export function LibraryPanel({
     );
   }), [searchTerms, resultFilter, reviewFilter]);
 
-  // The displayed dates follow the host defaults on each render. Search must
-  // follow them too, even when the immutable saved records haven't changed.
+  // Search follows the displayed (host default) date format.
   const dateFormatKey = JSON.stringify(getDateFormatter().resolvedOptions());
-  // Prepare searchable text in small tasks, never in a keystroke's render.
-  // Immutable game identity keeps this work reusable after unrelated edits.
   const savedSearchText = useMemo(() => {
-    // Keep the format context with the cache so a changed locale, calendar,
-    // numbering system or time zone invalidates localized search text.
+    // Keyed by format so a locale, calendar or time-zone change invalidates search text.
     return { dateFormatKey, entries: new WeakMap<SavedGame, string>() };
   }, [dateFormatKey]);
-  // Counting study lines visits every branch. Share the result between cards
-  // and search text; immutable record replacement invalidates it after edits.
+  // Shared by cards and search; record replacement invalidates it.
   const savedStudyLineLabels = useMemo(() => new WeakMap<SavedGame, string | null>(), []);
   const getSavedStudyLineLabel = useCallback((game: SavedGame) => {
     let label = savedStudyLineLabels.get(game);
@@ -342,8 +332,7 @@ export function LibraryPanel({
     }
     return label;
   }, [savedStudyLineLabels]);
-  // A primary line can span 1,024 nodes. Resolve it once per immutable saved
-  // record, rather than walking every tree again on each filter keystroke.
+  // Resolve primary lines once per immutable record, not per keystroke.
   const savedPrimaryLines = useMemo(() => new WeakMap<SavedGame, LibraryPrimaryLine>(), []);
   const getSavedPrimaryLine = useCallback((game: SavedGame) => {
     let line = savedPrimaryLines.get(game);
@@ -410,9 +399,8 @@ export function LibraryPanel({
     };
   }, [filteredSaved]);
   const visibleSaved = filteredSaved.slice(0, savedVisibleLimit);
-  // Explicit edits replace/remove the focused DOM node. Restore focus after
-  // the commit, preferring the same game, then its neighbor, then search.
-  // Storage events alone never request focus or interrupt another input.
+  // Restore focus after explicit edits (same game, its neighbour, then search); storage
+  // events never move focus.
   useLayoutEffect(() => {
     const pending = pendingFocusRef.current;
     if (!pending) return;
@@ -444,15 +432,13 @@ export function LibraryPanel({
     const cards = savedListRef.current?.querySelectorAll<HTMLElement>('.lib-card[data-card-index]');
     const nextCard = cards?.[next];
     if (!nextCard) return;
-    // Optional practice/update controls and rename/delete forms change button
-    // positions. Match the action itself, then fall back to an enabled Load.
+    // Button positions vary per card; match the action, else fall back to Load.
     const action = target.closest<HTMLButtonElement>('button')?.dataset.libraryAction;
     const buttons = [...nextCard.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
     const matching = action ? buttons.find(button => button.dataset.libraryAction === action) : undefined;
     const load = buttons.find(button => button.dataset.libraryAction === 'load');
     const destination = matching ?? load ?? buttons[0];
     destination?.focus({ preventScroll: true });
-    // Reveal it after the focus-driven render, including enlarged-text layout.
     if (navigationFrameRef.current !== null) cancelAnimationFrame(navigationFrameRef.current);
     navigationFrameRef.current = requestAnimationFrame(() => {
       navigationFrameRef.current = null;
@@ -462,9 +448,7 @@ export function LibraryPanel({
   }, [visibleSaved.length]);
   const savedGameSummaryLabel = filteredSaved.length === 1 ? 'saved game' : 'saved games';
   const classicGameSummaryLabel = filteredHistorical.length === 1 ? 'classic opening' : 'classic openings';
-  // The bundled set is empty on purpose (see historicalGames.ts). A heading, a
-  // caveat, a "0 classics" pill and a line saying there is nothing were four
-  // pieces of chrome about an absence, on the panel's first screen.
+  // The bundled set may be empty (see historicalGames.ts); then the section is not drawn.
   const hasBundledClassics = HISTORICAL_GAMES.length > 0;
   const reviewedGameSummaryLabel = reviewInsight?.reviewedCount === 1 ? 'reviewed game' : 'reviewed games';
   const savedSortLabel = SAVED_SORT_LABELS[savedSort];
@@ -710,9 +694,7 @@ export function LibraryPanel({
           <button
             type="button"
             className="lib-clear-filters"
-            /* No aria-label: it would replace the accessible name, and WCAG 2.5.3
-               wants a control's name to contain its visible text. The title
-               becomes the description instead. */
+            /* No aria-label, so the accessible name keeps the visible text (WCAG 2.5.3). */
             title="Clear the search and filters"
             onClick={() => {
               setSearch('');
@@ -739,14 +721,13 @@ export function LibraryPanel({
         </div>
       ) : null}
 
-      {/* ── My Games ── */}
+      {/* My Games */}
       <div className="lib-section-header">My Games</div>
       {preparingSearch && <p>Preparing library search…</p>}
       <div className="lib-list" data-testid="saved-game-list" ref={savedListRef} onKeyDown={handleSavedListKeyDown}>
         {filteredSaved.length === 0 && !preparingSearch ? (
           <p className="lib-empty">
-            {/* Not "the Save button": a phone has none, only Save game in the
-                board's overflow menu, so name where games come from instead. */}
+            {/* Phones have no Save button, so name where games come from. */}
             {savedGames.length === 0
               ? 'No saved games yet. Games you save from the board appear here.'
               : 'No games match your search.'}
@@ -972,9 +953,7 @@ export function LibraryPanel({
                     </span>
                   </>
                 )}
-                {/* An unnamed game is titled by its date, so repeating it here
-                    said the same thing twice on one card. A renamed game still
-                    needs it: its title no longer carries the date. */}
+                {/* Untitled games are titled by date; renamed ones still need it. */}
                 {game.modifiedAt ? <span className="lib-date" title={`Created ${formatDate(game.savedAt)}`}>Updated {formatDate(game.modifiedAt)}</span>
                   : game.label ? <span className="lib-date">{formatDate(game.savedAt)}</span> : null}
               </div>
@@ -1073,13 +1052,7 @@ export function LibraryPanel({
 
       {hasBundledClassics ? (
         <>
-          {/* ── Classic Openings ──
-              Called openings, not games, because that is what they are: each entry
-              is the first eight to twelve moves a side of a real game, not the
-              whole thing. Labelling them "Classic Games" next to a decisive result
-              badge claimed something twenty-odd plies cannot show, and Game Review
-              then scored the excerpt as if it were a finished game -- which is how
-              a Hu Ronghua opening came out at 25% accuracy with twelve blunders. */}
+          {/* Classic Openings: excerpts, not whole games, so results describe the full game. */}
           <div className="lib-section-header">Classic Openings</div>
           <p className="lib-section-note">
             Opening excerpts from famous games. The result shown is how the full
@@ -1087,8 +1060,7 @@ export function LibraryPanel({
           </p>
           <div className="lib-list" data-testid="historical-game-list">
             {filteredHistorical.length === 0 ? (
-              // Only a search can empty it: the section is not drawn at all
-              // when nothing is bundled.
+              // Only a search can empty it.
               <p className="lib-empty">No games match your search.</p>
             ) : (
               filteredHistorical.map((game) => (

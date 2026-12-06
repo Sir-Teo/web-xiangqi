@@ -209,10 +209,7 @@ export function EnginePanel({
                   <div className="engine-pv-controls engine-runtime-controls" role="group" aria-label="Engine runtime controls">
                     <span>Runtime</span>
                     <div className="engine-runtime-buttons">
-                      {/* The one thing live analysis cannot do: stop on this
-                          position and go as deep as the machine can. Bounded,
-                          so it settles on its own; stoppable, so a long wait is
-                          never forced on anyone. */}
+                      {/* Search this position as deep as the machine allows; bounded, and stoppable. */}
                       <button
                         type="button"
                         className={`engine-cache-btn ${deepDiveActive ? 'engine-pv-btn-active' : ''}`}
@@ -233,11 +230,8 @@ export function EnginePanel({
                           ? <><IconPause aria-hidden="true" focusable="false" /> Stop</>
                           : <><IconSearch aria-hidden="true" focusable="false" /> Go Deep</>}
                       </button>
-                      {/* The other way a deep search can end: never, until the
-                          reader says so. Pressed, Go Deep sends `go infinite`
-                          and the depth climbs until Stop or a new position.
-                          A toggle beside the button rather than a setting,
-                          because it is decided per position, not per session. */}
+                      {/* Infinite mode: Go Deep sends `go infinite` until Stop or a new position. Per position,
+                         so a toggle rather than a setting. */}
                       <button
                         type="button"
                         className={`engine-cache-btn engine-infinite-btn ${deepSearchMode === 'infinite' ? 'engine-pv-btn-active' : ''}`}
@@ -251,10 +245,7 @@ export function EnginePanel({
                       >
                         ∞
                       </button>
-                      {/* Give the opponent the move and read the reply. The
-                          button says why it is unavailable rather than sitting
-                          disabled with no account of itself -- being in check is
-                          the common reason and it is not obvious that it is one. */}
+                      {/* Explain why the threat is unavailable (usually check) instead of a bare disabled button. */}
                       <button
                         type="button"
                         className={`engine-cache-btn ${threatActive ? 'engine-pv-btn-active' : ''}`}
@@ -342,10 +333,7 @@ export function EnginePanel({
                       isKept={isAnalysisLineKept} hasLine={moves => hasMoveTreeLine(treeNodes, currentNodeId, moves)}
                     />
                   ) : null}
-                  {/* The threat replaces the candidate list rather than sitting
-                      beside it, because the two are evaluations of different
-                      positions and a reader comparing them side by side would be
-                      comparing nothing. The card says whose move it is showing. */}
+                  {/* The threat replaces the candidate list: they evaluate different positions. */}
                   {candidateActive ? null : threatActive ? (
                     <div className="pv-lines-container">
                       <div className="pv-line premium-card threat-card" data-testid="threat-card">
@@ -353,13 +341,8 @@ export function EnginePanel({
                           <span className="pv-line-rank">
                             If {sideToMove === 'w' ? 'Black' : 'Red'} moved now
                           </span>
-                          {/* Red POV like every other evaluation here, and said
-                              so, because this one is a score for a position the
-                              reader is not looking at -- an unlabelled number
-                              beside "If Black moved now" reads as Black's. The
-                              side passed to the formatter is the *opponent*,
-                              since that is who is to move in the searched
-                              position. */}
+                          {/* Red POV and labelled, since it scores a position not on screen; the opponent is to move
+                             in the searched position. */}
                           {threatPv ? (
                             <span
                               className="pv-line-standing"
@@ -391,18 +374,10 @@ export function EnginePanel({
                     ) : currentAnalysisPvLines.map((pv, i) => {
                       const bestReading = currentAnalysisPvLines[0] ?? pv;
                       const exactStanding = describePvStanding(bestReading, pv, i);
-                      // Coach says "Weaker" where Pro says "1.1 behind"; the
-                      // styling and the tooltip key off the exact reading.
+                      // Coach and Pro word it differently; styling keys off the exact reading.
                       const lineStanding = assistMode === 'pro' ? exactStanding : describeStandingPlain(exactStanding);
                       const normalizedScore = normalizeEvalForSide(pv.score, sideToMove);
-                      // One decimal, like every other evaluation in the app.
-                      // At zero this badge could not tell a half-pawn from
-                      // level -- everything between -0.99 and +0.99 rendered as
-                      // "+0" or "-0", which is most of an opening and most of a
-                      // middlegame, and "-0" reads as a typo rather than as a
-                      // number. The screen-reader label had already been built
-                      // at one decimal all along, so the informative form
-                      // existed and was simply not the one on screen.
+                      // One decimal like every other eval; whole numbers showed "+0"/"-0" for most positions.
                       const pvScoreText = formatRedPovEngineScore(pv, sideToMove, 1);
                       const pvScoreLabel = `Red POV score ${pvScoreText}`;
                       const pvScoreClass = normalizedScore > 0 ? 'positive' : normalizedScore < 0 ? 'negative' : '';
@@ -414,13 +389,10 @@ export function EnginePanel({
                       const pvTokens = formatLineTokensInStyle(board, pv.moves, notationStyle, 7);
                       const pvLineLabel = pv.moves.length ? `moves ${pvLineText}` : 'no moves yet';
                       const firstMoveText = firstMove ? formatLineInStyle(board, [firstMove], notationStyle, 1) : '';
-                      // The clipboard gets the raw moves whatever the reader is
-                      // looking at, so the tooltip shows those rather than
-                      // promising "raw UCI" beside a line written in WXF.
+                      // The clipboard gets raw UCI, so the tooltip shows that.
                       const pvRawLine = pv.moves.join(' ');
                       const lineActionContext = `engine line ${i + 1}, ${depthLabel}, ${pvLineLabel}`;
-                      // Red's chances, like every other number on this card:
-                      // the engine's wdl is for the side to move.
+                      // Red's chances; the engine's WDL is for the side to move.
                       const lineWdl = pv.wdl ? normalizeWdlForSide(pv.wdl, sideToMove) : null;
                       const lineWdlText = lineWdl
                         ? `Red ${Math.round(lineWdl.win / 10)}% · draw ${Math.round(lineWdl.draw / 10)}% · Black ${Math.round(lineWdl.loss / 10)}%`
@@ -480,9 +452,7 @@ export function EnginePanel({
                               {lineWdlText ? <span className="pv-line-wdl" title={lineWdlText} data-testid={`engine-pv-wdl-${i}`}> · {lineWdlText}</span> : null}
                             </span>
                             <span className="move">
-                              {/* One control per move: click the third to play the
-                                  line up to it, which is what a strong player does
-                                  with an engine line and could not do here. */}
+                              {/* One control per move: play the line up to it. */}
                               <MoveLineStrip
                                 tokens={pvTokens.tokens}
                                 remaining={pvTokens.remaining}
@@ -538,10 +508,7 @@ export function EnginePanel({
                     })}
                   </div>
                   )}
-                  {/* Diagnostics last: at 1280x720 the four cards stood between the
-                      controls and the lines and left room for one line of three. The
-                      lines are what the panel is for; the core, tier and node rate are
-                      what you look at when something is wrong. */}
+                  {/* Diagnostics last: the lines are what the panel is for. */}
                   <EngineDiagnosticsFrame pro={assistMode === 'pro'}>
                   <div className="engine-dashboard" role="group" aria-label="Engine diagnostics">
                     <div className="engine-stat" title={engineCoreDetail} aria-label={engineCoreDetail}>
@@ -588,13 +555,7 @@ export function EnginePanel({
   );
 }
 
-/**
- * Core, profile, node rate and MultiPV are what you look at when something is
- * wrong, and in Coach mode they were four monospace cards on screen all the
- * time (`CORE single-simd`, `PROFILE optimized`). Pro keeps them in view;
- * Coach folds them into a closed "Engine details" section. A failing engine
- * still says so above the lines, where the recovery notice is.
- */
+/** Engine diagnostics: always shown in Pro, folded into "Engine details" in Coach. */
 function EngineDiagnosticsFrame({ pro, children }: { pro: boolean; children: React.ReactNode }) {
   if (pro) return <>{children}</>;
   return (

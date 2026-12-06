@@ -82,11 +82,8 @@ async function cloudRuleFreshness(browser) {
   } finally { await page.close(); }
 }
 
-// The y-axis labels are right-aligned inside a fixed gutter, so a label wider
-// than the gutter does not wrap or shrink -- it runs off the left of the
-// viewBox and SVG clips it. `R+10` and `B+10` lost their first stroke that way
-// on every desktop width and read as `Я+10` and `3+10`. Measure the drawn boxes
-// rather than the padding constant, so a font or font-size change is caught too.
+// Eval graph y-axis labels must fit the gutter (SVG clips overflow). Measures drawn boxes,
+// so font changes are caught too.
 async function evalGraphAxisLabels(browser, width) {
   const page = await browser.newPage({ viewport: { width, height: 1000 } });
   try {
@@ -108,12 +105,8 @@ async function evalGraphAxisLabels(browser, width) {
   } finally { await page.close(); }
 }
 
-// The phone header wraps, and what lands on the second row is decided by the
-// order of its children. With the opening name inside the turn info, the name
-// kept the first row and pushed the five action buttons onto the second one,
-// left-aligned -- the buttons moved on the first move played and never moved
-// back. The name belongs on the row of its own instead, so the controls stay
-// where they were before the move.
+// On phones the opening name takes its own header row, so the action buttons don't move
+// when the first move is played.
 async function mobileHeaderRows(browser, width, height) {
   const page = await browser.newPage({ viewport: { width, height }, isMobile: true, hasTouch: true });
   try {
@@ -142,26 +135,18 @@ async function mobileHeaderRows(browser, width, height) {
   } finally { await page.close(); }
 }
 
-// The board action menu and its backdrop were positioned at a fixed 56px and
-// 40px from the top of the stage -- the header's height when the header is one
-// row. It is 57px with an opening name and 73px carrying a request notice, so
-// the menu covered the second row, and a "Shared link not loaded" notice was
-// hidden by it entirely. Both now take the stage grid's second row, which
-// begins wherever the header ends. Check the states that make it wrap.
+// The board action menu starts below the header however many rows it wraps to.
 async function actionMenuClearsHeader(browser, width, height) {
   for (const [state, query, settled] of [
     ['one row', '', '.mobile-board-turn-info'],
     ['an opening name', '?moves=h2e2%20h9g7%20b0c2%20b9c7', '.mobile-opening-pill'],
     ['a request notice', '?moves=h2e2%20zzzz', '.mobile-request-notice'],
   ]) {
-    // A page each: the moves one state plays are autosaved, and the recovery
-    // offer they raise in the next state covers the header with its backdrop.
+    // A page per state: each state's autosave would raise a recovery modal in the next.
     const page = await browser.newPage({ viewport: { width, height }, isMobile: true, hasTouch: true });
     try {
       await page.goto(base + query);
-      // The row that makes the header wrap arrives after the first paint, and
-      // clicking into a header still reflowing under the cursor is what this
-      // waits out -- not the menu itself.
+      // Wait for the row that wraps the header, which arrives after first paint.
       await page.locator(settled).waitFor();
       await page.getByTestId('mobile-more-actions-btn').click();
       await page.locator('.mobile-board-action-menu').waitFor();
@@ -183,12 +168,7 @@ async function actionMenuClearsHeader(browser, width, height) {
   }
 }
 
-// `text-overflow: ellipsis` renders only on the box whose own inline content
-// overflows. The opening badge is a flex container, so the name inside it is a
-// flex item and the badge's ellipsis never applied: the name was cut mid-word
-// at the badge's edge, past its right border, with nothing to say there was
-// more of it. Assert the drawn name stays inside the badge rather than
-// asserting the property, so any future flex/limit change is caught as well.
+// The opening name is a flex item, so check the drawn name stays inside the badge.
 async function openingBadgeTruncation(browser, width) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
   try {
@@ -215,18 +195,14 @@ async function openingBadgeTruncation(browser, width) {
   } finally { await page.close(); }
 }
 
-// The analysis panel's buttons are sized for a mouse and a phone was handed
-// the same 25px. Check both halves of the fix: a finger gets the 44px Apple's
-// HIG and WCAG 2.5.5 ask for, and a mouse keeps the dense sizing -- a rule
-// that leaked to `pointer: fine` would quietly loosen every desktop panel.
+// Analysis buttons are 44px for touch, and stay dense for `pointer: fine`.
 async function analysisTouchTargets(browser) {
   const selectors = ['.engine-cache-btn', '.engine-pv-btn', '.pv-action-btn'];
   const moves = '?moves=h2e2%20h9g7%20b0c2%20b9c7%20b2b6%20a9b9';
   const heights = async (page, open) => {
     await page.goto(base + moves);
     await open(page);
-    // `.pv-action-btn` only exists once the engine has returned a line, so wait
-    // for each selector rather than assuming they arrive together.
+    // `.pv-action-btn` appears only once the engine returns a line.
     for (const selector of selectors) await page.locator(selector).first().waitFor();
     return page.evaluate(list => {
       const found = {};
@@ -262,14 +238,8 @@ async function analysisTouchTargets(browser) {
   } finally { await mouse.close(); }
 }
 
-// A saved game's imported players and event are bounded at 256 characters
-// apiece and were laid out in full, so one imported game could stand taller
-// than the panel and push every other saved game out of view -- the list stops
-// being a list. Both lines are clamped to two rows now, with the rest on a
-// title. The *label* is deliberately not clamped: gameLibrary bounds it to 120
-// characters at the storage boundary, and test-ui-layout asserts a label that
-// long is shown whole. Compare against an ordinary card rather than a pixel
-// count, so the check says "cards stay comparable" and survives restyling.
+// Imported players/event (up to 256 chars each) are clamped to two rows; the label (max 120)
+// is not. Compared against an ordinary card rather than a pixel count.
 async function libraryCardHeight(browser, width, height, mobile) {
   const page = await browser.newPage({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile });
   try {
@@ -280,9 +250,7 @@ async function libraryCardHeight(browser, width, height, mobile) {
         { id: 'plain', savedAt: 1, gameMode: 'PvP', moves: ['h2e2'], label: 'Ordinary game',
           metadata: { redPlayer: 'Hu Ronghua', blackPlayer: 'Yang Guanlin', event: 'National Championship', site: 'Beijing', date: '2026.03.01', round: '4' } },
       ]));
-      // Within the library's own 120-character label bound, and worded the way
-      // a real long label is, so the card measured here is one the app can
-      // actually hold rather than an unreachable worst case.
+      // A realistic label within the 120-character bound.
     }, ['Wang '.repeat(52).slice(0, 256), 'Long saved game label '.repeat(5).slice(0, 120)]);
     await page.goto(base + '?moves=h2e2');
     if (mobile) {
@@ -313,12 +281,7 @@ async function libraryCardHeight(browser, width, height, mobile) {
   } finally { await page.close(); }
 }
 
-// A palette row is a command name beside its description. Both entered flex
-// layout at their full text widths, so a row that overflowed by a hair shrank
-// both -- leaving the name a fraction of a pixel under what its own text needs
-// and wrapping it. "Write a note on this move" stood 63px tall in a list of
-// 39px rows while its one-line description sat beside it. The description now
-// asks for none of the row and grows into what the name leaves.
+// Palette command names keep their width; the description takes what is left.
 async function commandPaletteRows(browser, width, height, mobile) {
   const page = await browser.newPage({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile });
   try {
@@ -340,22 +303,12 @@ async function commandPaletteRows(browser, width, height, mobile) {
     assert.ok(rows.count > 20, `Expected the palette's commands, saw ${rows.count}`);
     assert.deepEqual(rows.heights.length, 1,
       `Palette rows are ${rows.heights.sort((a, b) => a - b).join('/')}px at ${width}px; a command name is wrapping beside a one-line description`);
-    // A name is what the list is read for -- it wraps when a row genuinely
-    // cannot hold it, but it is never cut off.
     assert.deepEqual(rows.truncated, [], `Palette command names are truncated at ${width}px`);
   } finally { await page.close(); }
 }
 
-// A reviewed move is marked in the tree by a 5px disc whose only difference
-// between the grades is its background colour, so forced colours left every
-// reviewed move looking the same -- and unlike the review panel's chips the
-// disc has no label beside it. Under forced colours the three grades worth
-// answering for carry the glyph this app's PGN export already writes.
-//
-// The markup is built here rather than driven through a real review: what can
-// regress is the stylesheet, and a full engine review costs a minute for the
-// same three declarations. That the classes reach real moves is covered by
-// MoveListTreeQuality.test.tsx, and the structure below mirrors the tree's.
+// Under forced colours, review grade discs carry the PGN glyphs. Markup is built here because
+// only the stylesheet can regress (classes are covered by MoveListTreeQuality.test.tsx).
 async function reviewGradesUnderForcedColors(browser) {
   const build = () => {
     const host = document.createElement('div');
@@ -391,8 +344,7 @@ async function reviewGradesUnderForcedColors(browser) {
     assert.equal(distinct.size, 4, `Review grades are not told apart under forced colours: ${JSON.stringify(marks)}`);
   } finally { await forced.close(); }
 
-  // And nothing changes for everyone else: the glyphs are a forced-colours
-  // fallback, not a new mark on the default board.
+  // Without forced colours there are no glyphs.
   const plain = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   try {
     await plain.goto(base + '?moves=h2e2');
@@ -404,11 +356,7 @@ async function reviewGradesUnderForcedColors(browser) {
   } finally { await plain.close(); }
 }
 
-// The six AI strength rungs took an equal share of their row whatever their
-// labels weigh -- a zero flex basis, with a min-width that let the share fall
-// under the label and `white-space: nowrap` to push the excess out of the
-// button. "Full strength" was cut at every width, and at 320px so were
-// Beginner, Medium and Master. They size from their text now and the row wraps.
+// AI strength rungs size from their labels and the row wraps, so no label is cut.
 async function strengthRungLabels(browser, width, height, mobile) {
   const page = await browser.newPage({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile });
   try {
@@ -432,18 +380,12 @@ async function strengthRungLabels(browser, width, height, mobile) {
   } finally { await page.close(); }
 }
 
-// The undo toast was held off the bottom of the window by a flat 76px, which
-// is the height of neither thing it has to clear: it sat 47px over the desktop
-// bottom bar, covering New Game, Save and Copy PGN for the ten seconds the
-// Undo is offered, and it cleared the phone's tab bar by 20px only while the
-// safe-area inset is zero. It is positioned inside the workspace now, whose
-// bottom edge is where that chrome begins on both.
+// The undo toast sits inside the workspace, clear of the bottom bar and phone tab bar.
 async function undoToastClearsChrome(browser, width, height, mobile) {
   const page = await browser.newPage({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile });
   try {
     await page.goto(base + '?moves=h2e2%20h9g7%20b0c2');
-    // The board is on screen in both layouts; the move tree is not -- a phone
-    // opens on the board view and keeps the tree behind the Analysis tab.
+    // On phones the move tree is behind the Analysis tab; the board is always visible.
     await page.locator('.xiangqi-board').waitFor();
     await page.keyboard.press('Control+k');
     await page.locator('.command-palette-button').first().waitFor();
@@ -471,15 +413,8 @@ async function undoToastClearsChrome(browser, width, height, mobile) {
   } finally { await page.close(); }
 }
 
-// A short desktop window is wide and short the way a landscape phone is, and
-// the stacked dock answers it the way a portrait phone is answered: the board
-// is sized by the height the dock leaves, so at 1440x700 it came out 330px
-// with 470px of the stage empty beside it. Below 700px tall the dock moves to
-// the board's side, as the landscape-phone rule does under 900px wide. Check
-// both sides of the threshold, so the rule cannot quietly widen to every
-// desktop height -- or to a window too narrow to pay for a side rail, where it
-// costs the board more than the stacked dock does (283px against 188px at
-// 1024x600).
+// Below 700px tall (and wide enough) the dock moves beside the board. Both sides of each
+// threshold are checked.
 async function shortDesktopDock(browser, width, height, expected) {
   const page = await browser.newPage({ viewport: { width, height } });
   try {
@@ -491,9 +426,7 @@ async function shortDesktopDock(browser, width, height, expected) {
       const board = rectOf('.xiangqi-board');
       const dock = rectOf('.position-dock');
       const stage = document.querySelector('.board-stage');
-      // The stage is allowed to scroll -- that is where a floored board's
-      // overflow goes, by design. What must hold is that the board never paints
-      // over the dock, and that every rank stays reachable by scrolling.
+      // The stage may scroll, but the board must not cover the dock and every rank must be reachable.
       stage.scrollTop = 0;
       const top = rectOf('.xiangqi-board').top >= -1;
       stage.scrollTop = stage.scrollHeight;
@@ -522,15 +455,8 @@ async function shortDesktopDock(browser, width, height, expected) {
   } finally { await page.close(); }
 }
 
-// `shortDesktopDock` asks whether the board's box fits the *window*, and that
-// is not the same question as whether a rank can be played. The chrome that
-// covers the board is drawn over the stage rather than beside it, so a board
-// hanging out through the bottom of the stage still measured `bottom <=
-// innerHeight` while the bottom bar sat on top of Red's back rank. Ask the
-// board itself instead: every intersection has a hitbox, so hit-test each one
-// and require the board to answer. The board is 9x10, so 90 is the whole of it,
-// and the sweep runs at the scroll position the reader lands on, which is where
-// a game is played.
+// Hit-test all 90 intersections at the initial scroll position; chrome is drawn over the stage,
+// so fitting the window isn't enough.
 async function everyIntersectionReachable(browser, width, height, note) {
   const page = await browser.newPage({ viewport: { width, height } });
   try {
@@ -560,14 +486,7 @@ async function everyIntersectionReachable(browser, width, height, note) {
   } finally { await page.close(); }
 }
 
-// The eval bar is absolutely positioned beside the board, on the stated
-// assumption that it "lives in the stage padding beside the board, which is
-// empty at every viewport this renders at". That holds only while the board is
-// narrower than its stage. Once the board fills the column the bar is drawn
-// outside the stage, which clips its overflow and lets the left panel's resize
-// handle paint over it -- 19px of its 22px past the stage's edge at 901x900,
-// still 6px at 1024x768. Measure the bar against the stage rather than against
-// the board: it is the board it is aligned to and the stage it has to fit.
+// The eval bar must fit inside the stage (not just beside the board), uncovered by panel handles.
 async function evalBarFitsBesideTheBoard(browser, width, height) {
   const page = await browser.newPage({ viewport: { width, height } });
   try {
@@ -587,8 +506,7 @@ async function evalBarFitsBesideTheBoard(browser, width, height) {
         outside: Math.round(stage.left - bar.left),
         besideBoard: bar.right <= board.left + 0.5,
         matchesBoardHeight: Math.abs(bar.height - board.height) < 2,
-        // Nothing of the surrounding chrome may be on top of it. The stage's own
-        // boxes are fine -- the bar is inside them.
+        // Nothing outside the stage may cover it.
         coveredBy: centre && !centre.closest('.board-stage')
           ? (centre.className.baseVal ?? centre.className).toString().trim()
           : null,
@@ -604,13 +522,7 @@ async function evalBarFitsBesideTheBoard(browser, width, height) {
   } finally { await page.close(); }
 }
 
-// `.panel.left` falls back to 320px until the app sets `--left-panel-w`, and
-// `.panel` transitions its width, so whatever width the window actually calls
-// for used to arrive as a 220ms slide on every load -- 320 to 266 at 1024, on
-// both panels at once, measured with a `transitionstart` listener ~790ms in.
-// A width transition is for a reader dragging a panel; the first paint should
-// already be right. Assert both halves: nothing animates on load, and a
-// deliberate collapse afterwards still does.
+// Panels don't animate their width on load, but a deliberate collapse still does.
 async function panelsDoNotAnimateOnLoad(browser, width, height) {
   const page = await browser.newPage({ viewport: { width, height } });
   try {
@@ -626,9 +538,7 @@ async function panelsDoNotAnimateOnLoad(browser, width, height) {
     await page.goto(base + '?moves=h2e2%20b9c7%20e2e6%20c7e6');
     await page.getByTestId('start-engine-analysis').click();
     await page.locator('.xiangqi-board').waitFor();
-    // Tolerant on purpose: against the unfixed code the attribute never appears,
-    // and the point of this check is to report the animation it was added to
-    // stop, not to time out on a missing attribute.
+    // Tolerant: report the animation rather than time out on a missing attribute.
     await page.waitForFunction(
       () => document.documentElement.hasAttribute('data-panels-ready'),
       null,
@@ -642,10 +552,7 @@ async function panelsDoNotAnimateOnLoad(browser, width, height) {
     await page.evaluate(() => { window.__panelTransitions.length = 0; });
     await page.getByTestId('left-panel-resize-handle').focus();
     await page.keyboard.press('Home');
-    // Wait for the event rather than for a delay: the React update that starts
-    // the transition is not instant, and a flat wait raced it in both
-    // directions -- once reporting no animation, once measuring the grip three
-    // quarters of the way through its own.
+    // Wait for the event, not a delay; the React update is not instant.
     await page.waitForFunction(
       () => window.__panelTransitions.some(entry => entry.endsWith('width')),
       null,
@@ -657,11 +564,7 @@ async function panelsDoNotAnimateOnLoad(browser, width, height) {
       });
     });
 
-    // And the grip that is now the only way back says so, and is big enough to
-    // find: 3x32px in 15% grey was a scratch on the window edge. Wait for the
-    // pill to finish growing rather than for a fixed delay -- it transitions
-    // over 200ms and the React update that starts it is not instant, so a flat
-    // wait measured it three quarters of the way there.
+    // The collapsed panel's grip is large and visible; wait for its 200ms transition.
     await page.waitForFunction(() => {
       const pill = document.querySelector('[data-testid="left-panel-resize-handle"] .resize-pill');
       return pill && pill.getBoundingClientRect().height >= 46;
@@ -686,14 +589,8 @@ async function panelsDoNotAnimateOnLoad(browser, width, height) {
   } finally { await page.close(); }
 }
 
-// The side panels are dragged to whatever width the reader wants and neither
-// of them knows the board has a floor. The stage between them is a flex item
-// with `min-width: 0`, so it was squeezed to a sliver while the floor held the
-// board at 272px inside it, and the excess went sideways -- the one direction
-// `overflow-x: hidden` cannot recover. Both panels at maximum: 20 of the 90
-// intersections covered at 1440x900, 80 at 1280x800 and all 90 at 1024x768,
-// the board entirely behind the panels. Drive it with the keyboard rather than
-// a synthetic drag, because that is also the path a keyboard user takes.
+// Panels dragged to maximum width must not squeeze the stage under the board's floor. Driven
+// by keyboard.
 async function panelsCannotEraseTheBoard(browser, width, height) {
   const page = await browser.newPage({ viewport: { width, height } });
   try {
@@ -742,18 +639,8 @@ async function panelsCannotEraseTheBoard(browser, width, height) {
   } finally { await page.close(); }
 }
 
-// The board is derived from its row's height, which is only safe while the
-// column is wider than 0.9 of that row. On a narrow, tall desktop window it is
-// not: at 901x900 the board came out 515px wide in a 433px stage and painted
-// over both side panels, twenty of the ninety intersections answering a panel
-// rather than the board. It held from 901 through about 1150 and came right on
-// its own only where the stage finally outgrew the board, which is why every
-// viewport the suite already checked missed it -- they are all wide.
-//
-// Two assertions, because either alone passes the bug in some form: the board
-// has to stay inside the stage it is centred in, and it has to keep 9:10 while
-// doing it. Clamping the width without re-deriving the height satisfies the
-// first by distorting the board, which is the trap the fix had to avoid.
+// On narrow, tall windows the board stays inside its stage and keeps 9:10 (clamping width
+// alone would distort it).
 async function boardFitsItsColumn(browser, width, height) {
   const page = await browser.newPage({ viewport: { width, height } });
   try {
@@ -790,19 +677,8 @@ async function boardFitsItsColumn(browser, width, height) {
   } finally { await page.close(); }
 }
 
-// Every safe-area rule in this stylesheet has been argued rather than measured
-// -- the audit that added the last one said so -- because a display cutout is a
-// device property and the harness had no way to produce one. It does:
-// `Emulation.setSafeAreaInsetsOverride` makes `env(safe-area-inset-*)` report
-// whatever is asked for, so the insets can be turned on and the app measured
-// under them like any other layout.
-//
-// What that found: on a phone the board stage is the topmost content -- the
-// toolbar carrying the left/right insets is the desktop one, hidden here -- so
-// nothing cleared the cutout. In landscape at 59px/34px the turn readout
-// started under it, the last move-nav button ended under it, and the analysis
-// view's first and last tabs sat under both. Asymmetric on purpose: a cutout is
-// on one side, and a rule that reads only one inset passes a symmetric test.
+// Emulation.setSafeAreaInsetsOverride emulates a cutout; on phones the board stage must clear
+// it. Insets are asymmetric so a rule reading only one side fails.
 async function cutoutClearance(browser, width, height, view) {
   const insets = { left: 59, right: 34, top: 0, bottom: 21 };
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: true });
@@ -815,9 +691,7 @@ async function cutoutClearance(browser, width, height, view) {
       await page.locator('.mobile-analysis-tabs').waitFor();
     }
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
-    // The override is asynchronous in the renderer, so wait for it to land
-    // rather than for a fixed delay -- and this doubles as the check that the
-    // emulation did anything at all.
+    // The override is async; waiting for it also proves the emulation works.
     await page.waitForFunction(
       left => getComputedStyle(document.querySelector('.mobile-tab-bar')).paddingLeft === `${left}px`,
       insets.left,
@@ -841,14 +715,8 @@ async function cutoutClearance(browser, width, height, view) {
   } finally { await page.close(); }
 }
 
-// A landscape phone is short and wide, and the move nav spent the scarce axis:
-// a full-width bar under the board, 38px plus a 12px gap, while 375px of the
-// stage sat empty beside the board and its status column. It first rode the
-// header's row; since d83b312 the header, status cards and nav stack in a
-// column of their own beside the board, which gives the board the full height. Check the board actually got the height -- against the same board in
-// portrait at the same area, which is the only figure that cannot drift with the
-// rest of the layout -- and that the action menu followed the buttons it hangs
-// off, which moved with the header into a column of their own.
+// On landscape phones the nav sits in the side column so the board gets the full height
+// (compared to portrait at the same area), and the action menu follows it.
 async function landscapeNavRidesHeader(browser, width, height) {
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: true });
   try {
@@ -880,8 +748,7 @@ async function landscapeNavRidesHeader(browser, width, height) {
       `The action menu did not follow the header's right edge at ${width}x${height}`);
     assert.equal(box.menuBelowHeader, true, `The action menu covers the header at ${width}x${height}`);
     assert.equal(box.menuOnScreen, true, `The action menu runs off screen at ${width}x${height}`);
-    // Comfortable targets and enlarged labels can make this menu scroll.
-    // Reveal each action before checking whether it can actually be reached.
+    // The menu may scroll; reveal each action before checking it.
     for (const item of await page.locator('.mobile-action-menu-btn').all()) {
       await item.scrollIntoViewIfNeeded();
       assert.equal(await item.evaluate(node => {
@@ -892,8 +759,7 @@ async function landscapeNavRidesHeader(browser, width, height) {
     const headerTop = await page.locator('.mobile-board-header').evaluate(node => node.getBoundingClientRect().top);
     assert.ok(Math.abs(headerTop - box.headerTop) < 1, `Scrolling actions displaced the header at ${width}x${height}`);
     assert.equal(box.hscroll, false, `The landscape stage scrolls sideways at ${width}x${height}`);
-    // The nav's own bar was 38px plus a 12px gap. Anything less than most of it
-    // back means the row it left is being spent somewhere else again.
+    // The board must regain most of the old nav bar's height.
     const floor = height >= 390 ? 270 : 200;
     assert.ok(box.boardHeight >= floor,
       `The board did not take the row the nav left at ${width}x${height}: ${box.boardHeight.toFixed(0)}px < ${floor}px`);
@@ -903,10 +769,7 @@ async function landscapeNavRidesHeader(browser, width, height) {
 (async () => {
   const browser = await chromium.launch({ headless: true });
   try {
-    // The narrow-and-tall desktop band, both edges and the middle, plus one
-    // width past it that was always correct.
-    // The band where the board fills its stage, so the bar has only the stage's
-    // own padding to stand in, and one width past it where it never did.
+    // The narrow-and-tall desktop band, plus one width past it.
     await panelsDoNotAnimateOnLoad(browser, 1024, 768);
     await panelsDoNotAnimateOnLoad(browser, 1440, 900);
     await panelsCannotEraseTheBoard(browser, 1440, 900);
@@ -921,12 +784,7 @@ async function landscapeNavRidesHeader(browser, width, height) {
     await boardFitsItsColumn(browser, 1000, 900);
     await boardFitsItsColumn(browser, 1100, 900);
     await boardFitsItsColumn(browser, 1200, 900);
-    // The same question on a landscape phone, where the answer is the dock rail
-    // rather than a side panel. Sizing the board from the row alone was enough
-    // while a full-width move nav kept the row short; with the nav on the
-    // header's row it is not, and 480x400 and 600x500 drew a board that was not
-    // 9:10 at all. 320 and 390px handsets never reach that height, which is why
-    // the landscape checks below do not catch it.
+    // Landscape phones too (480x400, 600x500).
     await boardFitsItsColumn(browser, 480, 400);
     await boardFitsItsColumn(browser, 600, 500);
     await boardFitsItsColumn(browser, 540, 450);
@@ -935,12 +793,7 @@ async function landscapeNavRidesHeader(browser, width, height) {
     await cutoutClearance(browser, 390, 844, 'board');
     await landscapeNavRidesHeader(browser, 844, 390);
     await landscapeNavRidesHeader(browser, 667, 375);
-    // Before the side rail's height bound: 9 covered at 1440x650 and 45 at
-    // 1920x650 -- the rule capped `.board-wrap` and left the container inside
-    // it at its own 9:10, so the board grew with the window's width while its
-    // height stayed the window's. Both sides of each threshold are checked, so
-    // the bound cannot come back off, and the phone layouts are here because
-    // this is the sweep the whole board should pass everywhere.
+    // Both sides of each threshold, plus phone layouts.
     await everyIntersectionReachable(browser, 1440, 650, 'dock beside, shortest');
     await everyIntersectionReachable(browser, 1440, 700, 'dock beside, at the threshold');
     await everyIntersectionReachable(browser, 1280, 660, 'dock beside, narrowest');

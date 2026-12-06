@@ -4,25 +4,9 @@ const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
 const key = 'xiangqi:library:v1';
 /**
- * The panel promises a backup keeps "all saved games, variations, notes, and
- * reviews". Variations and notes are the `moveTree` with its comment; the
- * review is here because it was the one of the four nothing checked, and it is
- * the one a reader cannot simply retype -- a review is minutes of engine time.
- *
- * The download half was already general (it compares the whole stored array),
- * so only restore could drop a field: with no review in the fixture, a restore
- * that discarded reviews would have stored none, downloaded none, and passed.
- */
-/**
- * Restore recomputes the accuracy figures from the annotations rather than
- * trusting the ones in the file, and drops a side's accuracy when that side has
- * no annotated move -- so a hand-edited backup cannot claim a score its own
- * moves do not support. Learned here: a first draft of this fixture said 98%
- * for a single best move and came back as 100, with `blackAccuracy` gone.
- *
- * The fixture is therefore self-consistent, and what the assertion really pins
- * is the part that cannot be recomputed: the annotation, its note, the
- * timestamp and the line signature.
+ * A backup round-trips saved games with variations, notes and reviews. Restore recomputes
+ * accuracy from the annotations, so the fixture is self-consistent; the assertion pins what
+ * can't be recomputed (annotation, note, timestamp, line signature).
  */
 const review = {
   summary: {

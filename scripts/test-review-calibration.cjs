@@ -2,38 +2,10 @@
 "use strict";
 
 /**
- * Does Game Review give strong play a strong score?
- *
- * `test-review-fixtures-browser.cjs` checks the scoring *functions* against
- * synthetic inputs -- classifyMoveQuality of a 91cp drop, move accuracy for a
- * given winning-chance loss. Nothing checked the whole pipeline: real moves
- * through real engine searches through the aggregation, coming out as a number
- * a player reads.
- *
- * That gap is not hypothetical. The repo shipped ten "Classic Games" attributed
- * to real grandmasters, and the review scored them at 20-28% accuracy with
- * seven to ten blunders each. The natural reading is that the review is broken;
- * the actual answer was that the games were not those games. Telling those two
- * apart took an afternoon, and this is the check that does it in thirty seconds:
- * if strong play still scores strongly, the review is fine and the data is not.
- *
- * ## The fixtures
- *
- * `STRONG` is Pikafish against itself at depth 18, generated from the shipped
- * artifacts. Reviewing it at the app's own depth-16 budget should score it
- * highly -- not perfectly, because the reviewer searches shallower than the
- * player did, so a couple of moves it cannot see the point of read as
- * inaccuracies. That is expected and the bounds allow it.
- *
- * `WEAK` is legal but arbitrary. It is here so the test fails if the review
- * ever starts scoring *everything* highly, which a broken aggregation would.
- *
- * ## Why the bounds are wide
- *
- * The review budget is `movetime`-based, so the depth reached varies with the
- * machine and so does the score. These bounds are set to survive that and still
- * catch the failure that matters: the two populations swapping places, or
- * either collapsing toward the other.
+ * End-to-end check that Game Review scores strong play highly. `STRONG` is Pikafish self-play at
+ * depth 18 (reviewed at depth 16, so a few inaccuracies are expected); `WEAK` is legal but
+ * arbitrary, so the test fails if everything scores highly. Bounds are wide because the
+ * movetime-based review varies by machine.
  */
 
 const path = require("node:path");
@@ -61,15 +33,7 @@ const EXPECTED = [
   { name: "arbitrary legal moves", moves: WEAK, maxAccuracy: 30, minAvgLoss: 250, minBlunders: 5 },
 ];
 
-/**
- * vite colours its startup banner when it believes it is writing to a terminal,
- * and a CI runner makes it believe that. The banner then reads
- * `\x1b[1mLocal\x1b[22m:   \x1b[36mhttp://...`, so a pattern looking for
- * `Local:` followed by `http` never matches and the server is declared dead
- * thirty seconds after it started fine. Locally vite sees a pipe, drops the
- * colour, and the same pattern matches every time -- which is why this passed
- * here for weeks and failed the first time it ran on a runner.
- */
+/** CI makes vite colour its banner, which breaks matching `Local: http...`. */
 function stripAnsi(text) {
   return String(text).replace(/\u001B\[[0-9;]*m/g, "");
 }
@@ -149,8 +113,7 @@ async function main() {
 
     browser = await playwright.chromium.launch({ headless: true, args: ["--no-sandbox"] });
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    // The app pauses analysis while the tab is hidden, and a headless page can
-    // report itself hidden -- with analysis paused there is nothing to review.
+    // Report a visible page: analysis (and so the review) pauses while hidden.
     await page.addInitScript(() => {
       Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
       Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
@@ -165,14 +128,7 @@ async function main() {
 
       if (result.accuracy === null) { say("no accuracy reported"); continue; }
 
-      // Every move lands in exactly one bucket, so the buckets have to add up
-      // to the game. This is the check that says the review *looked at the
-      // whole game* rather than a prefix of it -- a distinction the accuracy
-      // number alone hides completely, because a review that quietly skipped
-      // half the moves still reports a perfectly plausible percentage. On a
-      // threaded engine a review is fast enough (a 120-ply game in under a
-      // second, because consecutive positions share almost all of their search
-      // tree) that "it finished quickly" is not evidence either way.
+      // Buckets must sum to the game's moves, proving the whole game was reviewed.
       const classified = ["best", "good", "inaccuracies", "mistakes", "blunders"]
         .reduce((total, key) => total + (result[key] ?? 0), 0);
       if (classified !== fixture.moves.length) {
@@ -187,8 +143,7 @@ async function main() {
       if (fixture.maxMistakes !== undefined && result.mistakes > fixture.maxMistakes) say(`${result.mistakes} mistakes, expected at most ${fixture.maxMistakes}`);
     }
 
-    // The bands could both be satisfied by a review that ignores its input, so
-    // check the two populations are actually apart.
+    // Check the two populations are actually apart.
     const [strong, weak] = reported;
     if (strong.accuracy - weak.accuracy < 40) {
       fail(`strong and weak play scored ${strong.accuracy}% and ${weak.accuracy}% — the review is not separating them`);

@@ -11,8 +11,7 @@ import { MAX_MOVE_COMMENT_LENGTH, normalizeMoveComment } from './moveComment';
 import { describeFenProblem } from './positionSetup';
 import { START_FEN, parseFenBoard, validateMoveStr, type BoardState, type Side } from './xiangqi';
 
-// Encoded snapshot histories can make a supported study several MB of PGN.
-// Parsing runs in a cancellable worker; per-game move/tree bounds still apply.
+// Snapshot histories can make a study several MB; parsing runs in a cancellable worker.
 export const MAX_COLLECTION_TEXT_LENGTH = 8_000_000;
 export const COLLECTION_SIZE_ERROR = 'Collection exceeds 8,000,000 characters. Split it into smaller files.';
 export type CollectionGame = Omit<SavedGame, 'id' | 'savedAt'>;
@@ -26,11 +25,7 @@ function* tokens(text: string): Generator<Token> {
     let i = 0;
     while (i < text.length) {
         if (/\s|\uFEFF/.test(text[i])) { i++; continue; }
-        // A line ends at CR as well as LF. Asking only for LF made a whole
-        // CR-separated file one escape line -- every game in it gone, reported
-        // as "No games found" -- and ran a `;` remark to end of file, taking
-        // the moves after it. Plain CR-separated records parse fine otherwise,
-        // so these were gaps rather than an unsupported format.
+        // Lines end at CR as well as LF.
         if (text[i] === '%' && atPgnLineStart(text, i)) {
             i = pgnLineEnd(text, i) + 1; continue;
         }
@@ -51,8 +46,7 @@ function* tokens(text: string): Generator<Token> {
     }
 }
 
-/** Count only enough normalized prose to decide refusal, without building a
- * multi-megabyte replacement string for a note that cannot be accepted. */
+/** Decides refusal without building the normalized string for an oversized note. */
 function exceedsPlainCommentLimit(previous: string | undefined, text: string): boolean {
     let length = previous?.length ?? 0;
     for (const word of text.matchAll(/\S+/g)) {
@@ -82,11 +76,7 @@ function parseGame(input: Token[]): CollectionGame {
     if (tags.result && !(Object.hasOwn(RESULTS, tags.result))) throw new Error('Invalid Result header.');
     const fen = tags.fen || `${START_FEN} w - - 0 1`;
     const base = normalizeSavedGame({ id: 'preview', savedAt: 1, gameMode: 'PvP', moves: [], startFen: fen });
-    // `normalizeSavedGame` only says yes or no, and this reader's whole job is
-    // to say which game and what about it. The same sentence the New Game
-    // field and the editor give; the fallback cannot fire while the library's
-    // own FEN test is this function, and is here so that if they ever part
-    // company the reader still gets a refusal rather than a pass.
+    // Explain why, using the same sentence as the FEN field.
     if (!base) throw new Error(`Invalid starting FEN. ${describeFenProblem(fen) ?? 'It does not describe a position a game could reach.'}`);
     const root: SavedMoveTreeNode[] = [];
     let cursor: Cursor = { board: parseFenBoard(fen), side: fen.trim().split(/\s+/)[1] === 'b' ? 'b' : 'w', children: root, ply: 0 };
@@ -99,25 +89,10 @@ function parseGame(input: Token[]): CollectionGame {
     let awaitingVariationMove = false;
     function addComment(text: string) {
         if (!text.trim()) return;
-        // A note between `(` and the variation's first move is about the
-        // position there, and a move tree has nowhere to put one: notes live
-        // on moves, and only the root has a note about a position.
-        // docs/audit-2026-09-11.md settles what may not happen with it --
-        // "a preface before a variation's first move is not assigned to its
-        // parent; position-preface storage remains unsupported" -- and this
-        // reader's own rule settles the rest: unknown movetext is rejected,
-        // never skipped.
-        //
-        // It did neither. `(` walks the cursor back to the branch point, and
-        // that cursor still carries the *previous* move, so the preface was
-        // attached to the move the variation branches from -- silently, and
-        // with any `[%eval]` inside it, putting a score on a move it says
-        // nothing about. Only where the branch point had no move at all -- a
-        // variation on ply 1 -- did the refusal below fire, so one file
-        // behaved two ways depending on how deep its variations were.
+        // A note before a variation's first move has nowhere to live (the cursor still points
+        // at the branch point's move), so refuse it rather than misattach it.
         if (awaitingVariationMove) throw new Error('Attach a variation note to its first move.');
-        // Without a closing bracket, every command is unfinished and remains
-        // prose. Refuse an overlong note before scanning or decoding commands.
+        // No `]` means no commands: refuse an overlong note before decoding.
         if (text.length > MAX_MOVE_COMMENT_LENGTH && !text.includes(']')
             && (cursor.node || nodes === 0)
             && exceedsPlainCommentLimit(cursor.node ? cursor.node.comment : rootComment, text)) {
@@ -126,9 +101,7 @@ function parseGame(input: Token[]): CollectionGame {
         const recordedResult = readRecordedResultPgn(text);
         const withoutResult = stripDelimited(text, '[%xqresult ', ']', '');
         if (!cursor.node) {
-            // Unreachable now that the variation preface is handled above:
-            // outside one, the cursor only lacks a move before the first is
-            // played. Kept as a guard rather than a claim.
+            // Defensive; the variation-preface check above should catch this.
             if (nodes > 0) throw new Error('Attach a variation note to its first move.');
             if (recordedResult) rootResult = recordedResult;
             const { prose } = extractPgnEvalCommands(stripDelimited(withoutResult, '[%xqanalysis ', ']', ''));

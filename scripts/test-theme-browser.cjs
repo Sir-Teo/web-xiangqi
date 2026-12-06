@@ -1,8 +1,6 @@
 /**
- * Themes: dark until the reader chooses otherwise, whatever the OS says; Light
- * sticks across a reload and is on the page before the first render; System
- * follows the OS while the page is open; and the light page keeps every
- * visible line of text at WCAG AA against what is behind it.
+ * Themes: dark by default regardless of OS; Light persists and applies before first render;
+ * System follows the OS live; light text meets WCAG AA.
  *
  *   XIANGQI_QA_URL=http://127.0.0.1:5173/web-xiangqi/ node scripts/test-theme-browser.cjs
  */
