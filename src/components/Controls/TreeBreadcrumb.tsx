@@ -42,9 +42,8 @@ export const TreeBreadcrumb = memo(function TreeBreadcrumb({ treeNodes, rootNode
       const distance = Math.abs(targetLeft - container.scrollLeft);
       if (distance > 1) container.scrollTo({ left: targetLeft, behavior: 'auto' });
     };
-    // Reopening initially sees a collapsed panel width. Recenter as it grows,
-    // and when enlarged text changes the active chip's dimensions. Its initial
-    // notification also centers after layout, without forcing it during a move.
+    // Recenter as a reopened panel grows or enlarged text resizes the active chip; the first
+    // observer callback centers after layout.
     const observer = new ResizeObserver(centerActive);
     observer.observe(container);
     observer.observe(active);

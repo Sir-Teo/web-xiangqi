@@ -88,17 +88,14 @@ fi
 
 JOBS="${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)}"
 
-# Compile and assemble the complete requested build before changing files
-# served by Vite or dist/. A failed later flavor must not publish a mixed build.
+# Stage the whole build first so a failed flavor can't publish a mixed build.
 STAGE_DIR="$(mktemp -d "$ROOT/.deps/pikafish-artifacts.XXXXXX")"
 trap 'rm -rf "$STAGE_DIR"' EXIT
 STAGED_DIST_DIR="$STAGE_DIR/dist"
 STAGED_PUBLIC_DIR="$STAGE_DIR/public"
 mkdir -p "$STAGED_DIST_DIR" "$STAGED_PUBLIC_DIR"
 
-# Upstream config-sanity runs net.sh for every flavor. git clean removed its
-# ignored network; reuse our pinned weights instead of downloading master-net
-# only to discard that download when publishing the public copy below.
+# Upstream config-sanity runs net.sh per flavor; reuse the pinned weights instead of downloading.
 if [ -f "$PUBLIC_DIR/pikafish.nnue" ]; then
   cp "$PUBLIC_DIR/pikafish.nnue" "$UPSTREAM_DIR/src/pikafish.nnue"
 fi
@@ -127,8 +124,7 @@ build_flavor() {
     WASM_DISABLE_RTTI="$WASM_DISABLE_RTTI"
   )
 
-  # Both modes must be explicit, including "no": inherited per-flavor settings
-  # otherwise change the output name and can leave the requested core missing.
+  # Set both modes explicitly; inherited settings can change the output name.
   make "${args[@]}" objclean >/dev/null
   args+=(build)
   make "${args[@]}"
@@ -190,15 +186,13 @@ fi
 node "$ROOT/scripts/write-engine-manifest.cjs" "$STAGED_DIST_DIR"
 cp "$STAGED_DIST_DIR/engine-assets.json" "$STAGED_PUBLIC_DIR/engine-assets.json"
 
-# Mark dist/ as CJS so Node.js doesn't treat pikafish.js as ES module
-# (root package.json has "type":"module" but pikafish.js uses module.exports)
+# pikafish.js uses module.exports, but the root package.json is "type":"module".
 echo '{"type":"commonjs"}' > "$STAGED_DIST_DIR/package.json"
 
 cp "$STAGED_DIST_DIR/"* "$DIST_DIR/"
 cp "$STAGED_PUBLIC_DIR/"* "$PUBLIC_DIR/"
 
-# Remove skipped outputs only after successful compilation/staging/publication.
-# The published scalar wrapper will not request them even on SIMD-capable hosts.
+# Remove skipped outputs only after a successful publish; the scalar wrapper never requests them.
 if [ "$WASM_BUILD_SIMD" = "no" ]; then
   for target_dir in "$DIST_DIR" "$PUBLIC_DIR"; do
     for base in pikafish-core-simd pikafish-core-single-simd; do

@@ -1,8 +1,6 @@
 /**
- * The English source of every translated string. Keys are what the code
- * asks for; `{name}` is a value filled in at the call. The other catalogues
- * are typed against this one, so a missing key there is a compile error, and
- * `i18n.test.ts` checks that each translation keeps the same `{names}`.
+ * English source strings. Keys are what the code asks for; `{name}` is filled at the call.
+ * Other catalogues are typed against this one; `i18n.test.ts` checks the `{names}`.
  */
 export const en = {
     'side.red': 'Red',

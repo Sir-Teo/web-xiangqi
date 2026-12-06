@@ -27,9 +27,8 @@ export function useI18n(): I18n {
 }
 
 /**
- * The translator for `locale`, loading its catalogue the first time. Until
- * that arrives the page stays in whatever it was showing, English at first:
- * a fallback for a few milliseconds rather than a blank control.
+ * The translator for `locale`, loading its catalogue on first use; until then the page
+ * keeps its current language (English at first).
  */
 export function useLocaleCatalogue(locale: Locale): I18n {
     const [catalogue, setCatalogue] = useState<{ locale: Locale; catalogue: Catalogue }>(() => ({

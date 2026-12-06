@@ -11,10 +11,8 @@ function formatPercent(value: number, total: number) {
 }
 
 /**
- * A malformed reading renders as "Red NaN%" and a bar with two full segments,
- * so it is treated as no reading at all. Matches web-chess's
- * normalizeWhitePovWdl, which rejects the same three cases: anything
- * non-finite, anything negative, and an all-zero triple that says nothing.
+ * Rejects malformed readings (non-finite, negative, all-zero), which would render as
+ * "Red NaN%".
  */
 function isUsableWdl(wdl: WdlStats | null): wdl is WdlStats {
     if (!wdl) return false;

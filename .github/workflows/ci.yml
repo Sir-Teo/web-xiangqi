@@ -1,10 +1,7 @@
 name: Verify
 
-# The browser-free gate: typecheck, lint, unit tests, openings, library, engine
-# contract, Node engine smoke and parity, production build. No browser suites
-# run here -- they stay local (`npm run verify:local`, `test:ui:*`), because a
-# flaky browser test should never block a merge. This is the same command the
-# deploy runs before it publishes.
+# Browser-free gate (`npm run verify`), the same one the deploy runs. Browser suites stay local
+# (`npm run verify:local`, `test:ui:*`) so a flaky browser test can't block a merge.
 on:
   pull_request:
   workflow_dispatch:

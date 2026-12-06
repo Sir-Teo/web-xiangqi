@@ -266,8 +266,7 @@ export function useXiangqi() {
         () => activeLineNodeIds.map((nodeId) => treeNodes[nodeId]?.record).filter((record): record is MoveRecord => Boolean(record)),
         [activeLineNodeIds, treeNodes]
     );
-    // Engine telemetry also rerenders this hook. Reuse unchanged FENs across
-    // those updates instead of rebuilding ancestry paths and board strings.
+    // Telemetry re-renders this hook too; reuse unchanged FENs instead of rebuilding paths.
     const currentFen = useMemo(() => boardToFen(
         board,
         sideToMove,
@@ -520,8 +519,7 @@ export function useXiangqi() {
         const targetId = nodeId && treeNodes[nodeId] ? nodeId : ROOT_NODE_ID;
         const activeIndex = targetId === ROOT_NODE_ID ? -1 : activeLineNodeIds.indexOf(targetId);
         const isOnActiveLine = activeLineNodeIds.length > 0 && (targetId === ROOT_NODE_ID || activeIndex >= 0);
-        // Reading an earlier position must not pick a different child at its
-        // fork. Only an explicit jump outside the selected line changes it.
+        // Viewing an earlier position keeps the selected child at each fork.
         let nextActiveLine = activeLineNodeIds;
         let nextIndex = activeIndex;
         if (!isOnActiveLine) {
@@ -616,8 +614,7 @@ export function useXiangqi() {
         }
         setTreeNodes(restored.tree);
         setMoveStructure(restored.tree);
-        // Preserve the selected continuation, including when Undo returns to
-        // the root. Any new moves beyond its old tip remain available too.
+        // Keep the selected continuation (also when Undo returns to the root).
         setActiveLineNodeIds([...line, ...preferredContinuation(restored.tree, parentId)]);
         setCurrentMoveIndex(snapshot.currentMoveIndex);
         const position = getPositionFromNode(restored.tree, nodeId, rootPosition);
@@ -794,8 +791,7 @@ export function useXiangqi() {
             rootPosition.board, rootPosition.sideToMove, nodeCounterRef.current);
         if (result.capacityError) return result.capacityError;
         if (!result.played || result.played !== moves.length) return 'invalid';
-        // The root is not serialized. Never claim to keep a line that storage
-        // would reject on the next reload because the study is too large.
+        // Root excluded (not serialized); refuse a line storage would reject on reload.
         if (Object.keys(result.tree).length - 1 > MAX_SAVED_TREE_NODES) return 'full';
         const snapshot = normalizeStudyAnalysis(analysis,
             makeEnginePositionCommand(rootFen, sourceMoves), moves[0]);
@@ -943,7 +939,7 @@ export function useXiangqi() {
         });
     }, []);
 
-    /** Batch note update for imports, in one state update. */
+    /** Batch note update for imports. */
     const setNodeComments = useCallback((updates: Array<{ nodeId: string; comment: string }>) => {
         if (updates.length === 0) return;
         setTreeNodes((prevTree) => {

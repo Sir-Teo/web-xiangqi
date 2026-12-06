@@ -345,9 +345,7 @@ export function useEngine(options: EngineInitOptions = {}) {
 
         if (pendingSearchStatsRef.current !== null) {
             const update = pendingSearchStatsRef.current;
-            // UCI info messages can update only some counters. Keep the other
-            // readings from this search across flushes; clearSearchStats resets
-            // them when the next search starts.
+            // Info lines may update only some counters; keep the rest until the next search.
             telemetryRef.current!.setStats(previous => ({ ...previous, ...update }));
             pendingSearchStatsRef.current = null;
         }
@@ -422,8 +420,7 @@ export function useEngine(options: EngineInitOptions = {}) {
     }, [appendOutputLine]);
 
     const setOption = useCallback((name: string, value?: string | number | boolean) => {
-        // A queued option can change the meaning of the currently running
-        // search too. Never cache a result spanning two configurations.
+        // A queued option changes the running search too; never cache across configurations.
         navigationCacheRef.current.clear();
         activeNavigationCacheKeyRef.current = null;
         let suffix = '';
@@ -451,8 +448,7 @@ export function useEngine(options: EngineInitOptions = {}) {
         commands.forEach((command) => sendCommand(command));
     }, [sendCommand]);
 
-    // Track searching state from actual UCI search commands only.
-    // Keep `isSearching` true after `stop` until the engine emits `bestmove`.
+    // `isSearching` follows real search commands and stays true after `stop` until `bestmove`.
     const startSearch = useCallback((cmd: string) => {
         const normalized = cmd.trim().toLowerCase();
         if (normalized.startsWith('go')) {
@@ -487,8 +483,7 @@ export function useEngine(options: EngineInitOptions = {}) {
 
     const dispatchQueuedSearch = useCallback(() => {
         if (!engineRef.current || !pendingSearchRef.current) return;
-        // An old search can finish while navigation is still settling. Its
-        // bestmove must not dispatch the next position before the debounce.
+        // A stale bestmove must not dispatch the next position before the debounce.
         if (queuedSearchTimerRef.current !== null) return;
 
         if (isSearchingRef.current) {
@@ -503,8 +498,7 @@ export function useEngine(options: EngineInitOptions = {}) {
         const cacheKey = navigationAnalysisKey(nextRequest.positionCmd, nextRequest.goCmd, nextRequest.tag);
         const cached = navigationCacheRef.current.get(cacheKey);
         if (cached) {
-            // Restore recommendations, not old speed/time counters. Use the
-            // same completion path as UCI so the caller settles its stage.
+            // Restore recommendations, not stale telemetry; complete like a UCI search.
             activeNavigationCacheKeyRef.current = null;
             activeSearchSignatureRef.current = nextRequest.signature;
             activeSearchTagRef.current = null;
@@ -561,8 +555,7 @@ export function useEngine(options: EngineInitOptions = {}) {
             queuedSearchTimerRef.current = null;
         }
 
-        // Cached positions need neither engine time nor a navigation debounce.
-        // dispatchQueuedSearch still waits for any running search's bestmove.
+        // Cached positions skip the engine and the debounce.
         if (debounceMs <= 0 || navigationCacheRef.current.get(navigationAnalysisKey(positionCmd, goCmd, tag))) {
             dispatchQueuedSearch();
             return;
@@ -619,10 +612,8 @@ export function useEngine(options: EngineInitOptions = {}) {
         setEngineName(null);
 
         const readyTimeoutMs = getEngineReadyTimeoutMs();
-        // A first download can take longer than this budget. Keep its watchdog
-        // alive while bytes advance; the UCI-ready phase has its own deadline.
+        // Keep the boot watchdog alive while download bytes advance; UCI-ready has its own deadline.
         const armBootTimeout = () => {
-            // Renew the timer without aborting the download it is watching.
             if (engineBootTimerRef.current !== null) window.clearTimeout(engineBootTimerRef.current);
             engineBootTimerRef.current = window.setTimeout(() => {
                 if (initToken !== initTokenRef.current || engineRef.current) return;
@@ -694,8 +685,7 @@ export function useEngine(options: EngineInitOptions = {}) {
                     terminateEngineInstance(engineInstance);
                     return;
                 }
-                // A late constructor belongs to the abandoned attempt; it
-                // must not clear the replacement attempt's shared watchdog.
+                // A late constructor must not clear the replacement attempt's watchdog.
                 clearEngineBootTimer();
 
                 engineRef.current = engineInstance;
@@ -778,8 +768,7 @@ export function useEngine(options: EngineInitOptions = {}) {
             return;
         }
 
-        // Prefer the script already declared in index.html. Only inject a loader
-        // when the page didn't include Pikafish yet.
+        // Use the script index.html declared; inject a loader only if missing.
         const initToken = ++initTokenRef.current;
         const engineScriptSrc = `${import.meta.env.BASE_URL}pikafish.js`;
         let script: HTMLScriptElement | null = null;
@@ -923,8 +912,7 @@ export function useEngine(options: EngineInitOptions = {}) {
             clearEngineReadyTimer();
             flushBufferedInfo();
             appendOutputLine(msg);
-            // The worker aborted. Mark the engine unavailable so callers do not
-            // keep reissuing the same search in a loop.
+            // Mark the engine unavailable so callers do not retry the same search in a loop.
             terminateEngineInstance(engineRef.current);
             setIsReady(false);
             setIsSearching(false);

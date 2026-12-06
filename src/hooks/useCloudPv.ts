@@ -17,11 +17,8 @@ const CLOUD_PV_TIMEOUT_MS = 8000;
 const cache = new BoundedLruCache<CloudPvReading | null>(200);
 
 /**
- * The cloud book's line for `fen`, under the same switch as the book itself:
- * `useCloudBook` sends the position, and this sends the same position to
- * the same service, so a reader who has turned the book on has already
- * agreed to it. Cached per FEN for the life of the page; a failed request is
- * not cached, so it is retried on the next visit.
+ * The cloud book's line for `fen`, under the book's own opt-in switch. Cached per FEN for
+ * the page's life; failures retry.
  */
 export function useCloudPv(fen: string, enabled: boolean): CloudPvState & { retry: () => void } {
     const [state, setState] = useState<CloudPvState>({ status: 'off', line: null, fen });

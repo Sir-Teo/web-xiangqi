@@ -1,8 +1,6 @@
 name: Deploy GitHub Pages
 
-# Build and publish on every push to main. `npm run verify` -- the browser-free
-# gate, which ends in the production build -- must pass before anything is
-# published. Browser suites stay local (`npm run verify:local`).
+# Build and publish on every push to main, after `npm run verify` passes.
 on:
   push:
     branches: [main]

@@ -57,10 +57,8 @@ export function StudyPractice({ game, pieceStyle, notationStyle = 'wxf' }: { gam
     const target = complete ? nextRef.current : !asking ? replyRef.current
       : boardRef.current?.querySelector<HTMLElement>('.hitbox[tabindex="0"]');
     target?.focus({ preventScroll: true });
-    // Wait for the dialog's responsive layout: WebKit can focus a newly
-    // mounted control before its final position is available for scrolling.
-    // Saving progress can render a storage warning before this frame runs.
-    // Keep the reveal pending through that update, and skip it if focus moved.
+    // Reveal after layout settles (WebKit can focus before final position, and a storage
+    // warning may render first); skip if focus moved.
     focusFrameRef.current = requestAnimationFrame(() => {
       focusFrameRef.current = null;
       if (target === document.activeElement) target?.scrollIntoView({ block: 'nearest' });
@@ -92,8 +90,7 @@ export function StudyPractice({ game, pieceStyle, notationStyle = 'wxf' }: { gam
     if (result.matched) {
       setResetUndo(null);
       setSelected(null); setHint(false);
-      // The next action can be below the board on a phone. Keep keyboard
-      // practice moving through reply/next controls and let focus reveal it.
+      // The next action may be below the board on phones; focusing it reveals it.
       focusBoardRef.current = true;
       revealFeedbackRef.current = false;
     }

@@ -3,20 +3,13 @@ import type { ReviewSummary } from '../utils/review';
 
 export type ReviewStatus = 'idle' | 'running' | 'done';
 
-/**
- * Lightweight review state manager.
- * App.tsx drives the engine; this hook manages review status + summary.
- */
+/** Review status and summary; App.tsx drives the engine. */
 export function useGameReview() {
     const [status, setStatus] = useState<ReviewStatus>('idle');
     const [progress, setProgress] = useState(0);
     const [summary, setSummary] = useState<ReviewSummary | null>(null);
     const [error, setError] = useState<string | null>(null);
-    /**
-     * The same progress in the units it is counted in. A percentage cannot say
-     * how much work is left, and on a long game that is what a reader wants:
-     * see `formatReviewProgressDetail`.
-     */
+    /** Progress in completed/total steps (see `formatReviewProgressDetail`). */
     const [completedSteps, setCompletedSteps] = useState(0);
     const [totalSteps, setTotalSteps] = useState(0);
 
