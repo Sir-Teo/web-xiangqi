@@ -4798,6 +4798,9 @@ async function assertADeepSearchSurvivesAHiddenTab(browser) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 820 } });
   try {
     await page.addInitScript(() => {
+      // The search's own depth reading (D20/S44) is a diagnostic: Pro shows it,
+      // Coach folds it into a closed "Engine details" section.
+      localStorage.setItem("xiangqi:preferences:v1", JSON.stringify({ assistMode: "pro" }));
       let qaHidden = false;
       Object.defineProperty(document, "hidden", { configurable: true, get: () => qaHidden });
       Object.defineProperty(document, "visibilityState", {
@@ -5620,14 +5623,14 @@ async function assertEngineMateScoresRenderAsMate(browser) {
   const desktop = await newIsolatedPage(browser);
   try {
     const { context, page } = desktop;
+    await installFakePikafish(page, { variant: "fake-mate-telemetry" });
     // Swing, peaks and the Red POV card are Pro mode's; Coach says the same
     // mate in words ("Red mates in 3"), which src/utils/plainEval.test.ts pins.
+    // After the fake engine, whose own init script clears the preferences:
+    // init scripts run in the order they were added.
     await page.addInitScript(() => {
-      if (!localStorage.getItem("xiangqi:preferences:v1")) {
-        localStorage.setItem("xiangqi:preferences:v1", JSON.stringify({ assistMode: "pro" }));
-      }
+      localStorage.setItem("xiangqi:preferences:v1", JSON.stringify({ assistMode: "pro" }));
     });
-    await installFakePikafish(page, { variant: "fake-mate-telemetry" });
     await page.goto("http://127.0.0.1:8192/web-xiangqi/", {
       waitUntil: "domcontentloaded",
       timeout: 60000,
@@ -5640,6 +5643,10 @@ async function assertEngineMateScoresRenderAsMate(browser) {
       return document.querySelector('[data-testid="engine-pv-score-0"]')?.textContent?.includes("+M3") &&
         document.querySelector('[data-testid="eval-bar"]')?.getAttribute("aria-label")?.includes("Red POV +M3");
     }, null, { timeout: 15000 });
+    // The graph renders from a deferred copy of its props (DeferredEvalGraph),
+    // so it can trail the engine panel by a render. What is under test is what
+    // it says once it has caught up, not how fast it does.
+    await page.waitForFunction(() => /M3/.test(document.querySelector(".graph-legend strong")?.textContent || ""), null, { timeout: 5000 }).catch(() => {});
 
     const state = await page.evaluate(() => {
       const summaryCard = (label) => {
@@ -6494,13 +6501,14 @@ async function assertPanelTabAccessibility(page) {
     mobileUpdated.boardCurrent !== "" ||
     mobileUpdated.analysisCurrent !== "page" ||
     mobileUpdated.tablist !== "tablist" ||
-    mobileUpdated.tabCount !== 5 ||
+    // Moves, Review, Engine, Graph, Library and Train.
+    mobileUpdated.tabCount !== 6 ||
     mobileUpdated.movesSelected !== "false" ||
     mobileUpdated.reviewControls !== "right-analysis-content" ||
     mobileUpdated.engineControls !== "right-analysis-content" ||
     mobileUpdated.librarySelected !== "true" ||
     mobileUpdated.libraryControls !== "left-panel-content" ||
-    mobileUpdated.exposedTabs !== 5 ||
+    mobileUpdated.exposedTabs !== 6 ||
     mobileUpdated.overflowX > 2
   ) {
     throw new Error(`Mobile panel tabs are not exposed accessibly: ${JSON.stringify(mobileUpdated)}`);
@@ -15089,10 +15097,19 @@ function layoutChecks(page, browser) {
 
 async function main() {
   const args = process.argv.slice(2);
-  if (args.some(arg => arg !== "--list" && !arg.startsWith("--shard=")) || args.filter(arg => arg.startsWith("--shard=")).length > 1) throw new Error("Usage: test-ui-layout.cjs [--shard=INDEX/TOTAL] [--list]");
+  if (args.some(arg => arg !== "--list" && !arg.startsWith("--shard=") && !arg.startsWith("--only=")) || args.filter(arg => arg.startsWith("--shard=")).length > 1) throw new Error("Usage: test-ui-layout.cjs [--shard=INDEX/TOTAL] [--only=NAME[,NAME...]] [--list]");
   const shard = args.find(arg => arg.startsWith("--shard="))?.slice(8) || "1/1";
+  // Re-run named checks on their own, e.g. a failure from a full run.
+  const only = args.find(arg => arg.startsWith("--only="))?.slice(7).split(",").filter(Boolean);
   const { selectShard } = require("./ui-audit-suites.cjs");
-  const names = selectShard(layoutChecks(), shard).map(check => check.name);
+  const pick = (checks) => {
+    const selected = selectShard(checks, shard);
+    if (!only) return selected;
+    const unknown = only.filter(name => !checks.some(check => check.name === name));
+    if (unknown.length) throw new Error(`No layout check named ${unknown.join(", ")}`);
+    return selected.filter(check => only.includes(check.name));
+  };
+  const names = pick(layoutChecks()).map(check => check.name);
   if (args.includes("--list")) { console.log(names.join("\n")); return; }
   const results = [];
   let playwright;
@@ -15125,7 +15142,7 @@ async function main() {
       args: ["--no-sandbox"],
     });
     const page = await browser.newPage();
-    const selected = selectShard(layoutChecks(page, browser), shard);
+    const selected = pick(layoutChecks(page, browser));
     await clearAutoSaveBetweenNavigations(page);
     const pageConsole = [];
     page.on("console", (msg) => {
