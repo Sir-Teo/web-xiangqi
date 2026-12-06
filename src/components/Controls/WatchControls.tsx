@@ -17,23 +17,19 @@ const SPEEDS: { id: AiSpeed; label: 'watch.slow' | 'watch.normal' | 'watch.fast'
 ];
 
 type Props = {
-    // Navigation
     canGoBack: boolean;
     canGoForward: boolean;
     onFirst: () => void;
     onPrev: () => void;
     onNext: () => void;
     onLast: () => void;
-    // AI play control
     gameMode: GameMode;
     paused: boolean;
     onPause: () => void;
     onResume: () => void;
     onStep: () => void;
-    // Speed
     aiSpeed: AiSpeed;
     onSpeedChange: (s: AiSpeed) => void;
-    // Move scrubber
     currentMoveIndex: number;
     totalMoves: number;
     onScrub: (index: number) => void;
@@ -78,7 +74,6 @@ export const WatchControls = memo(function WatchControls({
             ? `Start / ${totalMoveCount}`
             : `${currentPly} / ${totalMoveCount}`;
 
-    // Keyboard shortcuts
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
             if (!shortcutsEnabled || isComposingKey(e)) return;
@@ -106,7 +101,7 @@ export const WatchControls = memo(function WatchControls({
 
     return (
         <div className="watch-controls">
-            {/* ── Navigation ── */}
+            {/* Navigation */}
             <div className="wc-nav" role="group" aria-label="Move navigation">
                 <button
                     type="button"
@@ -150,7 +145,7 @@ export const WatchControls = memo(function WatchControls({
                 </button>
             </div>
 
-            {/* ── Play / Pause / Step (AI modes only) ── */}
+            {/* Play / Pause / Step (AI modes only) */}
             {aiActive && (
                 <div className="wc-play" role="group" aria-label="AI playback controls">
                     {stepMode && paused ? (
@@ -187,7 +182,7 @@ export const WatchControls = memo(function WatchControls({
                 </div>
             )}
 
-            {/* ── Speed selector (AI modes only) ── */}
+            {/* Speed selector (AI modes only) */}
             {aiActive && (
                 <div className="wc-speed" role="group" aria-labelledby="watch-speed-label">
                     <span className="wc-speed-label" id="watch-speed-label">{t('watch.speed')}</span>
@@ -206,26 +201,18 @@ export const WatchControls = memo(function WatchControls({
                 </div>
             )}
 
-            {/* ── Paused indicator ── */}
+            {/* Paused indicator */}
             {paused && aiActive && (
                 <span className="wc-paused-label">
                     <IconPause /> {t('watch.paused')}
                 </span>
             )}
 
-            {/* ── Move scrubber ── */}
+            {/* Move scrubber */}
             <div className="wc-timeline">
-                {/* The live region has to cover the label as well as the
-                    number. On the <strong> alone it announced a bare "4 / 4"
-                    after every move -- read aloud as "four slash four", with
-                    nothing to say what was being counted. `aria-atomic` is what
-                    makes the whole thing read rather than only the part that
-                    changed. */}
+                {/* Live region covers the label too, and `aria-atomic` reads it whole, not a bare "4 / 4". */}
                 <div className="wc-meta" aria-live="polite" aria-atomic="true">
-                    {/* An explicit space: the two are spaced by the flex gap,
-                        which is not text, so without it the region reads as
-                        "Move4 / 4". A whitespace-only node is not rendered as a
-                        flex item, so the layout is unchanged. */}
+                    {/* Explicit space: the flex gap is not text. Whitespace-only nodes do not affect layout. */}
                     <span>{t('watch.move')}</span>{' '}
                     <strong>{timelineText}</strong>
                 </div>
@@ -237,11 +224,8 @@ export const WatchControls = memo(function WatchControls({
                     value={scrubberValue}
                     onChange={(e) => onScrub(Math.max(0, Number(e.target.value)) - 1)}
                     disabled={totalMoveCount === 0}
-                    /* The name says what the control is; `aria-valuetext` says
-                       where it is. Putting the position in both had a screen
-                       reader read it twice on every arrow press, and a name
-                       that changes under a control is re-announced as though
-                       it were a different control. */
+                    /* The name says what the control is; `aria-valuetext` says where it is (repeating the
+                       position in the name re-announced it on every arrow press). */
                     aria-label="Jump to move"
                     aria-valuetext={scrubberValueText}
                 />

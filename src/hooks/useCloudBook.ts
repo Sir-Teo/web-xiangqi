@@ -18,19 +18,14 @@ export interface CloudBookState {
 
 /** Long enough that stepping through a game asks once per pause, not per ply. */
 const CLOUD_BOOK_DEBOUNCE_MS = 350;
-/** The service usually answers in about a second; past this it is not coming. */
+/** Past this, assume no answer. */
 const CLOUD_BOOK_TIMEOUT_MS = 8000;
 
 const cache = new CloudBookCache(200);
 
 /**
- * What the chessdb.cn cloud book says about `fen`, when the reader has asked.
- *
- * Nothing is fetched while `enabled` is false: the position is the only thing
- * that leaves the machine and it leaves only on request. Answers are cached
- * per FEN for the life of the page, so stepping back through a line the book
- * has already been asked about costs nothing and shows instantly; a failed
- * request is not cached, so a dropped connection is retried on the next visit.
+ * chessdb.cn cloud book reading for `fen`, fetched only while `enabled`. Answers are
+ * cached per FEN for the page's life; failures are not, so they retry.
  */
 export function useCloudBook(fen: string, enabled: boolean): CloudBookState & { retry: () => void } {
     const [state, setState] = useState<CloudBookState>({ status: 'off', moves: [], fen });

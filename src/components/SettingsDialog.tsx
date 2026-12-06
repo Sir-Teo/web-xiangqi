@@ -156,9 +156,7 @@ export function SettingsDialog({
         </div>
 
         <div className="settings-group">
-          {/* Named in each language itself, and labelled in English too: the
-              one control a reader who cannot read the current language must
-              still be able to find. */}
+          {/* Language names in their own language plus English, so anyone can find this control. */}
           <label htmlFor="settings-language">{t('settings.language')}{locale === 'en' ? null : ' · Language'}</label>
           <select
             id="settings-language"
@@ -229,11 +227,7 @@ export function SettingsDialog({
               Pro
             </button>
           </div>
-          {/* The same visible hint Move Notation has. These two groups are
-              the ones whose labels do not explain themselves -- "Coach" and
-              "Optimized" mean nothing until told -- and the telling lived
-              only in `title`, which does not exist on a touch screen. The
-              words are the ones already written for the tooltip. */}
+          {/* Visible hint: "Coach" and "Optimized" need explaining, and `title` does not exist on touch. */}
           <p className="settings-hint">{ASSIST_MODE_COPY[assistMode].title}</p>
           <button type="button" className={`chip-btn settings-guide-toggle ${!guideDismissed ? 'chip-btn-primary' : ''}`}
             aria-pressed={!guideDismissed}
@@ -393,9 +387,7 @@ export function SettingsDialog({
         </div>
 
         <div className="settings-group">
-          {/* Every other group here is a one- or two-word label. Spelling the
-              scope out inline pushed this one onto a second line and orphaned
-              its value; it lives in the tooltip instead. */}
+          {/* Scope lives in the tooltip to keep this label on one line. */}
           <label
             htmlFor="settings-search-depth"
             className="settings-label-value"
@@ -420,19 +412,9 @@ export function SettingsDialog({
           />
         </div>
 
-        {/* The transposition table is the one engine resource a strong
-            player expects to set, and it matters more now that a search
-            runs for a second or two: a table that fills mid-search starts
-            discarding work the search is about to want again. `hash %` in
-            the engine dashboard is what says the current size is too small.
-            Changing it reboots the engine, which takes about a third of a
-            second, so the label says so rather than leaving a stall
-            unexplained. */}
-        {/* Downward only, and the ladder says so by stopping at what this
-            machine was going to take anyway. The reason to want it is an
-            unplugged laptop or a machine busy with something that matters
-            more than the search; upward has nothing to offer, because the
-            ceiling is the shipped core's thread pool rather than a policy. */}
+        {/* Hash size: a table that fills mid-search discards work (`hash %` in the dashboard shows
+           it). Changing it reboots the engine, so the label says so. */}
+        {/* Downward only: the ceiling is the shipped core's thread pool. */}
         {engineThreadChoices.length > 1 ? (
           <div className="settings-group">
             <span

@@ -13,8 +13,7 @@ const PREVIEW_PAGE_SIZE = 20;
 
 const CollectionSearchDetails = memo(function CollectionSearchDetails({ metadata, terms }: { metadata?: GameMetadata; terms: string[] }) {
   if (!metadata || !terms.length) return null;
-  // These searchable fields are not in the compact preview. Reveal the ones
-  // that explain the current match, without adding controls to every card.
+  // Reveal only the hidden fields that explain the current match.
   return <>{([
     ['Site', metadata.site], ['Time control', metadata.timeControl], ['Annotated by', metadata.annotator],
   ] as const).map(([label, value]) => value && terms.some(term => matchesSearchTerms(value, [term]))
@@ -79,8 +78,7 @@ export function LibraryPgnImport({ state, onChange, onOpenGame }: {
     if (saving) return;
     const target = initiatingControl.current;
     initiatingControl.current = null;
-    // Chromium blurs a focused button as soon as it becomes disabled. On a
-    // failed write it is enabled again here; keep it ready for keyboard retry.
+    // Chromium blurs a button when it becomes disabled; refocus for keyboard retry.
     if (target?.isConnected && document.activeElement === document.body) target.focus();
   }, [saving]);
   const worker = useRef<Worker | null>(null);
@@ -130,8 +128,7 @@ export function LibraryPgnImport({ state, onChange, onOpenGame }: {
     }
   }
   function clearPreview(restoreLostFocus = false) {
-    // The focused import/cancel button is about to disappear. Restore a
-    // nearby control, but leave focus alone if the user moved elsewhere.
+    // The focused button is about to unmount; refocus nearby unless focus moved elsewhere.
     if (previewPanel.current?.contains(document.activeElement) || (restoreLostFocus && document.activeElement === document.body)) fileInput.current?.focus();
     setGames([]); setSelected(new Set()); setQuery(''); setVisibleLimit(PREVIEW_PAGE_SIZE);
   }
@@ -142,8 +139,7 @@ export function LibraryPgnImport({ state, onChange, onOpenGame }: {
     const restoreLostFocus = Boolean(initiatingControl.current);
     savingRef.current = true; setSaving(true);
     const request = generation.current;
-    // Another tab may hold the lock. Canceling or replacing this file must
-    // invalidate the action before it writes, as well as its eventual UI result.
+    // Another tab may hold the lock; cancelling or replacing the file invalidates this action.
     const result = await withLibraryMutation(() => request === generation.current
       ? saveGameCollection(games.filter((_, index) => selected.has(index)), includeDuplicates)
       : { added: 0, duplicates: 0, error: null }, { added: 0, duplicates: 0, error: LIBRARY_LOCK_ERROR });

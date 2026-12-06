@@ -174,16 +174,8 @@ export function NewGameDialog({
                   {fenError}
                 </span>
               ) : null}
-              {/* For the position nobody has a FEN for: the endgame in a
-                  book, a composed problem, the one a friend described -- and,
-                  when a pasted FEN drew a board and broke a rule, for that
-                  board. Being told the generals face each other and then having
-                  to rebuild the whole position to move one of them is the long
-                  way round; the editor holds an illegal board on purpose, says
-                  the same sentence about it, and keeps Done disabled until it
-                  is answered. Only when the layout itself parsed: there is
-                  nothing to hand over otherwise, and the button goes back to
-                  meaning what it always meant. */}
+              {/* Build a position by hand, or fix the board a pasted FEN drew but the rules refused
+                 (only when its layout parsed); the editor keeps Done disabled until it is legal. */}
               <button
                 type="button"
                 className="new-game-file-btn"

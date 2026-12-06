@@ -21,13 +21,8 @@ function formatWait(ms: number, t: Translate): string {
 }
 
 /**
- * The left column's third tab: practice, as opposed to analysis.
- *
- * Every competitor the December 2026 review looked at had puzzles and this app
- * had none. Two kinds live here, both checked by the engine rather than by
- * an editor: your own reviewed mistakes, brought back on a spaced schedule
- * (utils/mistakeQueue), and the classic endgames every player is taught,
- * played out against the engine (utils/classicEndgames).
+ * Practice tab: reviewed mistakes on a spaced schedule (utils/mistakeQueue) and classic
+ * endgames against the engine (utils/classicEndgames).
  */
 export function TrainPanel({ dueCount, totalCount, nextDueAt, now, onPractise, onPlayEndgame }: TrainPanelProps) {
     const { t, locale, endgame: endgameText } = useI18n();
@@ -64,8 +59,7 @@ export function TrainPanel({ dueCount, totalCount, nextDueAt, now, onPractise, o
                         return (
                             <li key={endgame.id} className="train-endgame">
                                 <div className="train-endgame-copy">
-                                    {/* In Chinese the traditional name is the name; elsewhere it
-                                        stands beside the translated one, as players learn it. */}
+                                    {/* Chinese shows the traditional name alone; elsewhere it sits beside the translation. */}
                                     <strong>
                                         {chinese ? name : <><span lang="zh-Hans">{endgame.chinese}</span> {name}</>}
                                     </strong>

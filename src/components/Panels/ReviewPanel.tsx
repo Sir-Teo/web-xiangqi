@@ -28,7 +28,7 @@ type Props = {
     status: ReviewStatus;
     error?: string | null;
     progress: number;
-    /** The same progress in positions searched, for a reader watching a long game. */
+    /** Progress in positions searched. */
     progressCompleted?: number;
     progressTotal?: number;
     summary: ReviewSummary | null;
@@ -40,11 +40,8 @@ type Props = {
     phaseByMoveIndex?: Array<GamePhase | null>;
     currentNodeId: string;
     /**
-     * Whether the board is standing on the line this review describes. False
-     * once the reader steps into a variation or plays a different move -- the
-     * figures below stay, because they are the reviewed game's and that is
-     * what a reader jumping between key moments needs, but they stop
-     * describing what is on the board and have to say so.
+     * Whether the board is on the reviewed line. The figures stay when it is not, but must
+     * say they describe the reviewed game.
      */
     onReviewedLine?: boolean;
     canStart: boolean;
@@ -60,10 +57,8 @@ type Props = {
     onStartDrill?: () => void;
     drillAvailable?: boolean;
     /**
-     * Writes one move of the reviewed line in the notation the reader chose.
-     * A key moment carries move ids, not boards, and WXF and Chinese both need
-     * the position the move was played in -- so the caller, which holds the
-     * tree, does the lookup. Defaults to coordinates.
+     * Formats a move of the reviewed line in the reader's notation; the caller holds the
+     * tree needed for WXF/Chinese. Defaults to coordinates.
      */
     formatMoveText?: (nodeId: string, uci: string) => string;
     /** The engine's line from the position before a move, in one string. */
@@ -108,7 +103,6 @@ export const ReviewPanel = memo(function ReviewPanel({
     useEffect(() => {
         const target = document.activeElement;
         if (target !== reviewActionRef.current && target !== reviewTitleRef.current) return;
-        // Completed-review actions can wrap below the phone's visible panel.
         const frame = requestAnimationFrame(() => {
             if (target === document.activeElement) target?.scrollIntoView({ block: 'nearest' });
         });
@@ -134,8 +128,7 @@ export const ReviewPanel = memo(function ReviewPanel({
     const sideAccuracyBreakdown = summary ? [
         { key: 'red', label: 'Red', value: summary.redAccuracy, loss: summary.redAverageCentipawnLoss },
         { key: 'black', label: 'Black', value: summary.blackAccuracy, loss: summary.blackAverageCentipawnLoss },
-    // `typeof x === 'number'` admits NaN, which is how a bad figure reaches a
-    // renderer that assumes it has a number.
+    // Reject NaN, not just non-numbers.
     ].filter((item): item is { key: 'red' | 'black'; label: string; value: number; loss: number | undefined } => isFiniteNumber(item.value)) : [];
     const qualityBreakdown = summary ? [
         { key: 'best', label: 'Best', count: summary.bestCount },
@@ -145,12 +138,8 @@ export const ReviewPanel = memo(function ReviewPanel({
         { key: 'blunder', label: 'Blunder', count: summary.blunderCount },
     ] as const : [];
     /**
-     * The moment list is one tab stop. Every critical move is a moment and a
-     * long game has dozens; three stops each (the card, Practice, Try best)
-     * put the whole list between the summary and anything after it. The stop
-     * follows focus, then the moment on the board, then the first; Up and
-     * Down move between cards, Home and End to the ends, and only the stop
-     * card's two actions are in the tab order.
+     * Roving tab stop over the moment list: Up/Down between cards, Home/End to the ends;
+     * only the stop card's actions are tabbable.
      */
     const [rovingMomentIndex, setRovingMomentIndex] = useState<number | null>(null);
     const momentListRef = useRef<HTMLDivElement | null>(null);
@@ -176,8 +165,7 @@ export const ReviewPanel = memo(function ReviewPanel({
         if (!(target instanceof HTMLElement) || !target.classList.contains('review-moment-card')) return;
         const from = Number(target.dataset.momentIndex);
         if (!Number.isInteger(from)) return;
-        // A vertical list: Up and Down move between cards. Left and Right are
-        // left alone, so the page's own move stepping keeps working from here.
+        // Left/Right are left to the page's move stepping.
         if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') return;
         const key = event.key === 'ArrowUp' ? 'ArrowLeft' : event.key === 'ArrowDown' ? 'ArrowRight' : event.key;
         const next = rovingIndexForKey(key, filteredKeyMoments.length, from);
@@ -309,9 +297,7 @@ export const ReviewPanel = memo(function ReviewPanel({
                                 ) : null}
                             </div>
                         ))}
-                        {/* Blunder and mistake counts live in the quality breakdown a few
-                            pixels below; repeating them here said the same thing twice.
-                            The run date belongs with the engine settings it describes. */}
+                        {/* Counts are in the quality breakdown below; the run date sits with the engine settings. */}
                         <div
                             className="review-summary-card review-summary-card-wide"
                             data-testid="review-engine-summary"
@@ -418,11 +404,7 @@ export const ReviewPanel = memo(function ReviewPanel({
                                 {focusMoment.bestMove ? (
                                     <em>Try {formatMoveText(focusMoment.nodeId, focusMoment.bestMove)}</em>
                                 ) : null}
-                                {/* What the better move was *for*. The review
-                                    could say which move to play and never what
-                                    it prepares, which is the half a reader
-                                    learns from. It costs no extra search: the
-                                    line arrives with `bestmove`. */}
+                                {/* What the better move prepares: the engine's line, which arrives free with `bestmove`. */}
                                 {isBestLineWorthShowing(focusMoment.bestLine) ? (
                                     <em
                                         className="review-best-line"
@@ -589,22 +571,10 @@ export const ReviewPanel = memo(function ReviewPanel({
 ReviewPanel.displayName = 'ReviewPanel';
 
 function formatSwing(swing: number) {
-    // Every other number on this panel says "n/a" rather than rendering a
-    // non-finite one. This one did not, and put "NaNcp" on the card and into
-    // its aria-label.
     if (!Number.isFinite(swing)) return 'n/a';
     return `${Math.round(swing)}cp`;
 }
 
-/**
- * An accuracy percentage, which was rendered raw.
- *
- * `{summary.accuracy}%` puts "NaN%" on screen for a summary whose arithmetic
- * went wrong upstream. Every figure here is derived through
- * `clampWinPercentLoss`, which returns 0 for anything non-finite, so this
- * should not happen -- but "should not happen" is what the eval graph's blank
- * chart was, too.
- */
 function formatAccuracyPercent(accuracy: number): string {
     if (!Number.isFinite(accuracy)) return 'n/a';
     return `${accuracy}%`;

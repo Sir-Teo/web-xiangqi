@@ -6,18 +6,9 @@ import { requestPersistentStorage } from '../utils/persistentStorage';
 const PREFETCH_DELAY_MS = 4000;
 
 /**
- * Starts the idle engine-network prefetch once per page (see
- * `utils/engineAssetPrefetch`). `pending` is true while nobody has asked for
- * the engine yet; once someone does, the engine's own loader takes over, so a
- * prefetch that has not started is called off and one in flight is aborted
- * rather than downloading the same 54MB beside it.
- *
- * The prefetch code itself is fetched when the delay is up, not at startup:
- * nothing about it is needed before then, and the startup budget is tight.
- *
- * Not under automation: the browser suites count engine requests to prove that
- * opening a study downloads nothing, and a background download they did not
- * ask for would make those counts depend on timing.
+ * Idle prefetch of the engine network, once per page (see `utils/engineAssetPrefetch`).
+ * Cancelled or aborted once the engine itself is requested. Skipped under automation,
+ * where tests count engine requests.
  */
 export function useEnginePrefetch(pending: boolean, mobileLike: boolean): void {
     const startedRef = useRef(false);
@@ -25,8 +16,7 @@ export function useEnginePrefetch(pending: boolean, mobileLike: boolean): void {
     useEffect(() => {
         if (!pending || startedRef.current || typeof window === 'undefined') return;
         if (typeof caches === 'undefined' || !globalThis.crypto?.subtle || navigator.webdriver) return;
-        // Cheap enough to check before anything is scheduled; the module below
-        // checks the same link properly.
+        // Cheap pre-check; the module re-checks the link properly.
         const connection = (navigator as Navigator & { connection?: PrefetchConnection }).connection;
         if (!connection || connection.saveData) return;
 
@@ -43,8 +33,7 @@ export function useEnginePrefetch(pending: boolean, mobileLike: boolean): void {
                     caches: window.caches,
                     digest: (bytes) => crypto.subtle.digest('SHA-256', bytes),
                 }, controller.signal).then((outcome) => {
-                    // What was just downloaded is worth keeping through a storage
-                    // pressure eviction, the same as a download the engine made.
+                    // Keep it through storage-pressure eviction, like the engine's own download.
                     if (outcome === 'fetched') void requestPersistentStorage();
                 });
             }).catch(() => undefined);

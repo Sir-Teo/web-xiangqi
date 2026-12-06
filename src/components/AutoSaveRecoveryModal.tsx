@@ -13,16 +13,8 @@ interface AutoSaveRecoveryModalProps {
     savedAt: number;
     moveCount: number;
     /**
-     * The game the address bar carried in, if it carried one.
-     *
-     * A reader who has just clicked a shared analysis link is in a different
-     * situation from one opening the site cold, and the dismiss button means
-     * something different to each. Cold, it starts an empty board -- "Start
-     * fresh" is exactly right. Following a link, the link's game is *already*
-     * on the board, so "Start fresh" is the button that keeps it and "Restore"
-     * is the button that throws it away. The label said the opposite of what
-     * it did, so the reader who wanted the link had every reason to pick the
-     * button that discarded it.
+     * The game a followed link loaded, if any. Then the link's game is already on the board,
+     * so the dismiss button is labelled to keep it rather than "Start fresh".
      */
     incomingLink?: { moveCount: number } | null;
     onRestore: () => void;

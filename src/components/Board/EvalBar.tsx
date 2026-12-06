@@ -5,7 +5,7 @@ import type { BoardOrientation } from './Board';
 interface EvalBarProps {
     /** Red-positive centipawns, or null when nothing has been evaluated. */
     evalScore: number | null;
-    /** The same reading as text, mate included, as the rest of the app writes it. */
+    /** Text form of the reading, mate included. */
     evalText: string | null;
     /** Red-perspective qualifier when the reported score is only a bound. */
     boundText?: string;
@@ -15,19 +15,8 @@ interface EvalBarProps {
 }
 
 /**
- * The evaluation beside the board, which every comparable board has and this
- * one did not.
- *
- * The number was on screen already -- as a chip in the board header and again
- * in the graph panel -- but reading a position off `+0.38` is a skill, and the
- * thing a bar gives you that a number cannot is the answer at a glance and
- * without arithmetic. That is most of its value to a beginner and it is why a
- * strong player still keeps one in view.
- *
- * Red's share fills from red's own end, so the bar flips with the board: on a
- * flipped board red is at the top and so is red's fill. A bar that stayed put
- * while the board turned would be read backwards by exactly the people who
- * flipped it.
+ * Eval bar beside the board. Red's share fills from red's end, so the bar flips with the
+ * board.
  */
 export const EvalBar = React.memo(function EvalBar({ evalScore, evalText, boundText, sourceLabel, orientation }: EvalBarProps) {
     const { redShare, measured } = readEvalBar(evalScore);
@@ -44,10 +33,8 @@ export const EvalBar = React.memo(function EvalBar({ evalScore, evalText, boundT
             data-testid="eval-bar"
         >
             <div className="eval-bar-track">
-                {/* Scaled rather than sized: live analysis moves the score every
-                    200ms, so a `height` transition never finished and the bar
-                    was laid out on every frame for as long as the engine ran.
-                    The gradient spans the fill either way. */}
+                {/* Scaled, not sized: a height transition restarted on every 200ms update and relaid out
+                   the bar each frame. */}
                 <div
                     className="eval-bar-red"
                     style={{

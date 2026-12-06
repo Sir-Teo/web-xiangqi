@@ -32,8 +32,7 @@ export function useLibraryExplorer(games: SavedGame[], board: BoardState, side: 
 
   const retry = useCallback(() => {
     if (!enabled || failedSourceRef.current !== games) return;
-    // Clear the guard synchronously so a repeated activation cannot launch
-    // several workers before React renders the loading state.
+    // Clear synchronously so repeated activation cannot start several workers.
     failedSourceRef.current = null;
     setFailedSource(null);
     setRetryVersion(version => version + 1);
@@ -64,8 +63,7 @@ export function useLibraryExplorer(games: SavedGame[], board: BoardState, side: 
     deadlineRef.current = setTimeout(() => failWorker(worker), LIBRARY_EXPLORER_TIMEOUT_MS);
     try {
       if (indexedSourceRef.current !== query.games) {
-        // Resolve one primary line before transfer. Other variations and their
-        // annotations still need no cloning or replay in the index worker.
+        // Resolve one primary line before transfer; variations need no cloning or replay.
         const records = query.games.map(game => {
           const { id, savedAt, gameMode, startFen, label, opening } = game;
           return { id, savedAt, gameMode, startFen, label, opening, ...savedGameLine(game) };
@@ -79,8 +77,7 @@ export function useLibraryExplorer(games: SavedGame[], board: BoardState, side: 
 
   useEffect(() => {
     if (!enabled) {
-      // Keep an existing index for reopening, but discard queued work and
-      // prevent an already-running query from publishing a hidden result.
+      // Keep the index, but drop queued work and stop a running query from publishing.
       latestRef.current = null;
       pendingRef.current = null;
       return;
@@ -92,8 +89,7 @@ export function useLibraryExplorer(games: SavedGame[], board: BoardState, side: 
       setResult(null);
       setFailedSource(null);
       failedSourceRef.current = null;
-      // A previously created worker receives an empty build to release its
-      // index. An empty library at startup needs no worker at all.
+      // An empty build releases an existing worker's index; none is needed otherwise.
       dispatch();
       return;
     }
@@ -133,8 +129,7 @@ export function useLibraryExplorer(games: SavedGame[], board: BoardState, side: 
     inFlightRef.current = null;
     if (worker) {
       worker.onmessage = null;
-      // Keep the error handler to consume late cancellation errors; the
-      // worker identity check prevents an abandoned worker updating the UI.
+      // The handler swallows late cancellation errors; the identity check ignores stale workers.
       worker.terminate();
     }
   }, [clearDeadline]);

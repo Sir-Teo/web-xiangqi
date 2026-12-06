@@ -24,24 +24,19 @@ export const DeferredEvalGraph = memo(function DeferredEvalGraph(props: Componen
 export function DeferredEnginePanel(props: EnginePanelProps) {
   return <LazyPanelBoundary><Suspense fallback={<p role="status">Loading engine panel…</p>}><Engine {...props} /></Suspense></LazyPanelBoundary>;
 }
-// Practice and play are one tab or one mode away from the board a reader
-// opens on, and the endgame list is data; neither is startup code.
+// Not needed at startup.
 export function DeferredTrainPanel(props: TrainPanelProps) {
   return <LazyPanelBoundary><Suspense fallback={<p role="status">…</p>}><Train {...props} /></Suspense></LazyPanelBoundary>;
 }
 export function DeferredPlayOpponentCard(props: PlayOpponentCardProps) {
   return <LazyPanelBoundary><Suspense fallback={<p role="status">…</p>}><PlayCard {...props} /></Suspense></LazyPanelBoundary>;
 }
-// Shown only once the engine is on, which is a download of its own; the
-// placeholder holds the strip's height so the board does not jump.
+// Shown once the engine is on; the placeholder keeps the strip's height.
 export function DeferredPhoneEngineStrip(props: PhoneEngineStripProps) {
   return <LazyPanelBoundary><Suspense fallback={<div className="phone-engine-strip phone-engine-strip-loading" aria-hidden="true" />}><PhoneStrip {...props} /></Suspense></LazyPanelBoundary>;
 }
-// The editor's code loads on first use, but its closed shape is on screen from
-// the start: it sits under the move tree, and appearing a beat later shrank the
-// tree after it had scrolled to the current move, leaving that move below the
-// fold. So the styles load with the page and the placeholder is the same closed
-// <details>, one line high, until the real one replaces it.
+// The editor's closed <details> is visible from the start, so its styles load eagerly and
+// the placeholder matches it; otherwise the tree shrinks after scrolling to the move.
 export function DeferredImportedGlyphs(props: ComponentProps<typeof ImportedGlyphs>) {
   const placeholder = <details className="imported-glyphs" data-testid="imported-glyphs-loading">
     <summary>Move annotations{props.nags?.length ? ` (${props.nags.length})` : ''}</summary>

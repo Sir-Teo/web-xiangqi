@@ -3,18 +3,8 @@ import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent } fr
 import { rovingIndexForKey, rovingTabStopIndex } from '../../utils/rovingFocus';
 
 /**
- * A line of moves, each a button that plays the line up to it, presented to
- * the keyboard as one tab stop.
- *
- * The engine tab shows three lines of ten moves and the cloud card another
- * ten; as plain buttons that was forty tab stops between the line controls
- * and the actions under them, on a page whose tab order is a budget (see
- * "The tab order is a budget" in the architecture notes). One stop per line,
- * Left and Right along it, Home and End to its ends: the same shape as the
- * breadcrumb, which `utils/rovingFocus` already does the arithmetic for.
- *
- * The stop follows focus, then falls back to the first move, which is the
- * one a keyboard reader most often wants. Ends do not wrap.
+ * A line of moves, each playing the line up to it, as one roving tab stop: Left/Right
+ * along it, Home/End to the ends, no wrapping. The stop follows focus, else the first move.
  */
 export interface MoveLineStripProps {
     tokens: string[];
@@ -48,8 +38,8 @@ export function MoveLineStrip({
         const previous = focusedMoveRef.current;
         if (!previous || previous.isConnected) return;
         focusedMoveRef.current = null;
-        // A shorter live line can remove the focused move. Continue at its
-        // nearest remaining move, provided focus has not moved elsewhere.
+        // A shorter live line can remove the focused move; move to the nearest remaining one if
+        // focus has not left.
         if (!tokens.length || document.activeElement !== document.body) return;
         const index = Math.min(Number(previous.dataset.moveIndex), tokens.length - 1);
         const target = stripRef.current?.querySelectorAll<HTMLButtonElement>('button[data-move-index]')[index];

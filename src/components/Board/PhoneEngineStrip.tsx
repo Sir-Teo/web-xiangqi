@@ -5,13 +5,12 @@ import type { BoardState } from '../../utils/xiangqi';
 import { MoveLineStrip } from '../Controls/MoveLineStrip';
 import { useI18n } from '../../i18n/react';
 
-/** Moves shown before the "+n" tail; about what a 390px phone fits on one line. */
+/** Moves shown before the "+n" tail; about one line on a 390px phone. */
 export const PHONE_STRIP_MOVES = 6;
 
 export interface PhoneEngineStripProps {
     /** Red-positive centipawns, or null when nothing has been evaluated. */
     evalScore: number | null;
-    /** The same reading as text, as the header chip writes it. */
     evalText: string | null;
     boundText?: string;
     /** The position the line starts from. */
@@ -28,15 +27,8 @@ export interface PhoneEngineStripProps {
 }
 
 /**
- * The engine's answer under the board on a phone.
- *
- * On a phone the only engine output on the board screen used to be a `+0.3`
- * chip in the header; the lines were a tab away, and opening that tab shrank
- * the board to a thumbnail. Every comparable phone board keeps an eval bar and
- * the best line in view. This is both, in the empty band under the board:
- * the bar fills with red's share from the left, and the line is the same
- * strip of moves the engine tab uses, so tapping the third move plays the line
- * up to it. "Lines" opens the engine tab for the rest.
+ * The engine's answer under the board on a phone: an eval bar (red's share from the left)
+ * and the best line as playable moves. "Lines" opens the engine tab.
  */
 export const PhoneEngineStrip = React.memo(function PhoneEngineStrip({
     evalScore,

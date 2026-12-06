@@ -5,18 +5,9 @@ type Props = { children: ReactNode; fallback?: ReactNode };
 type State = { failed: boolean };
 
 /**
- * The library panel is a lazily loaded chunk behind a `Suspense`, and Suspense
- * does not catch errors — only pending promises. A chunk that fails to fetch
- * therefore reached `AppErrorBoundary` and replaced the whole app: board, move
- * tree, engine panel, because one panel could not load.
- *
- * The ordinary way that happens is a tab left open across a deploy, where the
- * old chunk filenames are gone from the server, so the first time the library
- * is opened after a release it fails. web-katrain hit this and added the
- * equivalent boundary; web-chess has the same containment now.
- *
- * Stays failed until a reload: the missing chunk would throw again on the next
- * render and loop.
+ * Suspense does not catch errors, so a lazy panel chunk that fails to load (typically a
+ * stale tab after a deploy) would take down the whole app. Stays failed until reload,
+ * since the missing chunk would throw again.
  */
 export class LazyPanelBoundary extends Component<Props, State> {
     state: State = { failed: false };

@@ -17,10 +17,8 @@ const CLOUD_RULE_TIMEOUT_MS = 8000;
 const cache = new BoundedLruCache<{ banned: string[]; drawing: string[] } | null>(200);
 
 /**
- * What chessdb.cn rules about the moves of the position on screen, asked only
- * while `wanted` -- the position has stood here before -- and only when the
- * reader has the cloud book on. Answers are cached per line for the life of
- * the page; a failed request is not, so it can be retried here or on the next visit.
+ * chessdb.cn's ruling on the position's moves, fetched only while `wanted` (a repeated
+ * position) and the cloud book is on. Cached per line; failures retry.
  */
 export function useCloudRule(rootFen: string, moves: string[], wanted: boolean, enabled: boolean): CloudRuleState & { retry: () => void } {
     const key = `${rootFen}|${moves.join(' ')}`;
@@ -56,9 +54,7 @@ export function useCloudRule(rootFen: string, moves: string[], wanted: boolean, 
                 const reading = parseCloudRuleResponse(await readCloudResponse(response));
                 if (controller.signal.aborted) return;
                 if (reading.status === 'unreadable' || reading.status === 'invalid') throw new Error('unavailable ruling');
-                // `unknown` is cached as `null`: the service answered, so asking
-                // again on every return to this line would buy nothing and send
-                // the moves off the machine again for it.
+                // `unknown` is cached too: asking again would only resend the moves.
                 const summary = reading.status === 'ok' ? summarizeCloudRule(reading.moves)
                     : reading.status === 'unknown' ? null
                         : { banned: [], drawing: [] };

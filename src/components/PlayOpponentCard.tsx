@@ -4,7 +4,6 @@ import type { Translate } from '../i18n/core';
 import { useI18n } from '../i18n/react';
 
 export interface PlayOpponentCardProps {
-    /** The side the person is playing. */
     playerSide: 'red' | 'black';
     aiStrength: AiStrength;
     /** True while it is the computer's move. */
@@ -23,13 +22,8 @@ function resultLine(result: NonNullable<GameResult>, playerSide: 'red' | 'black'
 }
 
 /**
- * The left column during a game against the computer.
- *
- * Play mode kept the evaluation graph, the opening book and the cloud book in
- * that column: in a game, every one of them is a hint nobody asked for, and
- * there was nothing saying who you were playing or whose move it was. This
- * says that, and once the game is over it is where the game goes next --
- * into a review, which is what turns a lost game into something learned.
+ * Left column during a game against the computer: who is playing, whose move, and after
+ * the game a way into review. No eval or book hints.
  */
 export function PlayOpponentCard({ playerSide, aiStrength, aiToMove, paused, gameResult, moveNumber, onReview }: PlayOpponentCardProps) {
     const { t } = useI18n();

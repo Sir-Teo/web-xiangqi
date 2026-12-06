@@ -32,22 +32,15 @@ function topFor(rank: number) {
 export interface BoardEditorProps {
     initialBoard: BoardState;
     initialSide: Side;
-    /** The same set the board draws, so the palette reads like the board. */
     pieceStyle?: PieceStyle;
     onCancel: () => void;
     onApply: (fen: string) => void;
 }
 
 /**
- * Set a position up by hand: the endgame from a book, a composed problem, the
- * position a friend described over the phone.
- *
- * Pick a piece from the palette and click the points to put it down; the same
- * piece on a point already holding it takes it off, and the erase brush clears
- * whatever is there. The rules of the set are checked as you go and the
- * problem is named beside the board, so Done is only offered for a position a
- * game could reach. Red is always drawn at the bottom here: the editor is a
- * diagram, and diagrams are printed one way.
+ * Hand-built position editor. Pick a piece and click points to place it (the same piece
+ * again removes it); Done is offered only for a legal position. Red is always at the
+ * bottom, as diagrams are printed.
  */
 export function BoardEditor({ initialBoard, initialSide, pieceStyle = 'traditional', onCancel, onApply }: BoardEditorProps) {
     const [history, dispatch] = useReducer(editorHistory, { past: [], present: { board: initialBoard, side: initialSide }, future: [] });
@@ -59,19 +52,8 @@ export function BoardEditor({ initialBoard, initialSide, pieceStyle = 'tradition
     const letterClass = pieceStyle === 'letters' ? ' piece-letter' : '';
     const [brush, setBrush] = useState<EditorBrush>('K');
     /**
-     * The FEN box, which the editor used to print and nothing more.
-     *
-     * A position is set up here for one of two reasons: it came from somewhere
-     * -- a book diagram, a puzzle, a message -- or it is going somewhere. The
-     * text was selectable in theory and a dead end in practice: no way to put
-     * one in, and taking one out meant pressing Done first and finding the
-     * board's own copy button. The two directions are the same field, so it is
-     * the same field here.
-     *
-     * `null` means "show the board". A draft is what the reader typed, kept
-     * until they load it or touch the board, because a half-typed FEN must not
-     * be overwritten by the board on every keystroke and must not be mistaken
-     * for the position either.
+     * FEN field for both import and export. `null` shows the board's FEN; a draft is kept
+     * until loaded or the board is touched, so typing is never overwritten.
      */
     const [fenDraft, setFenDraft] = useState<string | null>(null);
     const [fenNotice, setFenNotice] = useState<{ message: string; invalid?: true } | null>(null);
@@ -118,14 +100,12 @@ export function BoardEditor({ initialBoard, initialSide, pieceStyle = 'tradition
             setFenNotice({ message: 'That is not a position this board can read.', invalid: true });
             return;
         }
-        // The side is taken when the FEN names one and left alone when it does
-        // not, so a bare placement row loads without silently flipping the turn.
+        // Keep the current side when the FEN omits one.
         const nextSide: Side = parts[1] === 'b' ? 'b' : parts[1] === 'w' ? 'w' : side;
         dispatch({ type: 'edit', update: () => ({ board: next, side: nextSide }) });
         setFenDraft(null);
-        // Not an error: the editor exists to fix a position, and refusing to
-        // show one because it is not legal yet would defeat that. The problem
-        // line below says what is wrong with it, as it does for any other edit.
+        // An illegal position still loads: the editor exists to fix it, and the problem line
+        // explains what is wrong.
         setFenNotice(null);
     }, [clearCopyFeedback, fen, fenDraft, side]);
 
@@ -154,12 +134,8 @@ export function BoardEditor({ initialBoard, initialSide, pieceStyle = 'tradition
     }, [clearCopyFeedback, fen, fenDraft]);
 
     /**
-     * `App` inerts every shell child that holds no open dialog, and inerting an
-     * ancestor of the focused element blurs it to `document.body`. So by the
-     * time this runs, `document.activeElement` may be `body` rather than the
-     * control that opened us -- and focusing `body` on close is how the opener
-     * got lost. Record it, but never hand focus to `body`: the effect in
-     * `App.tsx` that removed `inert` has already put focus back where it was.
+     * App's `inert` handling may have blurred focus to `body`; never restore to `body`,
+     * since App has already put focus back.
      */
     useEffect(() => {
         const previouslyFocused = document.activeElement instanceof HTMLElement
@@ -223,7 +199,7 @@ export function BoardEditor({ initialBoard, initialSide, pieceStyle = 'tradition
             case 'ArrowDown': nextRank--; break;
             case 'Home': nextFile = 0; if (event.ctrlKey) nextRank = 9; break;
             case 'End': nextFile = 8; if (event.ctrlKey) nextRank = 0; break;
-            default: return; // Native Enter/Space clicks apply the brush once.
+            default: return; // Enter/Space fall through to the native click.
         }
         event.preventDefault();
         event.stopPropagation();
@@ -371,10 +347,7 @@ export function BoardEditor({ initialBoard, initialSide, pieceStyle = 'tradition
                             autoCapitalize="off"
                             autoCorrect="off"
                             value={fenDraft ?? fen}
-                            /* Same pairing `.new-game-fen-input` uses for the same job: the
-                               notice below is a live region, which announces once and is gone,
-                               while these two are what a reader gets when they come back to the
-                               field to fix it. */
+                            /* Persistent description for when the reader returns; the notice below announces once. */
                             aria-invalid={fenNotice?.invalid}
                             aria-describedby={fenNotice ? 'board-editor-fen-notice' : undefined}
                             onChange={(event) => { clearCopyFeedback(); setFenDraft(event.target.value); setFenNotice(null); }}

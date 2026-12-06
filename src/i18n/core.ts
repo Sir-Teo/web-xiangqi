@@ -1,9 +1,6 @@
 /**
- * The app's languages, and the pure half of translating into them.
- *
- * English ships in the main bundle and is the fallback for anything a
- * catalogue lacks; the other three load on demand (see `react.tsx`), so a
- * reader who never changes language downloads none of them.
+ * The app's languages and pure translation helpers. English ships in the main bundle and
+ * is the fallback; the others load on demand (see `react.tsx`).
  */
 import { en, type MessageKey, type Messages } from './en';
 
@@ -23,9 +20,8 @@ export function isLocale(value: unknown): value is Locale {
 }
 
 /**
- * The first of the browser's languages this app speaks. Chinese is split by
- * script, and the regions that write the traditional one count as asking for
- * it even when the tag names only the region (`zh-TW`, `zh-HK`, `zh-MO`).
+ * The first browser language the app speaks. Traditional Chinese also covers region-only
+ * tags (`zh-TW`, `zh-HK`, `zh-MO`).
  */
 export function detectLocale(languages: readonly string[] | undefined): Locale {
     for (const tag of languages ?? []) {

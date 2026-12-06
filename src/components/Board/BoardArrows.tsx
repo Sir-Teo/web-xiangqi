@@ -10,11 +10,8 @@ const VB_W = 800;
 const VB_H = 900;
 const CURVE_AMT = 30;  // viewBox units — perpendicular control point offset, at most
 /**
- * How far an arrow bows, as a share of its length. A fixed 30-unit bow on a
- * one-square move (100 units) bent the shaft through a third of its length
- * and the arrowhead swung off-axis, so a chariot stepping one file drew a
- * curl beside the piece instead of an arrow. Long arrows keep the full bow,
- * which is what lets two lines through the same square stay apart.
+ * Bow as a share of length, capped by CURVE_AMT, so short arrows stay straight-ish and
+ * long ones bow apart.
  */
 const CURVE_SHARE = 0.12;
 const HEAD_SIZE = 22;  // viewBox units — arrowhead depth
