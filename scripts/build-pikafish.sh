@@ -179,10 +179,6 @@ for notice_file in THIRD_PARTY_NOTICES.md Pikafish-Copying.txt; do
     cp "$PUBLIC_DIR/$notice_file" "$STAGED_DIST_DIR/$notice_file"
   fi
 done
-cp "$ROOT/demo/"*.html "$STAGED_DIST_DIR/"
-if [ -f "$ROOT/demo/sw.js" ]; then
-  cp "$ROOT/demo/sw.js" "$STAGED_DIST_DIR/sw.js"
-fi
 NNUE_SOURCE="$UPSTREAM_DIR/src/pikafish.nnue"
 if [ -f "$PUBLIC_DIR/pikafish.nnue" ]; then
   NNUE_SOURCE="$PUBLIC_DIR/pikafish.nnue"

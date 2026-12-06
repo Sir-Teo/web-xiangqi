@@ -125,10 +125,6 @@ export function replaceCard(cards: readonly MistakeCard[], next: MistakeCard): M
     return cards.map((card) => (card.id === next.id ? next : card));
 }
 
-export function removeCard(cards: readonly MistakeCard[], id: string): MistakeCard[] {
-    return cards.filter((card) => card.id !== id);
-}
-
 function finite(value: unknown): value is number {
     return typeof value === 'number' && Number.isFinite(value);
 }

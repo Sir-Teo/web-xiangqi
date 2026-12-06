@@ -4,36 +4,16 @@
 <head>
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23050505'/%3E%3Ccircle cx='32' cy='32' r='22' fill='%23d6b35f' stroke='%236b4218' stroke-width='4'/%3E%3Ctext x='32' y='39' text-anchor='middle' font-family='serif' font-size='19' font-weight='700' fill='%23b81515'%3EXQ%3C/text%3E%3C/svg%3E" />
-  <!-- Installable, because this is a board people use on a phone: launched from
-       the home screen it opens standalone, and the vertical space the browser
-       chrome gives back is space the board gets. `start_url` and `scope` are
-       relative so they resolve against the manifest wherever it is served from,
-       which is a /web-xiangqi/ subpath in production and the root in the demo.
-       The icons are SVG rather than a ladder of PNGs, with a separate maskable
-       one because a platform may crop to a circle and only the middle 80% of an
-       icon is guaranteed to survive. -->
+  <!-- Relative start_url/scope so the manifest works under /web-xiangqi/ and at the root. -->
   <link rel="manifest" href="./manifest.webmanifest" />
-  <!-- The one icon that cannot be the SVG. iOS does not read SVG for
-       `apple-touch-icon`, and when it cannot read the icon it puts a
-       screenshot of the page on the home screen instead -- which on a board
-       app is a thumbnail of the board, unrecognisable at that size. 180x180 is
-       what iOS asks for; it applies its own corner mask over the top, and the
-       square's own corners are already the same near-black, so the double
-       rounding does not show. Rasterised from `icon.svg`, so the two stay the
-       same picture. Every other platform reads the manifest and gets the SVG.
-       -->
+  <!-- iOS does not read SVG touch icons; rasterised from icon.svg. -->
   <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png" />
-  <!-- viewport-fit=cover is required for env(safe-area-inset-*) to report real
-       values; without it they resolve to 0 and the safe-area padding on the top
-       bar, bottom panel, mobile tab bar and modals never takes effect. -->
+  <!-- viewport-fit=cover makes env(safe-area-inset-*) report real values. -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="description" content="A fast Xiangqi analysis board with Pikafish engine lines, game review, openings, saved studies, PGN/FEN import, and shareable variations." />
   <meta name="application-name" content="Web Xiangqi" />
   <meta name="apple-mobile-web-app-title" content="Web Xiangqi" />
-  <!-- Safari does not read the manifest's `display`; this is what makes an
-       iOS home-screen launch standalone. `black` rather than
-       `black-translucent`, which would push the page up under the status bar
-       and is a layout change this has not been tested on a device for. -->
+  <!-- Safari ignores the manifest's display; this makes iOS home-screen launches standalone. -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="color-scheme" content="dark" />
@@ -45,26 +25,12 @@
   <meta name="twitter:title" content="Web Xiangqi" />
   <meta name="twitter:description" content="A fast browser Xiangqi analysis board powered by Pikafish." />
   <title>Web Xiangqi | Pikafish Analysis Board</title>
-  <!-- Cross-origin isolation, on a host that will not send the headers itself.
-
-       The threaded Pikafish core needs SharedArrayBuffer, which a browser only
-       grants a cross-origin isolated page. vite.config.ts sends COOP/COEP, so
-       this is a no-op in development and in every browser check here. GitHub
-       Pages sends neither and cannot be configured to, so on the deployed site
-       ./coi-sw.js adds them and this reloads once to pick them up. Measured
-       there: 479k nodes/second single-threaded, 3.9M with the worker.
-
-       Inline and in <head> so the reload happens before React renders rather
-       than after a board is already on screen. Every branch fails safe: no
-       worker support, an insecure context, a rejected registration or a worker
-       that never controls the page all leave the app exactly as it was --
-       single-threaded, and working. -->
+  <!-- Threaded Pikafish needs cross-origin isolation. GitHub Pages cannot send
+       COOP/COEP, so ./coi-sw.js adds them and this reloads once. Every failure
+       path leaves the single-threaded engine working. -->
   <script>
     (function () {
-      // Already isolated (the dev server, or a host that sends the headers):
-      // there is nothing to add and no reason to install a worker.
-      // An embedded preview cannot isolate its parent document. Keep the
-      // single-thread engine and avoid reloading into an autosave prompt.
+      // Embedded previews cannot isolate their parent; already-isolated hosts need nothing.
       if (window.self !== window.top) return;
       if (window.crossOriginIsolated) return;
       if (!window.isSecureContext) return;
@@ -77,34 +43,21 @@
         return Boolean(worker && worker.scriptURL && worker.scriptURL.indexOf(WORKER) !== -1);
       }
 
-      // At most one reload per tab, whatever happens. If a reload somehow does
-      // not isolate the page, this must not become a refresh loop -- the app is
-      // usable either way, and a loop would make it unusable.
+      // At most one reload per tab, so a failed upgrade cannot loop.
       function reloadOnce() {
         if (window.crossOriginIsolated) return;
         try {
           if (sessionStorage.getItem(RELOADED)) return;
           sessionStorage.setItem(RELOADED, '1');
         } catch (e) { return; }
-        // React can already be interactive while this worker is installing.
-        // Carry an explicit Start analysis request through this reload only.
+        // Lets the app carry a pending Start analysis request across the reload.
         window.dispatchEvent(new Event('web-xiangqi:before-isolation-reload'));
         window.location.reload();
       }
 
-      // Let legacy cleanup wait for this replacement before unregistering the
-      // old worker's shared registration. React can mount in the meantime.
-      window.__xiangqiIsolationRegistration = navigator.serviceWorker.register('./' + WORKER)
+      navigator.serviceWorker.register('./' + WORKER)
         .then(function () {
-          // Reload only once *our* worker is the controller, never merely once
-          // some worker is. Waiting on navigator.serviceWorker.ready instead
-          // looks equivalent and is not: a returning visitor still carrying the
-          // old demo worker has an active registration already, so `ready`
-          // resolves on that one, the reload happens before this worker has
-          // taken over, the second document is fetched without headers too, and
-          // the one-shot guard above then blocks the reload that would have
-          // worked. The site stays single-threaded forever, for no visible
-          // reason. Only the controller says the next fetch goes through us.
+          // Reload only once our worker controls the page; `ready` may resolve on another registration.
           if (isOurs(navigator.serviceWorker.controller)) {
             reloadOnce();
             return;
@@ -120,16 +73,7 @@
 
 <body>
   <div id="root"></div>
-  <!-- Both ways this page can end up blank with nothing said.
-       `#root` is empty until React fills it, so a reader who never gets that
-       far sees the background colour and no explanation at all.
-
-       `noscript` covers scripting being off. The `nomodule` script covers the
-       browser being older than this app's floor: a browser that understands
-       ES modules ignores a `nomodule` script entirely, and one that does not
-       also skipped the module above, so it is exactly the set that would
-       otherwise see nothing. Neither can start the app -- the engine is WASM
-       in a worker -- so both only say why. -->
+  <!-- Explain a blank page when scripting is off or the browser predates ES modules. -->
   <noscript>
     <div style="max-width:32rem;margin:15vh auto;padding:0 1.5rem;color:#e7e7e7;font:16px/1.6 system-ui,sans-serif">
       <h1 style="font-size:1.4rem;margin:0 0 .6rem">Web Xiangqi needs JavaScript</h1>

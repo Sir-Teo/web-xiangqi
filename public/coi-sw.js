@@ -50,10 +50,8 @@ self.addEventListener('activate', (event) => {
  *
  * Cache Storage has no per-entry limit, so the weights live there instead.
  *
- * **It always revalidates**, which is the whole reason this is safe. The
- * failure this repo's `serviceWorkerCleanup` exists for is a cached engine
- * artifact outliving a deploy, so a copy is never served on its own authority:
- * every load sends a conditional request carrying the stored validator, and the
+ * **It always revalidates**, so a cached engine artifact never outlives a
+ * deploy: every load sends a conditional request carrying the stored validator, and the
  * cached body is used only when the server answers 304. A redeployed net
  * answers 200 and replaces it. What is saved is the 53MB body, not the
  * round-trip.

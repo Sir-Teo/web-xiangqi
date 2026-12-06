@@ -25,7 +25,7 @@ runs:
         bash scripts/build-pikafish.sh
         mkdir -p .cache/engine
         cp dist/pikafish* .cache/engine/
-    - name: Assemble engine and demo files
+    - name: Assemble engine files
       shell: bash
       run: |
         mkdir -p dist
@@ -33,7 +33,6 @@ runs:
         cp .cache/engine/* public/
         node scripts/write-engine-manifest.cjs dist
         cp dist/engine-assets.json public/engine-assets.json
-        cp demo/*.html dist/
         printf '%s\n' '{"type":"commonjs"}' > dist/package.json
     - name: Save compiled engine cache
       if: steps.engine.outputs.cache-hit != 'true'

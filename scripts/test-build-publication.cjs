@@ -12,7 +12,7 @@ const wrapper = fs.readFileSync(path.join(__dirname, '../templates/pikafish.js')
 // exercise publication and failure handling, not WebAssembly correctness.
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'xiangqi-build-publication-'));
-  for (const dir of ['scripts', 'templates/emscripten', 'patches', 'public', 'dist', 'demo', 'bin', '.deps/pikafish/.git', '.deps/pikafish/src']) {
+  for (const dir of ['scripts', 'templates/emscripten', 'patches', 'public', 'dist', 'bin', '.deps/pikafish/.git', '.deps/pikafish/src']) {
     fs.mkdirSync(path.join(root, dir), { recursive: true });
   }
   fs.copyFileSync(path.join(__dirname, 'build-pikafish.sh'), path.join(root, 'scripts/build-pikafish.sh'));
@@ -22,7 +22,6 @@ function fixture() {
     'templates/emscripten/pre.js': '', '.deps/pikafish/src/main.cpp': 'extern "C" void command',
     '.deps/pikafish/src/pikafish.nnue': 'upstream network', 'public/pikafish.nnue': 'pinned network',
     'public/THIRD_PARTY_NOTICES.md': 'notices', 'public/Pikafish-Copying.txt': 'license',
-    'demo/index.html': 'demo', 'demo/sw.js': 'demo worker',
   })) fs.writeFileSync(path.join(root, name), content);
   for (const dir of ['public', 'dist']) {
     for (const base of ['pikafish-core', 'pikafish-core-simd', 'pikafish-core-single', 'pikafish-core-single-simd']) {
@@ -224,8 +223,6 @@ test('a successful build publishes every variant, wrapper and pinned network', (
       assert.equal(files[dir + '/pikafish.nnue'], 'pinned network');
       assert.equal(files[dir + '/unrelated.txt'], 'keep');
     }
-    assert.equal(files['dist/index.html'], 'demo');
-    assert.equal(files['dist/sw.js'], 'demo worker');
     assert.equal(files['dist/THIRD_PARTY_NOTICES.md'], 'notices');
     assert.equal(files['dist/Pikafish-Copying.txt'], 'license');
     assert.deepEqual(JSON.parse(files['dist/package.json']), { type: 'commonjs' });
@@ -233,13 +230,11 @@ test('a successful build publishes every variant, wrapper and pinned network', (
   } finally { f.clean(); }
 });
 
-for (const missing of ['network', 'demo']) test(`missing ${missing} files prevent publication after compilation`, () => {
+test('a missing network prevents publication after compilation', () => {
   const f = fixture();
   try {
-    if (missing === 'network') {
-      fs.rmSync(path.join(f.root, 'public/pikafish.nnue'));
-      fs.rmSync(path.join(f.root, '.deps/pikafish/src/pikafish.nnue'));
-    } else fs.rmSync(path.join(f.root, 'demo/index.html'));
+    fs.rmSync(path.join(f.root, 'public/pikafish.nnue'));
+    fs.rmSync(path.join(f.root, '.deps/pikafish/src/pikafish.nnue'));
     const before = f.readPublished();
     const result = f.run();
     assert.notEqual(result.status, 0);
