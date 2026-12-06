@@ -11,14 +11,7 @@ interface CommandPaletteModalProps {
     onClose: () => void;
 }
 
-/**
- * One list, one input, and the arrow keys. Ported from web-chess, which took
- * the shape from web-katrain.
- *
- * A disabled command is shown rather than hidden, with the reason as its hint.
- * A reader looking for "Review game" should find out that it needs moves first,
- * not be left wondering whether they misremembered the name.
- */
+/** Disabled commands are shown with their reason as the hint, not hidden. */
 export function CommandPaletteModal({ open, commands, onClose }: CommandPaletteModalProps) {
     const inputRef = useRef<HTMLInputElement>(null);
     const listRef = useRef<HTMLUListElement>(null);
@@ -29,42 +22,25 @@ export function CommandPaletteModal({ open, commands, onClose }: CommandPaletteM
 
     useEffect(() => {
         if (!open) return;
-        // Where focus was, so it can go back. Closing used to drop it on the
-        // body: a reader who opened the palette from the keyboard and pressed
-        // Escape lost their place entirely and had to tab in from the start of
-        // the page again. The settings and new-game dialogs have always
-        // restored it; this one did not.
+        // Restored on close.
         const previouslyFocused = document.activeElement instanceof HTMLElement
             ? document.activeElement
             : null;
         setQuery('');
         setActiveIndex(0);
         setRecentIds(readRecentCommandIds());
-        // Focused straight from the effect, the way AutoSaveRecoveryModal does
-        // it. A requestAnimationFrame here did not land -- the palette opened
-        // with focus still on the body, so the reader had to click the field
-        // before typing, which defeats the point of a keyboard shortcut.
+        // Focus synchronously; a requestAnimationFrame here did not land.
         inputRef.current?.focus({ preventScroll: true });
         return () => {
-            // Guarded because a command can remove the control it was run from,
-            // and because a command that opens another dialog should keep the
-            // focus that dialog takes -- React runs this cleanup before that
-            // dialog's own effect.
+            // A command may remove the opener, or open a dialog that takes focus
+            // (this cleanup runs before that dialog's effect).
             if (previouslyFocused && previouslyFocused !== document.body && document.contains(previouslyFocused)) {
                 previouslyFocused.focus({ preventScroll: true });
             }
         };
     }, [open]);
 
-    /**
-     * Escape is handled on the dialog below, which only sees keys that bubble
-     * out of it -- so it stopped working the moment focus was not inside. That
-     * is reachable: focus can be blurred to `body` by a click on the palette's
-     * own chrome, and a dialog that will not close on Escape and cannot be
-     * typed into is a trap with only one way out, the backdrop. The mousedown
-     * handler below keeps focus in the field; this makes Escape true whether
-     * it does or not.
-     */
+    /** Document-level Escape, so the palette still closes if focus ends up on `body`. */
     useEffect(() => {
         if (!open) return undefined;
         const onEscape = (event: KeyboardEvent) => {
@@ -142,27 +118,14 @@ export function CommandPaletteModal({ open, commands, onClose }: CommandPaletteM
                 aria-label="Commands"
                 onClick={(event) => event.stopPropagation()}
                 onMouseDown={(event) => {
-                    // A click on the palette's own chrome -- the count line,
-                    // the padding, the gap beside a row -- is a click on
-                    // something unfocusable, which blurs the field to `body`.
-                    // The palette stayed open and went deaf: nothing to type
-                    // into, and its key handling reaches nothing from `body`.
-                    // Hold the focus rather than chase it back afterwards.
+                    // Clicks on non-focusable chrome would blur the field to `body`.
                     if (event.target instanceof HTMLElement
                         && event.target.closest('input, button, [role="option"]')) return;
                     event.preventDefault();
                 }}
                 onKeyDown={onKeyDown}
             >
-                {/*
-                  * aria-expanded and aria-controls follow the list rather than
-                  * assert it. The listbox is not rendered at all when nothing
-                  * matches, so a fixed aria-expanded="true" told a screen
-                  * reader a popup was open and aria-controls named an element
-                  * that had left the document -- while the live region below it
-                  * said "No commands match". The activedescendant already took
-                  * care to go undefined in that state; these two did not.
-                  */}
+                {/* The listbox is not rendered when nothing matches, so aria-expanded/controls follow it. */}
                 <input
                     ref={inputRef}
                     data-command-input
@@ -182,12 +145,7 @@ export function CommandPaletteModal({ open, commands, onClose }: CommandPaletteM
                 />
 
                 <div className="command-palette-content" tabIndex={-1}>
-                    {/*
-                      * Announced politely, the way web-katrain's palette does it.
-                      * Without this a screen-reader user types and hears nothing:
-                      * the list narrowing, or emptying, is invisible unless the
-                      * count is spoken.
-                      */}
+                    {/* Spoken so screen-reader users hear the list narrow or empty. */}
                     <p className="command-palette-count" aria-live="polite" data-command-count>
                         {ranked.length === 0
                             ? 'No commands match'
@@ -221,9 +179,7 @@ export function CommandPaletteModal({ open, commands, onClose }: CommandPaletteM
                                     >
                                         <span className="command-palette-label">{command.label}</span>
                                         {command.hint && (
-                                            // Titled because the hint is the reason a
-                                            // command is unavailable, and it is the first
-                                            // thing to be truncated at phone width.
+                                            // Titled: the hint may be truncated on phones.
                                             <span className="command-palette-hint" title={command.hint}>{command.hint}</span>
                                         )}
                                         {command.shortcut && <kbd className="command-palette-key">{command.shortcut}</kbd>}

@@ -1,17 +1,6 @@
 /**
- * Everything the app remembers about how a reader likes it: the shape of the
- * record, the guards that decide which stored values are still meaningful, and
- * the four calls that move it in and out of `localStorage`.
- *
- * Split out of `App.tsx` because none of it is React. It is a parser for
- * untrusted text -- the record can be hand-edited, written by an older build,
- * or carried between machines -- and a parser is worth being able to test on
- * its own rather than only through a rendered board.
- *
- * The contract every reader of this module depends on: a malformed record is
- * never an error, it is an empty one. A preference that cannot be understood
- * is dropped and the app falls back to its default, so one bad key can never
- * cost a reader the rest of their settings.
+ * Stored preferences. A malformed record parses as empty and an unreadable key is dropped, so one
+ * bad value never costs the rest.
  */
 import type { BoardOrientation } from '../components/Board/Board';
 import type { AiSpeed } from '../components/Controls/WatchControls';
@@ -24,7 +13,7 @@ import { isLocale, type Locale } from '../i18n/core';
 export type AssistMode = 'coach' | 'pro';
 export type AnalysisEngineMode = 'stable' | 'optimized';
 export type PvLineCount = 1 | 3 | 5;
-/** How long a deep search runs: the tier's bounded budget, or until stopped. */
+/** The tier's bounded budget, or until stopped. */
 export type DeepSearchMode = 'bounded' | 'infinite';
 
 export const MAX_PREFERENCES_JSON_LENGTH = 4096;
@@ -46,9 +35,9 @@ export type StoredPreferences = {
   pieceStyle?: PieceStyle;
   deepSearchMode?: DeepSearchMode;
   cloudBookEnabled?: boolean;
-  /** A language the reader chose; absent means follow the browser's. */
+  /** Absent means follow the browser. */
   locale?: Locale;
-  /** Absent means dark, the look the app was designed in. */
+  /** Absent means dark. */
   theme?: ThemeChoice;
 };
 
@@ -82,14 +71,7 @@ export function isPvLineCount(value: unknown): value is PvLineCount {
   return value === 1 || value === 3 || value === 5;
 }
 
-/**
- * A number the record can actually have meant. `Number()` alone is too
- * generous here: `Number(null)` is 0 and `Number(true)` is 1, both finite, so
- * a record carrying `"searchDepth": null` came back as depth 1 -- the slowest
- * search the engine offers -- rather than falling back to the default. Only a
- * number, or the string spelling of one that a hand-edited record might hold,
- * counts.
- */
+/** Only numbers and numeric strings; `Number(null)` and `Number(true)` are finite too. */
 function asFiniteNumber(value: unknown): number | undefined {
   if (typeof value === 'string') {
     if (value.trim() === '') return undefined;
@@ -117,10 +99,7 @@ export function normalizeStoredPreferencesValue(raw: string | null): StoredPrefe
       showArrows: typeof record.showArrows === 'boolean' ? record.showArrows : undefined,
       soundEnabled: typeof record.soundEnabled === 'boolean' ? record.soundEnabled : undefined,
       searchDepth: searchDepth === undefined ? undefined : Math.max(1, Math.min(24, Math.trunc(searchDepth))),
-      // Not clamped here: which sizes are allowed is the tier's business, and
-      // resolveEngineBootConfig drops anything off this machine's ladder back
-      // to its own default. A value saved on another machine is a statement
-      // about that machine.
+      // Not clamped: resolveEngineBootConfig validates against this machine's tier.
       engineHashMB: engineHashMB === undefined ? undefined : Math.trunc(engineHashMB),
       engineThreads: engineThreads === undefined ? undefined : Math.trunc(engineThreads),
       analysisEngineMode: isAnalysisEngineMode(record.analysisEngineMode) ? record.analysisEngineMode : undefined,
@@ -154,7 +133,7 @@ export function writeStoredPreferences(preferences: StoredPreferences) {
   try {
     window.localStorage.setItem(PREFERENCES_STORAGE_KEY, JSON.stringify(preferences));
   } catch {
-    // Preferences are a convenience; storage failures should never interrupt play.
+    // best effort
   }
 }
 
@@ -163,6 +142,6 @@ export function clearStoredPreferences() {
   try {
     window.localStorage.removeItem(PREFERENCES_STORAGE_KEY);
   } catch {
-    // Ignore storage failures for the same reason.
+    // best effort
   }
 }

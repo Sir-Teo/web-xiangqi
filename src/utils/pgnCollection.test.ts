@@ -93,31 +93,20 @@ describe('strict Xiangqi PGN collections', () => {
     expect(() => parsePgnCollection(source)).toThrow(message);
   });
   /**
-   * A note between `(` and the variation's first move, refused at any depth.
-   *
-   * Two rules meet here. `docs/audit-2026-09-11.md`: "a preface before a
-   * variation's first move is not assigned to its parent; position-preface
-   * storage remains unsupported." And this reader's own, at the top of the
-   * file: unknown movetext is rejected, never skipped.
-   *
-   * It followed neither past ply 1. `(` walks the cursor back to the branch
-   * point, which still carries the *previous* move, so the preface was
-   * attached to the move the variation branches from -- silently, and with any
-   * `[%eval]` inside it, putting a score on a move it says nothing about. The
-   * refusal fired only when the branch point had no move at all, so one file
-   * behaved two ways depending on how deep its variations were.
+   * A note between `(` and a variation's first move is refused at any depth. `(` walks back
+   * to the branch point, which carries the previous move, so attaching it there would put
+   * the note (and any `[%eval]`) on the wrong move.
    */
   it('refuses a note that opens a variation wherever the variation starts', () => {
-    // Ply 1, where the branch point is the root: this half always refused.
+    // Ply 1: the branch point is the root.
     expect(() => parsePgnCollection('1. h2e2 ({Instead} 1. b2e2) *')).toThrow(/variation note/i);
-    // Deeper, where the branch point carries a move: this half did not.
+    // Deeper: the branch point carries a move.
     expect(() => parsePgnCollection('1. h2e2 h9g7 ({Better was} 1... b9c7) *')).toThrow(/variation note/i);
     expect(() => parsePgnCollection('1. h2e2 h9g7 2. h0g2 (2. b0c2 ({Deeper} 2. c3c4)) *')).toThrow(/variation note/i);
   });
 
   it('never lets a refused preface reach the move the variation branches from', () => {
-    // The refusal is what a reader sees; this is what must not have happened
-    // quietly instead -- the note, and its score, on the previous move.
+    // The note and its score must not land on the previous move instead.
     for (const source of [
       '1. h2e2 h9g7 ({Better was} 1... b9c7) *',
       '1. h2e2 h9g7 ({[%eval -1.50,12]} 1... b9c7) *',
@@ -142,11 +131,8 @@ describe('strict Xiangqi PGN collections', () => {
     expect(parsePgnCollection('1.h2e2*1.b2e2*')).toHaveLength(2);
   });
   describe.each([['LF', '\n'], ['CRLF', '\r\n'], ['CR', '\r']])('a file whose lines end with %s', (_label, nl) => {
-    // A record separated by CR alone -- saved by an old Mac editor, or pasted
-    // out of one -- parses fine when it holds no `;` remark and no `%` escape
-    // line, so these are gaps in two line-end checks rather than a format the
-    // importer does not take. Each case is paired with the plain file above it
-    // to keep that distinction asserted rather than assumed.
+    // CR-only records (old Mac editors) parse fine without `;` remarks or `%` escapes; each
+    // case is paired with the plain file above it to keep that distinction asserted.
     const file = (body: string) => `[Event "D"]${nl}[Result "*"]${nl}${nl}${body}${nl}`;
 
     it('reads a plain game', () => {
@@ -154,26 +140,17 @@ describe('strict Xiangqi PGN collections', () => {
     });
 
     it('ends a ; remark at the line ending, not at end of file', () => {
-      // The remark used to swallow the rest of the file, and Black's move with
-      // it -- one game came back holding a single move, with nothing said.
       expect(parsePgnCollection(file('1. h2e2 ; note' + nl + 'h9g7 *'))[0].moves).toEqual(['h2e2', 'h9g7']);
     });
 
     it('ignores a % escape line without eating the games after it', () => {
-      // Asking only for LF made the whole file one escape line: every game in
-      // it disappeared and the reader was told "No games found."
       const games = parsePgnCollection(`% ignored${nl}` + file('1. h2e2 h9g7 *'));
       expect(games).toHaveLength(1);
       expect(games[0].moves).toEqual(['h2e2', 'h9g7']);
     });
 
     it('ignores a % escape line that is not the first line of the file', () => {
-      // A separate case from the one above, and it has to be: an escape line at
-      // offset zero satisfies the line-start check by being at offset zero, so
-      // that fixture never exercises the check itself. Only a `%` reached after
-      // a line ending does -- and with LF-only detection it stops being an
-      // escape line at all and is read as movetext, which the strict reader
-      // then refuses.
+      // An escape line at offset zero passes the line-start check trivially; only a `%` after a line ending exercises it.
       const games = parsePgnCollection(file(`1. h2e2${nl}% ignored${nl}h9g7 *`));
       expect(games).toHaveLength(1);
       expect(games[0].moves).toEqual(['h2e2', 'h9g7']);
@@ -200,14 +177,9 @@ describe('strict Xiangqi PGN collections', () => {
     expect(parsePgnCollection(`[FEN "${fen}"] 20...h7e7 *`)[0].startFen).toBe(fen);
     expect(() => parsePgnCollection('[FEN "bad"] 1.h2e2 *')).toThrow('Invalid starting FEN');
   });
-  /**
-   * This reader names the game and the problem, and the start position was the
-   * one thing it would not name. A collection is imported in bulk, so "game 7
-   * has a bad FEN" is where the reader stops and "and its generals face each
-   * other" is what lets them carry on.
-   */
+  /** Collections import in bulk, so the error names both the game and what is wrong with its FEN. */
   it('says which thing is wrong with a starting FEN, and which game', () => {
-    // One word: not even a board and a side, which is the first thing to say.
+    // Not even a board and a side.
     expect(() => parsePgnCollection('[FEN "bad"] 1.h2e2 *'))
       .toThrow(/Invalid starting FEN\. A FEN is the pieces, then a space/);
     expect(() => parsePgnCollection('[FEN "bad w"] 1.h2e2 *'))
@@ -218,16 +190,8 @@ describe('strict Xiangqi PGN collections', () => {
       .toThrow(/^Game 2: Invalid starting FEN\. The generals face each other/);
   });
   /**
-   * The line cap the error message names, on both sides of it.
-   *
-   * `cursor.ply >= MAX_STUDY_LINE_MOVES` is checked before the move is added,
-   * so 1,024 fits and the 1,025th is refused -- which is what "A line exceeds
-   * 1,024 moves." promises. Written as `>` it would take 1,025, one past the
-   * number in its own message and past the cap the library stores against,
-   * and nothing noticed.
-   *
-   * A chariot shuttling on an empty file is the cheap way to a legal line of
-   * any length: the importer checks legality, not repetition.
+   * `cursor.ply >= MAX_STUDY_LINE_MOVES` is checked before adding, so exactly 1,024 fits.
+   * A shuttling chariot gives a legal line of any length (repetition is not checked).
    */
   it('takes a line of exactly the stated length and refuses the next move', () => {
     const shuttle = (plies: number) => {
@@ -255,14 +219,7 @@ describe('strict Xiangqi PGN collections', () => {
     expect(JSON.stringify(game)).not.toContain('keep me');
   });
 
-  /**
-   * Mutation-tested at the return site -- adding a `review` to what
-   * `parseGame` returns makes this report "expected { …(2) } to be undefined".
-   * Not at `base`: a review put there is dropped by `normalizeSavedGame`
-   * before it can reach the output, so that mutation passes and proves
-   * nothing. The assertion watches what leaves the parser, which is what the
-   * promise is about.
-   */
+  /** Asserted on what leaves the parser: a review placed on `base` is dropped by `normalizeSavedGame`. */
   it('does not turn a file\'s annotations into a review of its own', () => {
     const annotated = parsePgnCollection('1.h2e2 $4 {[%eval -3.00] A blunder} h9g7 {[%eval 0.10]} *')[0];
     expect(annotated.review).toBeUndefined();

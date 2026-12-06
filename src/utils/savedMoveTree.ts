@@ -21,11 +21,8 @@ function sameStoredNode(left: MoveTreeNode | undefined, right: MoveTreeNode): bo
 }
 
 /**
- * Inputs and returned snapshots are immutable. One snapshot per owner is
- * released with its study view. Checking
- * changed nodes avoids re-normalizing and allocating an entire annotated tree
- * when the engine only updates automatic scores or recommendations. Structural
- * and persisted edits still use the full serializer and its cycle guard.
+ * Memoized serializer: reuses the last snapshot when only non-persisted fields (automatic scores)
+ * changed. Inputs and outputs are immutable.
  */
 export function createSavedMoveTreeSerializer() {
     let previous: { tree: Record<string, MoveTreeNode>; root: string; size: number; saved: SavedMoveTreeNode[] } | undefined;
@@ -46,29 +43,9 @@ export function createSavedMoveTreeSerializer() {
 }
 
 /**
- * The move tree as it is written to storage and to a share link.
- *
- * This is the shape of everything a study contains, so a bug here loses the
- * variations someone built rather than showing them wrong. It was one of the
- * three helpers `docs/architecture.md` named as carrying enough logic to
- * deserve a test if they were ever touched, and it is the one that handles the
- * user's own work.
- *
- * ## The `seen` set is not decoration
- *
- * The tree is a `Record` of nodes referring to each other by id, not a nested
- * object, so nothing in the type stops a cycle -- and a cycle here is infinite
- * traversal during a save, which takes the tab with it. Track only ancestors
- * on the current path, removing each on exit, so shared subtrees are written
- * under every branch. A global visited set would silently lose variations.
- * An explicit stack avoids recursive call limits and copying the entire path
- * for every node in a long study.
- *
- * A childless node is written as `{ uci }` with no `children` key, which is
- * what the reader treats as equivalent to an empty array and what keeps a
- * share link short. A move with no note omits `comment` for the same reason:
- * the share link's tree budget is 8000 characters of JSON, and an empty string
- * per node would spend it on nothing.
+ * The move tree as written to storage and share links. Only ancestors on the current path are
+ * tracked, which breaks cycles without dropping shared subtrees. Empty `children` and `comment`
+ * are omitted to keep share links short.
  */
 export function serializeSavedMoveTree(
     treeNodes: Record<string, MoveTreeNode>,
@@ -102,8 +79,7 @@ export function serializeSavedMoveTree(
         const nags = normalizeMoveGlyphs(child.record?.nags);
         const saved: SavedMoveTreeNode = { uci, ...(nags ? { nags } : {}), ...(normalizeRecordedResult(child.record?.recordedResult) ? { recordedResult: normalizeRecordedResult(child.record?.recordedResult) } : {}), ...(comment ? { comment } : {}), ...(analysis ? { analysis } : {}), ...(child.record?.persistEvaluation ? normalizeMoveEvaluation(child.record) : {}) };
         frame.output.push(saved);
-        // Retain the repeated move itself, matching the existing cycle guard,
-        // but do not follow its children a second time along this path.
+        // Keep a repeated move but don't descend into it again on this path.
         if (ancestors.has(childId) || child.childrenIds.length === 0) continue;
         ancestors.add(childId);
         stack.push({ id: childId, index: 0, output: [], owner: saved });

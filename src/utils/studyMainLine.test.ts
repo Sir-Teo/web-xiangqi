@@ -51,32 +51,16 @@ describe('explicit study main line', () => {
 });
 
 /**
- * A tree that points back at itself.
- *
- * `getStudyMainLine` walks first children in a `for (;;)` whose only exit is
- * one composite guard, and no fixture here was cyclic -- so the loop had never
- * been asked to stop for that reason at all. A hang is the worst outcome an
- * app can give a reader, and the one a missing test hides best: the suite does
- * not go red, it goes quiet.
- *
- * **Two arms of that guard each stop a cycle on their own**, and measuring
- * says so: disabling `seen.has(id)` alone still passes, because a node has one
- * `parentId` and so can only be reached validly from one parent; disabling the
- * `parentId` check alone still passes, because `seen` catches the revisit.
- * Disabling **both** is what this fails on. Neither is therefore dead code --
- * each is the other's only backstop -- but neither can be tested alone, so do
- * not read a surviving mutant on either arm as a missing test.
- *
- * `pinStudyMainLine` walks the caller's line, which can repeat a node whatever
- * the tree looks like, and must refuse rather than loop.
+ * Cycles must not hang `getStudyMainLine`. Its guard's two arms (`seen`, the `parentId`
+ * check) each stop a cycle alone, so neither is testable in isolation.
+ * `pinStudyMainLine` must refuse a caller's line that repeats a node.
  */
 describe('a move tree that loops back on itself', () => {
     function cyclic(): Record<string, MoveTreeNode> {
         const record: MoveRecord = { uci: 'a0a1', piece: 'R', captured: '', board: [], sideToMove: 'b', inCheck: false, ply: 1 };
         return {
             root: { id: 'root', parentId: null, childrenIds: ['x'] },
-            // x -> y -> x: every node has a record and a parent that agrees,
-            // so only `seen` can tell this is not a line.
+            // x -> y -> x with agreeing parents: only `seen` can tell this is not a line.
             x: { id: 'x', parentId: 'root', childrenIds: ['y'], record },
             y: { id: 'y', parentId: 'x', childrenIds: ['x'], record },
         };
@@ -93,8 +77,7 @@ describe('a move tree that loops back on itself', () => {
     });
 
     it('still walks a tree that merely repeats a move', () => {
-        // The control: `seen` is about node identity, not about the move. A
-        // line that plays the same coordinates twice is ordinary.
+        // Control: repeating coordinates is ordinary; `seen` is about node identity.
         const record: MoveRecord = { uci: 'a0a1', piece: 'R', captured: '', board: [], sideToMove: 'b', inCheck: false, ply: 1 };
         const tree: Record<string, MoveTreeNode> = {
             root: { id: 'root', parentId: null, childrenIds: ['p'] },

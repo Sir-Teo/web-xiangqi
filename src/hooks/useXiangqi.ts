@@ -48,20 +48,13 @@ export interface MoveRecord extends MoveEvaluation, MoveGlyphs {
     captured: string;
     evalScore?: number;
     bestMove?: string; // engine's best move from the parent position (set during review)
-    /**
-     * The engine's whole line from the parent position, starting with
-     * `bestMove`. The review gets it free with `bestmove`; see
-     * `utils/engineBestLine`.
-     */
+    /** The engine's full line from the parent position, starting with `bestMove`. */
     bestLine?: string[];
     quality?: ReviewMoveQuality;
     swing?: number;
     winPercentLoss?: number;
     reviewNote?: string;
-    /**
-     * A note the reader wrote, kept apart from `reviewNote`, which the review
-     * writes and overwrites on every re-run. See `utils/moveComment`.
-     */
+    /** The reader's note; separate from `reviewNote`, which each review re-run overwrites. */
     comment?: string;
     analysis?: StudyAnalysis;
     board: BoardState;
@@ -105,7 +98,6 @@ export type MoveSequenceValidation =
 export type SerializableMoveTreeNode = MoveEvaluation & MoveGlyphs & {
     recordedResult?: RecordedResult;
     uci: string;
-    /** The reader's note on this move, when they wrote one. */
     comment?: string;
     analysis?: StudyAnalysis;
     children?: SerializableMoveTreeNode[];
@@ -128,12 +120,7 @@ interface RootPosition {
     sideToMove: Side;
     inCheck: boolean;
     fullmove: number;
-    /**
-     * Plies since the last capture, as the starting FEN stated them. Kept
-     * because Pikafish adjudicates the natural limit from this field, so a
-     * position pasted mid-endgame that arrives claiming zero is a different
-     * position to the engine than the one the reader pasted.
-     */
+    /** Halfmove clock from the starting FEN; Pikafish adjudicates the move limit from it. */
     halfmove: number;
 }
 
@@ -162,10 +149,7 @@ function createStartRootPosition(): RootPosition {
 
 function parseRootPositionFromFen(fen: string): RootPosition | null {
     try {
-        // One decision, made once: `describeFenProblem` answers exactly the
-        // questions this used to ask inline, and the New Game field shows the
-        // sentence it returns. Asking twice is how a field comes to explain a
-        // refusal that did not happen, or refuse without explaining.
+        // Same check the New Game field explains, so refusal and message never disagree.
         if (describeFenProblem(fen)) return null;
         const parts = fen.trim().split(/\s+/);
         const board = parseFenBoard(parts[0]);
@@ -192,11 +176,7 @@ function fullmoveForPly(rootPosition: RootPosition, ply: number) {
 
 /**
  * Pikafish’s rule-60 counter at a node, reset by captures and adjusted for checks.
- *
- * Walked from the node's own ancestry rather than stored on the record, so it
- * stays right when a line is replayed, branched or loaded, and there is no
- * second copy of it to fall out of step. The root's own value comes from the
- * FEN the game started from.
+ * Derived from ancestry rather than stored, so it cannot go stale on replay or branching.
  */
 function halfmoveForNode(
     treeNodes: MoveTreeStructure,
@@ -418,7 +398,7 @@ export function useXiangqi() {
         setSelected(null);
         setValidTargets([]);
         return activeLine;
-    }, []); // no deps — uses only local vars and stable refs
+    }, []);
 
     const loadMoveTree = useCallback((moveTree: SerializableMoveTreeNode[], mainLineMoves: string[], startFen?: string, initialPly?: number, rootComment?: string, mainLinePinned = false, navigationMoves?: string[], paths?: { saved?: number[]; navigation?: number[] }) => {
         const root = startFen ? parseRootPositionFromFen(startFen) ?? createStartRootPosition() : createStartRootPosition();
@@ -478,9 +458,7 @@ export function useXiangqi() {
                     },
                 };
 
-                // This traversal already knows the source history. Extend its
-                // branch-local command instead of walking all ancestors for
-                // every snapshot. Keep root counters and repetition history.
+                // Extend the branch-local position command instead of re-walking ancestors.
                 if (child.children?.length) appendChildren(child.children, nodeId, nextBoard, nextSide, plyIndex + 1,
                     `${parentPosition}${plyIndex === 0 ? ' moves' : ''} ${uci}`);
             }
@@ -508,16 +486,8 @@ export function useXiangqi() {
             ({ line: activeLine, cursor } = resolveLine(navigationMoves, paths?.navigation));
         }
 
-        // The saved line stops where the reader was standing, and the rest of
-        // the game lives on past it in the tree. Walk that continuation onto
-        // the active line so those moves stay reachable, and leave the cursor
-        // where it was: `jumpToNode` has always done this for a click, and
-        // loading was the one path that did not -- so a game stepped back
-        // through and then reloaded came back cut off at the cursor.
-        //
-        // First child rather than the latest-added-child fallback: a fresh
-        // load has no selected continuation beyond the saved cursor. First
-        // child is the main line in the stored tree.
+        // Extend the active line past the saved cursor along first children (the
+        // stored main line) so later moves stay reachable; the cursor stays put.
         const cursorIndex = (Number.isFinite(initialPly)
             ? Math.max(0, Math.min(activeLine.length, Math.trunc(initialPly!))) : activeLine.length) - 1;
         while (tree[cursor]?.childrenIds.length) {
@@ -589,12 +559,8 @@ export function useXiangqi() {
     }, [treeNodes, rootPosition, syncPositionForNode]);
 
     /**
-     * Remove a move and every move after it, on every branch under it.
-     *
-     * The active line is cut at the node and re-extended from its parent
-     * along whatever branch remains, so the board keeps a line to stand on.
-     * If the position on screen was inside what was removed, the board steps
-     * back to the parent -- the last position that still exists.
+     * Remove a move and its whole subtree. The active line is re-extended from the
+     * parent; if the board was inside the removed part it steps back to the parent.
      */
     const deleteNode = useCallback((nodeId: string): boolean => {
         const { tree: nextTree, removedIds } = removeSubtree(treeNodes, ROOT_NODE_ID, nodeId);
@@ -620,12 +586,8 @@ export function useXiangqi() {
     }, [activeLineNodeIds, currentMoveIndex, rootPosition, syncPositionForNode, treeNodes]);
 
     /**
-     * The tree as it stands, so a deletion can be taken back.
-     *
-     * Everything a delete changes is here and nothing else: the nodes, the
-     * line the board is on, and where on it the board stands. Identity is
-     * carried because distinct games commonly share the same starting FEN.
-     * A snapshot from before a New Game or an import must be refused.
+     * Snapshot for undoing a deletion. `gameIdentity` lets restore refuse snapshots
+     * from before a New Game or import, since games often share a starting FEN.
      */
     const captureTreeSnapshot = useCallback((): MoveTreeSnapshot => ({
         treeNodes,
@@ -801,14 +763,9 @@ export function useXiangqi() {
     }, [applyUciMoveAtNode, currentNodeId]);
 
     /**
-     * Play several moves from a node in one state update, following a child
-     * that already holds a move rather than adding it twice.
-     *
-     * Calling `applyUciMoveAtNode` in a loop cannot do this: each call reads
-     * the tree from the render it closed over, so the second move would be
-     * grafted onto the tree as it was before the first. The line stops at the
-     * first move the rules refuse and keeps what was played; false means
-     * nothing was.
+     * Play several moves in one state update, reusing existing children (a loop of
+     * `applyUciMoveAtNode` would read a stale tree). Stops at the first illegal move;
+     * false means nothing was played.
      */
     const applyUciLineAtNode = useCallback((parentNodeId: string, moves: string[]): boolean => {
         const result = appendMoveTreeLine(treeNodes, parentNodeId, moves,
@@ -965,9 +922,7 @@ export function useXiangqi() {
         setTreeNodes(tree => {
             const node = tree[nodeId];
             if (!node?.record || (node.record.nags ?? []).join(',') === (nags ?? []).join(',')) return tree;
-            // Keep an explicit undefined after removal: branch Undo must not
-            // replace a newer clearing with the deleted move's old symbols.
-            // JSON/storage serializers still omit this empty annotation.
+            // Keep an explicit undefined so branch Undo cannot resurrect cleared glyphs.
             const record = { ...node.record, nags };
             return { ...tree, [nodeId]: { ...node, record } };
         });
@@ -988,10 +943,7 @@ export function useXiangqi() {
         });
     }, []);
 
-    /**
-     * Notes for many moves at once, which is what an import produces. One state
-     * update rather than one per move: a pasted record may carry a thousand.
-     */
+    /** Batch note update for imports, in one state update. */
     const setNodeComments = useCallback((updates: Array<{ nodeId: string; comment: string }>) => {
         if (updates.length === 0) return;
         setTreeNodes((prevTree) => {
@@ -1130,7 +1082,6 @@ export function useXiangqi() {
         });
     }, []);
 
-    // Returns true if a move was successfully applied.
     const onSquareClick = useCallback((file: number, rank: number): string | null => {
         const piece = board[rank][file];
 

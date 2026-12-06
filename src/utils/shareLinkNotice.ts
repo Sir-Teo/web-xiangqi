@@ -1,42 +1,17 @@
 import { formatMoveRuleHint } from './moveRuleHints';
 
-/**
- * Why a shared link did not load, in words the person who opened it can act on.
- *
- * The import box already does this: paste a record it can only read partway and
- * it says how many moves arrived and which one stopped it. A share link said
- * "Shared link not loaded" for every one of five different failures, and put
- * the reason in a `console.warn` -- so the recipient, who did not write the
- * link and cannot see the sender's console, was told that something was wrong
- * and nothing else.
- *
- * The five are worth separating because they need different things done about
- * them: a truncated URL is the messaging app's fault and re-sending may fix it,
- * an illegal move means the two sides disagree about the position, and a link
- * that is simply too long was never going to work.
- *
- * The headline is unchanged, because it is the right headline and because it is
- * what the browser suite waits on. This is the sentence under it.
- */
+/** Why a shared link did not load, as a sentence the recipient can act on. */
 export type ShareLinkFailure =
     /** More text than the importer will read at all. */
     | { kind: 'too-long' }
     /** Inside the text ceiling, past the move ceiling. */
     | { kind: 'too-many-moves' }
-    /** A token in the move list is not a move. */
     | { kind: 'unreadable-move'; token?: string }
-    /**
-     * The `fen` parameter does not describe a position a game could reach.
-     * `reason` is `describeFenProblem`'s sentence, which tells the recipient
-     * whether the link arrived damaged or the sender built something illegal
-     * -- two problems with different answers, and the same notice otherwise.
-     */
+    /** `reason` is `describeFenProblem`'s sentence. */
     | { kind: 'bad-start-position'; reason?: string }
-    /** The moves are readable and one of them cannot be played. */
     | { kind: 'illegal-move'; moveNumber: number; reason?: string }
     /** The main line loaded; the variations did not. */
     | { kind: 'variations' }
-    /** The link carried variations and nothing else, and they could not be used. */
     | { kind: 'variations-only' }
     /** The requested occurrence of a repeated move is not in this study. */
     | { kind: 'study-location' };
@@ -48,7 +23,7 @@ export function shareLinkHeadline(failure: ShareLinkFailure): string {
     return failure.kind === 'variations' ? SHARE_VARIATIONS_FAILED_HEADLINE : SHARE_LINK_FAILED_HEADLINE;
 }
 
-/** The ply a move sits on, as a reader counts moves: 1... for red, 1... for black. */
+/** `moveNumber` is a 1-based ply. */
 function moveOrdinal(moveNumber: number): string {
     const ply = Math.max(1, Math.trunc(moveNumber));
     const fullMove = Math.ceil(ply / 2);

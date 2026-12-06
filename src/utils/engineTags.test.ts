@@ -19,12 +19,7 @@ import {
   parseThreatTag,
 } from './engineTags';
 
-/**
- * A tag is how a reply is matched to the request that asked for it, and how a
- * reply nobody wants any more is dropped instead of drawn. Three properties
- * matter and each has its own group below: every tag round-trips, no tag can be
- * read as another kind, and anything malformed is refused rather than half-read.
- */
+/** Tags match replies to requests: each must round-trip, never parse as another kind, and refuse malformed input. */
 const POSITION = 'position fen rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1 moves h2e2';
 
 describe('a tag survives the round trip', () => {
@@ -48,12 +43,7 @@ describe('a tag survives the round trip', () => {
     expect(parseAiTag(makeAiTag(POSITION, 14, 5))).toEqual({ depth: 14, strength: 5, positionCommand: POSITION });
   });
 
-  /**
-   * The payload is the last field and is rejoined, not taken as one split part.
-   * A parser that took `split('|')[2]` would truncate at the first pipe, and the
-   * reply would then match no request -- a search that appears to have simply
-   * never answered.
-   */
+  /** The payload is rejoined, not `split('|')[2]`: truncating at a pipe would match no request. */
   it.each([
     ['an analysis request key', (value: string) => parseAnalysisTag(makeAnalysisTag('primary', value))?.requestKey],
     ['a review node id', (value: string) => parseReviewTag(makeReviewTag('base', value))?.nodeId],
@@ -86,11 +76,7 @@ describe('no tag can be read as another kind', () => {
     expect(new Set(prefixes).size).toBe(prefixes.length);
   });
 
-  /**
-   * The threat case is the one with teeth: a threat searches the same board
-   * with the *other* side to move, so an analysis parser accepting one would
-   * put the opponent's evaluation on the eval bar labelled as this position's.
-   */
+  /** A threat searches the same board with the other side to move; accepting it here would show the opponent's eval. */
   it.each(Object.keys(tags))('a %s tag is refused by every other parser', (kind) => {
     const tag = tags[kind as keyof typeof tags];
     expect(parsers[kind as keyof typeof parsers](tag)).not.toBeNull();
@@ -157,13 +143,7 @@ describe('a malformed tag is refused, not half-read', () => {
 describe('the position command', () => {
     const OPENING = `${START_FEN} w - - 0 1`;
 
-    /**
-     * `startpos` is what every engine expects for the opening position, and what
-     * its logs and books are keyed on -- but only when the position really is
-     * the opening one *with Red to move*. The same board with Black to move is a
-     * different position, and sending `startpos` for it would have the engine
-     * analyse the wrong side's turn.
-     */
+    /** `startpos` only for the opening position with Red to move. */
     it('says startpos for the opening position', () => {
         expect(makeEnginePositionCommand(OPENING, [])).toBe('position startpos');
     });
@@ -206,15 +186,7 @@ describe('the position command', () => {
     });
 });
 
-/**
- * Every parser here takes `string | null`, because that is what a UCI line
- * carries when the engine answers with no tag at all.
- *
- * Found by mutation: `!tag || !tag.startsWith(...)` joined with `&&` still
- * returns null for every *wrong* tag -- the parse below rejects it anyway --
- * and throws only on null, which nothing passed. A throw here is not a bad
- * parse, it is an unhandled error inside the engine message handler.
- */
+/** Untagged UCI lines pass null; a throw here would be unhandled inside the engine message handler. */
 describe('a tag that is absent or belongs to something else', () => {
   it('reads as no tag rather than throwing', () => {
     for (const parse of [parseReviewTag, parseAiTag]) {
@@ -225,8 +197,7 @@ describe('a tag that is absent or belongs to something else', () => {
   });
 
   it('still reads the tag it is for, in the same shape', () => {
-    // The control: the guard above rejects everything, so a pass there means
-    // nothing unless the parsers still accept their own tags.
+    // Control: the parsers still accept their own tags.
     expect(parseReviewTag(makeReviewTag('base', 'n1'))).toEqual({ phase: 'base', nodeId: 'n1' });
     expect(parseAiTag(makeAiTag(POSITION, 14, 5))).toEqual({ depth: 14, strength: 5, positionCommand: POSITION });
   });

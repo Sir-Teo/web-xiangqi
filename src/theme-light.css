@@ -1,12 +1,6 @@
 /*
- * The light theme: Settings → Theme → Light, or System on a light OS.
- *
- * The app is drawn from the tokens in index.css, so most of this is those
- * tokens again for a light page. Every text token keeps WCAG AA (4.5:1) on
- * --bg-base and on the white cards, the same promise the dark set makes. The
- * rest are the rules that wrote a colour directly: the translucent dark bars,
- * and the pale reds, ambers and blues that read on black and vanish on white.
- * The board itself is wood in both themes and is left alone.
+ * Light theme: the index.css tokens again for a light page (text keeps WCAG AA), plus
+ * overrides for rules that hard-code dark-page colours. The board is unchanged.
  */
 :root[data-theme="light"] {
   color-scheme: light;
@@ -53,7 +47,6 @@
   --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.16);
 }
 
-/* The bars that were translucent near-black. */
 :root[data-theme="light"] :is(.top, .bottom, .bottom .panel-inner, .mobile-tab-bar) {
   background: rgba(250, 249, 246, 0.94);
 }
@@ -181,7 +174,7 @@
   color: #1d4ed8;
 }
 
-/* The pill sits on the grey track, which the token green alone falls short on. */
+/* Token green lacks contrast on the grey track. */
 :root[data-theme="light"] .gc-pill-active {
   color: var(--accent-hover) !important;
 }
@@ -199,7 +192,6 @@
   background: var(--bg-base);
 }
 
-/* Scrollbars drawn for a dark page. */
 :root[data-theme="light"] * {
   scrollbar-color: rgba(0, 0, 0, 0.22) transparent;
 }

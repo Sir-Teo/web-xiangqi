@@ -1,20 +1,7 @@
-/* --board-pad lives on .xiangqi-board, not on the container: an element cannot
-   be matched by its own container query, so declaring it on the container made
-   every override below inert and pinned the gutter at 28px for every board size.
-   Pieces are sized off the playing grid, so a fixed gutter meant edge pieces
-   overhung the coordinate strip on large boards. Scale it with the board
-   instead — `cqi` here resolves against the parent container. */
+/* On the board, not the container: an element can't match its own container query.
+   `cqi` here resolves against the parent container. */
 .xiangqi-board { --board-pad: clamp(16px, calc(5.6cqi + 10px), 46px); }
 
-/* Board container scaling */
-/* The ceiling is here rather than in the layout because the board is the only
-   thing it should bound. It used to be 580px, which every monitor 1050px tall
-   or more ran into: at 1440x1080, 1920x1200 and 2560x1440 the board measured
-   exactly 580 wide while the row it sits in had room to spare. Below that
-   height it never binds -- the workspace derives width from the row's height
-   and lands under it anyway -- so this only ever changed large displays, which
-   is where a 9x10 grid has the most to gain and where a strong player is most
-   likely to be reading one. */
 .xiangqi-board-container {
     width: 100%;
     max-width: var(--board-max-width, 860px);
@@ -24,56 +11,41 @@
     container-name: board;
 }
 
-/* ─── Board Surface ─────────────────────────────────────────────────────── */
 .xiangqi-board {
     position: relative;
     width: 100%;
     height: 100%;
 
-    /* Rich lacquered rosewood / honey amber */
     background:
-        /* Specular sheen — upper-left corner */
         radial-gradient(ellipse at 28% 18%, rgba(255, 235, 160, 0.28) 0%, transparent 52%),
-        /* Fine diagonal grain A */
         repeating-linear-gradient(106deg,
             transparent,
             transparent 3px,
             rgba(0, 0, 0, 0.028) 3px,
             rgba(0, 0, 0, 0.028) 4px),
-        /* Fine diagonal grain B — cross-hatches subtly */
         repeating-linear-gradient(-14deg,
             transparent,
             transparent 5px,
             rgba(255, 255, 255, 0.032) 5px,
             rgba(255, 255, 255, 0.032) 6px),
-        /* Edge vignette — darkens toward corners */
         radial-gradient(ellipse at 50% 50%, transparent 38%, rgba(0, 0, 0, 0.42) 100%),
-        /* Base amber gradient — slight top/bottom depth */
         linear-gradient(172deg, #dda050 0%, #c07530 55%, #ad6520 100%);
 
     border: 2px solid #6b4218;
     border-radius: var(--radius-md);
 
-    /* Multi-ring lacquered frame */
     box-shadow:
         inset 0 0 0 2px rgba(255, 215, 110, 0.18),
-        /* inner bevel highlight */
         inset 0 0 60px rgba(0, 0, 0, 0.42),
-        /* depth shadow */
         0 0 0 7px #291504,
-        /* innermost dark rim */
         0 0 0 10px #6b3a14,
-        /* medium rosewood rim */
         0 0 0 13px #291504,
-        /* outer dark rim */
         -6px 18px 36px rgba(0, 0, 0, 0.7),
-        /* cast shadow */
         var(--shadow-lg);
 
     padding: var(--board-pad);
 }
 
-/* Subtle inset bevel ring around the playing area */
 .xiangqi-board::before {
     content: '';
     position: absolute;
@@ -84,10 +56,7 @@
     z-index: 1;
 }
 
-/* ─── SVG Grid + Palace Lines ────────────────────────────────────────────── */
-/* Single SVG replaces the old CSS-grid and the palace-lines SVG.
-   Using SVG coordinates that match piece positions (file/8, rank/9) guarantees
-   pixel-perfect alignment at every board size — no border-box offset issues. */
+/* SVG coordinates match piece positions (file/8, rank/9) for exact alignment at any size. */
 .board-svg-grid {
     position: absolute;
     top: var(--board-pad);
@@ -112,7 +81,6 @@
     fill: none;
 }
 
-/* ─── River ──────────────────────────────────────────────────────────────── */
 .river {
     position: absolute;
     left: var(--board-pad);
@@ -133,8 +101,7 @@
     font-size: clamp(14.4px, 6cqi, 24.8px);
     font-family: var(--font-cjk-serif);
     letter-spacing: 0.6em;
-    /* Two characters with a space between them: on a narrow board the space
-       was a break opportunity, and 楚 stacked over 河. */
+    /* A space between the two characters would otherwise wrap on narrow boards. */
     white-space: nowrap;
     text-shadow:
         0 1px 0 rgba(255, 220, 120, 0.55),
@@ -143,12 +110,10 @@
     user-select: none;
 }
 
-/* Right-side river text is rotated 180° — traditional Xiangqi board convention */
 .river-text-flipped {
     transform: scale(-1);
 }
 
-/* ─── Coordinates ───────────────────────────────────────────────────────── */
 .coords-layer {
     position: absolute;
     top: var(--board-pad);
@@ -159,8 +124,6 @@
     z-index: 4;
 }
 
-/* Light warm ink: the labels sit in the board's inset vignette, where the old
-   dark ink went almost invisible. */
 .coord-label {
     position: absolute;
     color: rgba(255, 228, 168, 0.62);
@@ -177,9 +140,7 @@
     transform: translateX(-50%);
 }
 
-/* Edge pieces are centred on the outermost lines, so half a stone hangs into
-   the padding. Park the labels against the outer edge of that padding instead
-   of halfway across it, or the a-file and rank-0/9 labels sit under a piece. */
+/* Against the padding's outer edge so edge pieces don't cover the labels. */
 .coord-file-top {
     top: calc(2px - var(--board-pad));
 }
@@ -200,7 +161,6 @@
     right: calc(2px - var(--board-pad));
 }
 
-/* ─── Hitboxes ───────────────────────────────────────────────────────────── */
 .hitboxes-layer {
     position: absolute;
     top: var(--board-pad);
@@ -216,8 +176,7 @@
     padding: 0;
     border: 0;
     background: transparent;
-    /* 100% = playing-area width (pieces-layer is already inset by board-pad).
-       One cell spacing = 100%/8. Hitbox is slightly larger for easy tapping. */
+    /* 100% = playing-area width; one cell = 100%/8, plus a little for easier tapping. */
     width: calc(100% / 8 + 6px);
     aspect-ratio: 1;
     border-radius: 50%;
@@ -232,12 +191,7 @@
   }
 }
 
-/* Only the tint is set here. The app-wide focus ring (.app-shell :is(...)) is
-   the more specific selector, so an outline declared on this rule never won —
-   and blue is the better ring on the board anyway, where --accent already
-   means "selected" and "legal move". */
-/* Only a piece that could actually move offers the grab cursor, so the pointer
-   answers "is this mine, and is it my turn?" before anything is clicked. */
+/* Grab cursor only on pieces that can move now. */
 .hitbox[data-draggable="true"] {
     cursor: grab;
 }
@@ -246,11 +200,11 @@
     cursor: grabbing;
 }
 
+/* Tint only; the app-wide focus ring supplies the outline. */
 .hitbox:focus-visible {
     background: rgba(255, 235, 160, 0.22);
 }
 
-/* ─── Pieces Layer ───────────────────────────────────────────────────────── */
 .pieces-layer {
     position: absolute;
     top: var(--board-pad);
@@ -265,8 +219,7 @@
     font-size: clamp(18.4px, 6.6cqi, 28.8px);
 }
 
-/* Container units position each piece without animating layout properties.
-   Inherit typography from outside so it keeps using the full board's width. */
+/* Container units position pieces without animating layout properties. */
 .piece-motion-grid {
     position: absolute;
     inset: 0;
@@ -275,7 +228,6 @@
     z-index: 10;
 }
 
-/* ─── User Analysis Markers ──────────────────────────────────────────────── */
 .marker-highlight {
     position: absolute;
     width: calc(100% / 8 + 8px) !important;
@@ -293,26 +245,14 @@
     z-index: 4;
 }
 
-/* ─── Piece ──────────────────────────────────────────────────────────────── */
 .piece {
     position: absolute;
-    /* One cell spacing = 100%/8. Pieces slightly smaller (~95%) so adjacent
-       pieces don't overlap and look consistent at every board size. */
     width: calc(100% / 8 - 2px);
     aspect-ratio: 1;
     border-radius: 50%;
-    /* `translateZ(0)` gives every piece its own compositor layer, here and on
-       every other transform a piece can have (selected, dragging, the small
-       board sizes) so a state change never drops it back into the board's.
-       Sharing the board's layer, a piece that changed repainted its square of
-       the board -- the wood gradients, the grid, its neighbours' shadows --
-       and its own four shadows were among the most expensive things on the
-       page to raster: measured at 1440x900 at 2x, giving the pieces layers
-       took the GPU raster behind a select or deselect from ~33ms to ~8ms.
-       Not `will-change: transform`, which does the same but keeps the layer
-       at the resolution it first rasterized at, so the selected piece's 1.1
-       scale drew visibly soft. A 3D transform is rasterized again at its new
-       scale once the lift has settled. */
+    /* translateZ(0) keeps every piece on its own compositor layer in every state, so a change
+       doesn't repaint the board. Not will-change, which keeps the first raster's resolution
+       and blurs the scaled selected piece. */
     transform: translate(-50%, -50%) translateZ(0);
     pointer-events: none;
 
@@ -322,22 +262,15 @@
 
     font-family: var(--font-cjk-serif);
     font-weight: 900;
-    /* In px, not rem, like the disc it sits in: the piece is drawn from the
-       board's width, and a floor in rem grew with the reader's text size
-       while the disc did not. At a 32px root the 1.1rem phone floor asked
-       for a 35px character in a 24px piece, and `aspect-ratio` gave way to
-       the content -- every piece drew as a tall oval with its character
-       spilling over the ring. The river line below follows for the same
-       reason; the coordinates stay in rem, being text to read. */
+    /* Inherited px size, not rem: a rem floor grows with the user's text size while the disc
+       does not, and the glyph overflows. */
     font-size: inherit;
 
-    /* Layered ivory / bone gradient */
     background:
         radial-gradient(circle at 30% 22%, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.12) 32%, transparent 52%),
         radial-gradient(circle at 70% 78%, rgba(0, 0, 0, 0.20) 0%, transparent 38%),
         radial-gradient(circle at 50% 50%, #fdf8e6 0%, #edd898 40%, #c8a850 78%, #b08838 100%);
 
-    /* Outer ring */
     outline: 2px solid #8c6e28;
     outline-offset: -1px;
 
@@ -352,16 +285,13 @@
     z-index: 10;
 }
 
-/* The letter set. A Latin capital is narrower and plainer than a character
-   and needs the heading face rather than the serif, and a little less size
-   so it sits inside the carved ring the way the character does. */
+/* Latin letters: heading face, slightly smaller, to fit the carved ring. */
 .piece.piece-letter {
     font-family: var(--font-heading);
     font-weight: 900;
     letter-spacing: 0.02em;
 }
 
-/* Inner carved ring — authentic Xiangqi piece detail */
 .piece::after {
     content: '';
     position: absolute;
@@ -374,13 +304,11 @@
     pointer-events: none;
 }
 
-/* The piece currently sliding. A cannon captures over a screen, so it is the
-   one move that crosses an occupied square, and it should cross above it. */
+/* Above other pieces: a cannon capture slides over the screen piece. */
 .piece.moving {
     z-index: 14;
 }
 
-/* Selected / lifted piece */
 .piece.selected {
     transform: translate(-50%, calc(-50% - 12px)) scale(1.1) translateZ(0);
     box-shadow:
@@ -392,14 +320,12 @@
     z-index: 15;
 }
 
-/* Position translation follows the pointer; keep the piece centered under it. */
 .piece.dragging {
     transition: none;
     transform: translate(-50%, -50%) scale(1.12) translateZ(0);
     z-index: 20;
 }
 
-/* ─── Piece Colors ───────────────────────────────────────────────────────── */
 .piece.red {
     color: #b81515;
     text-shadow:
@@ -416,7 +342,6 @@
         0 0 7px rgba(0, 0, 0, 0.28);
 }
 
-/* ─── Target Indicators ──────────────────────────────────────────────────── */
 .target-dot {
     position: absolute;
     width: 18px !important;
@@ -468,17 +393,14 @@
 .board-arrow-group {
     opacity: var(--arrow-opacity, 0.82);
     animation: board-arrow-fade-in 180ms ease both;
-    /* The board is bright amber, and several arrow colours sit at nearly the
-       same luminance as it — the neutral last-move slate measured 1.5:1, well
-       under the 3:1 non-text minimum. A dark halo separates every arrow from
-       the wood without changing what any colour means. */
+    /* Some arrow colours are close to the amber board's luminance; a dark halo keeps them
+       at 3:1 contrast. */
     filter:
         drop-shadow(0 0 1.6px rgba(26, 13, 3, 0.9))
         drop-shadow(0 1px 2px rgba(26, 13, 3, 0.6));
 }
 
-/* The threat arrow is the opponent's move, not a suggestion, so it is the one
-   arrow on the board that should not read as advice. */
+/* The threat arrow is the opponent's move, so it should not look like advice. */
 .board-arrow-threat path,
 .board-arrow-threat polygon {
     filter: drop-shadow(0 0 6px rgba(244, 63, 94, 0.5));
@@ -502,9 +424,6 @@
     .board-arrow-group { animation: none; }
 }
 
-/* ─── Responsive container queries ───────────────────────────────────────── */
-
-/* Medium boards: phones in portrait, or analysis-view constrained layout     */
 @container board (max-width: 440px) {
     .xiangqi-board {
         box-shadow:
@@ -535,7 +454,6 @@
     }
 }
 
-/* Small boards: very small phones or landscape analysis-view                  */
 @container board (max-width: 320px) {
     .xiangqi-board {
         box-shadow:
@@ -563,26 +481,11 @@
     }
 }
 
-/* ─── Forced colours (Windows High Contrast and similar) ─────────────────── */
-/* The mode drops the piece gradients and repaints every glyph in one system
-   foreground, so both sides come out as identical outlined discs. On a xiangqi
-   board that is most of the information gone: the pairs differ by a stroke or
-   two — 仕/士, 相/象, 傌/馬, 俥/車, 炮/砲 — so telling whose piece is whose means
-   reading all 32 glyphs.
-
-   Inverting one side does not work. Chrome paints a backplate in the Canvas
-   colour behind text in this mode, so a light disc gets a dark rectangle laid
-   over it and a Canvas-coloured glyph disappears into that rectangle. Both
-   sides therefore keep the arrangement that renders correctly — Canvas disc,
-   CanvasText glyph — and the distinction is carried by the ring instead, which
-   forced colours leaves the author to shape even though it dictates the hue.
-
-   The grid needs help for a different reason: forced colours leave an SVG
-   stroke set in CSS alone, so the lines kept their authored #3a2006 brown and
-   all but vanished against the forced canvas. */
+/* Forced colours: both sides would render as identical outlined discs, so mark the side
+   with the ring (double = red, single = black). Inverting one side fails because Chrome
+   paints a Canvas backplate behind text. SVG strokes set in CSS are not forced, so set the grid. */
 @media (forced-colors: active) {
-    /* Gradients disappear in this mode. Keep empty legal destinations visible
-       and distinguish capture targets from the pieces' solid/double rings. */
+    /* Keep empty legal destinations visible and distinct from the pieces' rings. */
     .target-dot {
         background: CanvasText;
         border: 2px solid CanvasText;
@@ -604,12 +507,9 @@
     .piece.black {
         background: Canvas;
         color: CanvasText;
-        /* Lit for a dark glyph on light wood; the white top highlight only
-           smears the character once the palette is forced. */
         text-shadow: none;
     }
 
-    /* Red reads as a double ring, black as a single one. */
     .piece.red {
         outline-style: double;
         outline-width: 4px;
@@ -625,10 +525,7 @@
         stroke: CanvasText;
     }
 
-    /* Arrow colour comes from an inline attribute, so forced colours leave it
-       alone: the book arrows stayed accent green, which measures 8.3:1 on a
-       dark high-contrast palette and 2.5:1 on a light one -- under the 3:1 a
-       graphical object needs. Shape still tells the arrow from the grid. */
+    /* Inline stroke attributes are not forced and can fall below 3:1. */
     .board-arrow-group path {
         stroke: CanvasText;
     }
@@ -639,8 +536,7 @@
         stroke: CanvasText;
     }
 
-    /* The halo exists to lift an arrow off bright amber wood. There is no wood
-       here, and a near-black glow does nothing on a dark canvas anyway. */
+    /* The halo only matters on the amber wood. */
     .board-arrow-group {
         filter: none;
     }
@@ -651,11 +547,7 @@
     }
 }
 
-/* ─── Print ──────────────────────────────────────────────────────────────── */
-/* Same two problems as forced colours, for the same reason: the grid stroke and
-   the piece gradients are not part of what a printer puts on paper, so the
-   lines keep an unprintable brown and both sides arrive as identical rings.
-   Carry the side on the ring, exactly as the forced-colours block does. */
+/* Printers drop the gradients too; mark sides with the ring as in forced colours. */
 @media print {
     .grid-line,
     .palace-line {

@@ -16,10 +16,8 @@ import {
     QUAD_CORE_DESKTOP_THREADS,
 } from './analysisProfile';
 
-// 8 is the low end of what a roomy machine reports. Browsers disagree about
-// the top of this range — the spec describes clamping to 8, and Chromium 148
-// was seen reporting 32 — so the fixtures use 8, the value that used to be
-// sorted as constrained, and a test below pins that 8 and 32 agree.
+// Browsers disagree on deviceMemory's top (the spec clamps to 8, Chromium reports 32),
+// so fixtures use 8 and a test below pins that 8 and 32 agree.
 const DESKTOP = { viewportWidth: 1680, viewportHeight: 1050, hardwareConcurrency: 16, deviceMemoryGB: 8 };
 const LAPTOP = { viewportWidth: 1440, viewportHeight: 900, hardwareConcurrency: 8, deviceMemoryGB: 8 };
 const PHONE = { viewportWidth: 390, viewportHeight: 844, hardwareConcurrency: 6, deviceMemoryGB: 4, coarsePointer: true };
@@ -45,10 +43,7 @@ describe('device tiering', () => {
     });
 
     it('sorts the same machine the same way whatever the browser reports', () => {
-        // Browsers disagree about the top of navigator.deviceMemory's range,
-        // so 8 and 32 can be the same hardware seen twice. Both must land on
-        // the same tier, or the engine is sized by browser rather than by
-        // machine. Nothing reported at all has to agree with them too.
+        // 8, 32 and nothing reported can all be the same hardware, so they must share a tier.
         expect(detectDeviceTier({ ...DESKTOP, deviceMemoryGB: 8 }).tier).toBe('high');
         expect(detectDeviceTier({ ...DESKTOP, deviceMemoryGB: 32 }).tier).toBe('high');
         expect(detectDeviceTier({ ...DESKTOP, deviceMemoryGB: 0 }).tier).toBe('high');
@@ -88,8 +83,6 @@ describe('engine boot configuration', () => {
     });
 
     it('scales with the cores instead of handing every desktop the same number', () => {
-        // Both tiers used to be a constant, so a 9-core machine and a 64-core
-        // machine were sized identically.
         const nine = resolveEngineBootConfig(detectDeviceTier({ ...DESKTOP, hardwareConcurrency: 9 }));
         const sixtyFour = resolveEngineBootConfig(detectDeviceTier({ ...DESKTOP, hardwareConcurrency: 64 }));
         expect(nine.threads).toBeGreaterThan(1);
@@ -97,10 +90,8 @@ describe('engine boot configuration', () => {
     });
 
     it('never asks for more threads than the shipped core was built to hold', () => {
-        // Past the pool the engine blocks in pthread_create and never answers
-        // readyok -- it does not error, it just never becomes ready. No device
-        // may reach that, and none may reach the edge of it either: the ask
-        // stops ENGINE_THREAD_HEADROOM below the pool.
+        // Past the pool the engine blocks in pthread_create and never answers readyok,
+        // so the ask stops ENGINE_THREAD_HEADROOM below the pool.
         const enormous = [16, 32, 64, 128, 1024];
         for (const hardwareConcurrency of enormous) {
             const config = resolveEngineBootConfig(detectDeviceTier({ ...DESKTOP, hardwareConcurrency }));
@@ -110,8 +101,6 @@ describe('engine boot configuration', () => {
     });
 
     it('keeps the ask clear of the pool the core was built with', () => {
-        // The two numbers used to be the same, so a tier could ask for the
-        // whole pool and there was nowhere to be wrong by one.
         expect(MAX_ENGINE_THREADS).toBe(ENGINE_PTHREAD_POOL_SIZE - ENGINE_THREAD_HEADROOM);
         expect(ENGINE_THREAD_HEADROOM).toBeGreaterThan(0);
         expect(MAX_ENGINE_THREADS).toBeGreaterThanOrEqual(HIGH_TIER_MAX_THREADS);
@@ -150,9 +139,7 @@ describe('engine boot configuration', () => {
     });
 
     it('defaults the desktop tiers to a table a deep search does not fill', () => {
-        // Measured on the high tier at 128MB: hashfull 94% fifteen seconds into
-        // the thirty-second deep search, 100% at the end. The defaults are the
-        // next rung up on each ladder, and still not the top of it.
+        // A deep search fills 128MB, so the defaults are one rung up each ladder, not the top.
         const high = resolveEngineBootConfig(detectDeviceTier(DESKTOP));
         expect(high.tier).toBe('high');
         expect(high.hashMB).toBe(256);
@@ -211,11 +198,7 @@ describe('live analysis policy', () => {
 });
 
 describe('one sizing policy, read from the machine', () => {
-    /**
-     * `useEngine` used to keep its own copy of this judgement, deciding threads
-     * and hash from `window.innerWidth <= 900`. These pin the two properties
-     * that copy got wrong, so a future one cannot come back quietly.
-     */
+    /** Engine sizing must not depend on window size. */
     it('does not shrink the engine because the window is short', () => {
         const desktop = { hardwareConcurrency: 18, deviceMemoryGB: 32, coarsePointer: false };
         const wide = detectDeviceTier({ ...desktop, viewportWidth: 1600, viewportHeight: 1000 });
@@ -227,9 +210,7 @@ describe('one sizing policy, read from the machine', () => {
     });
 
     it('does not read an unmeasured viewport as the weakest device there is', () => {
-        // An off-screen or not-yet-laid-out tab reports 0x0. The window-based
-        // policy read that as the smallest possible screen and booted one
-        // thread; this one falls back to a desktop-shaped default.
+        // An off-screen or unlaid-out tab reports 0x0; that must fall back to a desktop-shaped default.
         const unmeasured = detectDeviceTier({
             viewportWidth: 0,
             viewportHeight: 0,
@@ -257,8 +238,7 @@ describe('the engine hash a device may be asked for', () => {
     });
 
     it('falls back to the tier default rather than to the nearest rung', () => {
-        // A preference saved on another machine is a statement about *that*
-        // machine, so a size this tier does not offer is not clamped into it.
+        // A preference saved on another machine is not clamped into this tier.
         const desktop = detectDeviceTier(DESKTOP);
         const untouched = resolveEngineBootConfig(desktop).hashMB;
         expect(resolveEngineBootConfig(desktop, { hashMB: 4096 }).hashMB).toBe(untouched);
@@ -279,11 +259,7 @@ describe('the engine hash a device may be asked for', () => {
 });
 
 describe('the second, deeper pass live analysis schedules', () => {
-    /**
-     * `deepen` is extra engine work, so what turns it on matters. Nothing
-     * asserted it: the policy tests above read `primary` only, so the mode and
-     * tier conditions guarding it could both be rewritten and pass.
-     */
+    /** `deepen` is extra engine work, so its mode and tier conditions are pinned. */
     const policy = (over: Partial<Parameters<typeof resolveLiveAnalysisPolicy>[0]>) =>
         resolveLiveAnalysisPolicy({ tier: 'high', mode: 'optimized', searchDepth: 99, detailEnabled: true, ...over });
 
@@ -322,8 +298,7 @@ describe('a deep dive on one position', () => {
     });
 
     it('is bounded, so it settles without anyone having to stop it', () => {
-        // `go infinite` returns no bestmove until stopped, and paths here wait
-        // on bestmove.
+        // `go infinite` returns no bestmove until stopped, and paths here wait on bestmove.
         for (const tier of ['low', 'mid', 'high'] as const) {
             const deep = resolveDeepDiveBudget(tier);
             expect(deep.goCmd).toMatch(/^go depth \d+ movetime \d+$/);
@@ -340,8 +315,7 @@ describe('a deep dive on one position', () => {
 
 describe('the engine threads a machine may be asked for', () => {
     it('offers a ladder that stops at what the tier already chose', () => {
-        // Upward has nothing to offer: the ceiling is the shipped core's thread
-        // pool, not a policy, so overriding can only go down.
+        // The ceiling is the shipped core's thread pool, so overriding can only go down.
         const desktop = detectDeviceTier(DESKTOP);
         const ceiling = resolveEngineBootConfig(desktop).threads;
         const choices = threadChoicesForProfile(desktop);
@@ -361,14 +335,8 @@ describe('the engine threads a machine may be asked for', () => {
     });
 
     it('honours the two counts at the ends of the range', () => {
-        // Found by mutation: `>= 1` could tighten to `> 1` and pass, because 2
-        // was the only accepted count under test. One thread is the answer to
-        // "stop the fans", which the ladder's own comment calls out.
-        //
-        // The ceiling line below documents intent rather than guarding it: an
-        // accepted count equal to the default assigns the value it already
-        // had, so `<= threads` and `< threads` cannot be told apart by any
-        // test. Recorded so the next sweep does not chase it.
+        // One thread is the "stop the fans" answer. The ceiling check cannot be tested:
+        // a count equal to the default assigns the value it already had.
         const desktop = detectDeviceTier(DESKTOP);
         const ceiling = resolveEngineBootConfig(desktop).threads;
         expect(ceiling).toBeGreaterThan(1);
@@ -409,17 +377,7 @@ describe('the engine threads a machine may be asked for', () => {
     });
 });
 
-/**
- * The deployed app is the one nothing had run.
- *
- * `vite.config.ts` sends COOP and COEP, so every dev server and every browser
- * test in this repo is cross-origin isolated and takes the threaded branch.
- * GitHub Pages sends neither and cannot be configured to, so the build a player
- * actually loads takes the other one -- and the app had no notion of it. The
- * engine was fine (the wrapper drops to a single core and asks for one thread);
- * what was wrong was everything the app drew from a config that still said
- * eight. The dashboard read `single-simd` and `8T` together.
- */
+/** Without isolation (e.g. GitHub Pages) the config must say one thread, not the threaded default. */
 describe('a page that is not cross-origin isolated', () => {
     it('runs the single-threaded core whatever the machine is', () => {
         for (const device of [DESKTOP, LAPTOP, PHONE]) {
@@ -454,20 +412,8 @@ describe('a page that is not cross-origin isolated', () => {
 });
 
 /**
- * The engine is sized from the *screen*, not from the window.
- *
- * `detectDeviceTier` takes a number called `viewportWidth`, and everything
- * above feeds it one. What decides which number that is lives here, and it is
- * the whole of the fix two comments in this repo describe: sizing from
- * `window.innerWidth` means a window dragged narrow, or one with devtools
- * open, crosses the mobile threshold and reboots the engine single-threaded on
- * hardware that has not changed -- and an off-screen tab reports 0 and looks
- * like the weakest device there is.
- *
- * Nothing tested it. Changing `detectDeviceScreen` back to `innerWidth` passed
- * the entire suite, and it moves two things at once: the engine tier, and the
- * default search depth, which `App.tsx` reads off the same call and halves
- * from 22 to 14 below 900px.
+ * The engine is sized from the screen, not the window: a narrowed window or open devtools
+ * must not reboot it single-threaded. The default search depth reads the same call.
  */
 describe('detectDeviceScreen', () => {
     const withWindow = <T,>(stub: Record<string, unknown>, run: () => T): T => {
@@ -489,13 +435,11 @@ describe('detectDeviceScreen', () => {
             () => detectDeviceScreen(),
         );
         expect(size).toEqual({ width: 1920, height: 1080 });
-        // And that is what keeps the tier where the hardware puts it.
         expect(detectDeviceTier({ viewportWidth: size.width, viewportHeight: size.height, hardwareConcurrency: 16, deviceMemoryGB: 8 }).mobileLike).toBe(false);
     });
 
     it('falls back to the window when the screen reports nothing', () => {
-        // `screen.width` is 0 in some embedded contexts; 0 would otherwise
-        // read as the narrowest device there is.
+        // `screen.width` is 0 in some embedded contexts.
         expect(withWindow({ screen: { width: 0, height: 0 }, innerWidth: 1440, innerHeight: 900 }, () => detectDeviceScreen()))
             .toEqual({ width: 1440, height: 900 });
     });

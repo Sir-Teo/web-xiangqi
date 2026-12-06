@@ -3,12 +3,7 @@ import { planMoveLineImport, type MoveLineImportValidators } from './moveLineImp
 import { MAX_MOVE_IMPORT_UCI_MOVES } from './moveImport';
 import { DHTMLXQ_START_BINIT } from './dhtmlxq';
 
-/**
- * The planner decides what a paste *is* and what to say about it. Whether a
- * move is legal is the board's job, so the validators are handed in — stubbed
- * here so a phrasing test cannot fail because the rules changed, with two
- * cases using rejections shaped like the real ones.
- */
+/** Validators are stubbed so phrasing tests do not depend on the move rules. */
 const accepts: MoveLineImportValidators = {
     validateMoveSequence: () => ({ ok: true }),
     validateMoveTree: () => ({ ok: true }),
@@ -53,8 +48,7 @@ describe('planning an import', () => {
     });
 
     it('still reads a PGN as a PGN when it happens to carry a Chinese comment', () => {
-        // The notation reader runs only when no coordinates were found. If it
-        // ran anyway it would re-read the comment and import a different game.
+        // The notation reader runs only when no coordinates were found; otherwise it would re-read the comment.
         const result = plan('1. h2e2 {炮二平五 is the central cannon} h9g7');
         expect(result.kind).toBe('line');
         if (result.kind !== 'line') return;
@@ -79,8 +73,7 @@ describe('planning an import', () => {
 
     it('takes the FEN the reader typed over the one in the record', () => {
         const withTag = '[FEN "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1"]\n1. h2e2';
-        // Off the e-file: on it the two generals face each other, which is not
-        // a position a game can start from and is now refused here.
+        // Off the e-file: facing generals are refused as a start position.
         const typed = '3k5/9/9/9/9/9/9/9/9/4K4 w - - 0 1';
         const result = plan(withTag, typed);
         expect(result.kind).toBe('line');
@@ -90,14 +83,7 @@ describe('planning an import', () => {
 });
 
 describe('what the reader is told when it will not import', () => {
-    /**
-     * The position a record starts from is checked here, before its moves are,
-     * and it is checked on both paths. A `[FEN "..."]` header with no moves
-     * after it used to come back as a `diagram` plan carrying an unusable FEN:
-     * the caller then refused it and set the error belonging to the FEN field,
-     * so a record pasted into the move box was rejected under a different box,
-     * and one imported from a file with no dialog open said nothing at all.
-     */
+    /** The record's own FEN is checked on both the diagram and the move-line paths. */
     it('refuses a record whose own FEN cannot start a game, and says which part', () => {
         for (const [fen, expected] of [
             ['not a position at all', /piece layout is unreadable/],
@@ -105,15 +91,13 @@ describe('what the reader is told when it will not import', () => {
             ['3k5/9/9/9/9/9/9/9/9/3K5 w - - 0 1', /generals face each other/],
             ['3k5/9/9/9/9/9/1P7/9/9/4K4 w - - 0 1', /must be on its starting file/],
         ] as const) {
-            // No moves: the diagram path, which had no check at all.
+            // No moves: the diagram path.
             const diagram = plan(`[FEN "${fen}"]`);
             expect(diagram.kind, fen).toBe('error');
             if (diagram.kind !== 'error') continue;
             expect(diagram.message, fen).toMatch(/^This record's FEN cannot start a game\./);
             expect(diagram.message, fen).toMatch(expected);
 
-            // And with moves, where the validator used to answer "Invalid
-            // start FEN" a step later.
             const line = plan(`[FEN "${fen}"]\n1. h2e2`);
             expect(line.kind, fen).toBe('error');
             if (line.kind !== 'error') continue;
@@ -161,8 +145,7 @@ describe('what the reader is told when it will not import', () => {
     });
 
     it('sends a reader to the FEN box, not the format docs, when the moves read but the position is wrong', () => {
-        // A handicap or set-up game reaches here every time: the notation was
-        // understood, it just names nothing legal from the opening array.
+        // Set-up games land here: the notation parses but names nothing legal from the opening array.
         const result = plan('1. C2+5');
         expect(result.kind).toBe('error');
         if (result.kind !== 'error') return;
@@ -211,11 +194,8 @@ describe('what the reader is told when it will not import', () => {
 });
 
 describe('a Chinese record whose non-move text reads as moves', () => {
-    // The notation reader only runs when no coordinates were found, and it is
-    // handed `stripRecordMetadata(source)`. Anything that scanner fails to take
-    // out reaches it as notation -- and a `%` escape line or a `;` remark can
-    // hold a real Chinese move, so the failure is not a stray token but a
-    // different game, imported without a word.
+    // The notation reader gets `stripRecordMetadata(source)`; a `%` escape or `;` remark
+    // left in can hold a real Chinese move and import a different game.
     const GAME = '1. \u70ae\u4e8c\u5e73\u4e94 \u9a6c8\u8fdb7 2. \u9a6c\u4e8c\u8fdb\u4e09 \u8f669\u5e738';
     const PLAYED = ['h2e2', 'h9g7', 'h0g2', 'i9h9'];
 
@@ -224,8 +204,6 @@ describe('a Chinese record whose non-move text reads as moves', () => {
     });
 
     it('ignores a % escape line even when it holds a legal Chinese move', () => {
-        // Read as notation, this line used to turn the record into
-        // ['b0c2', 'b7e7'] -- not the game on the page, and no error either.
         for (const ending of ['\n', '\r', '\r\n']) {
             expect(plan(`% \u9a6c8\u8fdb7 \u5ffd\u7565${ending}${GAME}`), JSON.stringify(ending))
                 .toMatchObject({ kind: 'line', moves: PLAYED });

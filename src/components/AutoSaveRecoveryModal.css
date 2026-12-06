@@ -1,5 +1,4 @@
-/* Deliberately quieter than the game-over modal: this one interrupts a reader
-   who did not ask for it, so it stays a plain prompt with no icon. */
+/* Plain prompt, no icon: it interrupts a user who did not ask for it. */
 
 .auto-save-backdrop {
     position: fixed;

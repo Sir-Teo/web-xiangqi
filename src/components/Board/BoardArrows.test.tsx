@@ -3,24 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { BoardArrows } from './BoardArrows';
 
 /**
- * An arrow has to land on the squares it names, from either side of the board.
- *
- * This is pure geometry with one branch in it -- the orientation flip -- and it
- * was the largest file under `Board/` with no test. The failure it guards is
- * not subtle to a player and is invisible to every other check: a flipped board
- * whose arrows are not flipped points confidently at the wrong squares, and
- * the engine gets the blame.
- *
- * The expected numbers are worked out from the board rather than copied from
- * the implementation, so the test disagrees with the code if the code changes
- * its mind:
- *
- *   viewBox is 800 wide and 900 tall, nine files and ten ranks.
- *   x = file/8 * 800, and Black's view mirrors it: (8 - file)/8 * 800.
- *   y = (9 - rank)/9 * 900 with Red at the bottom, rank/9 * 900 with Black.
- *
- * So a1 is the far left, one rank up from Red's back rank: x 0, y 800 seen
- * from Red, and x 800, y 100 seen from Black.
+ * Expected coordinates are derived from the board, not the implementation. viewBox 800x900;
+ * x = file/8*800, mirrored for Black; y = (9-rank)/9*900 for Red, rank/9*900 for Black.
  */
 
 const arrow = (kind: 'engine' | 'last' = 'engine') => ([{
@@ -53,16 +37,13 @@ describe('an arrow drawn on the board', () => {
     });
 
     it('runs from the same two squares as Black sees them', () => {
-        // Mirrored left to right and top to bottom, because Black's view is the
-        // board turned around -- not a different pair of squares.
+        // Black's view is the board turned around, so mirrored both ways.
         const html = render('black');
         expect(tail(html)).toEqual({ x: 800, y: 100 });
         expect(head(html)).toEqual({ x: 800, y: 900 });
     });
 
     it('points the other way round when the board is flipped', () => {
-        // The blunt version of the two above: whatever the numbers are, the two
-        // orientations cannot agree, or one of them is not flipping.
         expect(tail(render('red'))).not.toEqual(tail(render('black')));
         expect(head(render('red'))).not.toEqual(head(render('black')));
     });
@@ -79,8 +60,7 @@ describe('an arrow drawn on the board', () => {
     });
 
     it('skips an arrow that goes nowhere rather than dividing by its length', () => {
-        // from === to makes the direction vector zero, and normalising it would
-        // put NaN into every coordinate of the path.
+        // from === to gives a zero direction vector; normalising it would produce NaN.
         const html = renderToStaticMarkup(
             <BoardArrows
                 arrows={[{ from: { file: 4, rank: 3 }, to: { file: 4, rank: 3 }, color: '#fff' }]}

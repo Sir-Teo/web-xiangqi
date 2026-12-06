@@ -22,33 +22,9 @@ import { readAutoSavedGame } from './autoSave';
 import { planMoveLineImport } from './moveLineImportPlan';
 
 /**
- * Every entry point here reads text the app did not write: a paste, a share
- * link, a library backup restored from a file. web-chess sweeps its six PGN
- * entry points this way; this repo had the guard on `moveImport` alone, which
- * is where its own quadratic bracket scan was caught. The rest were never
- * swept -- including the notation reader, which was added last and is the
- * one that pastes of a Chinese or WXF record land in. It was over the bound
- * by four and a half seconds when it was finally swept.
- *
- * The assertion is a time bound rather than a value: what makes a wrong file
- * dangerous is not that it parses to the wrong thing, it is that it never
- * comes back. Deep nesting is included because a JSON tree from a backup is
- * normalized by a function that recurses per node -- web-katrain overflowed
- * its stack on exactly that shape.
- *
- * Four families were missing from the list the rationale above describes, and
- * are here now:
- *
- * - **`parseDhtmlXqRecord`**, which is not merely *an* entry point for a paste
- *   but the *first* one: `planMoveLineImport` tries it before the coordinate
- *   and notation readers, so whatever it costs, every paste pays.
- * - **`planMoveLineImport`** itself, which is what the import box now calls.
- * - **The three cloud parsers.** Text the app did not write is exactly what a
- *   reply from a third-party server is, and a reply that never finishes
- *   parsing hangs the tab of a reader who only turned the book on.
- * - **The two storage readers.** `localStorage` is shared with every other tab
- *   on the origin and with anything the reader has installed; the app is not
- *   the only writer of what it reads back.
+ * Every entry point that reads text the app did not write (pastes, share links, backups,
+ * cloud replies, localStorage) must return within a time bound. Deep nesting is included
+ * because backup trees are normalized recursively.
  */
 const NASTY: Array<[string, string]> = [
     ['empty', ''],
@@ -67,17 +43,13 @@ const NASTY: Array<[string, string]> = [
     ['nul bytes', '\0\0\0h2e2\0\0'],
     ['lone surrogates', '\ud800\ud800\ud800'],
     ['minified script', 'function f(){return[1,2,3]}'.repeat(20_000)],
-    // Shaped like moves, and that is the point: the notation reader spends a
-    // full legal-move generation on anything move-shaped, so junk it can
-    // discard cheaply is not what costs it. These are sized to the import
-    // box's own 200,000-character limit.
+    // Move-shaped junk costs the notation reader a full move generation per token.
+    // Sized to the import box's 200,000-character limit.
     ['many chinese move tokens', '\u70ae\u4e8c\u5e73\u4e94 '.repeat(40_000)],
     ['many wxf move tokens', 'C2=5 '.repeat(40_000)],
     ['many move-shaped tokens naming nothing', 'C9=9 '.repeat(40_000)],
     ['many numbered notation lines', Array.from({ length: 20_000 }, (_, i) => `${i}. C2=5 C8=5`).join('\n')],
-    // Shaped for the readers added below. A sweep only sweeps a parser once
-    // the input looks like the thing that parser is looking for: PGN-shaped
-    // junk is discarded by a DhtmlXQ or cloud reader in one test.
+    // Each reader only does real work on input shaped like its own format.
     ['dhtmlxq with many tags', '[DhtmlXQ]' + '[DhtmlXQ_comment1]note[/DhtmlXQ_comment1]'.repeat(20_000) + '[/DhtmlXQ]'],
     ['dhtmlxq unclosed tag', '[DhtmlXQ][DhtmlXQ_movelist]' + '0'.repeat(200_000)],
     ['dhtmlxq huge binit', `[DhtmlXQ][DhtmlXQ_binit]${'9'.repeat(200_000)}[/DhtmlXQ_binit][/DhtmlXQ]`],
@@ -89,16 +61,8 @@ const NASTY: Array<[string, string]> = [
     ['cloud reply, long pv', `score:1,depth:1,pv:${Array.from({ length: 40_000 }, () => 'h2e2').join('|')}`],
     ['stored json, wide object', `{${Array.from({ length: 40_000 }, (_, i) => `"k${i}":1`).join(',')}}`],
     ['stored json, huge array', `[${Array.from({ length: 100_000 }, () => '1').join(',')}]`],
-    // The shapes the shared metadata scanner in `pgnText.ts` introduced. It
-    // walks `[`, `{`, `;` and `%` openers, reads a tag pair with a sticky
-    // quoted-string pattern, and falls back to the first `]` when that does not
-    // match -- so a paste made of openers with no closer, or of tag pairs whose
-    // quotes swallow the `]` that would end them, is where it would go
-    // quadratic. The brace and bracket runs above cover the two older openers.
-    // `many open braces` above is 20,000 characters, and at that size the
-    // quadratic brace scan this sweep is meant to catch now finishes inside the
-    // bound -- removing the guard leaves every case green. The importer accepts
-    // 200,000, so the sweep asks at the size a reader can actually reach.
+    // Openers with no closer, and tag pairs whose quotes swallow the `]`, are where the
+    // `pgnText.ts` scanner would go quadratic. Smaller runs finish in bound even when quadratic.
     ['many open braces at the import limit', '{'.repeat(200_000)],
     ['many escape lines', '%\n'.repeat(100_000)],
     ['many semicolon remarks', ';\n'.repeat(100_000)],
@@ -144,12 +108,7 @@ for (const [name, input] of NASTY) {
     });
 }
 
-/**
- * The library restores a move tree from JSON, and the normalizer recurses once
- * per node. The node cap bounds how many nodes it will accept, which bounds
- * the depth -- this asserts that the bound is what stops it, rather than the
- * call stack.
- */
+/** The node cap, not the call stack, must stop the per-node recursive normalizer. */
 it('rejects a deeply nested saved tree without overflowing the stack', () => {
     const deep: Record<string, unknown> = { uci: 'h2e2' };
     let tip = deep;

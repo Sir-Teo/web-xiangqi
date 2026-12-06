@@ -64,16 +64,9 @@
   }
 
   /**
-   * The weights are 53MB and nothing downstream can start without them, so the
-   * app spends the whole download saying "Loading engine" and no more. Reading
-   * the body as a stream costs the same bytes and lets the wrapper say how many
-   * have arrived.
-   *
-   * `content-length` is the *encoded* length, and GitHub Pages gzips the net --
-   * to slightly more than it started as, since a quantised net is at its
-   * entropy limit -- so the total is close but not exact. It is used as a
-   * capacity hint and the buffer grows if the body outruns it; a caller
-   * showing a percentage has to clamp.
+   * Streams the body so the UI can show download progress. `content-length` is the encoded
+   * (gzipped) size, so it is only a capacity hint: the buffer grows if needed, and callers
+   * showing a percentage must clamp.
    */
   async function readBytes(input, onProgress, signal) {
     if (input instanceof Uint8Array) return input;
@@ -99,9 +92,7 @@
     }
 
     const reader = res.body.getReader();
-    // Preallocated from the hint rather than collecting chunks and joining
-    // them, which would hold two copies of 53MB at once on the device least
-    // able to afford it.
+    // Preallocate rather than join chunks, which would hold two 53MB copies at once.
     let bytes = new Uint8Array(total || 1 << 20);
     let loaded = 0;
     reportProgress(onProgress, 0, total, false);
@@ -122,9 +113,8 @@
     return loaded === bytes.length ? bytes : bytes.subarray(0, loaded);
   }
 
-  // A fresh, small manifest identifies the compatible core/network pair. Only
-  // verified bodies are reused without a network round trip. Keep two builds
-  // per application path; quota/private-mode failures simply disable caching.
+  // The manifest names the matching core/network pair; only hash-verified bodies are reused.
+  // Keeps two builds per app path. Quota/private-mode failures just disable caching.
   async function loadPublishedAssets(basePath, variant, onProgress, signal, loadWeights, timing) {
     if (typeof crypto === "undefined" || !crypto.subtle) return null;
     const response = await fetch(joinPath(basePath, "engine-assets.json"), { cache: "no-cache", signal });
@@ -334,39 +324,22 @@
   }
 
   /**
-   * The pthread pool the shipped threaded cores are built with.
-   *
-   * Mirrors `WASM_PTHREAD_POOL_SIZE` in `scripts/build-pikafish.sh`, and
-   * `scripts/test-engine-contract.cjs` fails if the two drift apart -- because
-   * being wrong about it is not a small error. In a browser the engine runs
-   * inside a worker, so asking for more search threads than the pool holds
-   * blocks the calling thread in `pthread_create`: the engine does not error,
-   * it simply never answers `readyok`.
-   *
-   * Node is not constrained by this and is deliberately not clamped. The pool
-   * is a browser-worker concept; the same artifacts run 17 threads happily
-   * under Node, which is what `npm run bench:nps` does.
+   * Pthread pool size of the threaded cores; must match `WASM_PTHREAD_POOL_SIZE` in
+   * build-pikafish.sh (checked by test-engine-contract). In a browser, more threads than the
+   * pool silently hangs the engine (no `readyok`). Node is not clamped.
    */
   const WASM_PTHREAD_POOL_SIZE = 12;
 
-  /**
-   * The most a browser may ask for, kept clear of the pool rather than equal to
-   * it -- Pikafish wants a thread for its own bookkeeping, and the failure mode
-   * for being one over is the silent hang above rather than an error.
-   */
+  /** Kept below the pool: Pikafish needs spare threads, and going over hangs silently. */
   const MAX_BROWSER_THREADS = WASM_PTHREAD_POOL_SIZE - 4;
 
   function recommendedThreads(opts, variant) {
     if (!isThreadedVariant(variant)) return 1;
-    // An explicit ask is honoured, but not past what the core can hand out.
-    // This is a published helper -- `Pikafish.createWorkerEngine` is in the
-    // README -- so a caller passing 16 would otherwise get a worker that loads,
-    // answers `uci`, and never becomes ready, with nothing to read.
+    // Clamp explicit requests too, or a too-high value gives a worker that never becomes ready.
     const ceiling = isNode() ? 64 : MAX_BROWSER_THREADS;
     if (opts && Number.isFinite(Number(opts.threads))) {
       return clampInt(Number(opts.threads), 1, ceiling);
     }
-    // The browser default was 4 because the pool was 4. It tracks the pool now.
     const defaultMaxThreads = isNode() ? 8 : MAX_BROWSER_THREADS;
     const maxAutoThreads = clampInt((opts && opts.maxAutoThreads) || defaultMaxThreads, 1, ceiling);
     const hw = detectHardwareThreads();
@@ -450,8 +423,7 @@
     const meta = coreMeta(variant);
     try { mod = await coreFactory({
       listener: onLine,
-      // In browser workers, Emscripten pthread workers need to load the core
-      // runtime script, not this wrapper script.
+      // Pthread workers must load the core script, not this wrapper.
       mainScriptUrlOrBlob: !isNode() ? opts.coreUrl || joinPath(basePath, meta.jsFile) : undefined,
       ...(opts.wasmBinary ? { wasmBinary: opts.wasmBinary } : {}),
       locateFile: function(file) {
@@ -476,10 +448,8 @@
       try {
         mod.FS.unlink(target);
       } catch (_) {}
-      // MEMFS can adopt our downloaded buffer instead of copying the entire
-      // network. Never adopt caller-owned data, or retain the megabytes of
-      // spare capacity possible when an unknown-length stream grows. Allow
-      // small encoded Content-Length differences without a full extra copy.
+      // Let MEMFS adopt the downloaded buffer instead of copying it, but never caller-owned data
+      // or a buffer with lots of spare capacity from a grown stream.
       const canOwn = !(source instanceof Uint8Array)
         && bytes.buffer.byteLength - bytes.byteLength <= 64 * 1024;
       mod.FS.writeFile(target, bytes, { canOwn });
@@ -525,8 +495,7 @@
     function waitForLine(matcher, waitOpts) {
       const pred = linePredicate(matcher);
       const timeoutMs = (waitOpts && waitOpts.timeoutMs) || 30000;
-      // Command barriers must observe a new acknowledgment. Keep history
-      // lookup available for callers inspecting output already received.
+      // `fresh` barriers must see a new acknowledgment, not one already in history.
       const cached = waitOpts && waitOpts.fresh ? null : lineHistory.find(pred);
       if (cached !== null) return Promise.resolve(cached);
 
@@ -779,17 +748,13 @@
             return;
           }
           if (data.type === "assetProgress") {
-            // Opt in to an inactivity deadline for large first downloads.
-            // Duplicate, invalid, or backward byte counts cannot renew it.
+            // Opt-in inactivity deadline; only a larger byte count renews it.
             if (!settled && opts.extendInitTimeoutOnProgress === true &&
                 Number.isFinite(data.loaded) && data.loaded > startupBytes) {
               startupBytes = data.loaded;
               armStartupTimeout();
             }
-            // The weights are downloaded inside the worker, so the page cannot
-            // see the request at all -- worker fetches are not in the document's
-            // resource timing either. This is the only way the app learns how
-            // far a 53MB download has got.
+            // Worker fetches are invisible to the page, so this is the only progress signal.
             if (typeof opts.onAssetProgress === "function") {
               try {
                 opts.onAssetProgress({ loaded: data.loaded, total: data.total, done: data.done });
@@ -868,8 +833,7 @@
 
     await started.catch(function(error) {
       cleanupStartup();
-      // There is no engine handle for the caller to terminate until startup
-      // resolves. Own cleanup here for every failed or abandoned attempt.
+      // The caller has no handle to terminate until startup resolves, so clean up here.
       terminated = true;
       if (worker) {
         worker.onmessage = null;
@@ -1031,10 +995,8 @@
 
     function postAssetProgress(progress) {
       if (!reportAssetProgressOverride) return;
-      // Match the app's one-MiB display step before crossing the worker
-      // boundary. Small network chunks otherwise enqueue thousands of main
-      // thread tasks that the UI immediately discards. Always retain startup,
-      // completion, changed totals, and a new download's reset to zero.
+      // Throttle to the UI's 1 MiB step to avoid flooding the main thread; always post
+      // start, completion, total changes and resets.
       const previous = lastPostedAssetProgress;
       if (previous && progress.done === previous.done && progress.total === previous.total &&
           progress.loaded >= previous.loaded && progress.loaded - previous.loaded < 1024 * 1024) return;
@@ -1132,19 +1094,8 @@
     };
 
     /**
-     * Load the core, and check that it actually arrived.
-     *
-     * `importScripts` throws when a request fails, but not when one *succeeds*
-     * carrying the wrong body -- a dev server under load, a captive portal, a
-     * CDN error page all return 200 with something that is not the core. The
-     * import then completes quietly having defined nothing, and the first sign
-     * of trouble is `getCoreFactory` reporting that the global is missing,
-     * which reads like the caller forgot to load it.
-     *
-     * So the global is checked here, where the cause is still visible, and the
-     * import is tried once more with a cache-busting query before giving up.
-     * Observed as an intermittent boot failure under a machine running several
-     * browser suites at once; a second attempt succeeds.
+     * importScripts() does not throw when a 200 response carries the wrong body (captive portal,
+     * error page), so check the core's global and retry once with a cache-busting query.
      */
     function importCoreScripts(scripts, variant) {
       importScripts.apply(null, scripts);

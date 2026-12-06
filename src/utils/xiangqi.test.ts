@@ -58,15 +58,7 @@ describe('board coordinates', () => {
         expect(parseMove('h2e')).toBeNull();
     });
 
-    /**
-     * The guards themselves, which only a wrong caller reaches.
-     *
-     * Every test above hands these well-formed input, so the length test in
-     * `uciToSquare` and the upper bounds in `inBounds` could each be removed
-     * or loosened and the suite would not notice -- and the thing on the far
-     * side of `inBounds` is `state[rank][file]`, which throws on rank 10
-     * rather than returning a wrong answer.
-     */
+    /** Past `inBounds`, `state[rank][file]` throws on rank 10 rather than answering wrongly. */
     it('turns away input that is off the board or not a square', () => {
         expect(uciToSquare('')).toBeNull();
         expect(uciToSquare('e')).toBeNull();
@@ -87,14 +79,7 @@ describe('board coordinates', () => {
         expect(attacksSquare(state, 4, 0, '', 4, 1)).toBe(false);
     });
 
-    /**
-     * Both bounds of both palaces, not one corner of each.
-     *
-     * This used to check Red's rank bound and Black's *file* bound, which
-     * leaves Black's ranks unstated -- and `rank >= 7 && rank <= 9` rewritten
-     * as `||` is true for every rank on the board, so a black general or
-     * advisor could stand anywhere on files 3-5 and the whole suite passed.
-     */
+    /** Both bounds of both palaces: `>= 7 && <= 9` written as `||` is true for every rank. */
     it('knows where the palaces and the river are', () => {
         for (const file of [3, 4, 5]) {
             for (const rank of [0, 1, 2]) expect(inPalace('w', file, rank), `w ${file},${rank}`).toBe(true);
@@ -232,16 +217,8 @@ describe('the generals', () => {
     });
 
     /**
-     * The same for Black, which was only ever asserted for Red.
-     *
-     * Every general test above starts from a board where Black's general is
-     * already at the back of its palace and is never asked to leave it, so
-     * `rank >= 7 && rank <= 9` rewritten as `||` -- true for every rank there
-     * is -- passed the whole suite. Red's floor was covered; Black's was not.
-     *
-     * The red general sits on f0 in both boards so that a lateral step by
-     * Black is refused for being outside the palace and not for putting the
-     * two generals on one file, which is a different rule with its own test.
+     * Black's palace bounds, asserted separately from Red's. The red general sits on f0 so a
+     * lateral step is refused for leaving the palace, not for facing generals.
      */
     it('holds the Black general and its advisors in the far palace too', () => {
         // Black general on d7, the near rank of its palace.
@@ -251,8 +228,7 @@ describe('the generals', () => {
         expect(legal(general, 'd7d6', 'b')).toBe(false);
         expect(legal(general, 'd7c7', 'b')).toBe(false);
 
-        // Advisor on e7: its four diagonals are d8 and f8 inside, d6 and f6
-        // one rank past the palace.
+        // Advisor on e7: d8 and f8 are inside, d6 and f6 one rank past the palace.
         const advisor = '3k5/9/4a4/9/9/9/9/9/9/5K3';
         expect(legal(advisor, 'e7d8', 'b')).toBe(true);
         expect(legal(advisor, 'e7f8', 'b')).toBe(true);

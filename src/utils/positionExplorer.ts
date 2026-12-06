@@ -4,32 +4,8 @@ import type { SavedGame } from './gameLibrary';
 import { savedGameLine } from './savedGameLine';
 
 /**
- * "Have I been here before?" — an opening explorer over the games you own.
- *
- * The library already holds every game the player saved, and it could only be
- * read one game at a time: to find out whether a position had come up before,
- * and what was played from it, you had to remember which game it was in. That
- * is the question a repertoire is *made of*, and it is the one thing an
- * explorer does that nothing else here does.
- *
- * It is deliberately not a masters database. It answers over the player's own
- * games, which is the half of Lichess's explorer that needs no data source, no
- * network, and no licence — and the half that is actually about you.
- *
- * ## Only the line that was played
- *
- * A saved game may also carry a `moveTree` of variations. Those are not
- * counted as additional games. Index one primary line per record, following
- * its explicit pin or its saved path and remaining first-child continuation,
- * just like PGN export. The saved cursor alone is not the complete game.
- *
- * ## Identity
- *
- * `positionKey` from the repetition module, which is the placement and the side
- * to move and nothing else. Move counters differ on every visit and would make
- * every position unique — the same reason repetition detection excludes them.
- * Reusing it means the explorer and the repetition rule cannot disagree about
- * what "the same position" means.
+ * Opening explorer over the saved library. Each game contributes only its primary line (as PGN
+ * export picks it), keyed by `positionKey` so it agrees with repetition detection.
  */
 
 export type ExplorerResult = 'red-wins' | 'black-wins' | 'draw' | 'unknown';
@@ -60,12 +36,12 @@ export interface LibraryPositionReport {
     games: number;
     /** What was played from it, most played first. */
     moves: LibraryPositionMove[];
-    /** Every occurrence, grouped by input game order, for linking back. */
+    /** Every occurrence, in input game order. */
     hits: LibraryPositionHit[];
 }
 
 export interface LibraryPositionIndex {
-    /** Identifies the library this was built from, so a stale index is visible. */
+    /** Identifies the library this was built from, so a stale index can be detected. */
     signature: string;
     byPosition: Map<string, LibraryPositionHit[]>;
     /** Games skipped because their moves did not replay. */
@@ -74,14 +50,7 @@ export interface LibraryPositionIndex {
 
 const EMPTY_REPORT: LibraryPositionReport = { games: 0, moves: [], hits: [] };
 
-/**
- * A saved result as the explorer counts it.
- *
- * The library stores `'red' | 'black' | 'draw' | 'ongoing'`, and `'ongoing'`
- * is not a result -- a game the player stopped mid-way says nothing about the
- * move that was played, so it counts toward how *often* a move was chosen and
- * not toward how it did.
- */
+/** `'ongoing'` counts toward how often a move was played, not how it scored. */
 function resultOf(result: SavedGame['result']): ExplorerResult {
     switch (result) {
         case 'red':
@@ -95,13 +64,7 @@ function resultOf(result: SavedGame['result']): ExplorerResult {
     }
 }
 
-/**
- * A saved game's start position, or null if it does not parse.
- *
- * Records are validated on the way out of storage, so this should not fail --
- * but the index runs over whatever is there, and one bad record must cost that
- * record rather than the whole explorer.
- */
+/** Null for an unparseable FEN, so one bad record is skipped rather than breaking the index. */
 function startPositionOf(game: SavedGame): { board: BoardState; sideToMove: Side } | null {
     try {
         const fen = String(game.startFen || '').trim();
@@ -114,15 +77,8 @@ function startPositionOf(game: SavedGame): { board: BoardState; sideToMove: Side
 }
 
 /**
- * Replays each game once and records every position it stood in.
- *
- * Built whole rather than searched per lookup: a full library is 500 games of
- * up to 1024 moves, and replaying all of it for every position the user steps
- * through would be the same work over and over. This way it is paid once per
- * change to the library.
- *
- * Storage validates move syntax, not legality. Validate before publishing a
- * continuation, retaining the reachable prefix if a damaged record stops.
+ * Replays each game once and records every position it reached. Storage checks move syntax, not
+ * legality, so an illegal move ends that game's replay and keeps the prefix.
  */
 export function buildLibraryPositionIndex(games: SavedGame[]): LibraryPositionIndex {
     const byPosition = new Map<string, LibraryPositionHit[]>();
@@ -170,7 +126,7 @@ export function buildLibraryPositionIndex(games: SavedGame[]): LibraryPositionIn
     return { signature: libraryPositionSignature(games), byPosition, skipped };
 }
 
-/** Include every field the index exposes, including same-length edits and renames. */
+/** Covers every field the index exposes, so same-length edits and renames change it too. */
 export function libraryPositionSignature(games: SavedGame[]): string {
     return JSON.stringify(games.map(game => {
         const { moves, result } = savedGameLine(game);
@@ -182,7 +138,6 @@ function compareMoves(left: LibraryPositionMove, right: LibraryPositionMove): nu
     return right.games - left.games || left.uci.localeCompare(right.uci);
 }
 
-/** What the library says about one position, or an empty report if nothing does. */
 export function lookupLibraryPosition(
     index: LibraryPositionIndex | null,
     board: BoardState,
@@ -213,28 +168,21 @@ export function lookupLibraryPosition(
     }
 
     return {
-        // Distinct games, not occurrences: a game that shuffles back to the
-        // same position would otherwise count itself twice.
+        // Distinct games, not occurrences.
         games: new Set(hits.map((hit) => hit.gameId)).size,
         moves: Array.from(byMove.values()).sort(compareMoves),
         hits,
     };
 }
 
-/**
- * How a continuation's record reads: red wins, black wins, draws.
- *
- * When nothing was decided it says so rather than falling back to the game
- * count -- the count is already on the row beside this, and repeating it read
- * as "1 game / 1 game".
- */
+/** Red wins–black wins–draws. */
 export function formatExplorerRecord(move: LibraryPositionMove): string {
     const decided = move.redWins + move.blackWins + move.draws;
     if (decided === 0) return 'no result saved';
     return `${move.redWins}–${move.blackWins}–${move.draws}`;
 }
 
-/** Keep one reachable occurrence per game, newest saves first, with bounded transfer. */
+/** Earliest occurrence per game, newest saves first, at most `limit`. */
 export function selectLibraryPositionGames(hits: LibraryPositionHit[], limit = 8): LibraryPositionHit[] {
     const games = new Map<string, LibraryPositionHit>();
     for (const hit of hits) {

@@ -17,18 +17,8 @@ import {
 } from './xiangqi';
 
 /**
- * A branching study out to PGN and back in, over generated trees.
- *
- * `exportRoundTripLong` sends one real 120-ply game through
- * `exportPgnFromUci`, which has no variations to write. The tree exporter is a
- * different function -- it numbers moves from the ply rather than counting
- * along the line, and it has to open and close parentheses -- and nothing
- * walked it over a shape it had not been handed by hand.
- *
- * Generated rather than listed, because the interesting shapes are the ones
- * nobody thinks to write: a variation on the first ply, a variation whose
- * parent is itself a variation, two variations on the same move, a branch that
- * ends immediately.
+ * Generated branching trees through the tree exporter and back, to reach shapes nobody
+ * writes by hand: a variation on the first ply, nested variations, two on one move.
  */
 function mulberry32(seed: number) {
     let a = seed >>> 0;
@@ -70,9 +60,7 @@ function growTree(random: () => number, budget: { nodes: number }) {
         if (depth === 0 || budget.nodes <= 0) return [];
         const legal = legalUcis(board, side);
         if (!legal.length) return [];
-        // One child usually, sometimes two, occasionally three. Three matters:
-        // with only ever two, no node carries *two* variations, and an
-        // exporter that wrote just the first of them round-tripped cleanly.
+        // Three children matter: without them no node carries two variations.
         const spread = random();
         const wanted = spread < 0.15 ? 3 : spread < 0.4 ? 2 : 1;
         const chosen = new Set<string>();
@@ -121,17 +109,13 @@ describe('a branching study survives export and import', () => {
         expect(read.tooLarge).toBe(false);
         expect(read.hadMoreGames).toBe(false);
         expect([...lines(read.moveTree)].sort()).toEqual([...lines(tree)].sort());
-        // Which line is the main one, not only which lines exist: a set
-        // comparison alone cannot tell a main line from a variation, and the
-        // exporter chooses between them from the saved cursor.
+        // Which line is main, not just which lines exist: the exporter picks it from the saved cursor.
         expect(read.moves).toEqual(primaryLine(tree));
     });
 
     it('keeps a main line that is not the first branch', () => {
-        // The saved cursor can sit on a variation, and then the exporter must
-        // write *that* line as the main text and the first child inside
-        // parentheses. With the cursor always on the first child -- which is
-        // what the generated cases above use -- the choice is invisible.
+        // A cursor on a variation makes that line the main text and the first child the parenthesis;
+        // the generated cases above always keep the cursor on the first child.
         const board = parseFenBoard(START_FEN);
         const [first, second] = legalUcis(board, 'w');
         const reply = legalUcis(played(board, second, 'w')!, 'b')[0];
@@ -148,8 +132,7 @@ describe('a branching study survives export and import', () => {
     });
 
     it('carries a variation on the very first ply', () => {
-        // The shape the generator reaches least often and the numbering is
-        // most likely to get wrong: two alternatives before any move is played.
+        // Two alternatives before any move is played: rare for the generator, easy to misnumber.
         const board = parseFenBoard(START_FEN);
         const [first, second] = legalUcis(board, 'w');
         const tree: SavedMoveTreeNode[] = [{ uci: first, children: [] }, { uci: second, children: [] }];
@@ -159,20 +142,7 @@ describe('a branching study survives export and import', () => {
     });
 });
 
-/**
- * The same trees, read back by the *strict* reader.
- *
- * `extractUciMoveTree` is the lenient paste box: it skips what it cannot use.
- * `parsePgnCollection` is Library -> Import PGN collection, and its rule is the
- * opposite -- "unknown movetext is rejected, never skipped" -- so it throws
- * rather than drop a move. That makes one property worth holding above all
- * others here: **everything this app exports, it must be able to import
- * again.** If the exporter ever emits a shape the strict reader refuses, a
- * reader's own collection export stops being loadable, and the lenient
- * round-trip above would not notice.
- *
- * Covered by hand for a couple of trees already; these are the generated ones.
- */
+/** Everything the app exports must re-import through the strict reader, which throws rather than skip a move. */
 describe('a branching study survives export and strict re-import', () => {
     it.each([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])('is accepted whole, seed %i', (seed) => {
         const tree = growTree(mulberry32(seed), { nodes: 24 });
@@ -185,9 +155,7 @@ describe('a branching study survives export and strict re-import', () => {
     });
 
     it('refuses a movetext it cannot read, rather than dropping it', () => {
-        // The control for the suite above: these assertions mean something
-        // only because this reader does throw on movetext it does not
-        // understand, so "it parsed" is a real statement about the export.
+        // Control: the strict reader does throw on movetext it does not understand.
         expect(() => parsePgnCollection('h2e2 sideways h9g7 *')).toThrow();
     });
 });

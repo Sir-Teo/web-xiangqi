@@ -143,17 +143,15 @@ describe('weaker settings pick among candidates', () => {
     });
 
     it('gets more likely to play the best move as strength rises', () => {
-        // Weights are shared out over the candidates actually present, not
-        // normalised to 1, so the roll that reaches past the top move differs
-        // per strength: 0.45/0.85 at strength 1, 0.84/1.0 at strength 3.
+        // Weights are shared over the candidates present, not normalised, so the roll that passes
+        // the top move differs: 0.45/0.85 at strength 1, 0.84/1.0 at strength 3.
         const roll = () => 0.6;
         expect(choose(3, lines, roll).move).toBe('a0a1');
         expect(choose(1, lines, roll).move).not.toBe('a0a1');
     });
 
     it('refuses a candidate that gives away more than the setting allows', () => {
-        // 250 below the best: inside strength 1's 500 tolerance, outside
-        // strength 3's 140.
+        // 250 below the best: inside strength 1's 500 tolerance, outside strength 3's 140.
         const wide = [line('a0a1', 100, 1), line('b0b1', 60, 2), line('c0c1', -150, 3)];
 
         const atStrength3 = new Set(
@@ -213,11 +211,6 @@ describe('reading the engine output', () => {
 
 describe('the strength label and the opponent it describes', () => {
     it('promises exactly what the opponent plays', () => {
-        // These disagreed. `describeAiStrength` reports the ladder, while the
-        // engine was handed `min(searchDepth, ...)` -- and with the analysis
-        // Search Depth preference defaulting to 8, "Hard" and "Master" both
-        // played depth 8 against tooltips promising 9 and 12. The top two rungs
-        // were the same opponent.
         for (const strength of [1, 2, 3, 4, 5] as const) {
             const played = getAiSearchConfig(strength, WORKER_SAFE_MAX_DEPTH).depth;
             expect(describeAiStrength(strength)).toContain(`depth ${played}`);
@@ -233,32 +226,7 @@ describe('the strength label and the opponent it describes', () => {
 });
 
 describe('the promise the strength label makes', () => {
-    /**
-     * The suite above already pins that the strongest settings play the
-     * engine's move. What nothing pinned is the other direction: that the
-     * levels *advertised* as "best move only" are exactly the levels that
-     * behave that way.
-     *
-     * `describeAiStrength` writes that sentence into the settings from the
-     * multi-PV limit, and the behaviour comes from an early return keyed to
-     * the same limit. They agree today. A level whose limit is raised so its
-     * candidate lines can be shown would change the sentence and the
-     * behaviour together -- which is fine -- but a level given candidates
-     * while something upstream still forces the top one would be advertised
-     * as choosing and never choose.
-     *
-     * It is also the honest answer to a mutation sweep over this file.
-     * Handing Master a 500-centipawn blunder allowance, or giving Hard a
-     * beginner's weights, changes nothing observable: both return before
-     * either value is read. Those survivors are equivalent mutants rather
-     * than gaps, and the limit is what actually carries the promise.
-     */
-    /**
-     * Close together on purpose. A level that offers candidates still refuses
-     * ones far enough below the best -- Medium's allowance is 140 centipawns
-     * -- so alternatives written as blunders would be filtered out and every
-     * level would look like "best move only" for the wrong reason.
-     */
+    /** Close together: candidates far below the best are filtered, which would make every level look "best move only". */
     const OFFERED: AiCandidateLine[] = [
         { score: 120, moves: ['h2e2'], multipv: 1, searchTag: null },
         { score: 90, moves: ['b0c2'], multipv: 2, searchTag: null },
@@ -272,8 +240,7 @@ describe('the promise the strength label makes', () => {
     it('plays only the best move at every level that says so, however tempting the rest', () => {
         for (const strength of STRENGTHS) {
             if (!describeAiStrength(strength).includes('best move only')) continue;
-            // Every corner of the random draw, so a weighted pick over the
-            // offered lines could not agree by luck.
+            // Every corner of the draw, so a weighted pick cannot agree by luck.
             for (const draw of [0, 0.1, 0.25, 0.5, 0.75, 0.9, 0.999]) {
                 const choice = chooseAiMoveFromPv({
                     fallbackMove: 'h2e2',
@@ -292,9 +259,6 @@ describe('the promise the strength label makes', () => {
     });
 
     it('says "best move only" for exactly the levels that behave that way', () => {
-        // The other direction: a level that always returns the best move but
-        // is advertised as choosing between candidates is the same defect
-        // wearing the other face.
         for (const strength of STRENGTHS) {
             const saysBestOnly = describeAiStrength(strength).includes('best move only');
             const drawn = new Set(

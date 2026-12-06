@@ -10,52 +10,9 @@ import {
 } from './xiangqi';
 
 /**
- * Xiangqi moves in the two notations players actually read.
- *
- * The app spoke UCI everywhere -- `h2e2` on the move list, in the engine's
- * principal variations, in the review and in the opening book. UCI is the wire
- * format and it is the right thing to store, but nobody reads xiangqi that way.
- * Every Chinese book, every database, every broadcast and the World Xiangqi
- * Federation's own records write the same move as 炮二平五 or `C2=5`, and a
- * player who knows the game reads "cannon to the middle file" from that at a
- * glance while `h2e2` makes them rebuild the board in their head.
- *
- * ## The rules encoded here
- *
- * **Files are numbered from each player's own right**, so the two sides
- * disagree about every file. Red's file 1 is `i`, so red's number is
- * `9 - fileIndex`; black's file 1 is `a`, so black's number is `fileIndex + 1`.
- * Both sides call the middle file 5, which is why the opening move above is
- * "two to five" for red and "8 to 5" for black.
- *
- * **The trailing number means two different things.** After `=` (traverse) it
- * is the file the piece lands on. After `+` or `-` it is the number of ranks
- * crossed -- but only for the pieces that move in a straight line (chariot,
- * cannon, soldier, general). The horse, elephant and advisor always move both
- * sideways and along the board at once, so for them the trailing number is the
- * destination *file*, and the sign only says which way along the board they
- * went. `H2+3` is a horse, so 3 is a file; `R2+3` is a chariot, so 3 is three
- * ranks.
- *
- * **Two of a kind on one file lose their file number** and take `+` for the
- * one nearer the opponent and `-` for the one behind it: `+R+1`, 前車進一.
- * Only soldiers can stack more than two deep, and then the piece letter is
- * dropped instead and they are counted from the front: `35+1` is "the third
- * soldier on file 5 advances one".
- *
- * ## Where this deviates, and why
- *
- * Two files can each hold a stacked pair, and then `+R+1` names two different
- * moves. WXF has no answer for that because it is vanishingly rare over the
- * board; this module keeps the file number in that case (`+R2+1`) rather than
- * emit something ambiguous. `formatsEveryLegalMoveDistinctly` in the test file
- * is what holds that line: it walks every legal move in a position and asserts
- * no two produce the same string.
- *
- * The Chinese output uses the same glyphs as the board (俥傌炮 for red, 車馬砲
- * for black) rather than the single-glyph set some publications use, so a
- * beginner can match a character in the move list to the piece under their
- * finger. The numerals follow the standard: Chinese for red, Arabic for black.
+ * WXF and Chinese notation. Files count from each player's own right. After `+`/`-` the number is
+ * ranks crossed for straight movers but the destination file for horse, elephant and advisor.
+ * When two files both hold a stacked pair, the file number is kept (`+R2+1`) so no two moves collide.
  */
 
 export type XiangqiNotationStyle = 'uci' | 'wxf' | 'chinese';
@@ -78,12 +35,12 @@ export const NOTATION_STYLE_DESCRIPTIONS: Record<XiangqiNotationStyle, string> =
     chinese: 'Chinese move records, such as 炮二平五.',
 };
 
-/** WXF piece letters. Note E for elephant and H for horse, not B and N. */
+/** WXF uses E and H where FEN uses B and N. */
 const WXF_LETTERS: Record<string, string> = {
     K: 'K', A: 'A', B: 'E', N: 'H', R: 'R', C: 'C', P: 'P',
 };
 
-/** Matches the glyphs the board draws, so the two can be read against each other. */
+/** Same glyphs as the board draws. */
 const CHINESE_PIECES: Record<string, string> = {
     K: '帥', A: '仕', B: '相', N: '傌', R: '俥', C: '炮', P: '兵',
     k: '將', a: '士', b: '象', n: '馬', r: '車', c: '砲', p: '卒',
@@ -91,10 +48,9 @@ const CHINESE_PIECES: Record<string, string> = {
 
 const RED_NUMERALS = ['一', '二', '三', '四', '五', '六', '七', '八', '九'];
 
-/** Chariot, cannon, soldier and general travel in a straight line. */
 const STRAIGHT_MOVERS = new Set(['R', 'C', 'P', 'K']);
 
-/** How many soldiers deep a stack has to be before they are counted, not signed. */
+/** Stacks this deep are counted from the front instead of marked +/-. */
 const STACK_COUNTED_FROM = 3;
 
 const CHINESE_STACK_LABELS: Record<number, string[]> = {
@@ -102,12 +58,11 @@ const CHINESE_STACK_LABELS: Record<number, string[]> = {
     3: ['前', '中', '後'],
 };
 
-/** A file's number in the mover's own numbering, which runs from their right. */
+/** File number counted from the mover's own right. */
 export function fileNumberFor(side: Side, fileIndex: number): number {
     return side === 'w' ? 9 - fileIndex : fileIndex + 1;
 }
 
-/** The rank step that counts as forward for this side. */
 function forwardStep(side: Side): number {
     return side === 'w' ? 1 : -1;
 }
@@ -117,10 +72,7 @@ function numeral(side: Side, value: number): string {
     return RED_NUMERALS[value - 1] ?? String(value);
 }
 
-/**
- * Every piece of this side and type standing on `file`, ordered from the one
- * nearest the opponent to the one furthest back.
- */
+/** Ranks holding `piece` on `file`, front (nearest the opponent) first. */
 function stackOnFile(board: BoardState, piece: string, file: number): number[] {
     const side = pieceSide(piece);
     if (!side) return [];
@@ -132,7 +84,6 @@ function stackOnFile(board: BoardState, piece: string, file: number): number[] {
     return side === 'w' ? ranks.sort((a, b) => b - a) : ranks.sort((a, b) => a - b);
 }
 
-/** How many files carry a stack of this piece -- see the note on `+R2+1`. */
 function stackedFileCount(board: BoardState, piece: string): number {
     let count = 0;
     for (let file = 0; file < 9; file += 1) {
@@ -149,10 +100,10 @@ interface MoveShape {
     fromRank: number;
     toFile: number;
     toRank: number;
-    /** Position in the file's stack counting from the front, or -1 when alone. */
+    /** Index in the file's stack, front first. */
     stackIndex: number;
     stackSize: number;
-    /** Whether the file number has to be kept alongside a stack marker. */
+    /** More than one file is stacked, so the marker alone would be ambiguous. */
     needsFileWithMarker: boolean;
 }
 
@@ -186,10 +137,7 @@ function actionSign(shape: MoveShape): '=' | '+' | '-' {
     return (shape.toRank - shape.fromRank) * forwardStep(shape.side) > 0 ? '+' : '-';
 }
 
-/**
- * The trailing number: a destination file after a traverse and for the pieces
- * that move diagonally, a distance for everything else.
- */
+/** Destination file for traverses and diagonal movers, otherwise ranks crossed. */
 function targetValue(shape: MoveShape, sign: '=' | '+' | '-'): number {
     if (sign === '=' || !STRAIGHT_MOVERS.has(shape.type)) {
         return fileNumberFor(shape.side, shape.toFile);
@@ -210,7 +158,7 @@ export function formatWxfMove(board: BoardState, uci: string): string | null {
 
     if (shape.stackSize < 2) return `${letter}${fileNumber}${sign}${target}`;
 
-    // Three soldiers deep: the letter goes, and they are counted from the front.
+    // Three or more soldiers: drop the letter and count from the front.
     if (shape.stackSize >= STACK_COUNTED_FROM) {
         return `${shape.stackIndex + 1}${fileNumber}${sign}${target}`;
     }
@@ -235,10 +183,7 @@ export function formatChineseMove(board: BoardState, uci: string): string | null
     if (shape.stackSize < 2) return `${glyph}${fileNumeral}${action}${target}`;
 
     const labels = CHINESE_STACK_LABELS[shape.stackSize];
-    // Four and five deep run out of 前中後 and are counted from the front.
-    // In the mover's own numerals, like every other number in the move: Red
-    // writes 一兵進一, Black 1卒進1. Mixing the two scripts inside one move --
-    // which a marker fixed to Red's numerals did -- is not a convention.
+    // Deeper than 前中後: count from the front in the mover's own numerals.
     const marker = labels?.[shape.stackIndex] ?? numeral(shape.side, shape.stackIndex + 1);
     const file = shape.needsFileWithMarker ? fileNumeral : '';
     return `${marker}${file}${glyph}${action}${target}`;
@@ -254,14 +199,7 @@ export function formatMoveInStyle(
     return uci.toUpperCase();
 }
 
-/**
- * The position a recorded move was played in.
- *
- * A record stores the board *after* the move together with whatever it
- * captured, so the position before it is the two put back -- the same trick
- * `getMovePhaseForRecord` uses, and for the same reason: no replay is needed to
- * answer a question about one move.
- */
+/** The board before a recorded move: its after-board with the mover and capture put back. */
 export function boardBeforeRecord(record: {
     uci: string;
     piece: string;
@@ -276,7 +214,6 @@ export function boardBeforeRecord(record: {
     return before;
 }
 
-/** A recorded move, written in the requested style. */
 export function formatRecordInStyle(
     record: { uci: string; piece: string; captured?: string; board: BoardState },
     style: XiangqiNotationStyle
@@ -287,7 +224,6 @@ export function formatRecordInStyle(
     return formatMoveInStyle(before, record.uci, style);
 }
 
-/** Move the piece and clear the source. The caller supplies legal moves. */
 function applyMoveUnchecked(state: BoardState, uci: string): BoardState | null {
     const move = parseMove(uci);
     if (!move) return null;
@@ -299,17 +235,7 @@ function applyMoveUnchecked(state: BoardState, uci: string): BoardState | null {
     return next;
 }
 
-/**
- * A principal variation, written in the requested style.
- *
- * Every move after the first is played on a board the earlier ones have
- * already changed, so a line has to be replayed rather than formatted move by
- * move against the starting position: which chariot is the front one, and
- * whether a file number needs disambiguating at all, both change as the line
- * runs. Replay stops at the first move that will not apply, and what has been
- * formatted so far is kept -- a line the app cannot follow is still worth
- * showing as far as it goes.
- */
+/** Replays the line, since stack markers and file numbers depend on the current board. */
 export function formatLineInStyle(
     board: BoardState,
     moves: string[],
@@ -321,13 +247,7 @@ export function formatLineInStyle(
     return remaining > 0 ? `${text} +${remaining}` : text;
 }
 
-/**
- * The same line, one token per move, for a panel that lets each move be
- * clicked: the engine's line is a line into the position, and playing it up
- * to the third move is how an analysis board is used. `remaining` is how many
- * moves were cut by `maxMoves`, which the caller says out loud rather than
- * pretending the line ended there.
- */
+/** One token per move; `remaining` counts moves cut by `maxMoves`. Falls back to UCI after a move that won't apply. */
 export function formatLineTokensInStyle(
     board: BoardState,
     moves: string[],
@@ -351,48 +271,20 @@ export function formatLineTokensInStyle(
 }
 
 /**
- * Reading a move back.
- *
- * The parser is the formatter run backwards, literally: it generates the legal
- * moves in the position and asks which one *writes* as the text it was given.
- * That is a few dozen formats per token, which is nothing, and it buys two
- * things a hand-written parser cannot. It can never accept an illegal move,
- * because it only ever offers legal ones. And it can never disagree with the
- * formatter about what a move is called, because it is asking the formatter.
- *
- * `canonicaliseNotationToken` is what makes the comparison lenient enough to
- * be useful on a real record. It folds the differences that are spelling
- * rather than meaning:
- *
- * - **Simplified against traditional**, and the red/black glyph split. Records
- *   write 车马炮 for both sides where this app draws 俥傌炮 and 車馬砲; all of
- *   them mean the same piece, and the side to move already says which one.
- * - **Chinese numerals against Arabic.** The convention is Chinese for red and
- *   Arabic for black, but a record that mixes them is still readable.
- * - **`.` against `=`** for a traverse, both of which WXF allows.
- * - **Case**, and full-width digits, which paste in from Chinese sources.
- *
- * Both notations fold to the same shape for most moves -- `C2=5` and 炮二平五
- * both become `C2=5` -- but not for soldiers stacked three deep, where WXF
- * drops the letter and Chinese does not. So a candidate is compared against
- * its own form in each notation rather than against one canonical form.
+ * Parsing runs the formatter backwards: a token resolves to the legal move whose WXF or Chinese
+ * form canonicalises to the same string, so it never accepts an illegal move or disagrees with
+ * the formatter. Canonicalising folds glyph variants, Chinese/full-width digits, `.` vs `=`, and case.
  */
 
-/** Every spelling of a piece that means the same piece. */
 const PIECE_TOKEN_ALIASES: Record<string, string> = {
-    // General
     K: 'K', G: 'K', 帥: 'K', 帅: 'K', 將: 'K', 将: 'K',
-    // Advisor
     A: 'A', 仕: 'A', 士: 'A',
-    // Elephant -- B is the FEN letter, which a UCI-minded reader may reach for.
+    // B and N are the FEN letters.
     E: 'E', B: 'E', 相: 'E', 象: 'E',
-    // Horse -- N likewise.
     H: 'H', N: 'H', 傌: 'H', 馬: 'H', 马: 'H',
-    // Chariot
     R: 'R', 俥: 'R', 車: 'R', 车: 'R',
-    // Cannon -- 包 turns up in older records.
+    // 包 appears in older records.
     C: 'C', 炮: 'C', 砲: 'C', 包: 'C',
-    // Soldier
     P: 'P', S: 'P', 兵: 'P', 卒: 'P',
 };
 
@@ -402,7 +294,6 @@ const ACTION_TOKEN_ALIASES: Record<string, string> = {
     '=': '=', '＝': '=', '.': '=', '．': '=', 平: '=',
 };
 
-/** Front, middle and rear, which double as the stack markers. */
 const STACK_TOKEN_ALIASES: Record<string, string> = {
     前: '+', 後: '-', 后: '-', 中: 'M',
 };
@@ -414,41 +305,12 @@ const DIGIT_TOKEN_ALIASES: Record<string, string> = {
     '６': '6', '７': '7', '８': '8', '９': '9',
 };
 
-/**
- * One move token reduced to the spelling-independent form used for comparison.
- *
- * Returns null for anything that cannot be a move -- a move number, a result,
- * an annotation -- so a caller can walk a record's tokens and simply skip what
- * does not read as a move.
- */
+/** Spelling-independent form of a move token, or null if it cannot be a move. */
 export function canonicaliseNotationToken(text: string): string | null {
-    /**
-     * Records annotate their moves -- `C2=5!`, 馬8進7?!, `R9=8+` for the check
-     * -- and an annotated move is still that move.
-     *
-     * Dropping these on the floor was not a cosmetic loss. A token that does
-     * not read as a move is treated as decoration and skipped, so `1. C2=5!
-     * H8+7` skipped Red's move and then matched `H8+7` against a position
-     * where Red had not moved yet. It is a legal *Red* horse move there, so
-     * the record imported as a single move that appears nowhere in it, with
-     * nothing rejected and nothing said.
-     *
-     * Safe to strip because every complete move token ends in a number, in
-     * WXF and in Chinese alike, so a trailing run of these can never be part
-     * of one. A leading `+` or `-` is a stack marker and is left alone.
-     */
+    /** Trailing `!?+#` are annotations: every move ends in a digit. A leading +/- is a stack marker. */
     const trimmed = String(text ?? '').trim()
         .replace(/[!?+#]+$/, '')
-        // And a move number written against the move rather than apart from
-        // it -- `1.C2=5`, `１．炮二平五`, `1)C2=5`, `1...H8+7`. Databases write
-        // records both ways, and this one failed the same way an annotated
-        // move did: skipped as decoration, leaving the next token to be read
-        // against a position a move behind.
-        //
-        // The separator is required, not optional. A Chinese token may open
-        // with a numeral -- a soldier counted from the front of a file more
-        // than three deep -- and that numeral is part of the move. None of
-        // them is followed by a full stop.
+        // A glued move number (`1.C2=5`). The separator is required: a Chinese move may start with a numeral.
         .replace(/^[0-9０-９]+[.。．)）、]+/, '');
     if (!trimmed || trimmed.length > 12) return null;
 
@@ -462,49 +324,17 @@ export function canonicaliseNotationToken(text: string): string | null {
             ACTION_TOKEN_ALIASES[char] ??
             PIECE_TOKEN_ALIASES[upper] ??
             (/^[1-9]$/.test(char) ? char : null);
-        // `+` and `-` are both an action and a stack marker; the tables above
-        // agree on them, so order does not matter.
         if (mapped === null) return null;
         out += mapped;
     }
 
-    // A token has to have the *shape* of a move, not merely be built from
-    // characters a move could contain. Without this, `2...` folds to `2===`
-    // -- three traverse markers -- and a move number starts reading as a move.
+    // Require a move's shape: otherwise `2...` folds to `2===`.
     return MOVE_TOKEN_SHAPE.test(out) ? out : null;
 }
 
 /**
- * The six shapes a move can canonicalise to.
- *
- * They come in WXF/Chinese pairs wherever the two notations order the same
- * parts differently. `+P5+1` against `-9P+1` is one such pair: WXF puts the
- * file after the piece, Chinese before it, and both name one soldier of a
- * stacked pair on a named file.
- *
- * The last pair is the file stacked deeper than the three words Chinese has
- * for front, middle and rear, where each soldier is counted from the front
- * instead. WXF drops the piece letter and writes `35+1`; Chinese keeps it and
- * writes 三兵進一, which folds to `3P+1`.
- *
- * Only the WXF half was listed. The formatter has written both all along, so
- * `formatChineseMove` produced 一兵進一 for a four-deep file and nothing could
- * read it back -- a record written in Chinese stopped dead at that move, while
- * the same game in WXF imported cleanly.
- *
- * The seventh shape closes the last corner of that same hole: a counted
- * soldier on a *named* file, which is what `needsFileWithMarker` adds once
- * more than one file carries a stack. WXF writes `15+1` and Chinese
- * 一五兵進一, which folds to `15P+1` -- the counted pair above with the piece
- * in the middle, and the one arrangement the list did not have.
- *
- * No position a game can reach needs it: four soldiers on one file and two on
- * another is six, and a side has five. It is listed anyway because the
- * invariant this parser is built on is that it can never disagree with the
- * formatter, and the piece count that makes the gap unreachable is enforced
- * somewhere else entirely -- in `positionSetup.ts`, on the way onto the board.
- * An invariant that holds only because of a rule in another file is one
- * careless day from not holding.
+ * Canonical move shapes; WXF and Chinese order some parts differently, so both forms are listed.
+ * `15P+1` is unreachable in a legal game but kept so the parser matches everything the formatter writes.
  */
 const MOVE_TOKEN_SHAPE = new RegExp(
     '^(?:' + [
@@ -513,20 +343,14 @@ const MOVE_TOKEN_SHAPE = new RegExp(
         '[+\\-M][KAEHRCP][1-9][+\\-=][1-9]', // +P5+1
         '[+\\-M][1-9][KAEHRCP][+\\-=][1-9]', // -9P+1
         '[1-9][1-9][+\\-=][1-9]',            // 35+1
-        '[1-9][KAEHRCP][+\\-=][1-9]',        // 3P+1, the Chinese half of it
-        '[1-9][1-9][KAEHRCP][+\\-=][1-9]',   // 15P+1, the same on a named file
+        '[1-9][KAEHRCP][+\\-=][1-9]',        // 3P+1
+        '[1-9][1-9][KAEHRCP][+\\-=][1-9]',   // 15P+1
     ].join('|') + ')$'
 );
 
-/**
- * The UCI move that `text` names in this position, or null.
- *
- * Accepts WXF, Chinese, and plain coordinates, so a caller does not have to
- * know which it was handed.
- */
-/** A move written as coordinates, which this reader also accepts. */
 const COORDINATE_TOKEN = /^[a-i][0-9][a-i][0-9]$/;
 
+/** The legal UCI move `text` names (WXF, Chinese or coordinates), or null. */
 export function parseMoveInNotation(
     board: BoardState,
     sideToMove: Side,
@@ -547,7 +371,6 @@ function readNotationToken(text: string): NotationToken | null {
 
 function resolveNotationToken(board: BoardState, sideToMove: Side, token: NotationToken): string | null {
     if ('coordinate' in token) {
-        // Coordinates still have to name a legal move, like everything else.
         return legalMovesInPosition(board, sideToMove).includes(token.coordinate) ? token.coordinate : null;
     }
     for (const uci of legalMovesInPosition(board, sideToMove)) {
@@ -574,20 +397,11 @@ function legalMovesInPosition(board: BoardState, sideToMove: Side): string[] {
 
 export interface ParsedNotationLine {
     moves: string[];
-    /** Tokens that looked like moves but named none, in the order they appeared. */
+    /** The move-shaped token that named no legal move, where reading stopped. */
     rejected: string[];
 }
 
-/**
- * Read a whole record, replaying as it goes.
- *
- * Each move has to be parsed against the position it was played in, so this
- * walks the text one token at a time and applies what it recognises. Anything
- * that is not a move in the position -- a move number, a result, a comment
- * word -- is skipped silently; a token that *reads* as a move but names none
- * is collected in `rejected`, because that is the case worth telling a user
- * about.
- */
+/** Reads a record token by token, replaying as it goes; tokens that aren't move-shaped are skipped. */
 export function parseMoveLineInNotation(
     board: BoardState,
     sideToMove: Side,
@@ -602,34 +416,14 @@ export function parseMoveLineInNotation(
     for (const token of String(text ?? '').split(/[\s,;]+/)) {
         if (moves.length >= maxMoves) break;
 
-        // Every coordinate, WXF and Chinese move needs at least four
-        // characters. Skip separators and shorter decoration before spending
-        // normalization work on each fragment of an unrelated paste.
+        // Every move notation needs at least four characters.
         if (token.length < 4) continue;
-        // Classify once. Non-move text needs no board search, and an illegal
-        // move is already classified when deciding where to stop the record.
         const parsed = readNotationToken(token);
         if (!parsed) continue;
         const uci = resolveNotationToken(state, side, parsed);
         if (!uci) {
-            // A token that *is* shaped like a move, and names none, is a move
-            // the record wanted and this reader could not play. Stop there.
-            //
-            // Reading on was worse than it looked. The board stays where it
-            // was, so every later token is matched against a position the
-            // record never reached; the ones that happen to be legal there get
-            // imported too, and the result is a game nobody played. `C2=5 H8+7
-            // R5=9 H2+3` came in as a three-move game with its third move
-            // played from the wrong position. What comes back now is the part
-            // that was actually read: a true prefix of the record.
-            //
-            // It bounds the cost as well, which needed a magic number before.
-            // Reading one token costs a full legal-move generation plus
-            // writing every legal move in both notations, and `maxMoves`
-            // bounds only the ones that matched -- so a paste of 40,000
-            // move-shaped tokens naming nothing paid that price 40,000 times
-            // and took four and a half seconds on the main thread. The import
-            // box accepts 200,000 characters, which is room for exactly that.
+            // Stop: later tokens would be matched against a position the record never reached.
+            // This also bounds work on a paste full of move-shaped junk.
             rejected.push(token);
             break;
         }
@@ -643,15 +437,7 @@ export function parseMoveLineInNotation(
     return { moves, rejected };
 }
 
-/**
- * A whole record read from its starting position.
- *
- * The convenience the import path wants: hand it the FEN the game starts from
- * (or nothing, for the opening position) and the pasted text, and get the
- * line back. An unreadable FEN falls back to the opening position rather than
- * refusing, because the moves are the part being imported and a bad header
- * should not lose them.
- */
+/** Parses a record from `startFen`; an unreadable FEN falls back to the start position so the moves still import. */
 export function parseNotationRecord(
     startFen: string | undefined,
     text: string,

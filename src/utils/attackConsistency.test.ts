@@ -12,27 +12,9 @@ import {
 } from './xiangqi';
 
 /**
- * The rules are written out twice in this file, and both have to say the same
- * thing.
- *
- * `validatePieceMove` decides whether a move may be played. `attacksSquare` is
- * a separate implementation of the same geometry, used by `isInCheck` and
- * through it by checkmate, stalemate and every game result the app reports.
- * They share `countBetweenOrthogonal` and little else: the horse's leg, the
- * elephant's eye, the cannon's screen and the soldier's river are each coded
- * twice.
- *
- * That split is invisible to a perft, which only walks the mover. Breaking the
- * horse-leg test inside `attacksSquare` leaves every perft count untouched --
- * confirmed -- while quietly making the app see checks that are not there and
- * miss ones that are. The consequence is not a wrong move; it is a wrong
- * *result*, announced to both players.
- *
- * So: for every piece and every enemy piece on the board, the two must agree on
- * whether a capture is geometrically possible. King safety is deliberately not
- * part of the comparison -- a move can be geometrically fine and still illegal
- * because it exposes the general, and `attacksSquare` neither knows nor should
- * know about that.
+ * `validatePieceMove` and `attacksSquare` code the same geometry separately; a
+ * mismatch is invisible to perft but yields wrong check and game results.
+ * King safety is excluded: `attacksSquare` only knows geometry.
  */
 
 const KING_SAFETY_REASONS = new Set([
@@ -46,24 +28,13 @@ const POSITIONS = [
     ['cannons with and without a screen', '3ak4/4a4/9/9/2C1c4/9/2P1p4/9/4A4/3AK4'],
     ['one piece between the generals', '4k4/9/9/9/4P4/9/9/9/9/4K4'],
     ['an endgame', '3ak4/4a4/9/9/9/9/9/4B4/4A4/3AK1B2'],
-    // A blocked elephant eye pointed straight at an enemy piece: the red
-    // elephant on c0 is two diagonals from the black cannon on e2, and its own
-    // advisor sits on d1 in between. Without this, breaking the eye test inside
-    // `attacksSquare` passed every check here as well as every perft.
+    // Blocked elephant eye aimed at an enemy piece: elephant c0, own advisor d1, black cannon e2.
     ['a blocked elephant eye facing an enemy piece', '4k4/9/9/9/9/9/9/4c4/3A5/2B1K4'],
-    // Crossed soldiers with an enemy piece on each of the squares they can
-    // turn onto. This comparison only looks at squares that *hold* an enemy
-    // piece, and no position above put anything beside a soldier past the
-    // river -- so the sideways rule inside `attacksSquare` was never compared
-    // with the one inside `validatePieceMove`. Breaking it made the app blind
-    // to a check delivered sideways by a soldier, and every test here and
-    // every perft count passed. Both colours, since the two are coded
-    // separately a few lines apart.
+    // An enemy piece on every square a crossed soldier can turn onto, both colours.
     ['crossed soldiers beside what they can take', '3k5/9/2pPp4/9/9/9/9/2Pp4p/9/3K5'],
 ] as const;
 
-/** Every position reachable within `depth` plies, so the comparison is not
- *  limited to positions someone thought to write down. */
+/** Every position reachable within `depth` plies. */
 function walk(state: BoardState, side: Side, depth: number, out: { state: BoardState; side: Side }[]) {
     out.push({ state, side });
     if (depth === 0) return;
@@ -87,9 +58,7 @@ function disagreements(state: BoardState, side: Side): string[] {
         for (let file = 0; file < 9; file += 1) {
             const piece = state[rank][file];
             if (!piece || pieceSide(piece) !== side) continue;
-            // The general is left out on purpose: `attacksSquare` gives it the
-            // flying-general attack down an open file, which is a rule about
-            // check and never a move it may play.
+            // The general's flying-general attack is a check rule, never a move.
             if (piece.toUpperCase() === 'K') continue;
 
             for (let toRank = 0; toRank < 10; toRank += 1) {

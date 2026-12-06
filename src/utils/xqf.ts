@@ -1,31 +1,10 @@
 /**
- * XQF, the file format of 象棋演播室 (XQStudio) and 象棋桥, and the one most
- * xiangqi records on disk are in. Every Chinese database exports it, every
- * desktop GUI reads it, and this app could not.
- *
- * Written from the published XQF 1.0 description (qipaile.net, 2001) and
- * from the behaviour of the later versions as they are widely documented;
- * the arithmetic below is this module's own. What matters:
- *
- * - A 1024-byte header: `XQ`, a version byte, thirteen key bytes, then the
- *   32 piece positions and the length-prefixed text fields (title, event,
- *   players, ...), all in GB18030.
- * - A position is one byte, `x * 10 + y`, with `x` the file from the left
- *   and `y` the rank from the *bottom* with Red at the bottom -- which is
- *   this app's own frame, so `40` is Red's general on e0. `0xFF` is a piece
- *   not on the board. The 32 slots are Red's chariot, horse, elephant,
- *   advisor, general, advisor, elephant, horse, chariot, two cannons and
- *   five soldiers, then Black's in the same order.
- * - Records from offset 0x400: four bytes (from + 24, to + 32, flags, pad),
- *   an optional 32-bit comment length and the comment. The first record is
- *   the root and carries no move. In version 10 the length is always
- *   present and the flags are `0xF0` for "a move follows"; from version 11
- *   the bytes are obscured with keys derived from the header, the flags are
- *   0x80 (next), 0x40 (variation) and 0x20 (comment), and the comment
- *   length carries an offset of its own.
- *
- * Variations are read: a record's "variation" flag means a sibling from the
- * same parent position, and a study saved from a GUI is full of them.
+ * XQF (XQStudio) reader.
+ * - 1024-byte header: `XQ`, version, key bytes, 32 piece squares, GB18030 text fields.
+ * - A square is one byte `x * 10 + y` (file from left, rank from Red's side); `0xFF` is off board.
+ * - Records from 0x400: from + 24, to + 32, flags, pad, optional comment length and comment.
+ *   The first record is the root. Version 10 flags `0xF0` = move follows; from 11 the bytes are
+ *   key-obscured and flags are 0x80 next, 0x40 variation (sibling), 0x20 comment.
  */
 import type { SerializableMoveTreeNode } from '../hooks/useXiangqi';
 import { boardToFen, cloneBoardState, pieceSide, validatePieceMove, START_FEN, type BoardState, type Side } from './xiangqi';
@@ -48,15 +27,13 @@ export interface XqfRecord {
     redPlayer?: string;
     blackPlayer?: string;
     result: XqfResult;
-    /** Set only when the record starts somewhere other than the opening array. */
+    /** Set only for a non-standard start position. */
     startFen?: string;
-    /** The main line, which is the first move at every branch. */
+    /** First child at every branch. */
     moves: string[];
-    /** The original first-child line reached its written end without recovery. */
+    /** The first-child line reached its written end without a refused move. */
     mainLineComplete: boolean;
-    /** The whole game, variations and notes included. */
     moveTree: SerializableMoveTreeNode[];
-    /** The note on the position before the first move, if any. */
     rootComment?: string;
     /** Moves the file held that the rules refused; the tree stops there. */
     refused: number;
@@ -70,7 +47,6 @@ interface Keys {
     stream: Uint8Array;
 }
 
-/** `xy` as one byte to a square, or null off the board. */
 function squareFromByte(value: number): string | null {
     if (value > 89) return null;
     const x = Math.floor(value / 10);
@@ -232,7 +208,6 @@ function readStep(records: Records, version: number, keys: Keys | null, decodeCo
     return { from, to, hasNext, hasVariation, comment, complete };
 }
 
-/** A caller's capacity limit was exceeded before constructing a move tree. */
 export class XqfMoveLimitError extends Error {
     constructor(maxNodes: number) {
         super(`XQF file is too large. Import ${maxNodes} moves or fewer across all variations.`);
@@ -240,7 +215,7 @@ export class XqfMoveLimitError extends Error {
     }
 }
 
-/** Count reachable records, including refused branches, without checking moves. */
+/** Counts records across all branches (refused ones too) without checking moves. */
 function checkMoveLimit(body: Uint8Array, version: number, keys: Keys | null, maxNodes: number): void {
     const records = new Records(body);
     const root = readStep(records, version, keys, false);
@@ -256,22 +231,13 @@ function checkMoveLimit(body: Uint8Array, version: number, keys: Keys | null, ma
     }
 }
 
-/** Whether the bytes are an XQF file at all. */
 export function isXqfFile(bytes: Uint8Array): boolean {
     return bytes.length >= HEADER_SIZE && bytes[0] === 0x58 && bytes[1] === 0x51;
 }
 
 /**
- * Read a file. Null when it is not one, or its position cannot be placed.
- * A finite maxNodes counts moves across all branches before tree construction
- * and throws XqfMoveLimitError when the caller cannot support that many.
- *
- * Moves are checked against the rules as the tree is built, from the
- * position each was played in, and a branch stops at the first move the
- * rules refuse: a file this app wrote by hand for a test, or one damaged in
- * transit, produces a shorter game and a count rather than an illegal
- * board. Who moves first is not written down; it is the side of the piece
- * the first move moves, and Red when there is no move.
+ * Null when not XQF or the position cannot be placed; throws XqfMoveLimitError past `maxNodes`.
+ * A branch stops at its first illegal move. The side to move is that of the first moved piece.
  */
 export function parseXqf(bytes: Uint8Array, maxNodes = Number.POSITIVE_INFINITY): XqfRecord | null {
     if (!isXqfFile(bytes)) return null;
@@ -292,7 +258,6 @@ export function parseXqf(bytes: Uint8Array, maxNodes = Number.POSITIVE_INFINITY)
     if (Number.isFinite(maxNodes)) checkMoveLimit(body, version, keys, maxNodes);
     const records = new Records(body);
 
-    // The root record: no move of its own, a note and whether anything follows.
     const root = readStep(records, version, keys);
     const rootComment = root?.comment;
     let mainLineComplete = root?.complete ?? false;
@@ -301,9 +266,7 @@ export function parseXqf(bytes: Uint8Array, maxNodes = Number.POSITIVE_INFINITY)
     const startBoard = cloneBoardState(board);
     let firstMoverSide: Side | null = null;
 
-    // The stream is depth-first: a child precedes its parent's next sibling.
-    // Explicit frames keep long lines off the JS call stack, and only pending
-    // siblings need to retain older board positions.
+    // Depth-first stream: a child precedes its parent's next sibling. Explicit frames avoid deep recursion.
     type Frame = {
         parentBoard: BoardState;
         parentSide: Side | null;
@@ -331,8 +294,7 @@ export function parseXqf(bytes: Uint8Array, maxNodes = Number.POSITIVE_INFINITY)
         let node: SerializableMoveTreeNode | null = null;
         let nextBoard: BoardState | null = null;
         let nextSide: Side | null = null;
-        // Descendants of refused moves cannot be kept. Consume their records
-        // but do not validate moves or clone boards for an unreachable branch.
+        // Consume records under a refused move without validating them.
         if (!discarded && fromSquare && toSquare) {
             const fromFile = fromSquare.charCodeAt(0) - 97;
             const fromRank = Number(fromSquare[1]);

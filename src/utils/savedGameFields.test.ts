@@ -41,23 +41,13 @@ function topLevelKeys(body: string): string[] {
 }
 
 /**
- * Every field of `SavedGame` has to be written by `normalizeSavedGame`.
- *
- * The normaliser is the only way a stored game re-enters the app, and it
- * rebuilds the record field by field rather than spreading the input -- which
- * is right, since the input is untrusted, and which also means a field added
- * to the interface and forgotten here is **silently dropped on every reload**.
- * The player would see their saved game come back missing something, with
- * nothing logged and no test failing.
- *
- * Guarded the way `preferencesRoundTrip` guards the four preference lists:
- * read the source, compare the two lists.
+ * Every `SavedGame` field must be written by `normalizeSavedGame`, which rebuilds the
+ * untrusted record field by field: a forgotten field is silently dropped on reload.
  */
 describe('the saved-game record and its normaliser', () => {
     it('normalises every field the interface declares', () => {
         const declared = topLevelKeys(blockAfter('export interface SavedGame'));
-        // The *returned literal*, not the function body: every key in the
-        // body is nested one level deeper and a body scan sees none of them.
+        // The returned literal, not the function body: its keys are nested one level deeper.
         const functionAt = source.indexOf('export function normalizeSavedGame');
         const written = topLevelKeys(blockAfter('return {', functionAt));
         expect(declared.length).toBeGreaterThanOrEqual(15);
@@ -65,9 +55,7 @@ describe('the saved-game record and its normaliser', () => {
     });
 
     it('returns a fully populated record unchanged', () => {
-        // The runtime half: the source check above sees a *name* being
-        // written, not the value surviving. A field normalised to undefined
-        // reads as present to a source scan and as lost to the player.
+        // Runtime half: a field normalised to undefined passes the source scan but is still lost.
         const game: SavedGame = {
             id: 'g1',
             savedAt: 1_700_000_000_000,
@@ -79,13 +67,11 @@ describe('the saved-game record and its normaliser', () => {
             rootComment: 'A note on the start',
             rootResult: 'red-wins',
             mainLinePinned: true,
-            // In the mate-sentinel range, which is the only case that records
-            // a kind alongside the score.
+            // Mate-sentinel range: the only case that records a kind alongside the score.
             finalEval: 20000,
             finalEvalKind: 'cp',
             metadata: { event: 'Club night', redPlayer: 'Red', blackPlayer: 'Black' },
-            // A leaf carries no `children` key: the normaliser drops an empty
-            // array rather than storing it, so this is the canonical form.
+            // The normaliser drops an empty `children` array, so a bare leaf is the canonical form.
             moveTree: [{ uci: 'h2e2', children: [{ uci: 'h9g7' }] }],
         };
 
@@ -97,10 +83,7 @@ describe('the saved-game record and its normaliser', () => {
     });
 
     it('is idempotent, so a reload never erodes a record', () => {
-        // Storage is read and written repeatedly over a record's life. If
-        // normalising twice differs from normalising once, a game loses a
-        // little on every visit rather than all at once, which is the kind of
-        // loss nobody reports.
+        // Records are normalised on every read and write, so it must be idempotent.
         const game: SavedGame = {
             id: 'g2',
             savedAt: 1_700_000_000_000,
@@ -119,17 +102,7 @@ describe('the saved-game record and its normaliser', () => {
     });
 });
 
-/**
- * The same guard one level down, on the nodes of a saved study.
- *
- * A field added to `SavedMoveTreeNode` and forgotten in its normaliser loses a
- * move's note, glyphs or stored analysis on reload -- the same silent erosion,
- * on the part of the record the reader actually wrote themselves.
- *
- * Only the fields the interface declares directly: the ones it inherits from
- * `MoveEvaluation` and `MoveGlyphs` arrive through a spread of their own
- * normalisers and are guarded by those.
- */
+/** The same guard for `SavedMoveTreeNode`; inherited fields are guarded by their own normalisers. */
 describe('the saved move-tree node and its normaliser', () => {
     it('normalises every field the node declares itself', () => {
         const declared = topLevelKeys(blockAfter('export interface SavedMoveTreeNode'));

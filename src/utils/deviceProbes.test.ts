@@ -1,16 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { detectCoarsePointer, detectDeviceScreen, detectSimdSupport, detectThreadSupport } from './analysisProfile';
 
-/**
- * The two probes that decide which device this is.
- *
- * No unit test called either -- they read browser globals and the suite runs
- * in node -- so a mutation sweep of `analysisProfile.ts` reported every
- * operator in `detectCoarsePointer` as surviving. They are reachable by
- * stubbing, and worth reaching: a coarse pointer is one of the three things
- * that send a device to the low tier, so a probe that always answered `false`
- * would hand a phone a desktop's thread count and hash size and say nothing.
- */
+/** Probes stubbed via globals; a coarse pointer is one of the signals that sends a device to the low tier. */
 afterEach(() => { vi.unstubAllGlobals(); });
 
 const withWindow = (window: unknown) => vi.stubGlobal('window', window);
@@ -38,9 +29,8 @@ describe('detecting a coarse pointer', () => {
 
 describe('measuring the device screen', () => {
     it('reads the screen rather than the viewport', () => {
-        // A half-width window on a large monitor is still a large device; an
-        // off-screen tab reports a zero viewport and would look like the
-        // weakest device there is.
+        // A half-width window on a large monitor is still a large device; an off-screen
+        // tab reports a zero viewport.
         withWindow({ screen: { width: 2560, height: 1440 }, innerWidth: 640, innerHeight: 400 });
         expect(detectDeviceScreen()).toEqual({ width: 2560, height: 1440 });
     });
@@ -57,18 +47,9 @@ describe('measuring the device screen', () => {
 });
 
 /**
- * The two probes that decide what engine this device gets.
- *
- * `allowSIMD` and `allowThreads` pick the WASM variant and the thread count,
- * so between them they are the largest single influence on how hard this app
- * works a machine. Neither had a test.
- *
- * `detectThreadSupport` deliberately does not ask `crossOriginIsolated`: the
- * guarantee it needs is the one the engine wrapper will act on, which is a
- * shared `WebAssembly.Memory` that actually constructs. A page that is not
- * isolated can still expose `SharedArrayBuffer` and then hand back a
- * *non-shared* buffer, and that is the case worth pinning -- it is what a
- * GitHub Pages deploy without the COI worker looks like.
+ * `detectThreadSupport` checks that a shared `WebAssembly.Memory` actually constructs
+ * rather than reading `crossOriginIsolated`: a non-isolated page can expose
+ * `SharedArrayBuffer` yet hand back a non-shared buffer.
  */
 describe('detecting engine capabilities', () => {
     const sharedMemory = { buffer: new SharedArrayBuffer(8) };
@@ -79,9 +60,8 @@ describe('detecting engine capabilities', () => {
     });
 
     it('refuses threads when the buffer comes back unshared', () => {
-        // Not cross-origin isolated: the constructor succeeds and quietly
-        // gives an ordinary ArrayBuffer. Checking `typeof SharedArrayBuffer`
-        // alone would call this device threaded and hang the engine.
+        // Not isolated: the constructor returns an ordinary ArrayBuffer; treating this as
+        // threaded would hang the engine.
         vi.stubGlobal('WebAssembly', { Memory: function () { return { buffer: new ArrayBuffer(8) }; } });
         expect(detectThreadSupport()).toBe(false);
     });

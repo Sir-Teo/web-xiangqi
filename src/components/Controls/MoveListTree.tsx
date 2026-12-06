@@ -98,20 +98,9 @@ export const MoveListTree = memo(function MoveListTree({
     }, [treeNodes]);
 
     /**
-     * One tab stop for the whole list, with the arrow keys inside it.
-     *
-     * Every chip was a tab stop, so a 100-ply game put a hundred presses of
-     * Tab between the toolbar and Save. The breadcrumb and the board fixed
-     * theirs; this was the half `docs/architecture.md` left open, because
-     * the list is two-dimensional -- rows of Red and Black, with variation
-     * rows between them -- and needed a decision about what Up and Down do.
-     * They move a row: to the chip nearest horizontally, so Down from a Red
-     * move lands on the next Red move and Down into a variation row lands
-     * on whatever is under it. Left and Right walk the chips in reading
-     * order, variations included, which is the order the eye takes.
-     *
-     * The stop follows focus, then the current move, then the first move,
-     * so tabbing away and back returns to where the reader was.
+     * Roving tab stop: one stop for the list. Up/Down move a row to the horizontally
+     * nearest chip; Left/Right walk chips in reading order. The stop prefers the last
+     * focused chip, then the current move, then the first.
      */
     const [rovingNodeId, setRovingNodeId] = useState<string | null>(null);
     const rows = useMemo(() => buildMoveListRows(moveStructure, rootNodeId, activeLineNodeIds, rootFen),
@@ -198,8 +187,7 @@ export const MoveListTree = memo(function MoveListTree({
         const container = scrollRef.current;
         const active = container?.querySelector<HTMLElement>('.mtree-chip-active');
         if (!container || !active) return;
-        // Use geometry supplied after layout. Reading rectangles in the commit
-        // forced the entire workspace to lay out before the board could paint.
+        // Observer geometry avoids forcing a layout during the commit.
         const observer = new IntersectionObserver(([entry]) => {
             const viewport = entry.rootBounds;
             if (!automaticScroll.current || !viewport || !viewport.height) return;
@@ -287,8 +275,7 @@ export const MoveListTree = memo(function MoveListTree({
             {hasMoveQualityLegend ? <div className="mtree-quality-legend">
                     <span className="legend-title">Move loss</span>
                     <div className="legend-items">
-                        {/* Read the bounds off the thresholds the classifier uses, so the
-                            legend cannot drift from what the dots actually mean. */}
+                        {/* Bounds come from the classifier's thresholds so the legend cannot drift. */}
                         {(['best', 'good', 'inaccuracy', 'mistake'] as const).map((quality) => (
                             <span key={quality} className={`legend-item quality-${quality}`}>
                                 <span className="mtree-quality-dot" /> {formatReviewQuality(quality)}{' '}
@@ -320,20 +307,15 @@ type MoveChipProps = {
     onKeyDown: React.KeyboardEventHandler<HTMLButtonElement>;
 };
 
-// Records are immutable. Cursor and focus changes only need to redraw the
-// affected chips, not rebuild every notation label and annotation in the study.
+// Records are immutable, so cursor/focus changes redraw only the affected chips.
 const MoveChip = memo(function MoveChip({ nodeId, record, quality, compact, isCurrent,
     isTabStop, notationStyle, onRovingFocus, onKeyDown }: MoveChipProps) {
     const qualityClass = getMoveQualityClassName(quality);
-    // Coach hint: engine's best alternative (stored on this node from review)
     const coachMove = record.bestMove && record.bestMove !== record.uci ? record.bestMove : null;
     const note = record.quality && isCriticalReviewQuality(record.quality) && record.reviewNote
         ? formatReviewNoteForDisplay(record.reviewNote, record.bestMove)
         : null;
     const isBadMove = record.quality ? isCriticalReviewQuality(record.quality) : qualityClass === 'quality-mistake' || qualityClass === 'quality-blunder';
-    // The reader's own note, which is not the review's. Shown under the
-    // move like the review note is, so a study reads as a study: a line of
-    // fifty moves with three notes on it has to make the three findable.
     const comment = record.comment ? summarizeMoveComment(record.comment) : null;
     return (
         <span className="mtree-chip-wrap">
@@ -356,12 +338,7 @@ const MoveChip = memo(function MoveChip({ nodeId, record, quality, compact, isCu
                 aria-label={formatMoveAriaLabel(record, isCurrent, coachMove, notationStyle, quality)}
                 aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home End"
             >
-                {/* One authoritative reading of the move, then the raw
-                    coordinates as the cross-reference -- raw, because that
-                    is the form you paste into an engine or a share link.
-                    In UCI mode the reading already *is* the coordinates, so
-                    the second line goes: it was printing `h2e2` under
-                    `H2→E2`, which is the same move written twice. */}
+                {/* The move in the chosen notation, then raw UCI (skipped in UCI mode). */}
                 {formatMoveLabel(record, notationStyle)}
                 {record.nags?.length ? <span className="mtree-glyphs" aria-hidden="true">
                     {record.nags.slice(0, 3).map(glyphSymbol).join(' ')}{record.nags.length > 3 ? ` +${record.nags.length - 3}` : ''}
@@ -396,8 +373,7 @@ function formatMoveLabel(
     record: NonNullable<MoveTreeNode['record']>,
     notationStyle: XiangqiNotationStyle
 ) {
-    // WXF spells the piece out as a letter and Chinese as the same glyph the
-    // board draws, so neither needs the glyph repeated in front of it.
+    // WXF and Chinese already name the piece, so no glyph prefix.
     if (notationStyle !== 'uci') return formatMoveNotation(record, notationStyle);
     return formatMoveRecordLabel(record);
 }
@@ -407,11 +383,7 @@ function qualityDescription(record: NonNullable<MoveTreeNode['record']>, quality
 }
 
 function formatMoveTitle(record: NonNullable<MoveTreeNode['record']>, quality?: ReviewMoveQuality) {
-    // Move quality reaches the eye only as the colour of a 5px dot, and forced
-    // colours repaint that dot to its own background -- so the annotation was
-    // there with no way at all to read it. The aria-label already carries the
-    // quality; give the tooltip the same, which also spares a mouse user from
-    // matching a colour against the legend.
+    // Quality in text too: the dot's colour is lost in forced-colors mode.
     const title = describeMoveWithCheck(record);
     const description = qualityDescription(record, quality);
     return [title, description, describeMoveGlyphs(record.nags)].filter(Boolean).join(' - ');
@@ -424,12 +396,7 @@ function formatMoveNotation(
     return formatRecordInStyle(record, notationStyle);
 }
 
-/**
- * A move the engine preferred, written in the same notation as the move it
- * replaces. It was played from the same position, so it reads off the same
- * board -- and showing "C2=5" beside a coordinate pair would make the two look
- * like different kinds of thing.
- */
+/** The engine's preferred move, in the same notation as the move it replaces. */
 function formatAlternative(
     record: NonNullable<MoveTreeNode['record']>,
     uci: string,

@@ -142,10 +142,7 @@ describe('exported PGN reads back in', () => {
     });
 
     it('keeps a tag pair on one line whatever line ending the label carried', () => {
-        // A label is trimmed and truncated on its way into the library, not
-        // stripped of control characters, so a name pasted from an old Mac or
-        // out of a spreadsheet cell arrives here with a line ending inside it.
-        // A tag pair split across two lines is not a tag pair to anyone else.
+        // Labels are trimmed but not stripped of control characters, so line endings arrive here.
         for (const ending of ['\r', '\n', '\r\n']) {
             const pgn = exportPgnFromUci(['h2e2'], { ...OPTIONS, label: `Red${ending}Study` });
             const tags = pgn.split('\n\n')[0];
@@ -156,12 +153,10 @@ describe('exported PGN reads back in', () => {
     });
 
     it('carries a label through the round trip when it holds PGN punctuation', () => {
-        // `]` is legal inside a quoted value and the exporter rightly does not
-        // escape it, so the importer has to read the value as a quoted string.
+        // `]` is legal inside a quoted value and is not escaped, so the importer must read quoted strings.
         for (const label of ['Demo ] a3a4', 'Quote " mark', 'Back \\ slash', 'Semi ; colon']) {
             const pgn = exportPgnFromUci(['h2e2', 'h9g7'], { ...OPTIONS, label });
-            // Both halves matter: the name survives, and none of it leaks into
-            // the movetext as a move nobody played.
+            // The name survives and none of it leaks into the movetext.
             expect(extractPgnHeaders(pgn).white, label).toBe(label);
             expect(extractUciMoveLine(pgn), label).toEqual(['h2e2', 'h9g7']);
         }
@@ -176,8 +171,6 @@ describe('exportPgn from move records', () => {
 });
 
 describe('the review travels with the game', () => {
-    // The export carried the moves and nothing else, so an annotated game
-    // opened in another tool as a bare move list.
     const annotated = (uci: string, ply: number, extra: Partial<MoveRecord> = {}): MoveRecord => ({
         uci,
         piece: ply % 2 === 1 ? 'C' : 'c',
@@ -213,8 +206,7 @@ describe('the review travels with the game', () => {
     });
 
     it('keeps the annotation with its own half of the pair', () => {
-        // A black half-move joins the entry its red half started, so a glyph
-        // appended in the wrong place would drift onto the next move.
+        // A black half-move joins its red half's entry, so a misplaced glyph would drift onto the next move.
         const pgn = exportPgn([
             annotated('h2e2', 1, { quality: 'blunder', bestMove: 'b0c2' }),
             annotated('h9g7', 2, { evalScore: 20 }),
@@ -230,17 +222,14 @@ describe('the review travels with the game', () => {
             annotated('b0c2', 3, { evalScore: 210, quality: 'inaccuracy', bestMove: 'c3c4' }),
         ];
         const pgn = exportPgn(moves, { date: '2026.08.31' });
-        // "Better was b9c7" holds a legal-looking move; it must not be imported
-        // as one.
+        // "Better was b9c7" holds a legal-looking move that must not be imported.
         expect(extractUciMoveLine(stripRecordMetadata(pgn))).toEqual(['h2e2', 'h9g7', 'b0c2']);
     });
 });
 
 describe('the date a game is stamped with', () => {
     it('is the local date, not UTC', () => {
-        // The PGN spec asks for the local date of the site. `toISOString()` is
-        // UTC, so anywhere west of Greenwich an evening game was stamped
-        // tomorrow -- at UTC-4, everything exported after 8pm.
+        // PGN dates are the site's local date; `toISOString()` is UTC.
         const evening = new Date(2026, 7, 31, 20, 30);   // 31 Aug, 8:30pm local
         expect(formatPgnDate(evening)).toBe('2026.08.31');
     });
@@ -279,37 +268,7 @@ describe('saved study note export', () => {
     });
 });
 
-/**
- * The move numbers are worked out twice in `gameExport.ts` and both have to
- * say the same thing.
- *
- * `buildMoveText` carries a counter along the line, for the flat exporter.
- * `moveNumberAtPly` computes a number from the ply index, for the tree
- * exporter, which needs to number a variation it jumped into. The two are
- * independent, and only the first had tests: flipping the Black-root offset
- * inside `moveNumberAtPly` -- which makes `1. h2e2 2... h9g7` out of an
- * ordinary game -- passed every test in this repo.
- *
- * A single line is the one input both exporters take, so comparing them on it
- * is the whole check. The Black-to-move start is the case the offset exists
- * for; the other two are there so a mutation that breaks every start rather
- * than that one is also named.
- */
-/**
- * A tag value that *ends* in a backslash.
- *
- * The round trip above already walks a label holding `]`, `"`, `\\` and `;`,
- * and it passes even with `escapeTagValue`'s backslash arm removed -- because
- * a backslash in the *middle* survives by accident. Unescaped, `Back \\ slash`
- * writes `"Back \\ slash"`, and the importer's `(?:\\.|[^"\\])*` reads `\\ `
- * as an escaped space, then unescapes only `\\"` and `\\\\`, so the space comes
- * back as itself and the name is unchanged.
- *
- * A *trailing* backslash is the one that bites: unescaped it writes
- * `"ends with a backslash \\"`, where the `\\"` escapes the closing quote, the
- * tag never terminates, and the rest of the header is swallowed. It is the
- * only case that separates the arm being there from it not being there.
- */
+/** A trailing backslash is the case escaping decides: unescaped, it escapes the closing quote and swallows the header. */
 describe('a tag value that ends in a backslash', () => {
     it('comes back whole, rather than eating the closing quote', () => {
         const pgn = exportPgnFromUci(['h2e2'], {
@@ -317,20 +276,11 @@ describe('a tag value that ends in a backslash', () => {
             date: '2026.01.01',
         });
         expect(extractPgnHeaders(pgn).white).toBe('ends with a backslash \\');
-        // And the header block is still a header block.
         expect(pgn.split('\n\n')[0].split('\n').every((line) => /^\[\w+ ".*"\]$/.test(line))).toBe(true);
     });
 });
 
-/**
- * The move number a record starts from comes out of a pasted FEN's sixth
- * field, which is a string a reader controls and nothing upstream validates.
- *
- * `Number.isFinite(n) && n > 0` is what stands between that field and the
- * export. Both halves matter and neither was tested: with the `&&` written as
- * `||`, a FEN ending `0 -5` numbers the game from **minus five**, and the
- * whole suite passed.
- */
+/** The FEN's move-number field is reader-controlled; `Number.isFinite(n) && n > 0` guards the export. */
 describe('a start FEN cannot carry a nonsense move number into the export', () => {
     const numberFrom = (fullmove: string) => {
         const pgn = exportPgnFromUci(['b0c2'], {
@@ -342,8 +292,7 @@ describe('a start FEN cannot carry a nonsense move number into the export', () =
 
     it('takes a sensible number as given', () => {
         expect(numberFrom('7')).toBe('7. b0c2 *');
-        // A FEN would not write this, but `Number` reads it and it is positive
-        // and finite, so there is no reason to refuse it.
+        // `Number` reads this as positive and finite, so it is accepted.
         expect(numberFrom('1e3')).toBe('1000. b0c2 *');
     });
 
@@ -373,8 +322,7 @@ describe('the two exporters number the same line the same way', () => {
         it(`agree on ${name}`, () => {
             const options = { startFen, date: '2026.01.01' };
             const flat = exportPgnFromUci([...moves], options);
-            // Null means the tree exporter refused the tree outright, which is
-            // a different failure from numbering it wrongly and worth saying.
+            // Null is a refusal, a different failure from misnumbering.
             const tree = exportPgnFromMoveTree(asLine([...moves]), options);
             expect(tree, 'the tree exporter refused this line').not.toBeNull();
             expect(movetext(flat), 'flat exporter').toBe(expected);

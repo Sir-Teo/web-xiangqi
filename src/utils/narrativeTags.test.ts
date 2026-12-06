@@ -48,8 +48,7 @@ describe('describing the arc of a game', () => {
     });
 
     it('describes no arc for an unfinished game that is not yet decided', () => {
-        // A level unfinished game is not a draw, and a short opening a little
-        // off even is not a "Nail-biter" that Black won.
+        // A level unfinished game is not a draw, and a slightly-off opening is not a nail-biter.
         expect(narrativeTags([0, 0, 0, 0, 0, 0], null)).toEqual([]);
         expect(narrativeTags([0, 27, -10, 30, -38, 37, -41], null)).toEqual([]);
         // A recorded result still gets its tags whatever the final reading.
@@ -86,42 +85,24 @@ describe('tone classes', () => {
     });
 });
 
-/**
- * The three boundaries here that a test can actually stand on.
- *
- * A mutation sweep flagged all nine thresholds in this file. Six of them are
- * unreachable by construction: the values compared are `getWinningChancePercent`
- * outputs, and no integer centipawn score maps to exactly 85, 30, 15 or 52, so
- * `>= MISSED_WIN_HIGH` and `> MISSED_WIN_HIGH` cannot be told apart by any
- * input the engine produces. These three can be stood on, so they are.
- */
+/** The only reachable threshold edges: no integer score maps exactly onto the others. */
 describe('the edges of the arc thresholds', () => {
     it('counts a lead that only ever touched even as wire-to-wire', () => {
-        // An evaluation of exactly 0 is exactly 50%, which is the one place
-        // WIRE_LEVEL can be met rather than passed -- and 0 is the commonest
-        // evaluation there is, being the value carried forward before the
-        // engine has said anything.
+        // An evaluation of 0 is exactly 50%, the one place WIRE_LEVEL is met rather than passed.
         const tags = narrativeTags([0, 0, 0, 0, 0, 0, 0, 600], 'red-wins');
         expect(tags.map((tag) => tag.id)).toEqual(['wire']);
     });
 
     it('names the side that was winning when both sides peaked equally', () => {
-        // The tie-break in the title reads `maxRed >= 100 - minRed`, so it is
-        // only live where those are exactly equal. +/-500 is not such a pair:
-        // the two percentages sum to exactly 100 yet `hi === 100 - lo` is
-        // false by 1.4e-14, because the sum and the subtraction round
-        // differently. +/-474 does satisfy it, and clears 85 so the tag is
-        // reached at all.
+        // The tie-break `maxRed >= 100 - minRed` is live only at exact equality: +/-500 misses
+        // it by float rounding, +/-474 hits it and clears 85.
         const tags = narrativeTags([474, -474, 474, -474, 474, -474, 0, 0], 'draw');
         expect(tags.map((tag) => tag.id)).toEqual(['draw', 'missedWin']);
         expect(tags[1].title).toBe('Red reached a winning position and drew.');
     });
 
     it('carries the last real evaluation past one that is not a number', () => {
-        // NaN is a number by `typeof`, so only the `Number.isFinite` half of
-        // the guard rejects it. Without that half NaN poisons the whole series
-        // and every comparison below goes false, leaving the game with no arc
-        // at all.
+        // NaN passes `typeof`; only `Number.isFinite` rejects it.
         const tags = narrativeTags([600, 600, 600, Number.NaN, 600, 600, 600, 600], 'red-wins');
         expect(tags.map((tag) => tag.id)).toEqual(['wire']);
     });

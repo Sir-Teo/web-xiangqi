@@ -44,9 +44,7 @@ describe('graph peaks preserve the ordering of score kinds', () => {
 });
 
 describe('EvalGraph and a score that is not a number', () => {
-    // A single NaN used to take out the whole graph rather than one point: it
-    // reached the `d` attribute, where SVG discards the entire path, and it
-    // poisoned the min/max extent, which took the axis with it.
+    // A NaN in the `d` attribute makes SVG drop the whole path, and it poisons the extent.
     const withNaN = [move('h2e2', 1, 40), move('h7e7', 2, Number.NaN), move('b0c2', 3, 55)];
 
     it('keeps the line drawable', () => {
@@ -164,24 +162,14 @@ describe('unevaluated graph positions', () => {
     });
 });
 
-/**
- * Two marks on the graph that no test named.
- *
- * A point the engine never scored is drawn differently from one it did, and
- * each point's accessible label carries the winning-chance drop for the move
- * that reached it -- except the start, where nobody has moved yet. Found by
- * mutation: inverting either condition passed the whole suite.
- */
+/** Unscored points are drawn differently; each label carries the drop for the move that reached it, except the start. */
 describe('what the graph marks on each point', () => {
     const unknownPoints = (html: string) => (html.match(/graph-point-unknown/g) ?? []).length;
 
     it('marks only the positions with no evaluation as unknown', () => {
         const history = [move('h2e2', 1, 40), move('h9g7', 2), move('b0c2', 3, -60), move('b9c7', 4)];
         const html = render({ history, currentMoveIndex: 3, currentEval: null });
-        // Counted, not merely present: inverting the test moves the class onto
-        // the evaluated points instead, and "contains" would still pass.
-        // Three: the two unscored moves, and the start, which no search ever
-        // reaches because no move has been played there.
+        // Counted, not merely present: the two unscored moves plus the start, which no search reaches.
         expect(unknownPoints(html)).toBe(3);
     });
 
@@ -190,13 +178,10 @@ describe('what the graph marks on each point', () => {
         expect(unknownPoints(render({ history, currentMoveIndex: 2, currentEval: null }))).toBe(1);
     });
 
-    /** The slider's spoken description of the point the reader is on. */
     const valueText = (html: string) => html.match(/aria-valuetext="([^"]*)"/)?.[1] ?? '';
 
     it('states the winning-chance drop in the point description', () => {
-        // Scoped to `aria-valuetext`, not to the whole document: the tooltip
-        // carries the same sentence in its own `aria-label`, so a loose
-        // `toContain` passes even when the description drops it entirely.
+        // Scoped to `aria-valuetext`: the tooltip's `aria-label` carries the same sentence.
         const history = [
             move('h2e2', 1, 40),
             { ...move('h9g7', 2, -600), winPercentLoss: 32.5 },
@@ -206,9 +191,7 @@ describe('what the graph marks on each point', () => {
     });
 
     it('says nothing about a drop on a move no review has graded', () => {
-        // Every move before the reader runs a review. Without both halves of
-        // the test, the description reports a drop "by 0 percentage points"
-        // for a move nothing has measured.
+        // Before a review, no drop may be reported for a move nothing has measured.
         const history = [move('h2e2', 1, 40), move('h9g7', 2, -60)];
         const html = render({ history, currentMoveIndex: 1, currentEval: null });
         expect(valueText(html)).toContain('H9→G7');

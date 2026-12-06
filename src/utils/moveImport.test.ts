@@ -118,8 +118,7 @@ describe('a paste that is not really a game record', () => {
     it('still strips the tags and comments it is supposed to', () => {
         expect(extractUciMoveLine('[Event "h2e2"]\n1. h9g7 {h2e2} b0c2')).toEqual(['h9g7', 'b0c2']);
         expect(extractUciMoveLine('{h2e2} h9g7')).toEqual(['h9g7']);
-        // An unterminated comment is left in place and what follows still
-        // reads as moves, which is what the regex did too.
+        // An unterminated comment stays in place and what follows still reads as moves.
         expect(extractUciMoveLine('h9g7 {unterminated b0c2')).toEqual(['h9g7', 'b0c2']);
     });
 });
@@ -141,8 +140,7 @@ describe('telling an oversized source from a full one', () => {
     });
 
     it('still reports a source that carried more than the cap', () => {
-        // The extracted length can no longer say this, so a caller that must
-        // reject rather than truncate has to ask separately.
+        // The extracted length cannot say this, so callers that must reject rather than truncate ask separately.
         expect(hasTooManyUciMoves(line(MAX_MOVE_IMPORT_UCI_MOVES + 1))).toBe(true);
     });
 
@@ -157,12 +155,7 @@ describe('telling an oversized source from a full one', () => {
 });
 
 describe('parts of a record that are not moves', () => {
-    /**
-     * Both readers, because they are separate walks of the same text: one
-     * strips the metadata and scans what is left, one tokenises as it goes. A
-     * fix applied to one and not the other is a disagreement about what the
-     * movetext is.
-     */
+    /** Both readers: one strips metadata then scans, the other tokenises as it goes. */
     const readers = {
         line: (text: string) => extractUciMoveLine(text),
         tree: (text: string) => extractUciMoveTree(text).moves,
@@ -173,9 +166,7 @@ describe('parts of a record that are not moves', () => {
         expect(allReaders(text), text).toEqual({ line: ['h2e2', 'h9g7'], tree: ['h2e2', 'h9g7'] });
 
     it('ends a ; remark at the line ending the file actually uses', () => {
-        // A record saved with CR alone -- an old Mac editor, or a paste out of
-        // one. Terminating the remark only at LF swallowed the rest of the file
-        // into it, and every move after the first comment vanished.
+        // CR-only line endings (old Mac editors) must end a `;` remark.
         onlyTheGame('1. h2e2 ; comment\rh9g7 *');
         onlyTheGame('1. h2e2 ; comment\nh9g7 *');
         onlyTheGame('1. h2e2 ; comment\r\nh9g7 *');
@@ -189,9 +180,7 @@ describe('parts of a record that are not moves', () => {
     });
 
     it('does not end a header at a ] inside its quoted value', () => {
-        // `]` is legal inside a tag value. Ending the tag at the first one left
-        // `a3a4"]` behind as movetext, and the game was rejected at the move
-        // after it with "not your piece".
+        // `]` is legal inside a tag value.
         onlyTheGame('[Event "Demo ] a3a4"]\n\n1. h2e2 h9g7 *');
         onlyTheGame('[Event "Demo"]\n\n1. h2e2 h9g7 *');
         expect(extractFenTag('[Event "] a3a4"]\n[FEN "4k4/9/9/9/9/9/9/9/9/4K4 w - - 0 1"]'))
@@ -199,16 +188,13 @@ describe('parts of a record that are not moves', () => {
     });
 
     it('still strips a header that is not a well-formed pair', () => {
-        // The fallback rule -- everything to the first `]` -- has to stay, or a
-        // malformed header's contents start reading as moves.
+        // The fallback rule (everything to the first `]`) keeps a malformed header out of the moves.
         onlyTheGame('[Event a3a4]\n\n1. h2e2 h9g7 *');
         onlyTheGame('[a3a4]\n\n1. h2e2 h9g7 *');
     });
 
     it('ignores a % escape line instead of reading it as moves', () => {
-        // The format reserves a line starting with `%` for other software. It
-        // was being walked for coordinates, which inserted a move nobody played
-        // and rejected the real ones.
+        // A line starting with `%` is reserved for other software.
         onlyTheGame('% a3a4 is ignored\n[Event "Demo"]\n\n1. h2e2 h9g7 *');
         onlyTheGame('% a3a4 is ignored\r[Event "Demo"]\r\r1. h2e2 h9g7 *');
         onlyTheGame('1. h2e2\n% a3a4 is ignored\nh9g7 *');
@@ -227,19 +213,8 @@ describe('parts of a record that are not moves', () => {
 });
 
 /**
- * A record whose brackets do not balance still gives up its moves.
- *
- * Someone pastes half a game: the copy stopped inside a variation, or a
- * messaging app ate a character. `extractUciMoveTree` finishes with whatever
- * it has, and `recoverFinalMainLine` decides what the main line was --
- * the outermost frame if anything was played there, and otherwise the line it
- * ended on.
- *
- * That second half had no test. The first is the common shape
- * (`h2e2 h9g7 (b0c2`), where the outermost frame holds two moves; the case
- * where the record *opens* with `(` leaves that frame empty, and taking it
- * anyway hands back nothing. Dropping the `.length > 0` check loses every move
- * of such a paste, and the whole suite passed.
+ * With unbalanced brackets, `recoverFinalMainLine` takes the outermost frame if anything was
+ * played there, otherwise the line it ended on.
  */
 describe('a paste with unbalanced brackets keeps its moves', () => {
     const line = (text: string) => extractUciMoveTree(text).moves;
@@ -249,8 +224,7 @@ describe('a paste with unbalanced brackets keeps its moves', () => {
     });
 
     it('keeps the moves when the record opens with the bracket', () => {
-        // The outermost frame never received a move, so it is the wrong answer
-        // even though it exists.
+        // The outermost frame exists but never received a move.
         expect(line('(h2e2 h9g7')).toEqual(['h2e2', 'h9g7']);
         expect(line('((h2e2 h9g7')).toEqual(['h2e2', 'h9g7']);
     });

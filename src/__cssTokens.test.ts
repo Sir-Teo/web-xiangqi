@@ -5,37 +5,9 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Every `var(--token)` written without a fallback resolves to something.
- *
- * A custom property that does not exist does not fall back to a sensible
- * default -- it takes the whole declaration with it. `border: 1px solid
- * var(--border)` where `--border` is undefined is *invalid at computed-value
- * time*, so the declaration becomes `unset` and no border is drawn at all.
- * Nothing warns: not the build, not the linter, not the browser's console.
- *
- * This is not hypothetical. The tokens here are `--border-subtle`,
- * `--border-default`, `--border-strong` and `--border-accent`; four rules
- * written in one sitting all reached for a `--border` that has never existed,
- * and all four silently drew nothing. It was found by reading a computed style
- * rather than the stylesheet, which is not something anyone does by habit.
- *
- * A `var(--token, fallback)` is deliberately allowed. Those are how values set
- * from JavaScript are read -- the panel widths, the drag offsets -- and the
- * fallback is the point.
- *
- * ## Two things this file had to get wrong first
- *
- * `import.meta.glob('./**\/*.css', { query: '?raw' })` is the Vite-native way
- * to read these and it does not work: Vite's CSS plugin answers first, and
- * every stylesheet arrives as an empty string. The glob finds all nine files
- * and the check then passes over nothing, which is why the first assertion
- * here is that there is something to check at all.
- *
- * And `node:fs` in `src/` does not typecheck on its own. `tsconfig.app.json`
- * types this directory for the browser -- `"types": ["vite/client"]` -- so the
- * node module declarations are excluded until the reference above asks for
- * them. Vitest transpiles without checking, so this failed only under
- * `npm run typecheck`, which is the split the README warns about.
+ * Every `var(--token)` without a fallback must resolve: an undefined custom property
+ * silently invalidates the whole declaration. `var(--x, fallback)` is allowed (JS-set values).
+ * Files are read via node:fs because Vite's `?raw` glob returns CSS as empty strings.
  */
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -50,7 +22,7 @@ function cssFiles(dir: string): string[] {
 const paths = cssFiles(HERE);
 const allCss = paths.map((path) => readFileSync(path, 'utf8')).join('\n');
 
-/** `--name:` at the start of a declaration, which is where one is defined. */
+/** `--name:` at the start of a declaration. */
 function definedTokens(css: string): Set<string> {
     return new Set(Array.from(css.matchAll(/(--[a-zA-Z0-9_-]+)\s*:/g), (match) => match[1]));
 }

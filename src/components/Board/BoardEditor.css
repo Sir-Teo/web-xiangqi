@@ -1,6 +1,4 @@
-/* The editor draws the same board the game does -- it reuses Board.css for the
-   surface, grid, river and pieces -- inside a dialog, so the only rules here
-   are the dialog and the palette around it. */
+/* Board surface, grid and pieces come from Board.css; this file styles the dialog and palette. */
 .board-editor-backdrop {
   position: fixed;
   inset: 0;
@@ -17,8 +15,6 @@
   max-height: 94vh;
   overflow: auto;
   display: grid;
-  /* Let the controls grow with enlarged text while keeping room for the board
-     in the two-column layout. The phone layout below stacks both columns. */
   grid-template-columns: minmax(0, 1fr) min(50%, 11.875rem);
   gap: 0.9rem;
   padding: 1rem;
@@ -30,17 +26,12 @@
 }
 
 .board-editor-board {
-  /* Bounded by the dialog's height as well as its width. Only the width was,
-     so on a phone held sideways the board came out ~530px tall in a 390px
-     screen and the dialog scrolled half of it out of reach. The height term
-     is the dialog's 94vh less its padding and the board's 13px frame ring on
-     both sides, converted through the board's 9:10. */
+  /* Also bounded by height (94dvh minus padding and the 13px frame, through 9:10) so a
+     landscape phone shows the whole board. */
   --board-max-width: min(520px, calc((94dvh - 2rem - 26px) * 0.9));
   width: 100%;
   justify-self: center;
-  /* The row is as tall as the palette column, which outgrows a short screen;
-     centred in it the board sat below the fold. Keep it at the top and in
-     view while the column beside it scrolls. */
+  /* Stay at the top and in view while the taller palette column scrolls. */
   align-self: start;
   position: sticky;
   top: 0;
@@ -115,10 +106,7 @@
   gap: 0.35rem;
 }
 
-/* The title and its close button share a line whatever the column's width.
-   Allowed to wrap as a row, the landscape phone's narrow side column put the
-   close button on a line of its own under the title; the title wraps inside
-   itself instead, and the button keeps its corner. */
+/* The title wraps inside itself so the close button keeps its corner. */
 .board-editor-titlebar {
   flex-wrap: nowrap;
   justify-content: space-between;
@@ -158,16 +146,8 @@
   color: var(--text-secondary);
 }
 
-/* The field and its two buttons on one line while a line will hold them.
-   `flex: 1 1 12rem` is what decides that, and it has to be a length rather
-   than `auto`: with `auto` the field gives up everything the buttons ask for,
-   and at 320px with 200% text -- 237px of row against two 95px buttons -- it
-   was squeezed to 31 pixels and the second button hung 6px past the edge. A
-   FEN is unreadable and unfixable in 31px. Asking for 12rem instead means the
-   field wraps onto a line of its own the moment 12rem will not fit, which at
-   200% text is exactly when it stops being usable, and the buttons follow it
-   down. Sized in rem so it wraps with the reader's text, not with the
-   viewport. */
+/* `flex-basis: 12rem` (not auto) wraps the field onto its own line before the buttons
+   squeeze it unusably narrow at large text sizes. */
 .board-editor-fen-row {
   display: flex;
   flex-wrap: wrap;
@@ -185,10 +165,6 @@
 .board-editor-fen {
   flex: 1 1 12rem;
   min-width: 0;
-  /* The field's own tap-target floor. Redundant today -- the row's buttons are
-     44px and the field stretches to the line, and on a line of its own it is
-     only there because the text is large enough to make it taller anyway -- but
-     stated here so the field does not depend on what is standing next to it. */
   min-height: 44px;
   margin: 0;
   padding: 0.3rem 0.45rem;
@@ -196,10 +172,6 @@
   border-radius: 6px;
   background: var(--bg-input, #1f2937);
   font-family: var(--font-mono);
-  /* The size `.new-game-fen-input` uses, which is the same content in the same
-     kind of field. 0.62rem was inherited from the inert paragraph this
-     replaced, and a size that is fine to read is not the same as a size to
-     type a correction into -- it was the smallest editable field in the app. */
   font-size: 0.74rem;
   color: var(--text-muted, #7b8794);
 }
@@ -209,8 +181,7 @@
   border-color: var(--border-accent);
 }
 
-/* Touch keyboards zoom a field under 16px and never zoom back; see the
-   `pointer: coarse` block in `App.css` for the rest of them. */
+/* Touch keyboards zoom fields under 16px and never zoom back. */
 @media (pointer: coarse) {
   .board-editor-fen {
     font-size: max(16px, 1rem);
@@ -228,27 +199,11 @@
   .board-editor {
     grid-template-columns: minmax(0, 1fr);
   }
-  /* One column: the palette is below the board, so a pinned board would sit
-     on top of it as it scrolled past. */
+  /* The palette is below the board here, so don't pin the board over it. */
   .board-editor-board {
     position: static;
   }
-  /* Eight fixed columns sized the brushes by the viewport rather than by the
-     hand using them, and got it backwards at both ends: 37px on a 375px
-     phone and 30px at 320px -- the smallest targets in the app, on its most
-     tap-heavy screen -- while a 640px window blew the same brushes up to
-     68px. A mouse is precise and gets 44px on the desktop; a thumb was
-     getting 30.
-
-     `auto-fit` picks the column count from the width instead, with the
-     minimum a brush may be as the input. 44px is the tap target Apple's HIG
-     and WCAG 2.5.5 ask for, written in rem so it grows with the reader's
-     text the way the brush glyph inside it does. Measured: 51px at 320,
-     50px at 375, 48px at 414 and at 640. The palette takes a third row and
-     the editor scrolls a little sooner, but the two things a reader works
-     between -- the board and the brushes -- are both still fully on screen
-     without scrolling at all three phone sizes. What moves below the fold is
-     the FEN box and the side-to-move buttons, which are read once. */
+  /* Column count from the width, with a 44px (2.75rem) minimum tap target per brush. */
   .board-editor-palette {
     grid-template-columns: repeat(auto-fit, minmax(2.75rem, 1fr));
   }

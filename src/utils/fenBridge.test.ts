@@ -12,22 +12,9 @@ import {
 } from './xiangqi';
 
 /**
- * The string the engine is actually asked about.
- *
- * For anything but the default start, `App.tsx` sends
- * `position fen ${boardToFen(...)}`. So on a custom position, a loaded study or
- * an imported record with a `[FEN]` tag, every evaluation the player reads is
- * of whatever this serializer produced. A board it writes wrongly is not a
- * visible bug: the engine answers confidently about a position that is not the
- * one on screen.
- *
- * Two things are checked. That the serializer is faithful -- write a board, read
- * it back, get the same board -- over every position within three plies of the
- * opening, which is 1,965 boards of varying shapes rather than a handful
- * someone chose. And that the exact strings it produces for the positions in
- * `perft.test.ts` are the ones Pikafish was measured against there, so the
- * agreement recorded in that file is agreement about the app's own output and
- * not about a FEN written by hand alongside it.
+ * `boardToFen` is the string the engine analyses for any non-start position. Checked for
+ * round-trip fidelity within three plies of the opening, and against the exact strings
+ * `perft.test.ts` measured Pikafish on.
  */
 
 const START = 'rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR';
@@ -60,7 +47,7 @@ describe('the FEN the engine is given', () => {
             const fen = boardToFen(state, side, 1);
             const reparsed = parseFenBoard(fen.split(' ')[0]);
             if (JSON.stringify(reparsed) !== JSON.stringify(state)) broken.push(fen);
-            // And writing the re-read board again must give the same string.
+            // Re-serialising the re-read board must give the same string.
             if (boardToFen(reparsed, side, 1) !== fen) broken.push(`unstable: ${fen}`);
         }
         expect(broken.slice(0, 5)).toEqual([]);
@@ -93,14 +80,7 @@ describe('the FEN the engine is given', () => {
 });
 
 describe('the halfmove clock in that FEN', () => {
-    /**
-     * Not a decoration, and the engine settles the argument. The same endgame
-     * searched at depth 14 reports mate in 3 when this field says 0 or 45, and
-     * 0.00 when it says 119 -- Pikafish adjudicates the natural limit from it.
-     * `boardToFen` wrote a flat 0 into every FEN the app produced, which tells
-     * the engine no progress-free moves have happened and can turn a drawn
-     * endgame into a claimed win.
-     */
+    /** Pikafish adjudicates the natural limit from the halfmove clock, so a flat 0 can turn a drawn endgame into a win. */
     const board = parseFenBoard(START_FEN);
 
     it('writes the clock it is given', () => {
@@ -108,7 +88,7 @@ describe('the halfmove clock in that FEN', () => {
     });
 
     it('still writes a zero when nobody supplies one', () => {
-        // Every existing caller, and the opening position, where it is true.
+        // Default for existing callers, and true for the opening position.
         expect(boardToFen(board, 'w', 1)).toContain(' w - - 0 1');
     });
 

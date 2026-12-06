@@ -3,15 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { AutoSaveRecoveryModal } from './AutoSaveRecoveryModal';
 import type { RecoveryDraft } from '../utils/autoSaveDrafts';
 
-/**
- * The dismiss button does two different things and used to have one name.
- *
- * Opened cold, dismissing starts an empty board, and "Start fresh" describes
- * that exactly. Opened by following a shared link, the link's game is already
- * on the board -- so dismissing *keeps* it and restoring *discards* it. Under
- * the old label a reader who wanted the link they had just clicked had every
- * reason to press Restore, which was the button that threw it away.
- */
+/** After a shared link, dismissing keeps the link's game and restoring discards it, so the label must say so. */
 
 const render = (props: Partial<Parameters<typeof AutoSaveRecoveryModal>[0]> = {}) =>
     renderToStaticMarkup(
@@ -79,20 +71,7 @@ describe('the unfinished-game prompt', () => {
     });
 });
 
-/**
- * When the game was saved, in words.
- *
- * Found by mutation: every boundary in `describeWhen` -- `minutes < 1`,
- * `minutes < 60`, `hours < 24` -- could move by one with the suite green,
- * because the only fixture was 30 seconds old. Moved, the prompt tells the
- * reader their unfinished game is from "moments ago" when it is an hour old,
- * which is the one fact on this dialog they use to decide whether they want it
- * back.
- *
- * Each case sits a little past its boundary rather than exactly on it: the
- * component reads the real clock, so a value pinned to the exact millisecond
- * would flip whenever the test straddled it.
- */
+/** Each case sits a little past its boundary: the component reads the real clock. */
 describe('how long ago the game was saved', () => {
     const MINUTE = 60_000;
     const HOUR = 60 * MINUTE;
@@ -112,8 +91,7 @@ describe('how long ago the game was saved', () => {
     });
 
     it('does not guess when the clock disagrees', () => {
-        // A saved time in the future -- a machine whose clock moved back, or a
-        // file copied between devices.
+        // A future saved time: the clock moved back, or a file copied between devices.
         expect(when(-5 * MINUTE)).toContain('recently');
     });
 });

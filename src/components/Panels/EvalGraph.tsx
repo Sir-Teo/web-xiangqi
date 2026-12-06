@@ -39,37 +39,14 @@ interface EvalGraphProps {
     plain?: boolean;
 }
 
-// `left` is the y-axis label gutter: the labels are drawn right-aligned at
-// `left - 8`, so everything they need has to fit in that much space. The widest
-// of the fixed set below is `R+10`, which measures 36.5px at the 13px UI sans
-// -- 2.5px past the 34px a 42 gutter left it, so on every desktop width the R
-// and the B of the outer two rendered with their left stroke sliced off. 50
-// leaves 42px, enough headroom for the metric spread across system UI fonts.
+// `left` is the y-axis label gutter: labels are right-aligned at `left - 8` and
+// the widest (`R+10`) must fit across system UI fonts.
 const PADDING = { top: 18, right: 20, bottom: 44, left: 50 } as const;
 const MIN_POINT_MARKER_GAP_PX = 7;
 
 /**
- * The ring around a reviewed move grows with how bad the move was.
- *
- * Only the three critical grades are ringed at all, so "ringed or not" already
- * separates them from `best` and `good`. Between the three, the stroke colour
- * was the whole distinction -- amber, orange, red -- which are close enough
- * together that the readers who most need the marks are the ones who cannot
- * separate them. The move tree's dots carry severity in their size for the
- * same reason; this is the same ramp on the same scale, so the two readings of
- * one review agree.
- *
- * Ramped *down* from the old 6.4 rather than up through it, so the largest
- * ring is still the size every ring used to be. These already overlap on a
- * long game -- measured, the closest pair of a thirty-move review sits 5.2px
- * inside each other at 1280 -- and a ramp centred on 6.4 would have made that
- * 6.4px. Nothing about the fix needs the marks to get bigger overall.
- *
- * Stroke weight carries the same ramp, because 0.7px of radius between
- * neighbouring grades is not much on its own -- in `App.css` beside the stroke
- * colours, not as an attribute here: `.graph-review-marker` sets
- * `stroke-width`, and a stylesheet beats a presentation attribute, so setting
- * it on the element did nothing at all.
+ * Ring size encodes severity so it does not rely on colour alone (same ramp as the
+ * move tree's dots). Stroke width ramps in App.css: the stylesheet beats an attribute.
  */
 const REVIEW_MARKER_RADIUS: Record<string, number> = {
     inaccuracy: 5,
@@ -85,9 +62,8 @@ type EvalPoint = {
     boundText?: string;
     ply: number;
     uci: string | null;
-    /** The move written the way the reader asked for it. */
+    /** In the reader's chosen notation style. */
     notation: string | null;
-    /** The engine's preference, in the same notation. */
     bestMoveNotation: string | null;
     mover: 'red' | 'black' | 'start';
     branchCount: number;
@@ -105,19 +81,7 @@ function getMoveRecordMover(move: MoveRecord, index: number): EvalPoint['mover']
     return index % 2 === 0 ? 'red' : 'black';
 }
 
-/**
- * An evaluation the graph can draw.
- *
- * `typeof x === 'number'` admits NaN, and NaN is not survivable here: it
- * reaches `d="... L NaN 12.00 ..."`, where SVG discards the *entire* path, so
- * one bad point erases the whole line rather than one dot. The same value
- * poisons the min/max extent and takes the axis with it, so both halves are one
- * guard or neither.
- *
- * Nothing has been shown to produce a non-finite score. This is the same
- * boundary `clampWinPercentLoss` gives the review path, which is why every
- * accuracy figure downstream is safe without each display re-checking.
- */
+/** Rejects NaN: one NaN in `d` makes SVG drop the whole path, and it poisons the axis extent. */
 const isFiniteEval = isFiniteNumber;
 
 /** Only exact readings define peaks; keep each source point's score kind. */
@@ -209,10 +173,8 @@ export const EvalGraph = React.memo(function EvalGraph({
 
     const maxEvalClamp = 1200;
     const chartHeight = shortViewport ? 184 : 248;
-    // Floor low enough that the SVG viewBox matches the rendered width for any
-    // realistic panel size. A 320 floor letterboxed the chart (default panel is
-    // 277px of stage) and put the overlay tooltip in a different coordinate
-    // space than the points it labels.
+    // Low floor keeps the viewBox equal to the rendered width, so the overlay
+    // tooltip shares the points' coordinate space.
     const chartWidth = Math.max(200, viewportWidth);
     const plotWidth = chartWidth - PADDING.left - PADDING.right;
     const plotHeight = chartHeight - PADDING.top - PADDING.bottom;
@@ -229,9 +191,7 @@ export const EvalGraph = React.memo(function EvalGraph({
     }, [maxEvalClamp]);
 
     const yFor = useCallback((evalScore: number | null) => {
-        // Math.max(-limit, Math.min(limit, NaN)) is NaN, so the clamp does not
-        // strip a bad value -- it carries it into the path and takes out the
-        // whole line.
+        // The clamp alone would pass NaN through.
         const finite = isFiniteEval(evalScore) ? evalScore : 0;
         const clamped = Math.max(-maxEvalClamp, Math.min(maxEvalClamp, finite));
         return PADDING.top + ((maxEvalClamp - clamped) / (maxEvalClamp * 2)) * plotHeight;
@@ -239,7 +199,6 @@ export const EvalGraph = React.memo(function EvalGraph({
 
     const baselineY = yFor(0);
 
-    // Pre-compute {x, y} for each point once — reused in paths, dots, and badges
     const computedPoints = useMemo(
         () => points.map((p, i) => ({ ...p, x: xFor(i), y: yFor(p.eval) })),
         [points, xFor, yFor]
@@ -270,8 +229,7 @@ export const EvalGraph = React.memo(function EvalGraph({
     const currentPoint = points[currentPointIndex];
     const currentPerspectiveDisplay = formatRedPovEval(currentPoint?.eval ?? null, currentPoint?.evalKind)
         + (currentPoint?.boundText ? ' · Bound' : '');
-    // Coach mode's reading of the same point: the sentence first, the number
-    // after it for anyone who wants it. A bound is not exact, and says so.
+    // Coach mode: the sentence first, then the number; a bound says it is approximate.
     const currentAdvantage = describeAdvantage(currentPoint?.eval ?? null, currentPoint?.evalKind);
     const currentPlainNumber = currentPoint?.eval == null ? null : formatEval(currentPoint.eval, currentPoint.evalKind);
     const currentPlainDisplay = currentAdvantage
@@ -319,11 +277,8 @@ export const EvalGraph = React.memo(function EvalGraph({
     const highestKind = highestPoint?.evalKind;
     const lowestKind = lowestPoint?.evalKind;
     const currentBranchCount = currentPoint?.branchCount ?? 0;
-    // How far the line travelled, which is a distance rather than an
-    // evaluation -- so `+M15` would be as wrong here as `+299.85` was. Taken
-    // over the clamped extremes, so the number says what the chart shows: a
-    // game that reached mate swung the full height of the plot, not three
-    // hundred pawns.
+    // A distance, not an evaluation (so never mate notation), measured over the
+    // clamped extremes so it matches what the plot shows.
     const swing = highestEval === null || lowestEval === null ? null : clampToPlot(highestEval) - clampToPlot(lowestEval);
     const shouldCompressBadges = pixelsPerPoint < 26;
 
@@ -332,7 +287,7 @@ export const EvalGraph = React.memo(function EvalGraph({
         const rect = element.getBoundingClientRect();
         const scaleX = chartWidth / rect.width;
         const x = (clientX - rect.left) * scaleX;
-        // Binary search — computedPoints are ordered by ascending x
+        // computedPoints are ordered by ascending x.
         let lo = 0;
         let hi = computedPoints.length - 1;
         while (lo < hi) {
@@ -340,17 +295,13 @@ export const EvalGraph = React.memo(function EvalGraph({
             if (computedPoints[mid].x < x) lo = mid + 1;
             else hi = mid;
         }
-        // Check lo and lo-1 for the nearest
         if (lo > 0 && Math.abs(computedPoints[lo - 1].x - x) <= Math.abs(computedPoints[lo].x - x)) {
             return lo - 1;
         }
         return lo;
     }, [computedPoints, chartWidth]);
 
-    // The eval column stacks summary cards, the chart, a legend and the peak row
-    // above the opening book. Below roughly 820px of viewport height it stops
-    // fitting and the book continuations are pushed under the fold; give the
-    // chart back that height instead of the book losing rows.
+    // On short viewports shrink the chart so the opening book below stays above the fold.
     useEffect(() => {
         if (typeof window.matchMedia !== 'function') return;
         const mq = window.matchMedia('(max-height: 820px)');
@@ -490,29 +441,22 @@ export const EvalGraph = React.memo(function EvalGraph({
     const tooltipRef = useRef<HTMLDivElement>(null);
     const [tooltipSize, setTooltipSize] = useState({ width: 150, height: 52 });
     const tooltipPoint = hoveredPoint;
-    // Only whether the tooltip is on screen, so the effect below re-runs when
-    // the element it observes is created or destroyed and at no other time.
+    // Boolean dep: the measuring effect re-runs only when the tooltip mounts or unmounts.
     const tooltipVisible = tooltipPoint != null;
     const tooltipIndex = hoverPointIndex ?? currentPointIndex;
     const tooltipBranchCount = tooltipPoint?.branchCount ?? 0;
     const tooltipQualityClass = tooltipPoint?.quality ? getMoveQualityClassName(tooltipPoint.quality) : '';
 
-    // A review note can make the tooltip several times taller than a bare
-    // eval readout, so clamp against its measured box rather than a guessed
-    // half-width, and flip it under the point when it will not fit above.
+    // Clamp against the measured box (review notes make it tall) and flip it
+    // below the point when it will not fit above.
     const anchorX = computedPoints[tooltipIndex]?.x ?? xFor(tooltipIndex);
     const anchorY = computedPoints[tooltipIndex]?.y ?? yFor(tooltipPoint?.eval ?? 0);
     const halfTooltipWidth = tooltipSize.width / 2;
-    // The y-axis labels are drawn with textAnchor="end" at PADDING.left - 8, so
-    // that x is their right edge. Clamping the tooltip to the chart edge instead
-    // parked it on top of them whenever the anchor was the first point -- which
-    // is the default state, before a single move is played.
+    // Right edge of the y-axis labels; the tooltip must stay clear of them.
     const gutterRight = PADDING.left - 8;
     const minTooltipX = gutterRight + halfTooltipWidth;
     const maxTooltipX = chartWidth - halfTooltipWidth - 4;
-    // If the box still cannot fit the track, park it against the gutter rather
-    // than centring it: centring pushed it back over the very labels this
-    // clamp exists to keep clear.
+    // Too wide for the track: pin to the gutter rather than centring over the labels.
     const tooltipX = minTooltipX <= maxTooltipX
         ? Math.min(Math.max(anchorX, minTooltipX), maxTooltipX)
         : minTooltipX;
@@ -521,32 +465,9 @@ export const EvalGraph = React.memo(function EvalGraph({
         ? Math.min(anchorY + 14, Math.max(4, chartHeight - tooltipSize.height - 4))
         : Math.max(tooltipSize.height + 4, anchorY - 14);
 
-    // The tooltip's own box decides where it can sit, so it has to be measured.
-    // Reading it back in a layout effect keyed on the point measured it far
-    // more often than the box ever changed: `points` is rebuilt from
-    // `currentEval`, so a streaming engine hands the tooltip a new point
-    // several times a second. Across a load the box takes two sizes, 96x48 and
-    // 103x48, and it was measured seven times; one move step measured five
-    // times for the same two; four seconds of live analysis measured once more
-    // for no change at all.
-    //
-    // Each of those read geometry straight after React had mutated the DOM, so
-    // each forced a layout. Most were cheap -- the move list flushes layout
-    // first on the same interaction, and a read after that is nearly free --
-    // which is why the win is smaller than the call count suggests: over ten
-    // move steps on a 390x844 phone at 6x with an 80-ply game, 72 forced reads
-    // costing 36ms became 60 costing 32ms, the tooltip's own twelve going to
-    // none. Cold-load FCP and total blocking time did not move; that layout
-    // was happening either way.
-    //
-    // Measure once, synchronously, when the tooltip appears -- that one is
-    // needed before the first paint, or the box lands where the 150x52 default
-    // put it -- and let a ResizeObserver report every later change. The
-    // observer reads the box out of the layout the browser already does, so an
-    // eval whose digits keep the same width now costs nothing, and a panel
-    // resize is caught by the same path rather than by a `chartWidth`
-    // dependency (`max-width` is a percentage of the panel, so a resize that
-    // changes the box is seen and one that does not, is not).
+    // Measure once before first paint when the tooltip appears, then let a
+    // ResizeObserver report changes: streaming evals rebuild the point several
+    // times a second, and re-measuring on each forced a layout.
     useLayoutEffect(() => {
         const element = tooltipRef.current;
         if (!element) return;
@@ -563,9 +484,6 @@ export const EvalGraph = React.memo(function EvalGraph({
         measure();
 
         if (typeof ResizeObserver === 'undefined') return;
-        // Observing fires the callback once straight away. That repeat of the
-        // measurement just taken is free: the equality guard turns it into no
-        // render at all, and only a real size change gets past it.
         const observer = new ResizeObserver(measure);
         observer.observe(element);
         return () => observer.disconnect();
@@ -574,11 +492,7 @@ export const EvalGraph = React.memo(function EvalGraph({
     return (
         <div className="graph-wrap">
             <div className={`graph-summary${plain ? ' graph-summary-plain' : ''}`}>
-                {/* Play mode runs without the engine, and a backgrounded tab
-                    stops searching -- "Idle" would read as a ready engine
-                    reporting an even position in both cases. The pause is the
-                    one that needs saying out loud, because nothing else on
-                    screen changes and it does not clear itself. */}
+                {/* A backgrounded tab pauses search; say so, since nothing else on screen shows it. */}
                 <div
                     className={`graph-summary-card${isAnalysisActivityStalled(activity) ? ' graph-summary-card-stalled' : ''}`}
                     title={describeAnalysisActivity(activity)}
@@ -607,10 +521,7 @@ export const EvalGraph = React.memo(function EvalGraph({
                 </div>
                 <div className="graph-summary-card">
                     <span>Branches</span>
-                    {/* This counts the continuations leaving the current move. Saying
-                        "Main line" for one of them answered a different question from
-                        the one the label asks, and read as a claim about where you
-                        are -- it said main line while you stood on a variation. */}
+                    {/* Continuations leaving the current move, not whether it is the main line. */}
                     <strong>{currentBranchCount > 1 ? `${currentBranchCount} lines` : 'None'}</strong>
                 </div>
                 </>}

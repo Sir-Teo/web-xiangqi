@@ -95,8 +95,7 @@ describe('the trailing number means a distance or a file, by piece', () => {
 });
 
 describe('two of a kind on one file', () => {
-    // FEN is written top to bottom, so row 7 is rank 2: red chariots on a2 and
-    // a0. Red advances up the ranks, so a2 is the front one.
+    // FEN row 7 is rank 2: red chariots on a2 and a0, and a2 is the front one.
     const stackedChariots = board('4k4/9/9/9/9/9/9/R8/9/R3K4');
 
     it('signs the front one with a plus and drops the file number', () => {
@@ -140,20 +139,13 @@ describe('soldiers stacked more than two deep', () => {
         expect(formatWxfMove(four, 'e4e5')).toBe('45+1');
     });
 
-    /**
-     * Black counts in Arabic numerals, and the stack marker is a numeral like
-     * any other. Every fixture above is Red, which is why a marker that always
-     * came out in Red's numerals read as correct: `一卒進1` mixes the two
-     * scripts inside one move, which no convention writes.
-     */
+    /** Black counts in Arabic numerals, so its stack marker must too. */
     it('counts a black stack in black numerals', () => {
         const fourBlack = board('4k4/9/9/9/4p4/4p4/4p4/4p4/9/4K4');
         expect(formatChineseMove(fourBlack, 'e2e1')).toBe('1卒進1');
         expect(formatChineseMove(fourBlack, 'e5e4')).toBe('4卒進1');
         expect(formatWxfMove(fourBlack, 'e5e4')).toBe('45+1');
-        // The shape has to read back, or the app writes records it cannot open.
-        // Only the front soldier can advance -- the rest are blocked by their
-        // own stack -- so the deeper markers are exercised sideways.
+        // Only the front soldier can advance, so the deeper markers are exercised sideways.
         expect(parseMoveInNotation(fourBlack, 'b', '1卒進1')).toBe('e2e1');
         expect(formatChineseMove(fourBlack, 'e4d4')).toBe('3卒平4');
         expect(parseMoveInNotation(fourBlack, 'b', '3卒平4')).toBe('e4d4');
@@ -171,16 +163,7 @@ describe('two stacked files at once, which WXF has no answer for', () => {
     });
 });
 
-/**
- * The other half of the rule above, which nothing held.
- *
- * Only a *second stack* makes `+P+1` ambiguous. A lone soldier standing on
- * some other file is not one, and the marker stays bare. Found by mutation:
- * widening `stackedFileCount` to count every file holding a soldier -- rather
- * than every file holding a stack -- passed the whole suite, because each
- * stack fixture here had either one stacked file or two, never a stack beside
- * a loner. That is the ordinary shape of a real game.
- */
+/** Only a second *stack* makes `+P+1` ambiguous; a lone soldier elsewhere leaves the marker bare. */
 describe('a lone piece on another file is not a second stack', () => {
     // A pair on the e file, one more soldier alone on h.
     const stackAndLoner = board('4k4/9/9/9/9/4P2P1/4P4/9/9/4K4');
@@ -197,23 +180,9 @@ describe('a lone piece on another file is not a second stack', () => {
     });
 });
 
-/**
- * Counted from the front *and* on a named file, which is the two rules above
- * applying at once.
- *
- * It takes six soldiers -- four on one file and two on another -- so no game
- * reaches it, and `describeSetupProblem` refuses to put a sixth on the board.
- * It is pinned anyway because what the parser promises is that it never
- * disagrees with the formatter about what a move is called, and that promise
- * is the parser's own; leaning on a piece-count check in `positionSetup.ts` to
- * keep it true is leaning on another file. Chinese wrote 一五兵平六 here and
- * the reader returned null for it, which `parseMoveLineInNotation` treats as
- * decoration: the move would have been skipped in silence and every move after
- * it read against a position one ply behind.
- */
+/** Unreachable in play (six soldiers), but the parser must still agree with the formatter. */
 describe('a counted soldier on a named file, which needs both rules at once', () => {
-    // Four red soldiers on the e file, two more on c: not a legal set, and the
-    // only shape that asks the formatter for a numeral and a file together.
+    // Four on e, two on c: the only shape needing a numeral and a file together.
     const sixSoldiers = board('4k4/9/9/2P1P4/2P1P4/4P4/4P4/9/9/4K4');
 
     it('writes the file beside the count in both notations', () => {
@@ -245,21 +214,15 @@ function everyLegalMove(state: BoardState, side: Side): string[] {
 }
 
 describe('no two legal moves may share a notation', () => {
-    // The guarantee that matters: a record is only readable if each move in it
-    // names exactly one move. Positions chosen for the cases that collide --
-    // stacked chariots, stacked cannons, and soldiers three deep on two files.
+    // Each token must name exactly one move; positions chosen for the shapes that collide.
     const positions: Array<[string, string, Side]> = [
         ['the opening position, red', START_FEN, 'w'],
         ['the opening position, black', START_FEN, 'b'],
         ['stacked chariots and cannons', '3ak4/4a4/9/9/9/9/R3C4/R3C4/9/3AKA3', 'w'],
         ['soldiers three deep on two files', '3ak4/4a4/9/P3P4/P3P4/P3P4/9/9/9/3AKA3', 'w'],
-        // Four deep is where Chinese runs out of front/middle/rear and starts
-        // counting from the front instead -- a different shape, and the one
-        // the parser had no rule for.
+        // Four deep: Chinese switches from front/middle/rear to counting from the front.
         ['soldiers four deep on one file', '4k4/9/4P4/4P4/4P4/4P4/9/9/9/4K4', 'w'],
-        // And the same shape for Black, whose markers are Arabic. Every other
-        // stack fixture is Red, so `1卒進1` is a token shape this app emits and
-        // nothing here had ever asked the parser to read back.
+        // Black's stack markers are Arabic (`1卒進1`).
         ['soldiers four deep on one file, black', '4k4/9/9/9/4p4/4p4/4p4/4p4/9/4K4', 'b'],
         ['black doubled on a file', 'r2ak4/r3a4/9/9/9/9/9/9/9/3AKA3', 'b'],
         ['advisors and elephants both able to move', '3ak4/4a4/2b1b4/9/9/9/9/2B1B4/4A4/3AK4', 'w'],
@@ -335,15 +298,13 @@ describe('recovering the position a recorded move was played in', () => {
 
 describe('a principal variation is replayed, not formatted move by move', () => {
     it('follows the board as the line runs', () => {
-        // Formatting move two against the starting position would call the
-        // black horse H8+7 again; it has already moved.
+        // Each move is formatted against the position it was played in.
         expect(formatLineInStyle(start(), ['h2e2', 'h9g7', 'h0g2'], 'wxf')).toBe('C2=5 H8+7 H2+3');
         expect(formatLineInStyle(start(), ['h2e2', 'h9g7'], 'chinese')).toBe('炮二平五 馬8進7');
     });
 
     it('re-reads which piece is in front as the line changes it', () => {
-        // Two red chariots on the a file, front at a2. After the front one
-        // advances the rear one is still the rear one, but the gap has moved.
+        // Two red chariots on the a file, front at a2; after it advances the gap has moved.
         const stacked = board('4k4/9/9/9/9/9/9/R8/9/R3K4');
         expect(formatLineInStyle(stacked, ['a2a5', 'e9e8', 'a0a2'], 'wxf')).toBe('+R+3 K5+1 -R+2');
     });
@@ -351,8 +312,7 @@ describe('a principal variation is replayed, not formatted move by move', () => 
     it('says how many moves it left out', () => {
         const line = ['h2e2', 'h9g7', 'h0g2', 'i9h9', 'i0i1', 'b7c7', 'b2c2', 'a6a5'];
         expect(formatLineInStyle(start(), line, 'wxf', 3)).toBe('C2=5 H8+7 H2+3 +5');
-        // The token form is the same line one move at a time, with the cut
-        // reported rather than folded into the text.
+        // The token form reports the cut rather than folding it into the text.
         expect(formatLineTokensInStyle(start(), line, 'wxf', 3)).toEqual({ tokens: ['C2=5', 'H8+7', 'H2+3'], remaining: 5 });
         expect(formatLineTokensInStyle(start(), ['h2e2', 'h9g7'], 'uci')).toEqual({ tokens: ['H2E2', 'H9G7'], remaining: 0 });
     });
@@ -376,8 +336,7 @@ describe('reading a move back', () => {
     });
 
     it('does not mind which spelling a record uses', () => {
-        // Simplified, the red/black glyph split, and Arabic numerals for red --
-        // all of these turn up, and all of them mean the same move.
+        // Simplified, red/black glyph variants and Arabic numerals all mean the same move.
         for (const text of ['炮二平五', '砲二平五', '包二平五', '炮2平5', 'c2=5', 'C2.5', 'C2＝5']) {
             expect(parseMoveInNotation(startBoard, 'w', text), text).toBe('h2e2');
         }
@@ -390,26 +349,20 @@ describe('reading a move back', () => {
     });
 
     it('refuses a move that is legal notation but not legal here', () => {
-        // A cannon cannot reach file 5 from file 2 with a piece in the way --
-        // and nothing that is not a legal move may ever come back.
+        // Nothing that is not a legal move may come back.
         expect(parseMoveInNotation(startBoard, 'w', 'K5+1')).toBe('e0e1');
         expect(parseMoveInNotation(startBoard, 'w', 'R9+9')).toBeNull();
         expect(parseMoveInNotation(startBoard, 'w', '炮二平二')).toBeNull();
     });
 
     it('reads a token against the side to move, not against the board', () => {
-        // The opening position is symmetric and the notation is written from
-        // each player's own right, so the same token names a move for either
-        // side -- a different move. That is the notation working, not a
-        // collision: C2=5 is red's cannon to the middle and black's too.
+        // Notation is written from each player's own right, so C2=5 is a different move for each side.
         expect(parseMoveInNotation(startBoard, 'w', 'C2=5')).toBe('h2e2');
         expect(parseMoveInNotation(startBoard, 'b', 'C2=5')).toBe('b7e7');
     });
 
     it('refuses a token naming a piece this side has nowhere near', () => {
-        // Only red has a chariot here, and only on file 9. The black general
-        // stands off the e file so the two are not facing, which would make
-        // every red move illegal.
+        // Black general off the e file so the generals do not face.
         const lopsided = board('3k5/9/9/9/9/9/9/9/9/R3K4');
         expect(parseMoveInNotation(lopsided, 'w', 'R9+1')).toBe('a0a1');
         expect(parseMoveInNotation(lopsided, 'b', 'R9+1')).toBeNull();
@@ -429,21 +382,15 @@ describe('reading a move back', () => {
 });
 
 describe('every legal move survives a round trip', () => {
-    // The guarantee the generate-and-match design exists to give: whatever the
-    // formatter writes, the parser reads back as the same move, in both
-    // notations, in every position.
+    // Whatever the formatter writes, the parser reads back as the same move.
     const positions: Array<[string, string, Side]> = [
         ['the opening position, red', START_FEN, 'w'],
         ['the opening position, black', START_FEN, 'b'],
         ['stacked chariots and cannons', '3ak4/4a4/9/9/9/9/R3C4/R3C4/9/3AKA3', 'w'],
         ['soldiers three deep on two files', '3ak4/4a4/9/P3P4/P3P4/P3P4/9/9/9/3AKA3', 'w'],
-        // Four deep is where Chinese runs out of front/middle/rear and starts
-        // counting from the front instead -- a different shape, and the one
-        // the parser had no rule for.
+        // Four deep: Chinese switches from front/middle/rear to counting from the front.
         ['soldiers four deep on one file', '4k4/9/4P4/4P4/4P4/4P4/9/9/9/4K4', 'w'],
-        // And the same shape for Black, whose markers are Arabic. Every other
-        // stack fixture is Red, so `1卒進1` is a token shape this app emits and
-        // nothing here had ever asked the parser to read back.
+        // Black's stack markers are Arabic (`1卒進1`).
         ['soldiers four deep on one file, black', '4k4/9/9/9/4p4/4p4/4p4/4p4/9/4K4', 'b'],
         ['advisors and elephants both able to move', '3ak4/4a4/2b1b4/9/9/9/9/2B1B4/4A4/3AK4', 'w'],
     ];
@@ -467,8 +414,7 @@ describe('reading a whole record', () => {
     it('replays a Chinese game record, move numbers and all', () => {
         const record = '1. 炮二平五 马8进7 2. 马二进三 车9平8 3. 车一平二';
         const parsed = parseMoveLineInNotation(start(), 'w', record);
-        // Black numbers its files from its own right, so 车9平8 is the chariot
-        // on i9 sliding onto the square the horse just left.
+        // Black numbers files from its own right: 车9平8 is the chariot on i9 sliding to h9.
         expect(parsed.moves).toEqual(['h2e2', 'h9g7', 'h0g2', 'i9h9', 'i0h0']);
         expect(parsed.rejected).toEqual([]);
     });
@@ -480,8 +426,7 @@ describe('reading a whole record', () => {
     });
 
     it('parses each move against the position it was played in', () => {
-        // 车9平8 is only readable once the black chariot on a9 is the one meant;
-        // formatting the whole line against the start position would not do.
+        // 车9平8 only reads correctly against the position after the earlier moves.
         const parsed = parseMoveLineInNotation(start(), 'w', '炮二平五 马8进7 马二进三 车9平8');
         expect(parsed.moves).toHaveLength(4);
         expect(parsed.moves[3]).toBe('i9h9');
@@ -507,9 +452,7 @@ describe('reading a whole record', () => {
 
 describe('a record as it actually arrives', () => {
     it('reads one that starts with the whitespace a stripped header leaves behind', () => {
-        // `[Event "..."]` is replaced by a space, so the text handed to the
-        // parser begins with separators. Stopping at the first empty token
-        // meant every real record parsed as nothing.
+        // `[Event ...]` becomes a space, so the text starts with separators.
         const parsed = parseMoveLineInNotation(start(), 'w', ' \n1. 炮二平五 马8进7\n2. 马二进三');
         expect(parsed.moves).toEqual(['h2e2', 'h9g7', 'h0g2']);
     });
@@ -533,18 +476,8 @@ describe('a record as it actually arrives', () => {
 
 describe('a record the reader cannot follow', () => {
     /**
-     * Reading one token costs a full legal-move generation plus writing every
-     * legal move in both notations. `maxMoves` bounds the moves that *matched*,
-     * so it does not bound that work at all: a paste where every token looks
-     * like a move and none of them is one pays the price per token and matches
-     * nothing. Forty thousand of them -- which fits inside the import box's
-     * 200,000-character limit -- took four and a half seconds on the main
-     * thread before this bound existed.
-     *
-     * Stopping is not a loss. After the first token that reads as a move and
-     * names none, the record and the board have parted company, and every
-     * later token is being matched against a position the record never
-     * reached.
+     * Each token costs a full move generation in both notations, so reading stops at the
+     * first token that names no move: past it, the record and the board have parted anyway.
      */
     it('stops at the first move it cannot place', () => {
         const parsed = parseNotationRecord(undefined, 'C9=9 '.repeat(5_000));
@@ -553,27 +486,20 @@ describe('a record the reader cannot follow', () => {
     });
 
     it('stops on a coordinate that names no legal move too', () => {
-        // Same reasoning: the record wanted a move this reader cannot play,
-        // so the board and the record have parted company either way.
         const parsed = parseNotationRecord(undefined, 'h2e2 '.repeat(5_000));
         expect(parsed.moves).toEqual(['h2e2']);
         expect(parsed.rejected).toEqual(['h2e2']);
     });
 
     it('imports a true prefix rather than a game nobody played', () => {
-        // R5=9 names no move; H2+3 *is* legal in the position the reader is
-        // still sitting on, so reading on used to import it as move three of a
-        // game whose move three was something else entirely.
+        // H2+3 is legal in the stale position, so reading on would import the wrong move three.
         const parsed = parseNotationRecord(undefined, 'C2=5 H8+7 R5=9 H2+3');
         expect(parsed.moves).toEqual(['h2e2', 'h9g7']);
         expect(parsed.rejected).toEqual(['R5=9']);
     });
 
     it('still reads a long record whose every move is good', () => {
-        // The bound must not be reachable by a record that parses, or a real
-        // game would stop being read partway through. Both chariots shuffling
-        // is 80 plies of entirely legal moves -- comfortably past 64 -- and it
-        // is built by the formatter so the fixture cannot drift from it.
+        // 80 plies of legal shuffling, past the bound: it must not stop a record that parses.
         const cycle = ['a0a1', 'a9a8', 'a1a0', 'a8a9'];
         const long = Array.from({ length: 20 }, () => cycle).flat();
         const text = formatLineInStyle(parseFenBoard(START_FEN), long, 'wxf', long.length);
@@ -583,8 +509,7 @@ describe('a record the reader cannot follow', () => {
     });
 
     it('does not stop on a move number or a result', () => {
-        // These are decoration rather than moves, so a hundred of them in a
-        // row must not stop a record that is otherwise readable.
+        // Move numbers are decoration; a long run of them must not stop the record.
         const noise = Array.from({ length: 200 }, (_, i) => `${i + 1}.`).join(' ');
         const parsed = parseNotationRecord(undefined, `${noise} C2=5 1-0`);
         expect(parsed.moves).toEqual(['h2e2']);
@@ -592,16 +517,7 @@ describe('a record the reader cannot follow', () => {
 });
 
 describe('a record that annotates its moves', () => {
-    /**
-     * The failure this prevents is not "the annotated move is skipped". It is
-     * that skipping it leaves the board a move behind, and the *next* token is
-     * then read against a position the record never reached -- where, because
-     * the opening is symmetric and files are numbered from each player's own
-     * right, it is very often a legal move for the other side.
-     *
-     * `1. C2=5! H8+7` imported as `b0c2`: one move, belonging to neither
-     * player's half of that line, with nothing rejected and no error shown.
-     */
+    /** Skipping an annotated move leaves the board a ply behind, and the next token often reads as a legal move for the other side. */
     it('reads a move that carries a suffix annotation', () => {
         for (const suffix of ['!', '?', '!!', '??', '!?', '?!']) {
             expect(canonicaliseNotationToken(`C2=5${suffix}`), suffix).toBe('C2=5');
@@ -631,9 +547,7 @@ describe('a record that annotates its moves', () => {
     });
 
     it('does not turn one skipped move into a different game', () => {
-        // The shape of the old bug, kept as its own case: one annotated move
-        // followed by the reply, which is a legal move for the other side in
-        // the position the reader would have been left sitting on.
+        // The reply is legal for the other side in the position a skip would leave.
         const parsed = parseNotationRecord(undefined, '1. C2=5! H8+7');
         expect(parsed.moves).toEqual(['h2e2', 'h9g7']);
         expect(parsed.moves).not.toContain('b0c2');

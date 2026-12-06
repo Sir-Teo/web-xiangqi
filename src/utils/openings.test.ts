@@ -27,9 +27,7 @@ describe('the opening book itself', () => {
     });
 
     it('names each line once, so the board is not choosing between two names', () => {
-        // Four lines were in the book twice under different names, and
-        // matchOpening returns the first longest match -- so which name the
-        // board showed was decided by the order of the array.
+        // matchOpening returns the first longest match, so a duplicated line's name would depend on array order.
         const seen = new Map<string, string>();
         for (const entry of OPENINGS) {
             const line = entry.moves.join(' ');
@@ -47,11 +45,7 @@ describe('the opening book itself', () => {
     });
 
     it('reads 順炮 as same-direction and 列炮 as opposite-direction', () => {
-        // These were the wrong way round on all seven entries: every 順炮 line
-        // was labelled Opposite-Direction and every 列炮 line Same-Direction.
-        // 順炮 is both central cannons coming from the same flank -- red
-        // 炮二平五, black 炮8平5, which is h2e2 h7e7 -- and 列炮 is black
-        // answering from the other one, 炮2平5, which is h2e2 b7e7.
+        // 順炮: both central cannons from the same flank (h2e2 h7e7); 列炮: from opposite flanks (h2e2 b7e7).
         for (const entry of OPENINGS) {
             if (entry.chinese.includes('順炮')) expect(entry.name).toContain('Same-Direction');
             if (entry.chinese.includes('列炮')) expect(entry.name).toContain('Opposite-Direction');
@@ -123,8 +117,7 @@ describe('suggesting continuations', () => {
     });
 
     it('counts distinct lines rather than book entries', () => {
-        // A few lines appear under more than one name. Counting entries let
-        // those sort above moves that genuinely branch more widely.
+        // Some lines appear under several names; counting entries would over-rank them.
         for (const candidate of getOpeningCandidates([], 50)) {
             const lines = new Set(
                 OPENINGS
@@ -136,12 +129,7 @@ describe('suggesting continuations', () => {
     });
 
     it('counts distinct lines from part-way into a line too', () => {
-        // The root case above never runs the prefix comparison: with an empty
-        // history every entry matches and the next move is always `moves[0]`.
-        // These histories are where an off-by-one in the prefix loop or in
-        // `entry.moves[history.length]` would show, and they are also where a
-        // reader actually uses the card -- a few moves in, deciding what the
-        // book does next.
+        // Non-empty histories exercise the prefix comparison; the root case never does.
         for (const history of [['h2e2'], ['h2e2', 'h9g7'], ['h2e2', 'b7e7'], ['b0c2']]) {
             const candidates = getOpeningCandidates(history, 50);
             const continuing = OPENINGS.filter(
@@ -158,8 +146,7 @@ describe('suggesting continuations', () => {
                 expect(candidate.count, `${history.join(' ')} -> ${candidate.move}`).toBe(lines.size);
             }
 
-            // Nothing is dropped: with no limit in play the candidates account
-            // for every distinct line that continues from here.
+            // With no limit, the counts cover every distinct continuing line.
             const counted = candidates.reduce((total, candidate) => total + candidate.count, 0);
             const distinct = new Set(continuing.map(entry => entry.moves.join(' '))).size;
             expect(counted, `${history.join(' ')} total`).toBe(distinct);
@@ -180,10 +167,7 @@ describe('suggesting continuations', () => {
 });
 
 describe('a game that did not begin from the standard array', () => {
-    // The book names lines from the opening position. The same moves played
-    // from somewhere else are those moves, not that opening -- and the name
-    // does not stay on screen: it reaches the saved game's label and the PGN's
-    // `[Opening]` tag, so a study set up from a FEN was filed as one.
+    // Book names apply only from the opening position; a name would reach saved labels and the `[Opening]` tag.
     const CUSTOM = '2bakab2/9/9/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/2BAKAB2 w - - 0 1';
 
     it('names nothing when the root is not the opening position', () => {
@@ -209,7 +193,6 @@ describe('a game that did not begin from the standard array', () => {
     });
 
     it('agrees with itself about which roots it will answer for', () => {
-        // The guard used to live at one call site and not the other.
         expect(isOpeningBookStart(undefined)).toBe(true);
         expect(isOpeningBookStart(OPENING_BOOK_START_FEN)).toBe(true);
         expect(isOpeningBookStart(CUSTOM)).toBe(false);
@@ -217,14 +200,7 @@ describe('a game that did not begin from the standard array', () => {
     });
 });
 
-/**
- * How the candidate list is ordered: most distinct lines first, then the
- * deepest line, then the move itself.
- *
- * Found by mutation: both tie-breaks could be dropped and the whole suite
- * passed, the same shape as the review key-moment sort. Nothing asserted an
- * order at all, so `count` alone could have decided everything -- or nothing.
- */
+/** Most distinct lines first, then the deepest line, then the move. */
 describe('ordering the book candidates', () => {
     const after = (history: string[]) => getOpeningCandidates(history, 12);
 
@@ -237,10 +213,7 @@ describe('ordering the book candidates', () => {
     });
 
     it('breaks a tie on the deeper line, not on the move name', () => {
-        // After the central cannon, `h7e7` and `b9c7` carry the same number of
-        // distinct lines, and `h7e7` sorts *after* `b9c7` alphabetically. It
-        // comes first, so the longest-line tie-break is what placed it --
-        // which is the only way to see that tie-break from outside.
+        // After the central cannon h7e7 and b9c7 tie on count and h7e7 sorts later, so only the depth tie-break puts it first.
         const moves = after(['h2e2']).map((candidate) => candidate.move);
         const counts = new Map(after(['h2e2']).map((candidate) => [candidate.move, candidate.count]));
         expect(counts.get('h7e7')).toBe(counts.get('b9c7'));

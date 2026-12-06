@@ -1,5 +1,3 @@
-// Web Audio API sound effects — no external dependencies
-
 let ctx: AudioContext | null = null;
 
 function createCtx(): AudioContext | null {
@@ -15,18 +13,8 @@ function createCtx(): AudioContext | null {
 }
 
 /**
- * Build the AudioContext before the reader touches anything.
- *
- * `new AudioContext()` starts the audio device, and that is a fixed cost --
- * ~125ms of blocked main thread here, essentially unchanged under 4x CPU
- * throttling, because it is device startup rather than script. Spent inside the
- * `pointerdown` listener that unlocks sound it lands on the reader's very first
- * tap: measured, the frame answering that tap ran 131ms unthrottled and 186ms
- * at 4x, against 0ms for every tap after it. Spent at idle it costs them
- * nothing, and the gesture is left with `resume()`, which is under a
- * millisecond.
- *
- * Returns a cancel function; the context is only wanted while sound is on.
+ * Creates the AudioContext at idle: starting the audio device blocks the main thread, so it must
+ * not happen inside the first tap. Returns a cancel function.
  */
 export function prepareSoundEffects(): () => void {
     if (typeof window === 'undefined' || ctx) return () => {};
@@ -34,15 +22,13 @@ export function prepareSoundEffects(): () => void {
         const handle = window.requestIdleCallback(() => { createCtx(); });
         return () => window.cancelIdleCallback?.(handle);
     }
-    // Safari before 16.4 has no requestIdleCallback. A timer once the load has
-    // settled is not idle, but it is still off the interaction path.
+    // Safari before 16.4 has no requestIdleCallback.
     const timer = window.setTimeout(() => { createCtx(); }, 1000);
     return () => window.clearTimeout(timer);
 }
 
 export function unlockSoundEffects() {
-    // A first gesture may beat idle preparation. Never start the audio device
-    // on that gesture's critical path; a later gesture can resume it instead.
+    // Never create the context on a gesture's critical path; a later gesture can resume it.
     const ac = ctx;
     if (!ac) return;
     if (ac.state === 'suspended') {
@@ -51,20 +37,8 @@ export function unlockSoundEffects() {
 }
 
 /**
- * Let the audio device go while sound is off.
- *
- * A `running` AudioContext keeps the audio render thread and the output device
- * alive whether or not anything is playing -- a render callback every 128
- * frames, and a device the machine cannot power down. Nothing played a sound
- * while sound was off, but the context built for it kept running for the life
- * of the page: turning sound off dropped the unlock listeners and cancelled a
- * prime that had usually already happened, and left the device spinning.
- *
- * `suspend()` rather than `close()`, because a closed context cannot be
- * reused: turning sound back on would pay the ~125ms of device startup again,
- * which is the cost `prepareSoundEffects` exists to keep off the interaction
- * path. Suspended, it is the same sub-millisecond `resume()` as the first
- * gesture.
+ * Releases the audio device while sound is off (a running context keeps it awake). Suspend, not
+ * close, so turning sound back on is a cheap `resume()`.
  */
 export function suspendSoundEffects() {
     if (ctx?.state === 'running') ctx.suspend().catch(() => {});
@@ -131,20 +105,16 @@ function playNoise(duration: number, gainValue: number, filterFreq: number) {
     source.stop(ac.currentTime + duration);
 }
 
-/** Light wooden click when a piece is placed on an empty square */
 export function playMoveSound() {
-    // Two-tone "clack": high click + brief body
     playTone(900, 0.04, 'square', 0.18, 0.04);
     playTone(400, 0.08, 'triangle', 0.12, 0.08);
 }
 
-/** Thud when a piece is captured */
 export function playCaptureSound() {
     playNoise(0.12, 0.22, 1800);
     playTone(220, 0.1, 'triangle', 0.15, 0.1);
 }
 
-/** High-pitched ping on check */
 export function playCheckSound() {
     playTone(1200, 0.06, 'sine', 0.2, 0.06);
     playTone(1600, 0.08, 'sine', 0.15, 0.08);

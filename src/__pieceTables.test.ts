@@ -7,22 +7,8 @@ import { PIECE_NAMES as MATERIAL_NAMES, type PieceCode } from './utils/material'
 import { legalMovesFrom, squareToUci, type BoardState } from './utils/xiangqi';
 
 /**
- * The same fourteen pieces, written down in six places.
- *
- * `pieceStyle` draws them on the board, `moveNotation` writes them in the move
- * list and speaks them, `xiangqiNotation` writes them in WXF and Chinese,
- * `material` names them in the capture tray, `Board.tsx` names them for a
- * screen reader, and `App.tsx` says what each one does in coach mode. Six
- * tables, one idea, and nothing held them together -- so 傌 could become 馬 on
- * one surface and stay 傌 on the other, or `B` could be drawn as an elephant
- * and written as a bishop's letter, and every existing test would pass.
- *
- * None of them can simply be merged: they are different *kinds* of thing (a
- * glyph, a letter, a name, a sentence) and two of them are component-local by
- * design. What can be held is that they agree about which piece is which, so
- * that is what this asserts -- behaviourally where the table is reachable, and
- * by reading the source where it is not, which is what `__deadClassNames` and
- * `__cssTokens` already do for the same reason.
+ * Six tables (board glyphs, move list, WXF/Chinese, capture tray, screen-reader names,
+ * coach text) must agree on which piece is which. Component-local tables are read from source.
  */
 const CODES: PieceCode[] = ['K', 'A', 'B', 'N', 'R', 'C', 'P', 'k', 'a', 'b', 'n', 'r', 'c', 'p'];
 

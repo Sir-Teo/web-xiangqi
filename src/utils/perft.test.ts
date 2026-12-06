@@ -10,30 +10,9 @@ import {
 } from './xiangqi';
 
 /**
- * The move rules, counted against Pikafish's own count.
- *
- * `validatePieceMove` is this repo's second implementation of xiangqi: the
- * engine has one in C++ and the app has one in TypeScript, and everything the
- * app does on its own -- offering legal moves, deciding checkmate, refusing an
- * imported record -- rests on the app's. Nothing compared the two. The rules
- * that are easy to get subtly wrong are exactly the ones a spot-check misses:
- * the cannon needing precisely one screen to capture and none to move, the
- * horse's blocked leg, the elephant's blocked eye and its river, the general
- * and advisors held inside the palace, the soldier that may only turn sideways
- * after crossing, and the flying-general rule that makes a move illegal because
- * of two pieces that are nowhere near it.
- *
- * Perft is the standard way to settle it: count every legal sequence to a given
- * depth and compare totals. A disagreement anywhere -- one move offered too
- * many, one refused wrongly -- moves the count, and the count is one number.
- *
- * The reference numbers come from `go perft` on the shipped Pikafish, collected
- * one position per engine instance: asked of a single instance in sequence, the
- * engine ignores a `position` sent while it is still busy with the previous
- * perft, and every position quietly reports the first one's numbers. The start
- * position's 44 / 1920 / 79666 are also the published values for xiangqi, and
- * the mirrored start position with Black to move returning the same three is a
- * check on the collection method rather than on the rules.
+ * Perft counts for the app's move rules, against Pikafish's `go perft`.
+ * Collected one position per engine instance: a busy instance ignores a new
+ * `position` and repeats the previous counts.
  */
 
 const START = 'rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR';
@@ -76,9 +55,7 @@ const CASES: { name: string; fen: string; side: Side; expected: [number, number,
     },
     {
         name: 'after 1. C2=5 H8+7 2. H2+3 R9=8',
-        // startpos moves h2e2 h9g7 b0c2 b9c7 -- derived by applying the moves
-        // rather than written by hand, which is how the first attempt ended up
-        // with a cannon still on h2 and an extra horse.
+        // startpos moves h2e2 h9g7 b0c2 b9c7
         fen: 'r1bakab1r/9/1cn3nc1/p1p1p1p1p/9/9/P1P1P1P1P/1CN1C4/9/R1BAKABNR',
         side: 'w',
         expected: [33, 1248, 42642],
@@ -90,21 +67,14 @@ const CASES: { name: string; fen: string; side: Side; expected: [number, number,
         expected: [6, 163, 5158],
     },
     {
-        // Without this one the suite says nothing about the flying-general
-        // rule: disabling that rule entirely left all five earlier positions
-        // reporting identical counts, because none of them can expose the
-        // generals within three plies. Here a single soldier stands between
-        // them on the e-file, so every move that leaves the file is illegal
-        // and only that rule says so.
+        // The only position here that exercises the flying-general rule.
         name: 'one piece between the generals on the e-file',
         fen: '4k4/9/9/9/4P4/9/9/9/9/4K4',
         side: 'w',
         expected: [4, 10, 51],
     },
     {
-        // Cannons that can and cannot capture, on a file and on a rank: the
-        // rule is exactly one screen to capture and none to move, which is the
-        // piece most often implemented as though it moved like a chariot.
+        // Exactly one screen to capture, none to move.
         name: 'cannons with and without a screen',
         fen: '3ak4/4a4/9/9/2C1c4/9/2P1p4/9/4A4/3AK4',
         side: 'w',

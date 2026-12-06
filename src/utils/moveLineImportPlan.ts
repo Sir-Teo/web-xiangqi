@@ -16,11 +16,9 @@ import { parseDhtmlXqRecord } from './dhtmlxq';
 import { parseNotationRecord } from './xiangqiNotation';
 import type { SavedMoveTreeNode } from './gameLibrary';
 
-/** What the app should do with a pasted record, decided before anything is touched. */
 export type MoveLineImportPlan =
     /** A position and nothing played from it. */
     | { kind: 'diagram'; startFen: string; rootComment?: string; rootResult?: RecordedResult }
-    /** Nothing usable; `message` is what the reader is told, and why. */
     | { kind: 'error'; message: string }
     | {
         kind: 'line';
@@ -34,16 +32,10 @@ export type MoveLineImportPlan =
         hasVariations: boolean;
         /** Read from WXF or Chinese rather than from coordinates. */
         importedFromNotation: boolean;
-        /** Tokens the notation reader understood as moves and could not place. */
         notationRejected: string[];
-        /** The paste held more than one game and only the first was taken. */
+        /** Only the first of several games was taken. */
         hadMoreGames: boolean;
-        /**
-         * A DhtmlXQ record's own notes, `[moveNumber, text]`, numbered from
-         * one; the starting-position note (zero) is also carried as rootComment.
-         * Empty for other formats. Carried as pairs
-         * rather than a Map so the plan stays plain data.
-         */
+        /** DhtmlXQ notes as `[moveNumber, text]` from 1 (note 0 is `rootComment`); empty for other formats. */
         dhtmlComments: [number, string][];
     };
 
@@ -55,25 +47,9 @@ export type MoveLineImportValidators = {
 };
 
 /**
- * Read a pasted record and decide what it is, without changing anything.
- *
- * The order of the reads is the whole of it, and each step is here because a
- * later one would otherwise claim the record:
- *
- * 1. **Size**, before any parsing, so an enormous paste is refused rather than
- *    walked.
- * 2. **DhtmlXQ** -- the block every dpxq.com game page carries, and the paste a
- *    Chinese player most often has. It holds no coordinates the UCI extractor
- *    knows and no notation the reader knows, so it is read first: its digits
- *    would otherwise be mistaken for either.
- * 3. **Coordinates**, which is what a PGN from this app or any other holds.
- * 4. **Notation** -- WXF or Chinese -- but *only* when no coordinates were
- *    found, so a PGN that happens to carry a Chinese comment is still read as
- *    a PGN rather than re-read as notation.
- *
- * Validation is passed in rather than imported: the rules live in `useXiangqi`
- * with the board state, and this decides what to say about their verdict, not
- * what the verdict is.
+ * Decides what a pasted record is without changing anything. Order matters: size first, then
+ * DhtmlXQ (its digits would pass as either format), then coordinates, then WXF/Chinese only when no
+ * coordinates were found (so a PGN with a Chinese comment stays a PGN).
  */
 export function planMoveLineImport(
     text: string,
@@ -97,15 +73,7 @@ export function planMoveLineImport(
         : extractUciMoveTree(source);
     const startFen = fenInput.trim() || dhtml?.startFen || extractFenTag(source) || undefined;
 
-    // Before anything is read as moves. The position a record starts from is
-    // the ground everything else stands on, and it arrives from two places
-    // that can both be wrong: the FEN field, and a `[FEN "..."]` header. The
-    // move path used to catch this a step later, through the validator, which
-    // said only "Invalid start FEN"; the diagram path -- a header and no moves
-    // -- did not catch it at all. `handleLoadFen` refused it and set the error
-    // belonging to the FEN field, so a record pasted into the move box was
-    // rejected with a message under a different box, or, imported from a file
-    // with no dialog open, with no message at all.
+    // Check the start position (FEN field or header) before reading moves, for diagrams too.
     const fenProblem = startFen === undefined ? null : describeFenProblem(startFen);
     if (fenProblem) {
         return {
@@ -140,9 +108,7 @@ export function planMoveLineImport(
     }
 
     if (moves.length === 0) {
-        // Telling someone the format is wrong when it was read fine and the
-        // *position* is wrong sends them to fix the thing that already works.
-        // A record for a handicap or a set-up game reaches here every time.
+        // A move-shaped token that is illegal here usually means a missing FEN, not a bad format.
         return {
             kind: 'error',
             message: notationRejected.length > 0
@@ -161,8 +127,7 @@ export function planMoveLineImport(
         };
     }
 
-    // Variations are a PGN convention. A notation record does not use them, so
-    // that path imports the line and says so rather than guessing at a tree.
+    // Notation records carry no variations.
     const hasVariations = importedLine.hasVariations && !importedFromNotation;
     if (hasVariations) {
         const treeValidation = validators.validateMoveTree(importedLine.moveTree, startFen);

@@ -8,19 +8,7 @@ import {
     saveGame,
 } from './gameLibrary';
 
-/**
- * The two guards on the stored library, neither of which had a test.
- *
- * The rest of `gameLibrary.test.ts` exercises the normalisers, which are pure.
- * Everything that touches storage was left to the browser suites, and the caps
- * live there: shrinking `MAX_SAVED_GAMES` from 500 to 5, or
- * `MAX_LIBRARY_JSON_LENGTH` from three million to a hundred, broke nothing in
- * the unit suite. Both are silent data loss -- the first drops games the player
- * saved, the second makes a real library unreadable.
- *
- * A stub is enough: the module reaches storage through `getLocalStorage()` at
- * call time, so there is no module state to reset beyond the store itself.
- */
+/** Storage is stubbed; the module reaches it through `getLocalStorage()` at call time. */
 
 const store = new Map<string, string>();
 
@@ -60,13 +48,7 @@ describe('how many games the library keeps', () => {
 });
 
 describe('renaming one saved game', () => {
-    /**
-     * `renameGame` was called three times in this file and its effect was
-     * never checked -- only its return value. Found by mutation: inverting
-     * `g.id === id` to `!==` relabels **every other game in the library** and
-     * still returns true, so the rename reports success while quietly
-     * overwriting the names of everything the player did not touch.
-     */
+    /** Checks the effect, not just the return: a wrong id match would relabel every other game and still return true. */
     it('changes that game and leaves the rest alone', () => {
         expect(save(['h2e2'], 'first')).not.toBeNull();
         expect(save(['b2e2'], 'second')).not.toBeNull();
@@ -105,8 +87,7 @@ describe('a stored library too large to read', () => {
     });
 
     it('refuses every mutation instead of writing over it', () => {
-        // The point of the guard: what cannot be read must not be replaced by
-        // a normalised version of nothing, which would destroy it.
+        // What cannot be read must not be replaced by a normalised version of nothing.
         const raw = oversized();
         store.set(GAME_LIBRARY_STORAGE_KEY, raw);
 
@@ -164,12 +145,7 @@ it('preserves legacy records rejected by stricter setup validation', () => {
 });
 
 describe('restoreGame', () => {
-    /**
-     * Undo after deleting a saved study. The record has to come back as
-     * itself: `saveGame` mints a fresh id and timestamp, so restoring through
-     * it would leave a copy at the top of the list and orphan anything holding
-     * the old id -- an open study, a saved review.
-     */
+    /** `saveGame` would mint a new id and time, orphaning anything holding the old id. */
     it('puts a deleted game back under its own id and time', () => {
         const saved = saveGame({ gameMode: 'PvP', moves: ['h2e2', 'h9g7'], label: 'Kept' })!;
         expect(saved).not.toBeNull();
@@ -194,10 +170,7 @@ describe('restoreGame', () => {
     });
 
     it('will not write over a library it cannot read', () => {
-        // `mutationBlocked`: the stored value is not a library, so the games in
-        // it are unknown. Restoring by rewriting the whole array would throw
-        // away whatever is actually in there -- which is the situation the
-        // reader is being told to download a recovery file from.
+        // `mutationBlocked`: the stored value is not a library, so rewriting it would discard unknown games.
         const saved = saveGame({ gameMode: 'PvP', moves: ['h2e2'] })!;
         store.set(GAME_LIBRARY_STORAGE_KEY, '{ this is not a library');
         expect(restoreGame(saved)).toBe(false);
@@ -205,8 +178,7 @@ describe('restoreGame', () => {
     });
 
     it('refuses a record the library would not have accepted in the first place', () => {
-        // Same door as every other write: an undo must not be a way to put
-        // something unreadable into the library.
+        // An undo must not be a way to put something unreadable into the library.
         expect(restoreGame({ id: 'x', savedAt: 1, gameMode: 'PvP', moves: ['nonsense'] } as never)).toBe(false);
         expect(loadAllGames()).toHaveLength(0);
     });

@@ -9,32 +9,21 @@ import {
     type Side,
 } from './xiangqi';
 
-/**
- * Every reason the rules engine can give, discovered rather than listed.
- *
- * A hand-written list of reasons would pass forever after someone adds a new
- * one, and the new one would reach a player as the engine's own words. So this
- * plays the board instead: every square to every square, in positions chosen to
- * exercise each piece, collecting whatever `validatePieceMove` says.
- */
+/** Every reason `validatePieceMove` gives, found by trying every square to every square rather than listed by hand. */
 function collectRejectionReasons(): Set<string> {
     const reasons = new Set<string>();
     const positions: Array<{ fen: string; side: Side }> = [
         { fen: START_FEN, side: 'w' },
         { fen: START_FEN, side: 'b' },
-        // Pieces off their home squares: crossed pawns, a cannon with a screen,
-        // horses with and without a leg, generals facing down an open file.
+        // Pieces off home squares: crossed pawns, a screened cannon, horses with and without a leg, facing generals.
         { fen: 'r1bakab1r/9/1cn2cn2/p1p1p1p1p/9/2P6/P3P1P1P/1CN2CN2/9/R1BAKAB1R', side: 'w' },
         { fen: 'r1bakab1r/9/1cn2cn2/p1p1p1p1p/9/2P6/P3P1P1P/1CN2CN2/9/R1BAKAB1R', side: 'b' },
         { fen: '4k4/9/9/9/9/9/9/9/9/4K4', side: 'w' },
         { fen: '4k4/9/9/9/9/9/9/9/9/4K4', side: 'b' },
         { fen: '3ak4/4a4/4b4/9/9/9/9/4B4/4A4/3AK4', side: 'w' },
         { fen: '2bakab2/9/9/p1p1p1p1p/9/9/P1P1P1P1P/9/9/2BAKAB2', side: 'w' },
-        // Four positions built for reasons the ordinary ones cannot reach:
-        // an elephant advanced to c4, which is the only way it can try to cross
-        // the river; an elephant whose eye is blocked by its own soldier; a
-        // general standing at the edge of its palace with somewhere illegal to
-        // step; and a soldier pinned down the file by a chariot.
+        // Reasons ordinary positions miss: elephant on c4 trying to cross, blocked elephant eye,
+        // general at the palace edge, soldier pinned down the file by a chariot.
         { fen: '4k4/9/9/9/4p4/2B6/9/9/9/4K4', side: 'w' },
         { fen: '3k5/9/9/9/9/9/9/9/3P5/2B1K4', side: 'w' },
         { fen: '3k5/9/9/9/9/9/9/4K4/9/9', side: 'w' },
@@ -72,8 +61,7 @@ describe('the sentence under a refused move', () => {
     const reasons = collectRejectionReasons();
 
     it('finds enough of the rule set to be worth asserting against', () => {
-        // A guard on the guard: if the positions above stopped exercising the
-        // pieces, this test would pass by finding nothing.
+        // Guards against the sweep passing by finding nothing.
         const found = [...reasons];
         expect(found.length).toBeGreaterThanOrEqual(15);
         for (const expected of [
@@ -87,17 +75,14 @@ describe('the sentence under a refused move', () => {
     });
 
     it('has a written sentence for every reason the engine can give', () => {
-        // Asked of the record, not of the output: one hint reads exactly like
-        // the capitalised reason ("Generals cannot face each other."), so
-        // comparing strings would call a written sentence a fallthrough.
+        // Compared by reason, not output: one hint reads exactly like its capitalised reason.
         for (const reason of reasons) {
             expect(Object.keys(MOVE_RULE_HINTS), `"${reason}" has no sentence`).toContain(reason);
         }
     });
 
     it('does not carry sentences for reasons the engine cannot give', () => {
-        // Not a failure, but worth seeing: a key here that nothing produces is
-        // either dead or a reason the sweep above stopped reaching.
+        // Informational: a key nothing produces is dead or no longer reached by the sweep.
         const unreachable = Object.keys(MOVE_RULE_HINTS).filter((reason) => !reasons.has(reason));
         expect(unreachable, `unreachable hints: ${unreachable.join(', ')}`).toEqual([]);
     });

@@ -2,23 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { canonicaliseNotationToken, parseNotationRecord } from './xiangqiNotation';
 
 /**
- * The ways a record is actually written down, all naming one game.
- *
- * A record is pasted from somewhere -- a database, a forum post, a book being
- * typed up -- and those sources disagree about punctuation while agreeing
- * completely about the moves. This asserts the agreement.
- *
- * It exists because the disagreements were not being read as decoration and
- * ignored, which would have been harmless. They were being read as decoration
- * and *skipped*, which is not the same thing. Skipping the token that carries
- * a move leaves the board a move behind, and the next token is then matched
- * against a position the record never reached -- where, because the opening is
- * symmetric and files are numbered from each player's own right, it is very
- * often a legal move for the other side.
- *
- * So `1.C2=5 H8+7` did not import as one move and a complaint. It imported as
- * `b0c2`: a single move belonging to neither half of that line, with nothing
- * rejected, no error, and no notice. Three of the shapes below did that.
+ * Common ways a record is written, all naming one game. Skipping a token that carries a
+ * move leaves the board a ply behind, and the next token often reads as a legal move for
+ * the other side.
  */
 
 /** Red's central cannon and Black's horse: the first two plies, whatever the spelling. */
@@ -53,22 +39,15 @@ describe('one game, written the ways records write it', () => {
     }
 
     it('still refuses the punctuation on its own', () => {
-        // The stripping above must not turn a move number into a move. This is
-        // the shape check's whole job and the reason it exists.
+        // Stripping must not turn a move number into a move.
         for (const token of ['1.', '2...', '10.', '１．', '1)', '1-0', '0-1', '$1', '红胜']) {
             expect(canonicaliseNotationToken(token), token).toBeNull();
         }
     });
 
     it('leaves a numeral that belongs to the move alone', () => {
-        // A soldier on a file stacked more than three deep is counted from the
-        // front, and that count opens the token: 四兵進一 in Chinese, and in
-        // WXF `45+1`, which drops the piece letter entirely and is therefore
-        // nothing but numerals and an action.
-        //
-        // This is why the separator is required rather than optional. A
-        // numeral is only a move number when a full stop or a bracket follows
-        // it, and none of these has one.
+        // Four-deep soldiers open with a count (四兵進一, WXF `45+1`), so a numeral is a move
+        // number only when a full stop or bracket follows it.
         expect(canonicaliseNotationToken('四兵進一')).not.toBeNull();
         expect(canonicaliseNotationToken('45+1')).not.toBeNull();
         expect(canonicaliseNotationToken('15+1')).not.toBeNull();

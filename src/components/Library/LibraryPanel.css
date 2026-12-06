@@ -4,7 +4,6 @@
   gap: 0.75rem;
 }
 
-/* ── Search ── */
 .lib-search-wrap {
   display: flex;
   gap: 0.35rem;
@@ -133,11 +132,7 @@
   border-color: var(--accent, #10b981);
 }
 
-/* ── Section headers ── */
-/* Sits under the Classic Openings header and explains what the entries are:
-   opening excerpts, with a result that belongs to the full game rather than to
-   the position the moves reach. Quieter than the cards, but not hidden -- the
-   whole point is that it is read. */
+/* Explains that classic-opening results belong to the full game, not the excerpt. */
 .lib-section-note {
   font-size: 0.72rem;
   line-height: 1.35;
@@ -157,7 +152,6 @@
   flex-shrink: 0;
 }
 
-/* ── List ── */
 .lib-list {
   display: flex;
   flex-direction: column;
@@ -165,7 +159,6 @@
 }
 
 
-/* ── Cards ── */
 .lib-study-matches {
   min-width: 0;
   margin-top: 0.65rem;
@@ -253,7 +246,6 @@
   margin: 0 0.2em;
 }
 
-/* ── Result badges ── */
 .lib-result {
   font-size: 0.65rem;
   font-weight: 700;
@@ -287,7 +279,6 @@
   border: 1px solid rgba(96, 165, 250, 0.3);
 }
 
-/* ── Meta row ── */
 .lib-card-meta {
   display: flex;
   align-items: center;
@@ -297,11 +288,7 @@
   color: var(--text-tertiary);
 }
 
-/* The separator used to be its own flex item, so a wrapping meta line could
-   strand a dot at the end of a row or open the next row with one. Generated on
-   the item it belongs to, it can no longer be separated from that text.
-   .lib-date is excluded: it is pushed right with margin-left:auto and has
-   never taken a leading dot. */
+/* Dot generated on the item so a wrapped line can't strand it; .lib-date sits right with no dot. */
 .lib-card-meta > * + *:not(.lib-date)::before {
   content: '·';
   margin-right: 0.25rem;
@@ -330,7 +317,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ── Card actions ── */
 .lib-card-actions {
   display: flex;
   flex-wrap: wrap;
@@ -339,8 +325,7 @@
   margin-top: 0.15rem;
 }
 
-/* Classic-game cards carry a single trailing action. Sitting it beside the meta
-   line instead of on a row of its own saves a whole row per card. */
+/* A single trailing action sits beside the meta line rather than on its own row. */
 .lib-card-aside-action {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -444,7 +429,6 @@
   align-self: center;
 }
 
-/* ── Saved game name (clickable to rename) ── */
 .lib-panel .lib-game-name-button {
   display: block;
   max-width: 100%;
@@ -455,8 +439,7 @@
   cursor: pointer;
   border: none;
   background: transparent;
-  /* Negative margin cancels the padding, so the rename target clears the 24px
-     minimum without moving the title. */
+  /* Padding enlarges the rename target; the negative margin keeps the title in place. */
   padding: 4px 0;
   margin: -4px 0;
   text-align: left;
@@ -467,7 +450,6 @@
   white-space: normal;
 }
 
-/* The same trick, wider for a thumb: a 36px rename target, title unmoved. */
 @media (pointer: coarse) {
   .lib-panel .lib-game-name-button {
     padding: 10px 0;
@@ -489,7 +471,6 @@
   outline-offset: 2px;
 }
 
-/* ── Rename form ── */
 .lib-rename-form {
   display: flex;
   align-items: center;
@@ -498,8 +479,6 @@
 }
 
 .lib-rename-input {
-  /* Measured 23px — the rename field only exists while renaming, so no
-     earlier sweep reached it. */
   min-height: 24px;
   flex: 1;
   background: var(--bg-subtle, rgba(255,255,255,0.06));
@@ -515,7 +494,6 @@
   border-color: var(--accent, #10b981);
 }
 
-/* ── Empty state ── */
 .lib-empty {
   font-size: 0.75rem;
   color: var(--text-tertiary);
@@ -556,11 +534,8 @@
   cursor: pointer;
 }
 
-/* The native picker drew the browser's light-grey button in a dark panel, and
-   beside it "No file chosen" -- which stays true after a pick, because the
-   input is cleared so the same file can be read again, and so sat above the
-   preview of the very file it said was not chosen. Draw the button as this
-   panel's own and drop the file-name text; the preview names the file. */
+/* Native picker: restyle the button and hide the "No file chosen" text, which stays
+   wrong after a pick because the input is cleared for re-reading. */
 .lib-backup-file input {
   justify-self: start;
   font-size: 0;
@@ -612,16 +587,12 @@
 .lib-collection-export summary,
 .lib-collection-export button { min-height: 44px; }
 .lib-collection-export button { min-width: 0; white-space: normal; }
-/* Keep the worker's focus handoff visible in browsers that do not assign
-   :focus-visible to a newly focused Cancel or retry control. */
+/* Some browsers don't give :focus-visible to programmatically focused controls. */
 .app-shell .lib-collection-export .lib-transfer-actions button:focus { outline: 2px solid var(--info); outline-offset: 3px; }
 
 .lib-tournament-details { margin: 6px 0; font-size: .75rem; line-height: 1.5; color: var(--text-secondary); overflow-wrap: anywhere; }
 
-/* Players and tournament are stored bounded at 256 characters each, and a card
-   laid them out in full: one saved game ran past the height of the panel, so
-   the list it belongs to could not be scanned at all. Keep a two-row preview;
-   the disclosure reveals the full text without needing a hover tooltip. */
+/* Players/tournament can be 256 characters each; clamp to two lines until expanded. */
 .lib-detail-line {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -629,7 +600,6 @@
   line-clamp: 2;
   overflow: hidden;
 }
-/* A filtered card must show the text that explains its search match. */
 .lib-details-content[data-expanded="true"] .lib-detail-line,
 .lib-detail-line[data-search-match="true"] {
   display: block;
@@ -640,7 +610,6 @@
 }
 .lib-tournament-details .lib-details-toggle { min-height: 44px; max-width: 100%; margin-bottom: .35rem; font: inherit; white-space: normal; }
 
-/* Keep a useful result viewport when the reader enlarges the text. */
 .lib-pgn-games { max-height: max(260px, 16rem); overflow-y: auto; margin: 10px 0; }
 .lib-pgn-game { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; padding: 10px 4px; border-bottom: 1px solid var(--border-subtle); }
 .lib-pgn-game > label { display: flex; flex: 1 1 12rem; min-width: 0; gap: 8px; cursor: pointer; }
@@ -652,26 +621,8 @@
 .lib-pgn-filename { overflow-wrap: anywhere; }
 .lib-open-study { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: .4rem 0; color: var(--text-secondary); font-size: .75rem; }
 
-/* The two text fields in this panel, brought up to what everything around
-   them already is.
- 
-   **Height.** `.lib-study-matches .chip-btn`, `.lib-study-match summary`,
-   `.lib-details-toggle` and `.lib-pgn-game > button` all carry
-   `min-height: 44px`, unconditionally -- this file already decided that a
-   mouse gets the same target a thumb does. The search box and the rename box
-   were left out at 27px, and they are the two controls here that have to be
-   hit exactly rather than anywhere within a card.
-
-   **Size on touch.** iOS Safari zooms the page in when it focuses a field
-   computing under 16px, and does not zoom back out: tapping the library
-   search left the reader on a board they had to pinch to see.
-   `StudyNotes.css`, `GameMetadataEditor.css`, `ImportedGlyphs.css` and
-   `StudyPracticeDialog.css` all set `max(16px, 1rem)` for exactly this; these
-   two predate that. Scoped to `pointer: coarse` because the zoom is a property
-   of the input method, not the window -- a narrow desktop window does not zoom
-   and only loses room. Here rather than in `App.css` because a media query
-   adds no specificity, so an override has to sit after the rule it overrides;
-   in another file that would depend on bundler order. */
+/* 44px like the other controls here. 16px on touch stops iOS zoom-on-focus; it must come
+   after the base rules (a media query adds no specificity), so it lives here. */
 .lib-search,
 .lib-rename-input {
   min-height: 44px;

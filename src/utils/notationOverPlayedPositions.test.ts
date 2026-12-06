@@ -14,38 +14,9 @@ import {
 } from './xiangqi';
 
 /**
- * The two notation guarantees, over positions reached by playing rather than
- * by being written down.
- *
- * `xiangqiNotation.test.ts` holds both properties already, over five positions
- * chosen for the shapes that collide -- stacked chariots, stacked cannons,
- * soldiers three and four deep. That corpus is good and it is also
- * hand-written, which is the failure mode this project has hit twice: an
- * earlier sweep found `attacksSquare` blind to a sideways soldier check
- * because every position in its differential had been written from the opening
- * rather than from the rules, and this session found the file-number rule
- * wrong beside a lone soldier for the same reason.
- *
- * Random legal play reaches middlegames and endgames nobody would think to
- * type: pieces doubled by accident, a file emptied, a chariot behind a cannon.
- *
- * ## What these two properties cannot see
- *
- * They are a complement to the hand-written corpus, not a replacement, and the
- * boundary is worth stating because it is not obvious.
- *
- * - **The round trip cannot fail on its own.** `parseMoveInNotation` works by
- *   formatting every legal move and comparing, so it agrees with the formatter
- *   by construction. Any formatter change that stays injective round-trips.
- * - **Distinctness only catches collisions**, which means it only catches
- *   *under*-disambiguation. Measured against six deliberate defects: dropping
- *   the stack marker, writing a destination file where a distance belongs and
- *   shifting the Chinese stack label are all caught, and so is dropping the
- *   file number beside a marker -- each makes two moves share a string. But
- *   **swapping front for rear** and **adding a file number that is not needed**
- *   are injective and wrong, and neither property can see them. Only an
- *   expected-string assertion catches those, which is what
- *   `xiangqiNotation.test.ts` is for.
+ * Notation round trip and distinctness over positions reached by random play.
+ * Both only catch collisions; injective-but-wrong output (front/rear swapped, an
+ * unneeded file number) needs the expected-string tests in xiangqiNotation.test.ts.
  */
 function mulberry32(seed: number) {
     let a = seed >>> 0;
@@ -70,31 +41,17 @@ function everyLegalMove(board: BoardState, side: Side): string[] {
     return moves;
 }
 
-/**
- * Where a walk starts.
- *
- * The opening is not enough on its own, and measuring says so: mutating the
- * file-number rule that only bites when **two files each hold a stack** is
- * caught by the hand-written corpus and missed by 21 walks from the start
- * position, because random play does not reach that shape in 140 plies. So
- * some walks begin at the rare shapes instead and explore around them --
- * which is what a hand-written fixture cannot do.
- */
+/** Some walks start from rare shapes (two stacked files) that random play from the opening does not reach. */
 const STARTS: Array<[string, string]> = [
     ['the opening', START_FEN],
     ['stacked chariots and cannons', '3ak4/4a4/9/9/9/9/R3C4/R3C4/9/3AKA3'],
     ['soldiers three deep on two files', '3ak4/4a4/9/P3P4/P3P4/P3P4/9/9/9/3AKA3'],
-    // Two files, the same piece, exactly two deep. This is the only shape that
-    // exercises the file-number-beside-a-marker rule: at three deep the WXF
-    // form counts from the front and carries the file anyway, and two stacks
-    // of *different* pieces do not count as two stacks of either.
+    // Same piece exactly two deep on two files: the only shape that exercises the file-number-beside-a-marker rule.
     ['soldiers two deep on two files', '4k4/9/9/9/9/9/P3P4/9/9/P3P3K'],
-    // One stack and one loner: the shape that decides whether a *second stack*
-    // or merely a second piece is what forces the file number.
+    // Decides whether a second stack, or merely a second piece, forces the file number.
     ['a stack beside a lone soldier', '4k4/9/9/9/9/4P2P1/4P4/9/9/4K4'],
 ];
 
-/** Play `plies` random legal moves, or stop early if a side is mated. */
 function playOut(seed: number, plies: number, fen = START_FEN): { board: BoardState; side: Side } {
     const random = mulberry32(seed);
     let board = parseFenBoard(fen);

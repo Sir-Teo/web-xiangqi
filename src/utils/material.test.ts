@@ -50,14 +50,10 @@ describe('a game played from the standard start', () => {
 });
 
 describe('a position that was set up rather than played to', () => {
-    // Two generals, three advisors, one red chariot. Nothing has been captured;
-    // the game simply starts here. This is how anyone studies an endgame.
+    // A study position: nothing has been captured, the game starts here.
     const ENDGAME = '3ak4/4a4/9/9/9/9/9/9/4A4/3AKR3';
 
     it('does not invent captures out of the standard opening set', () => {
-        // The old reading was `standard set - what is on the board`, which
-        // reported "captured by Red: 2 black chariots, 2 horses, 2 cannons,
-        // 2 elephants, 5 soldiers" for this position.
         const board = parseFenBoard(ENDGAME);
         const summary = summarizeMaterial(board, board);
         expect(summary.redCaptured).toEqual([]);
@@ -67,16 +63,13 @@ describe('a position that was set up rather than played to', () => {
     });
 
     it('still says who is ahead, which the capture reading only got right by algebra', () => {
-        // Red has a chariot Black does not. Reading the balance off captures
-        // would now call this even, because nothing has been captured -- so the
-        // balance is taken from the board instead.
+        // Balance is read from the board, not from captures.
         const board = parseFenBoard(ENDGAME);
         expect(summarizeMaterial(board, board).deltaTenths).toBe(90);
     });
 
     it('counts captures from where the game began, not from the opening', () => {
         const root = parseFenBoard(ENDGAME);
-        // Red's chariot on f0 takes the black advisor on e1... set it up directly.
         const after = parseFenBoard('3ak4/4a4/9/9/9/9/9/9/4R4/3AK4');
         const summary = summarizeMaterial(after, root);
         expect(summary.redCaptured).toEqual([]);
@@ -86,8 +79,7 @@ describe('a position that was set up rather than played to', () => {
     });
 
     it('reports nothing taken when the board holds more than it started with', () => {
-        // Only reachable by editing the start position under a loaded game, but
-        // a negative haul would render as a tray of minus-one chariots.
+        // Only reachable by editing the start position; a negative count would render minus-one pieces.
         const fewer = parseFenBoard('4k4/9/9/9/9/9/9/9/9/4K4');
         const more = parseFenBoard('4k4/9/9/9/9/9/9/9/9/3RK4');
         const summary = summarizeMaterial(more, fewer);
@@ -112,11 +104,7 @@ describe('the balance is symmetric', () => {
 });
 
 describe('what the tray says out loud', () => {
-    /**
-     * The tray draws glyphs. 車 alone tells a screen-reader reader nothing about
-     * whose piece it was, and the per-piece tooltip is mouse-only, so this label
-     * is the only place the names reach the accessibility tree.
-     */
+    /** The tray shows glyphs only, so this label is how screen readers learn whose piece it was. */
     it('names the side and the piece, not just the piece', () => {
         expect(formatCapturedTrayLabel('Red', [{ piece: 'r', count: 1 }]))
             .toBe('Pieces captured by Red: Black chariot');
@@ -140,10 +128,7 @@ describe('what the tray says out loud', () => {
             .toBe('Pieces captured by Black: Red chariot, 2 Red soldiers');
     });
 
-    /**
-     * Every name is regular, so appending "s" is enough -- pinned because the
-     * plural above is a bare "s" and a name ending in one would break it.
-     */
+    /** The plural is a bare "s", so every name must be regular. */
     it('has a name for every piece, each safe to pluralise that way', () => {
         const codes = ['K', 'A', 'B', 'N', 'R', 'C', 'P', 'k', 'a', 'b', 'n', 'r', 'c', 'p'] as const;
         for (const code of codes) {
@@ -172,15 +157,7 @@ describe('material as a number on the board', () => {
     });
 });
 
-/**
- * Every piece a side can lose is counted, for both sides.
- *
- * The two capture lists are now mirrored from one, but a *short* list still
- * compiles, and the failure is quiet: a type missing from the list is simply
- * never counted, so the material readout is wrong by that piece's value for
- * the rest of the game and nothing says so. Stated against the board rather
- * than against the list, so it is not the same list read twice.
- */
+/** A short capture list still compiles and silently skips a piece type, so this checks against the board. */
 describe('material counts every capturable piece', () => {
     const capturableTypes = ['r', 'n', 'c', 'a', 'b', 'p'] as const;
 
