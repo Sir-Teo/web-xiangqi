@@ -33,8 +33,7 @@ it('bounds reports and evicts the least recently used position', async () => {
   const original = query(root);
   const positions = Array.from({ length: 128 }, (_, n) => {
     const board: BoardState = Array.from({ length: 10 }, () => Array(9).fill(''));
-    // Distinct placement keys are enough to exercise misses; the index, not
-    // a lookup request, is responsible for validating saved game moves.
+    // Distinct placement keys are enough to exercise misses.
     for (let bit = 0; bit < 8; bit++) if (n & (1 << bit)) board[0][bit] = 'P';
     return board;
   });

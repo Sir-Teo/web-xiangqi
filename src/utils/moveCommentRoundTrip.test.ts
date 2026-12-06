@@ -5,16 +5,7 @@ import { exportPgnFromMoveTree } from './gameExport';
 import { MAX_MOVE_COMMENT_LENGTH } from './moveComment';
 import type { SavedMoveTreeNode } from './gameLibrary';
 
-/**
- * A note has to survive the exporter and the importer, because a study that is
- * shared as a PGN and read back without its notes has lost the point of being
- * a study.
- *
- * The comment a move carries in a PGN holds two kinds of thing: commands the
- * app writes (`[%eval ...]`, "Better was <move>") and prose a person wrote.
- * Only the second is a note, and telling them apart on the way back in is the
- * whole of what these pin.
- */
+/** On re-import, prose in a move comment is a note; the app's own commands (`[%eval]`, "Better was") are not. */
 function pgnFor(moves: Array<{ uci: string; comment?: string; evalScore?: number; quality?: 'blunder' }>) {
     return moves
         .map((move) => [move.uci, ...annotationTokensForMove(move)].join(' '))
@@ -22,11 +13,7 @@ function pgnFor(moves: Array<{ uci: string; comment?: string; evalScore?: number
 }
 
 
-/**
- * The main line as nodes, so a test can ask about the note on each move.
- * `extractUciMoveTree` is the reader the import box uses; the separate
- * annotated reader these tests used to call had no caller of its own.
- */
+/** The main line as nodes, read by the import box's `extractUciMoveTree`. */
 function mainLine(pgn: string) {
     const { moves, moveTree } = extractUciMoveTree(pgn);
     const nodes: SavedMoveTreeNode[] = [];
@@ -62,11 +49,7 @@ describe('a note through a PGN and back', () => {
         expect(read.nodes[0]?.comment).toBe('Book, but the follow-up matters more.');
     });
 
-    /**
-     * The failure this guards: a comment holding only commands has no prose in
-     * it, and reading one as a note would put "[%eval 0.42]" under every move
-     * of every reviewed game imported back in.
-     */
+    /** Otherwise every reviewed game imported back would show "[%eval 0.42]" under each move. */
     it("does not read the app's own commands as a note", () => {
         const pgn = pgnFor([{ uci: 'b2e2', evalScore: 42 }, { uci: 'h9g7', evalScore: -900, quality: 'blunder' }]);
         const read = mainLine(pgn);
@@ -79,7 +62,7 @@ describe('a note through a PGN and back', () => {
     it('cannot be made to end its own comment', () => {
         const pgn = pgnFor([{ uci: 'b2e2', comment: 'closes } here b9c7 b0c2' }, { uci: 'h9g7' }]);
         const read = mainLine(pgn);
-        // Two moves, not four: the note's text stayed inside the comment.
+        // Two moves, not four: the note stayed inside the comment.
         expect(read.moves).toEqual(['b2e2', 'h9g7']);
         expect(read.nodes[0]?.comment).toBe('closes here b9c7 b0c2');
     });

@@ -121,9 +121,7 @@ describe('MoveListTree', () => {
     });
 
     describe('a variation too long to show in full', () => {
-        // The row stops at 80 plies so one side line cannot push the rest of
-        // the list off the screen. It used to stop with no sign that it had:
-        // a 100-ply line read as a 40-move line that simply ended.
+        // The row stops at 80 plies and must say how many it hides.
         it('says how many plies it is not showing', () => {
             const { treeNodes, activeLineNodeIds } = treeWithVariationOfLength(100);
             const html = render({ treeNodes, activeLineNodeIds });

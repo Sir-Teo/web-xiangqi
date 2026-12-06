@@ -38,8 +38,7 @@ describe('matching terms', () => {
     });
 
     it('matches terms that live in different fields, in any order', () => {
-        // The reason this exists: a phrase match finds nothing here, because
-        // the player and the year are never adjacent.
+        // The player and the year are never adjacent, so a phrase match finds nothing.
         expect(matchesSearchTerms(text, ['carlsen', '2014'])).toBe(true);
         expect(matchesSearchTerms(text, ['2014', 'carlsen'])).toBe(true);
     });

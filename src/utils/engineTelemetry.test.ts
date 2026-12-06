@@ -7,12 +7,7 @@ import {
   type EngineTelemetryStats,
 } from './engineTelemetry';
 
-/**
- * The engine reports what it has, when it has it, so every field of the stats
- * record is optional. A browser gate can only reach the states a real search
- * happens to produce; the states worth being sure about are the ones it does
- * not -- no stats at all, a queued search, nodes without a rate, a hash of zero.
- */
+/** Every stats field is optional; these cover states a real search rarely produces. */
 const stats = (partial: EngineTelemetryStats): EngineTelemetryStats => partial;
 
 describe('thousands and millions', () => {
@@ -42,12 +37,7 @@ describe('thousands and millions', () => {
     }
   });
 
-  /**
-   * 999,600 nps is 999.6 thousand, which to no decimal places is "1000k" --
-   * four figures where the rest of the scale shows three, and a unit the value
-   * has just rounded out of. The boundary either side of it is here so the
-   * promotion cannot be over-eager.
-   */
+  /** 999,600 nps rounds to "1000k", so it is promoted to the next unit. */
   it('promotes a number that rounds out of its own unit', () => {
     expect(formatCompactCount(999_499)).toBe('999k');
     expect(formatCompactCount(999_500)).toBe('1M');

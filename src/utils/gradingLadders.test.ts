@@ -8,16 +8,8 @@ import {
 } from './review';
 
 /**
- * These record how the two grading ladders currently relate. They change no
- * behaviour; they make an accidental relationship a stated one.
- *
- * `classifyMoveQualityForEval` grades on centipawns and on winning chances and
- * keeps the milder. That is only sound if the ladders are calibrated against
- * each other, and here they are independent constants that cross — so the
- * looser one decides wherever they disagree. See docs/architecture.md.
- *
- * If either ladder is edited, the failures here say exactly which grades moved
- * and whether the two came closer together or further apart.
+ * `classifyMoveQualityForEval` keeps the milder of the centipawn and win-percent grades.
+ * The two ladders are independent constants that cross; these pin where.
  */
 
 /** Red to move from a level position, giving up `loss` centipawns. */
@@ -41,8 +33,7 @@ describe('what each centipawn boundary really costs in winning chances', () => {
     }
 
     it('is stricter than the win-percent ladder at the top and looser below it', () => {
-        // 40cp really costs 3.68 win% but the "best" bound is 2; 180cp really
-        // costs 15.99 but the "inaccuracy" bound is 20. The ladders cross.
+        // 40cp costs 3.68 win% against a "best" bound of 2; 180cp costs 15.99 against an "inaccuracy" bound of 20.
         expect(getWinPercentLossForMove(0, -REVIEW_THRESHOLDS.best, 'red'))
             .toBeGreaterThan(REVIEW_WIN_PERCENT_LOSS_THRESHOLDS.best);
         expect(getWinPercentLossForMove(0, -REVIEW_THRESHOLDS.inaccuracy, 'red'))
@@ -51,12 +42,7 @@ describe('what each centipawn boundary really costs in winning chances', () => {
 });
 
 describe('the centipawn ladder is inclusive at every step', () => {
-    /**
-     * Each band takes the value that sits exactly on its own threshold. Only
-     * the boundaries can tell `<=` from `<`, and the fixtures above all sit
-     * between them -- the mistake step could be read either way and the whole
-     * suite passed, which moves the label on a move landing on the line.
-     */
+    /** Only exact boundary values can tell `<=` from `<`. */
     it('puts a delta equal to a threshold in the milder band', () => {
         expect(classifyMoveQuality(REVIEW_THRESHOLDS.best)).toBe('best');
         expect(classifyMoveQuality(REVIEW_THRESHOLDS.good)).toBe('good');
@@ -74,9 +60,7 @@ describe('the centipawn ladder is inclusive at every step', () => {
 
 describe('where the disagreement changes a grade', () => {
     it('grades a 190cp loss at equality below its own centipawn ladder', () => {
-        // The centipawn ladder calls anything past 180 a mistake. The milder
-        // winning-chance reading wins, so it lands an inaccuracy — at equality,
-        // where "the position was already decided" is no defence.
+        // Past 180cp is a centipawn mistake, but the milder win-percent grade wins.
         expect(classifyMoveQuality(190)).toBe('mistake');
         expect(gradeAtEquality(190)).toBe('inaccuracy');
     });

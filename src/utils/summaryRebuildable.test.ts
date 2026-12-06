@@ -2,15 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { computeReviewArtifacts, rebuildSummaryFromAnnotations, reviewSideFromStartFen } from './review';
 import type { ReviewAnnotation, ReviewSummary, ReviewTreeNodeLike } from './review';
 
-/**
- * Checks the claim in docs/architecture.md: that a stored review summary could
- * be rebuilt from the per-move annotations already saved beside it, rather than
- * persisted and left to drift.
- *
- * This changes nothing. It exists so the recommendation is known to be
- * achievable, and so the fields it *cannot* recover are named rather than
- * discovered later.
- */
+/** A stored review summary must be rebuildable from the per-move annotations saved beside it. */
 function line(evals: number[], firstMover: 'red' | 'black' = 'red') {
     const nodes: Record<string, ReviewTreeNodeLike> = {};
     const ids: string[] = [];
@@ -26,12 +18,7 @@ function line(evals: number[], firstMover: 'red' | 'black' = 'red') {
     return { nodes, ids };
 }
 
-/**
- * The rebuild is no longer a local copy of the summary math: it calls the
- * function the app calls when it loads a saved game. The test therefore guards
- * the shipped path rather than a parallel implementation of it, which is the
- * only version of this test worth having.
- */
+/** Calls the same rebuild the app runs when loading a saved game. */
 function rebuildFromAnnotations(annotations: ReviewAnnotation[], stored: ReviewSummary) {
     return rebuildSummaryFromAnnotations(annotations, stored);
 }
@@ -61,8 +48,7 @@ describe('rebuilding a review summary from its annotations', () => {
     }
 
     it('cannot recover the fields that are not derived, which must stay stored', () => {
-        // reviewedAt and the engine description are facts about the run, not
-        // conclusions drawn from the moves. Storing those is correct.
+        // reviewedAt and the engine description are facts about the run, so storing them is correct.
         const { nodes, ids } = line([0, -30, -10]);
         const { summary } = computeReviewArtifacts(ids, nodes, undefined, 1, {
             tier: 'mid', baseDepth: 12, baseMoveTimeMs: 200,
@@ -74,11 +60,7 @@ describe('rebuilding a review summary from its annotations', () => {
 });
 
 describe('a stored summary computed on an older scale', () => {
-    /**
-     * The point of rebuilding on load. A record saved before a scoring change
-     * carries a number the current code would never produce; left alone it
-     * sorts and averages in the library beside records that used the new one.
-     */
+    /** A summary saved before a scoring change is replaced, so it does not sort beside current ones. */
     it('is replaced by one the current code would produce', () => {
         const { nodes, ids } = line([0, -30, -10, -45, -20, -60]);
         const { summary, annotations } = computeReviewArtifacts(ids, nodes, undefined, 1);
@@ -103,17 +85,12 @@ describe('a stored summary computed on an older scale', () => {
         expect(rebuilt.lineSignature).toBe(summary.lineSignature);
     });
 
-    /**
-     * A saved annotation carries no piece, so the rebuild has to be told who
-     * moved first. It assumed Red, and a study set up with Black to move --
-     * an endgame from a book, a position pasted mid-game -- came back out of
-     * the library with its Red and Black accuracies swapped.
-     */
+    /** Annotations carry no piece, so the rebuild must be told who moved first. */
     it('attributes each side its own moves in a game Black began', () => {
         const evals = [0, -30, -10, -180, -20, -60];
         const { nodes, ids } = line(evals, 'black');
         const { summary, annotations } = computeReviewArtifacts(ids, nodes, undefined, 1);
-        // The fixture is only worth having if the two sides really differ.
+        // The fixture only means something if the two sides differ.
         expect(summary.redAccuracy).not.toBe(summary.blackAccuracy);
 
         const rebuilt = rebuildSummaryFromAnnotations(annotations, summary, 'black');
@@ -122,7 +99,7 @@ describe('a stored summary computed on an older scale', () => {
         expect(rebuilt.redAverageCentipawnLoss).toBe(summary.redAverageCentipawnLoss);
         expect(rebuilt.blackAverageCentipawnLoss).toBe(summary.blackAverageCentipawnLoss);
 
-        // What the old assumption produced: the same figures, on the wrong sides.
+        // Assuming Red moved first swaps the figures.
         const assumedRed = rebuildSummaryFromAnnotations(annotations, summary);
         expect(assumedRed.redAccuracy).toBe(summary.blackAccuracy);
         expect(assumedRed.blackAccuracy).toBe(summary.redAccuracy);

@@ -11,8 +11,7 @@ describe('the name a downloaded PGN gets', () => {
     });
 
     it('uses the local date, so a file and the card that offered it agree', () => {
-        // `toISOString()` is UTC. A game saved at 9:30pm in New York showed
-        // "Aug 31" on its card and downloaded as `...2026-09-01-...`.
+        // `toISOString()` is UTC; the filename uses the local date.
         const evening = new Date(2026, 7, 31, 21, 30);
         expect(pgnDownloadFilename('club night', evening)).toContain('2026-08-31');
         expect(evening.getDate()).toBe(31);
@@ -25,8 +24,7 @@ describe('the name a downloaded PGN gets', () => {
     });
 
     it('never ends up with an empty slug', () => {
-        // A name of nothing but punctuation slugs to empty, and
-        // `web-xiangqi-2026-01-02-.pgn` is not a filename anyone wants.
+        // A name of only punctuation slugs to empty.
         expect(pgnDownloadFilename('!!!', JAN_2)).toBe('web-xiangqi-2026-01-02-game.pgn');
         expect(pgnDownloadFilename('', JAN_2)).toBe('web-xiangqi-2026-01-02-game.pgn');
         expect(pgnDownloadFilename(undefined, JAN_2)).toBe('web-xiangqi-2026-01-02-game.pgn');
@@ -44,19 +42,7 @@ describe('the name a downloaded PGN gets', () => {
     });
 });
 
-/**
- * The slug is trimmed, then cut, so the cut can undo the trim.
- *
- * `replace(/^-+|-+$/g, '')` runs before `slice(0, 48)`. Any name whose 49th
- * character is a space or a piece of punctuation has that character turned
- * into a hyphen first, and the cut then lands immediately after it --
- * `web-xiangqi-2026-01-02-aaaa…aaa-.pgn`, which is the filename the comment
- * beside that line says nobody wants.
- *
- * Trimming again after the cut is the fix, and it has to stay before the
- * `|| fallback`: a name of nothing but punctuation still needs to become
- * `game` rather than an empty slug.
- */
+/** The slug is trimmed again after the cut, before the `|| fallback`, so a cut cannot leave a trailing hyphen. */
 describe('a long name cut at the limit', () => {
     const when = new Date(2026, 0, 2);
 

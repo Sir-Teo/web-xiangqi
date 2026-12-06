@@ -20,16 +20,12 @@ describe('which item carries the tab stop', () => {
     });
 
     it('accepts both ends of the range it calls valid', () => {
-        // Found by mutation: `index >= 0` and `index < count` could each move
-        // by one and pass, because every case above used an index in the
-        // middle. Rejecting 0 sends the tab stop to the last item instead of
-        // the first; accepting `count` points it at an element that is not
-        // there.
+        // Both ends of the range: rejecting 0 sends focus to the last item; accepting `count` targets nothing.
         expect(rovingTabStopIndex(5, 0, 3)).toBe(0);
         expect(rovingTabStopIndex(5, 4, 3)).toBe(4);
         expect(rovingTabStopIndex(5, 5, 3)).toBe(3);
         expect(rovingTabStopIndex(5, -1, 3)).toBe(3);
-        // And the same two ends for the fallback argument.
+        // The same two ends for the fallback argument.
         expect(rovingTabStopIndex(5, null, 0)).toBe(0);
         expect(rovingTabStopIndex(5, null, 5)).toBe(4);
         expect(rovingTabStopIndex(3, -1, null)).toBe(2);
@@ -37,7 +33,7 @@ describe('which item carries the tab stop', () => {
     });
 
     it('gives an empty list no tab stop at all', () => {
-        // Correct rather than defensive: there is nothing on it to reach.
+        // Nothing to reach.
         expect(rovingTabStopIndex(0, null, null)).toBeNull();
         expect(rovingTabStopIndex(0, 0, 0)).toBeNull();
     });
@@ -91,15 +87,13 @@ describe('where a key moves the stop', () => {
     });
 
     it('stops at the ends rather than wrapping', () => {
-        // A strip that represents a sequence should not jump from the last move
-        // back to the first.
+        // A sequence strip does not wrap from the last move to the first.
         expect(rovingIndexForKey('ArrowLeft', 5, 0)).toBe(0);
         expect(rovingIndexForKey('ArrowRight', 5, 4)).toBe(4);
     });
 
     it('says nothing about a key that is not ours', () => {
-        // The caller uses null to decide whether to preventDefault; swallowing
-        // everything would take Tab and the page's shortcuts with it.
+        // null tells the caller not to preventDefault, so Tab and shortcuts still work.
         for (const key of ['Tab', 'Enter', ' ', 'ArrowUp', 'ArrowDown', 'a', 'Escape']) {
             expect(rovingIndexForKey(key, 5, 2), key).toBeNull();
         }

@@ -30,11 +30,7 @@ describe('directional engine bounds', () => {
   });
 });
 
-/**
- * The engine speaks from the side to move; the board speaks from Red. These
- * tests are all about that one boundary, because crossing it twice or not at
- * all throws nothing, breaks no layout, and shows the losing side ahead.
- */
+/** The engine scores from the side to move, the board from Red; getting it wrong silently shows the losing side ahead. */
 const BLACK_TO_MOVE = 'rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR b - - 0 1';
 
 describe('reading the side to move out of a FEN', () => {
@@ -160,12 +156,7 @@ describe('a candidate line as Red sees it', () => {
     expect(formatRedPovEngineScore({ score: 120, scoreStr: '+1.2' }, 'b')).toBe('-1.2');
   });
 
-  /**
-   * Mate flips who is being mated rather than negating a quantity, and it is
-   * carried as text rather than as a number -- so it cannot go through the
-   * centipawn path, whose `score` for a mate is a sentinel nowhere near a real
-   * evaluation.
-   */
+  /** Mate is carried as text and flips who is mated; its centipawn `score` is a sentinel. */
   it('crosses a mate score with the side, and does not touch its centipawn field', () => {
     expect(formatRedPovEngineScore({ score: 31998, scoreStr: '+M3' }, 'w')).toBe('+M3');
     expect(formatRedPovEngineScore({ score: 31998, scoreStr: '+M3' }, 'b')).toBe('-M3');

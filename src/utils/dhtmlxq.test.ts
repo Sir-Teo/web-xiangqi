@@ -52,12 +52,7 @@ describe('DhtmlXQ tag boundaries', () => {
     });
 });
 
-/**
- * The movelist a dpxq.com game page carries, quoted from one. Replaying it
- * through the rules engine is the only test worth having: a wrong axis, a
- * wrong origin or a wrong direction all produce a move the rules refuse
- * within a ply or two.
- */
+/** A real dpxq.com movelist: a wrong axis, origin or direction makes the rules refuse a move within a ply or two. */
 const MOVELIST = '26256364192770621707102209190010694720421915808179671202151022108988811188581114585510226665646555656254273554356535232406052425352514242524422477870205878372428303223407084246674634460848466748436786';
 
 function replay(moves: string[], startFen = `${START_FEN} w`) {
@@ -172,19 +167,8 @@ describe('a whole record', () => {
 });
 
 /**
- * A movelist is four digits a move, and it comes off a web page.
- *
- * Each digit is read on its own, so a file digit can be `9` -- one past the
- * eight files a board has -- and a list can stop halfway through a move.
- * `squareFromDigits` is the only thing that notices, and it decides how much
- * of a damaged record survives: everything read before the bad square, and
- * nothing after it.
- *
- * Its bounds had no test. The `x > 8` arm is the reachable one, since a single
- * digit cannot be negative and cannot exceed 9, and dropping it turns a file
- * of `9` into `FILES[9]`, which is `undefined` -- a move reading
- * `undefined6h5` rather than a record that stops where it stopped making
- * sense.
+ * A damaged movelist keeps everything before the first bad square. Only the `x > 8` bound
+ * is reachable: a single digit cannot be negative or exceed 9.
  */
 describe('a damaged movelist gives up what it can', () => {
     const record = (movelist: string) => `[DhtmlXQ_movelist]${movelist}[/DhtmlXQ_movelist]`;
@@ -196,7 +180,7 @@ describe('a damaged movelist gives up what it can', () => {
 
     it('stops at a file that is off the board, keeping what came before', () => {
         expect(moves('76749367')).toEqual(['h3h5']);
-        // And refuses the record outright when the very first square is off it.
+        // Refused outright when the first square is off the board.
         expect(moves('96747367')).toBeNull();
     });
 

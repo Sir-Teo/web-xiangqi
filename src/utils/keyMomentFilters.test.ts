@@ -45,12 +45,8 @@ describe('narrowing the key moments', () => {
     });
 
     it('ignores missing phase information while no phase is chosen', () => {
-        // The other filters must keep working before a phase is ever picked.
-        // Named, not counted: this fixture holds two blunders out of four, so
-        // a quality filter inverted to keep everything it should drop returns
-        // two moments as well. Found by mutation -- the length assertion alone
-        // let `moment.quality !== filters.quality` flip to `===` and pass, and
-        // that is the reader choosing "Blunders" and being shown the rest.
+        // Other filters work before a phase is picked. Named, not counted: an inverted quality
+        // filter would also return two of these four.
         expect(filterKeyMoments(MOMENTS, { ...ALL, quality: 'blunder' }).map((m) => m.moveIndex))
             .toEqual([1, 2]);
     });

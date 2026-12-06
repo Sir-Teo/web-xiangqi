@@ -4,21 +4,7 @@ import { parsePgnCollection } from './pgnCollection';
 import { normalizeGameMetadata, type GameMetadata } from './gameMetadata';
 import type { SavedMoveTreeNode } from './gameLibrary';
 
-/**
- * Tournament details out to PGN and back.
- *
- * `docs/audit-2026-09-07.md` lists this as an open P1 -- "Tournament metadata
- * is not preserved end to end; `SavedGame` has no red/black player, event,
- * round, or original game date fields" -- and names the criterion: import,
- * edit, save, reload, export, with players, event, date, round, site and
- * result intact, "including escaped names". `SavedGame` has carried
- * `metadata` for some time now, so this checks whether the recommendation is
- * still open or merely unclosed.
- *
- * The escaping half is the part worth having either way: a player called
- * `Wang "Tiger" Lei` puts a quote inside a PGN tag value, and a name ending in
- * a backslash puts an escape at the very edge of one.
- */
+/** Tournament metadata through PGN and back, including quotes and a trailing backslash in tag values. */
 const TREE: SavedMoveTreeNode[] = [{ uci: 'h2e2', children: [{ uci: 'h9g7' }] }];
 
 function roundTrip(metadata: GameMetadata) {
@@ -51,8 +37,7 @@ describe('tournament details survive export and re-import', () => {
     });
 
     it('keeps a name that ends in a backslash', () => {
-        // The escape at the very edge of a tag value: written wrong it escapes
-        // the closing quote and swallows the rest of the tag pair.
+        // Written wrong, a trailing backslash escapes the closing quote and swallows the tag pair.
         const read = roundTrip({ redPlayer: 'Lee\\', blackPlayer: 'Chen' });
         expect(read?.redPlayer).toBe('Lee\\');
         expect(read?.blackPlayer).toBe('Chen');

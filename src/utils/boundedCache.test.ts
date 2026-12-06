@@ -38,9 +38,7 @@ describe('BoundedLruCache', () => {
     });
 
     it('evicts what has gone longest unread, not what was written longest ago', () => {
-        // The whole reason this class exists. Under the plain-Map eviction the
-        // cloud hooks used to open-code, reading 'a' would not save it: `Map`
-        // keeps insertion order and a read does not touch it.
+        // A read must refresh recency; a plain `Map` keeps insertion order.
         const cache = new BoundedLruCache<number>(3);
         cache.set('a', 1);
         cache.set('b', 2);
@@ -52,8 +50,7 @@ describe('BoundedLruCache', () => {
     });
 
     it('would have dropped it under first-in-first-out, which is the bug', () => {
-        // The guard on the guard: the same sequence against a plain Map, so
-        // the assertion above cannot pass for want of anything to distinguish.
+        // Control: the same sequence against a plain Map evicts differently.
         const map = new Map<string, number>();
         const put = (k: string, v: number) => {
             map.set(k, v);
@@ -77,10 +74,7 @@ describe('BoundedLruCache', () => {
     });
 
     it('protects the positions a reader keeps returning to', () => {
-        // The shape that matters: a reader steps through a long game, then goes
-        // back to work on the opening. Reading those positions has to be enough
-        // to keep them, or every new position written while they work there
-        // costs them another fetch of a position they are looking at.
+        // Step through a long game, then return to the opening: reading those positions must keep them.
         const LIMIT = 200;
         const lru = new BoundedLruCache<number>(LIMIT);
         for (let ply = 0; ply < LIMIT; ply++) lru.set(`ply${ply}`, ply);
@@ -91,7 +85,7 @@ describe('BoundedLruCache', () => {
     });
 
     it('and the plain Map would have thrown every one of them away', () => {
-        // The same sequence under the eviction the two cloud hooks open-coded.
+        // The same sequence under plain-Map eviction.
         const LIMIT = 200;
         const map = new Map<string, number>();
         const put = (k: string, v: number) => {

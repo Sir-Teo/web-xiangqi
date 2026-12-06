@@ -80,8 +80,7 @@ describe('summarizing xiangqi accuracy by phase', () => {
     });
 
     it('files a capture in the phase it was played in', () => {
-        // The board left is a chariot and cannon each — an endgame — but this
-        // move took a chariot, so it was played in a middlegame.
+        // The capture leaves an endgame, but the move was played in a middlegame.
         const phases = summarizeAccuracyByPhase([record(ENDGAME, 41, 0, { captured: 'r' })]);
         expect(phases.map(entry => entry.phase)).toEqual(['middleGame']);
     });

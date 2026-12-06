@@ -30,9 +30,7 @@ describe('the eval bar reading', () => {
     });
 
     it('uses the same curve the review scores on', async () => {
-        // The bar and the accuracy figures must not disagree about how good a
-        // position is, so this is the review's own function rather than a
-        // second opinion about the same evaluation.
+        // The review's own function, so the bar and the accuracy figures agree.
         const { getWinningChancePercent } = await import('./review');
         expect(readEvalBar(250).redShare).toBeCloseTo(getWinningChancePercent(250, 'red') / 100, 10);
     });

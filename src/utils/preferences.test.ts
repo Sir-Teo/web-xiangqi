@@ -5,12 +5,7 @@ import {
   type StoredPreferences,
 } from './preferences';
 
-/**
- * The preferences record is untrusted text: hand-editable, possibly written by
- * an older build, possibly carried between machines. Every case below is about
- * the same promise -- a value that cannot be understood is dropped, and nothing
- * about dropping it costs the reader the rest of their settings.
- */
+/** Stored preferences are untrusted: an unreadable value is dropped without costing the rest. */
 const complete: Required<StoredPreferences> = {
   uiDensity: 'comfortable',
   assistMode: 'pro',

@@ -32,13 +32,11 @@ describe('formatting a line', () => {
     });
 
     it('says nothing about the remainder when there is none', () => {
-        // Exactly the cap, not one over. `> 0` read as `>= 0` appends " +0" to
-        // every line that happens to be exactly as long as the limit, and no
-        // fixture sat on the limit to notice.
+        // Exactly the cap: no " +0" suffix.
         const exactly = ['h2e2', 'h9g7', 'b2e2'];
         expect(formatUciLine(exactly, 3)).toBe('H2→E2 H9→G7 B2→E2');
         expect(formatUciLine(exactly, 3)).not.toContain('+');
-        // The control: one more move and the remainder is reported.
+        // Control: one more move and the remainder is reported.
         expect(formatUciLine([...exactly, 'b0c2'], 3)).toBe('H2→E2 H9→G7 B2→E2 +1');
     });
 });
@@ -71,12 +69,7 @@ describe('labelling a move record', () => {
             .toBe('Red cannon from H2 moves to E2');
     });
 
-    /**
-     * The flag is on every record and reached nothing that lists moves. A
-     * reader scanning the move list or the breadcrumb could not tell a check
-     * from a quiet move, and the board's CHECK badge only ever speaks for the
-     * position on screen.
-     */
+    /** Move lists and the breadcrumb must show check; the board's CHECK badge only covers the current position. */
     it('says when a move gave check, move or capture alike', () => {
         expect(describeMoveWithCheck({ uci: 'h2e2', piece: 'C', inCheck: true }))
             .toBe('Red cannon from H2 moves to E2, giving check');
@@ -93,21 +86,13 @@ describe('labelling a move record', () => {
             .toBe('Red cannon from H2 moves to E2');
     });
 
-    /**
-     * The board's live region composes its own sentence and has a `Check.`
-     * clause -- and a `Checkmate.` that replaces it. A title that always
-     * carried the phrase made that announcement say check twice.
-     */
+    /** The board's live region adds its own `Check.` clause, so the plain title must not. */
     it('leaves the plain title free of it, for the announcer that says it itself', () => {
         expect(formatMoveRecordTitle({ uci: 'h2e2', piece: 'C', inCheck: true }))
             .toBe('Red cannon from H2 moves to E2');
     });
 
-    /**
-     * The visible move is what a record would print, and in WXF a trailing
-     * `+` already means *advance*. A check marker there would be the same
-     * character meaning two things in one token.
-     */
+    /** In WXF a trailing `+` means advance, so the visible label carries no check marker. */
     it('keeps the check out of the visible label', () => {
         expect(formatMoveRecordLabel({ uci: 'h2e2', piece: 'C', inCheck: true }))
             .toBe(formatMoveRecordLabel({ uci: 'h2e2', piece: 'C' }));

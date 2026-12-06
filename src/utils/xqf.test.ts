@@ -2,14 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { isXqfFile, parseXqf, XqfMoveLimitError } from './xqf';
 import * as rules from './xiangqi';
 
-/**
- * A writer, kept to the test: the reader is checked against files written
- * by 象棋桥 and XQStudio by hand (four of them, versions 10 and 18, one a
- * study with twelve variations), and those files are not this repo's to
- * ship. What the writer buys is a fixture that can say exactly what it
- * holds, and a round trip through the keyed versions, whose arithmetic is
- * the part a wrong reading would silently get wrong.
- */
+/** Test-only XQF writer: real files from other apps cannot ship here, and it exercises the keyed versions' arithmetic. */
 const START_SLOTS = [80, 70, 60, 50, 40, 30, 20, 10, 0, 72, 12, 83, 63, 43, 23, 3, 9, 19, 29, 39, 49, 59, 69, 79, 89, 17, 77, 6, 26, 46, 66, 86];
 
 function gb(text: string): Uint8Array {
@@ -113,10 +106,8 @@ function writeXqf(options: {
     return out;
 }
 
-/** The header slot the reader will read slot `i` back out of, at version 12+. */
 function indexFor(keyXY: number, i: number): number {
-    // The reader does slots[(keyXY + j + 1) & 0x1f] = raw[j], so raw index j
-    // lands in slot (keyXY + j + 1) & 0x1f; invert it.
+    // The reader does slots[(keyXY + j + 1) & 0x1f] = raw[j]; invert it.
     for (let j = 0; j < 32; j += 1) if (((keyXY + j + 1) & 0x1f) === i) return j;
     throw new Error('unreachable');
 }
@@ -204,15 +195,12 @@ describe('positions', () => {
     });
 
     it('refuses a piece placed off the right-hand edge of the board', () => {
-        // A slot byte is `file * 10 + rank`, so anything from 90 up names a
-        // file that does not exist. Found by mutation: the guard reads
-        // `x > 8 || y > 9`, and `y` is `value % 10` so the second half can
-        // never fire -- the first half is the whole check, and nothing
-        // exercised it. Without it the reader writes past the end of a rank.
+        // A slot byte is `file * 10 + rank`, so 90 and up names no file. Only the `x > 8` half of
+        // the guard can fire, since `y` is `value % 10`.
         const slots = [...START_SLOTS];
         slots[0] = 90;
         expect(parseXqf(writeXqf({ version: 10, slots, tree: [] }))).toBeNull();
-        // The control: the same header with that slot on the board is read.
+        // Control: the same header with that slot on the board is read.
         const onBoard = [...START_SLOTS];
         onBoard[0] = 85;
         expect(parseXqf(writeXqf({ version: 10, slots: onBoard, tree: [] }))).not.toBeNull();

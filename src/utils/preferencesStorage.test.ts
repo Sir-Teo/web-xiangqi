@@ -9,17 +9,7 @@ import {
 } from './preferences';
 import { PREFERENCES_STORAGE_KEY } from './storageKeys';
 
-/**
- * The preference round trip as the app performs it, through a real storage
- * object rather than through the normalizer alone.
- *
- * `preferences.test.ts` covers `normalizeStoredPreferencesValue`, which is
- * pure. Everything between that and the browser -- the three exported
- * functions the app actually calls -- had no test, because they read `window`
- * and the suite runs in node, so each one's `typeof window === 'undefined'`
- * guard could be inverted and nothing noticed. Inverted, saving a preference
- * does nothing at all: the "my setting didn't stick" bug, silently.
- */
+/** The preference round trip through a real storage object, as the app performs it. */
 function fakeStorage(overrides: Partial<Storage> = {}) {
     const map = new Map<string, string>();
     return {
@@ -47,7 +37,7 @@ describe('saving and reading preferences back', () => {
         expect(readStoredPreferences()).toMatchObject({
             soundEnabled: false, orientation: 'black', searchDepth: 14,
         });
-        // The control: it really went through storage, under the versioned key.
+        // Control: it really went through storage, under the versioned key.
         expect(store.map.has(PREFERENCES_STORAGE_KEY)).toBe(true);
     });
 
@@ -80,12 +70,7 @@ describe('saving and reading preferences back', () => {
     });
 });
 
-/**
- * The guards a stored value has to pass. Each is a list of accepted spellings,
- * and a mutation sweep showed the lists were never walked: an `===` flipped to
- * `!==` rejects the only value it should accept, which drops that preference
- * on load, and nothing failed.
- */
+/** Each guard is a list of accepted spellings; every one is walked. */
 describe('recognising a stored value', () => {
     it('accepts every spelling it names, and nothing else', () => {
         for (const value of ['red', 'black']) expect(isBoardOrientation(value)).toBe(true);

@@ -22,11 +22,7 @@ describe('normalizeBestLine', () => {
         expect(normalizeBestLine(null)).toBeUndefined();
     });
 
-    /**
-     * Stops at the first thing that is not a move rather than filtering it out:
-     * a line with a hole in it is not a line, and the moves after the hole no
-     * longer follow the ones before.
-     */
+    /** A line with a hole is not a line: the moves after it no longer follow. */
     it('stops at the first token that is not a move', () => {
         expect(normalizeBestLine(['b2e2', 'h9g7', 'ponder', 'h0g2'])).toEqual(['b2e2', 'h9g7']);
         expect(normalizeBestLine(['z9z9', 'b2e2'])).toBeUndefined();
@@ -45,11 +41,7 @@ describe('bestLineForMove', () => {
         expect(bestLineForMove('B2E2', ['b2e2', 'h9g7'])).toEqual(['b2e2', 'h9g7']);
     });
 
-    /**
-     * The guard that matters: the PV and the recorded best move come from the
-     * same search, and if they ever disagree they came from different ones --
-     * which would put one search's continuation under another's recommendation.
-     */
+    /** A PV not starting with the best move came from a different search. */
     it('refuses a line that does not begin with the recommended move', () => {
         expect(bestLineForMove('b0c2', ['b2e2', 'h9g7'])).toBeUndefined();
     });

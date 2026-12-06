@@ -1,11 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 
-/**
- * `sounds.ts` holds its AudioContext in module state and reads two globals
- * this project's tests do not otherwise have, so each case gets fresh globals
- * and a fresh module.
- */
+/** `sounds.ts` keeps its AudioContext in module state, so each case gets fresh globals and a fresh module. */
 class FakeAudioContext {
     static built = 0;
     state: 'running' | 'suspended' | 'closed' = 'running';
@@ -57,8 +53,7 @@ describe('releasing the audio device', () => {
 
     it('suspends a context that is running', async () => {
         const sounds = await primed();
-        // The control: priming really did build one and leave it running, so a
-        // pass below cannot be the suspend finding nothing to do.
+        // Control: priming built one context and left it running.
         expect(FakeAudioContext.built).toBe(1);
         expect(FakeAudioContext.last?.state).toBe('running');
 
@@ -72,8 +67,7 @@ describe('releasing the audio device', () => {
         sounds.suspendSoundEffects();
 
         sounds.unlockSoundEffects();
-        // The same context, resumed -- not a second one built, which is the
-        // ~125ms of device startup prepareSoundEffects exists to avoid.
+        // Resumed, not rebuilt: avoiding device startup is why prepareSoundEffects exists.
         expect(FakeAudioContext.built).toBe(1);
         expect(FakeAudioContext.last?.resumes).toBe(1);
         expect(FakeAudioContext.last?.state).toBe('running');
@@ -93,12 +87,7 @@ describe('releasing the audio device', () => {
     });
 });
 
-/**
- * The release only happens if `App.tsx` asks for it, and no unit test here can
- * reach that effect. Pin the wiring the way `preferencesRoundTrip` pins its
- * lists: the cleanup that drops the unlock listeners must also suspend, or
- * turning sound off leaves the device running and nothing in this file notices.
- */
+/** Read from source: the cleanup that drops the unlock listeners must also suspend. */
 describe('the sound effect in App.tsx', () => {
     const appSource = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
 

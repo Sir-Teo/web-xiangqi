@@ -4,16 +4,8 @@ import { MoveListTree } from './MoveListTree';
 import { START_FEN, parseFenBoard, type BoardState } from '../../utils/xiangqi';
 
 /**
- * The coach hint beside a move, and the review note under it.
- *
- * Both are drawn from review data stored on the node, and both are gated: the
- * hint only for a move the review criticised, and only when the engine's
- * choice actually differs from what was played; the note only for a critical
- * grade. Neither gate was tested -- no unit test named `bestMove` at all --
- * so a mutation sweep could loosen all three conditions with the suite green.
- *
- * Loosened, the move list tells the reader the engine suggested the move they
- * just played, and puts a criticism under a move the review liked.
+ * The hint shows only for a criticised move whose engine choice differs from the move played;
+ * the note only for a critical grade.
  */
 const ROOT = 'root';
 const board: BoardState = parseFenBoard(START_FEN);
@@ -54,8 +46,7 @@ describe('the coach hint beside a criticised move', () => {
     });
 
     it('says nothing when the engine agrees with the move played', () => {
-        // `bestMove === uci` is the engine confirming the move. Suggesting it
-        // back to the reader would be nonsense.
+        // `bestMove === uci` means the engine confirmed the move.
         expect(render({ quality: 'blunder', bestMove: 'h2e2' })).not.toContain('mtree-coach-hint');
     });
 

@@ -22,18 +22,8 @@ function modalRenderSites(): number {
 }
 
 /**
- * Two places in `App.tsx` name the same set of dialog state flags, and they
- * have to agree.
- *
- * `aDialogIsOpen` decides whether the keyboard shortcuts that move through the
- * game are held off; the `inert` effect uses the same flags as its
- * dependencies, because it has to re-run when *which* dialog is open changes,
- * not only when one opens. The flag list itself is already the fix for an
- * earlier bug -- the condition was written out twice and the second copy was
- * missing the command palette, so clicking the palette's own count line blurred
- * focus to `body` and the next arrow key stepped the game back to the start
- * behind the open palette. That list is still hand-written in two places, and
- * nothing but this notices when they drift.
+ * `aDialogIsOpen` (holds off game shortcuts) and the `inert` effect's dependencies list the
+ * same dialog flags by hand in `App.tsx`; they must agree.
  */
 function flagsIn(expression: string): string[] {
     return [...expression.matchAll(/[A-Za-z_$][\w$]*/g)]
@@ -53,19 +43,15 @@ describe('the dialog flag list', () => {
     it('holds the same flags in the condition and in the inert effect', () => {
         const condition = flagsIn(openMatch![1]);
         const dependencies = flagsIn(inertMatch![1]);
-        // Sorted rather than ordered: the two lists are written for different
-        // reasons and only their membership has to match.
+        // Only membership has to match.
         expect([...condition].sort()).toEqual([...dependencies].sort());
-        // A guard against both lists being emptied into agreement.
+        // Guards against both lists being emptied into agreement.
         expect(condition.length).toBeGreaterThanOrEqual(8);
     });
 
     it('covers every modal dialog the app can show', () => {
-        // A name comparison cannot see a dialog that was added with no flag at
-        // all, so count the real render sites. Nine `aria-modal` dialogs are
-        // gated by eight flags: DeferredDialogs' loading/failure notice only
-        // renders inside the board editor or the rule lessons, which have one
-        // flag each already.
+        // Count real render sites to catch a dialog with no flag. Nine dialogs, eight flags:
+        // DeferredDialogs' notice renders only inside dialogs that already have one.
         expect(modalRenderSites()).toBe(flagsIn(openMatch![1]).length + 1);
     });
 });

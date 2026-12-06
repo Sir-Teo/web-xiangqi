@@ -60,18 +60,11 @@ describe('deciding which phase a move belongs to', () => {
         expect(getMovePhaseForRecord(record(oneHorsePairOff), 11)).toBe('opening');
     });
 
-    /**
-     * The threshold itself. `OPENING_MIN_MATERIAL` is 62, which is exactly
-     * `FULL_ATTACKING_MATERIAL` less one cannon a side -- the trade the
-     * constant's own comment says the opening survives. The horse-pair test
-     * above sits at 64 and the chariot test below at 54, so neither of them
-     * can tell `>=` from `>`, and the phase of a symmetrical cannon trade on
-     * move 6 is decided by which one it is.
-     */
+    /** `OPENING_MIN_MATERIAL` (62) is full material less one cannon a side; only this test sits on the line. */
     it('survives exactly one pair of cannons coming off', () => {
         const oneCannonPairOff = 'rnbakabnr/9/1c7/p1p1p1p1p/9/9/P1P1P1P1P/1C7/9/RNBAKABNR';
         expect(getMovePhaseForRecord(record(oneCannonPairOff), 11)).toBe('opening');
-        // And one horse more takes it under the line.
+        // One horse more takes it under the line.
         const andAHorse = 'rnbakab1r/9/1c7/p1p1p1p1p/9/9/P1P1P1P1P/1C7/9/RNBAKAB1R';
         expect(getMovePhaseForRecord(record(andAHorse), 11)).toBe('middleGame');
     });
@@ -93,9 +86,7 @@ describe('deciding which phase a move belongs to', () => {
     });
 
     it('files the move that crosses the line on the side it started', () => {
-        // The board left behind is a chariot and cannon each, which is an
-        // endgame. But this move took a chariot, so the position it was
-        // actually played in still had one more on it — a middlegame.
+        // The capture leaves an endgame, but the move was played with one more chariot on: a middlegame.
         const afterTheCapture = 'r3k3c/9/9/9/9/9/9/9/9/R3K3C';
         expect(attackingMaterial(boardFrom(afterTheCapture))).toBe(28);
         expect(getMovePhaseForRecord({ board: boardFrom(afterTheCapture), captured: '' }, 50))
@@ -133,8 +124,7 @@ describe('reading how far in a line already starts', () => {
     });
 
     it('keeps a mid-game analysis out of the opening', () => {
-        // Everything still on the board, but the line starts at move 20: the
-        // first record has ply 1, and without the offset that is an opening.
+        // Full material, but the line starts at move 20; without the offset ply 1 reads as an opening.
         const record = { board: parseFenBoard(START_FEN), captured: '' };
         expect(getMovePhaseForRecord(record, 1)).toBe('opening');
         expect(getMovePhaseForRecord(record, 1 + plyOffsetFromRootFen(`${START_FEN} w - - 0 20`)))

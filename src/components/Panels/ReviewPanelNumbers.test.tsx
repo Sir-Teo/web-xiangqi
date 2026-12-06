@@ -3,18 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ReviewPanel } from './ReviewPanel';
 import type { ReviewKeyMoment, ReviewSummary } from '../../utils/review';
 
-/**
- * Nothing on this panel may render as "NaN".
- *
- * Every number here arrives from arithmetic over engine output, and the panel
- * formats a lot of them: accuracy, per-side accuracy, average centipawn loss,
- * swings, evaluation transitions, winning-chance losses. Some of the formatters
- * guard against a non-finite value and some do not, which is the same split the
- * eval graph had -- there, one bad value erased the whole chart.
- *
- * This asserts the property rather than auditing each formatter, so a new
- * unguarded one is caught by existing tests rather than by a screenshot.
- */
+/** Nothing on this panel may render "NaN"; asserted as a property so a new unguarded formatter is caught. */
 
 const moment = (extra: Partial<ReviewKeyMoment> = {}): ReviewKeyMoment => ({
     nodeId: 'n1', moveIndex: 0, jumpTarget: 0, ply: 1, side: 'red',

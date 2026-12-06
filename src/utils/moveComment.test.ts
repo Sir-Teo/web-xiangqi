@@ -20,23 +20,14 @@ describe('normalizeMoveComment', () => {
         expect(normalizeMoveComment(42)).toBeUndefined();
     });
 
-    /**
-     * A comment travels through a PGN `{ ... }` and a base64 URL parameter.
-     * Neither carries a line break, so a multi-line note exported and
-     * re-imported came back as several broken ones.
-     */
+    /** PGN comments and base64 URL parameters carry no line breaks. */
     it('folds line breaks to spaces', () => {
         expect(normalizeMoveComment('first line\nsecond line')).toBe('first line second line');
         expect(normalizeMoveComment('tabbed\there')).toBe('tabbed here');
         expect(normalizeMoveComment('a\r\n\r\nb')).toBe('a b');
     });
 
-    /**
-     * Separate from the line breaks above, and the reason the control-character
-     * pass exists at all: `\s` already covers newlines and tabs, so a test
-     * using only those passes with that pass deleted. A bell or a NUL is not
-     * whitespace and would reach storage, a PGN and a URL intact.
-     */
+    /** `\s` already covers newlines and tabs; a bell or NUL is not whitespace. */
     it('folds the control characters whitespace does not cover', () => {
         expect(normalizeMoveComment('bell\u0007here')).toBe('bell here');
         expect(normalizeMoveComment('nul\u0000in the middle')).toBe('nul in the middle');
@@ -54,7 +45,7 @@ describe('normalizeMoveComment', () => {
         expect(normalizeMoveComment(long)).toHaveLength(MAX_MOVE_COMMENT_LENGTH);
     });
 
-    /** Normalising twice must not change anything, since storage round-trips. */
+    /** Storage round-trips, so normalising twice must change nothing. */
     it('is idempotent', () => {
         const once = normalizeMoveComment('  a }note{  with\nlines  ');
         expect(normalizeMoveComment(once)).toBe(once);
@@ -85,11 +76,7 @@ describe('summarizeMoveComment', () => {
         expect(summarizeMoveComment('Supercalifragilisticexpialidocious', 12)).toBe('Supercalifra…');
     });
 
-    /**
-     * The case above has no space in it at all, so it passes whatever the
-     * word-boundary rule is. This one has a space in the wrong place: cutting
-     * at it would leave one letter of a note that had room for nineteen.
-     */
+    /** A space too early to be worth cutting at would leave one letter of a note with room for nineteen. */
     it('ignores a word boundary too early to be worth cutting at', () => {
         expect(summarizeMoveComment('a supercalifragilisticexpialidocious plan', 20)).toBe('a supercalifragilist…');
     });

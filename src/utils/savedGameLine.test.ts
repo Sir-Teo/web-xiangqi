@@ -81,10 +81,7 @@ describe('the primary line of a saved game', () => {
     });
 
     it('prefers an endpoint result to the saved one when the line reaches the end', () => {
-        // Found by mutation: `moves.length < game.moves.length` widened to
-        // `<=` returns early here with the *saved* result, so a game whose
-        // final move carries its own recorded outcome shows the stale one on
-        // its library card.
+        // The final move's own recorded outcome wins over the saved result.
         const game: SavedGame = {
             id: 'ends', savedAt: 1, gameMode: 'PvP', moves: ['h2e2', 'h9g7'], result: 'ongoing',
             moveTree: [{ uci: 'h2e2', children: [{ uci: 'h9g7', recordedResult: 'draw' }] }],
@@ -93,10 +90,7 @@ describe('the primary line of a saved game', () => {
     });
 
     it('withholds the saved result from a pinned line that stops short of it', () => {
-        // `atSavedEndpoint` needs both halves: the lengths must match *and* the
-        // moves must agree. Joined with `||`, a pinned line that is merely a
-        // prefix of the saved path inherits the saved result, putting a
-        // decisive badge on a line that never reaches the end.
+        // The saved result applies only when lengths match and the moves agree, not to a prefix.
         const game: SavedGame = {
             id: 'short', savedAt: 1, gameMode: 'PvP', moves: ['h2e2', 'h9g7'], result: 'red',
             mainLinePinned: true,

@@ -3,17 +3,8 @@ import { exportPgnFromUci } from './gameExport';
 import { extractUciMoveTree } from './moveImport';
 
 /**
- * A whole game out and back in.
- *
- * The importer stops at the end of the first game, and a PGN game ends at its
- * result token. That is only safe if the exporter never puts a result anywhere
- * but the end -- if it wrapped a long game across lines and a result appeared
- * early, the app would truncate its own export, and round-trip tests on
- * four-move games would never show it.
- *
- * Pikafish against itself at depth 8, 120 plies, which is a full game rather
- * than an opening: long enough to wrap however the exporter wraps, and to run
- * the move numbering into three digits.
+ * A 120-ply Pikafish self-play game out and back in. The importer stops at the first result
+ * token, so the exporter must never wrap one into the middle of a long game.
  */
 const LONG = [
     'b2e2', 'b9c7', 'b0c2', 'a9b9', 'c3c4', 'b7a7', 'h0i2', 'i6i5', 'i0i1', 'g6g5',

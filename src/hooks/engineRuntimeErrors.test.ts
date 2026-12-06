@@ -2,22 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { shouldSuppressEngineRuntimeError, shouldSuppressEngineRuntimeRejection } from './useEngine';
 
 /**
- * Which runtime errors belong to the engine and may be swallowed.
- *
- * Pikafish's WASM core throws `memory access out of bounds` when it runs out
- * of heap, and the app handles that itself -- it shows a recovery notice and
- * reboots the engine smaller. Letting the raw error through would put a
- * browser-level crash message in front of a reader who is about to be fine.
- *
- * Both halves must hold: the *message* has to be that error and the *source*
- * has to be the engine. Suppressing on the message alone swallows an
- * unrelated out-of-bounds from the app's own bundle; suppressing on the source
- * alone swallows every engine error there is.
- *
- * Only `test-review-fixtures-browser.cjs` covered this, and only for one of
- * the five filename hints -- so the sweep found the `pikafish worker` arm
- * loosenable with the whole unit suite green. A pure exported function does
- * not need a browser to be checked.
+ * Pikafish's WASM core throws `memory access out of bounds` on heap exhaustion, which the
+ * app recovers from itself. Suppress only when both the message and the source match.
  */
 const OOM = 'RuntimeError: memory access out of bounds';
 

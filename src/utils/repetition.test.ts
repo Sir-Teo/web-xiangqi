@@ -17,15 +17,7 @@ import {
     type Side,
 } from './xiangqi';
 
-/**
- * Replay a line into the ply records repetition reads, refusing anything the
- * rules refuse.
- *
- * Validating here rather than moving pieces blindly is the point: the first
- * draft of these fixtures left the two generals facing down an open file, so
- * every position was a check and every cycle looked perpetual. A fixture that
- * cannot occur teaches nothing.
- */
+/** Validates each move: an impossible fixture (e.g. facing generals) would make every cycle look perpetual. */
 function play(startFen: string, moves: string[]): { root: BoardState; rootSide: Side; line: RepetitionPly[] } {
     const [placement, sideChar] = startFen.trim().split(/\s+/);
     const root = parseFenBoard(placement);
@@ -67,9 +59,7 @@ describe('what counts as the same position', () => {
 });
 
 describe('a quiet shuffle', () => {
-    // A red chariot walks out and back while the black general steps sideways
-    // in its palace. A red soldier on e5 keeps the two generals off the same
-    // open file, so nothing here is a check.
+    // Chariot out and back while the black general steps sideways; the soldier on e5 keeps the generals apart.
     const SHUFFLE = '4k4/9/9/9/4P4/9/9/9/9/R3K3R w';
     const out = ['a0a1', 'e9d9'];
     const back = ['a1a0', 'd9e9'];
@@ -98,16 +88,7 @@ describe('a quiet shuffle', () => {
 });
 
 describe('perpetual check', () => {
-    /**
-     * Red chariot on e1 checks the black general up the empty e file. The
-     * general steps to f9, the chariot follows to f1 and checks again, the
-     * general returns, the chariot returns -- four plies, back where it
-     * started, and both red moves were checks.
-     *
-     * The red general sits on d0 rather than e0 so that the black general
-     * returning to e9 is not walking into a flying general, which would make
-     * the third move illegal and the cycle impossible.
-     */
+    /** A four-ply cycle where both red moves check. The red general is on d0 so the cycle avoids a flying general. */
     const PERPETUAL = '4k4/9/9/9/9/9/9/9/4R4/3K5 b';
     const CYCLE = ['e9f9', 'e1f1', 'f9e9', 'f1e1'];
 
@@ -139,8 +120,7 @@ describe('perpetual check', () => {
     });
 
     it('measures the cycle since the last visit, not the whole game', () => {
-        // A quiet lap first, then the checking lap. The quiet moves are outside
-        // the cycle and must not dilute it.
+        // A quiet lap then a checking lap: the quiet moves must not dilute the cycle.
         const result = report(PERPETUAL, [...CYCLE, ...CYCLE]);
         expect(result.occurrences).toBe(3);
         expect(result.verdict).toBe('red-perpetual-check');
@@ -148,8 +128,7 @@ describe('perpetual check', () => {
 });
 
 describe('classifying a cycle', () => {
-    // Built directly rather than replayed: these are statements about how the
-    // cycle is read, and the board they came from does not matter.
+    // Built directly: these concern how the cycle is read, not the board.
     const board = parseFenBoard(START_FEN);
     const ply = (mover: Side, inCheck: boolean): RepetitionPly => ({
         board,

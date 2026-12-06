@@ -81,16 +81,7 @@ describe('describeFenProblem', () => {
             .toMatch(/generals face each other/);
     });
 
-    /**
-     * Damaged input reaches this through a paste, so it must always come back
-     * with one usable sentence rather than a throw, an empty string, or the
-     * parser's own wording about ranks and files.
-     *
-     * Not compared against the loader here: since this change the loader's
-     * gate *is* this function, so such a test would only be asking it whether
-     * it agrees with itself. What checks the wiring is the browser gate, which
-     * pastes a bad FEN into the New Game field and reads what the field says.
-     */
+    /** A damaged paste must always get one usable sentence: no throw, no empty string, no parser wording. */
     it('answers every damaged paste with one sentence', () => {
         const seeds = [
             START_POSITION_FEN,
@@ -99,9 +90,7 @@ describe('describeFenProblem', () => {
             '3k5/9/9/9/9/9/9/9/9/3K5 w - - 0 1',
         ];
         const cases = new Set<string>([...seeds, '', 'not a position at all', '   ']);
-        // Every single-character deletion and a digit inserted at each
-        // position: enough damage to reach ranks that are short, long, or not
-        // there at all, and side fields that are neither letter.
+        // Every single-character deletion and a digit inserted at each position.
         for (const seed of seeds) {
             for (let i = 0; i < seed.length; i += 1) {
                 cases.add(seed.slice(0, i) + seed.slice(i + 1));
@@ -121,8 +110,7 @@ describe('describeFenProblem', () => {
             if (!said.trim() || !said.endsWith('.') || said.length > 120) {
                 bad.push(`${JSON.stringify(fen)} -> ${JSON.stringify(said)}`);
             }
-            // The parser's own wording, which counts from zero and says
-            // "FEN board must contain 10 ranks", must not reach a reader.
+            // The parser's own wording counts from zero and must not reach a reader.
             if (/FEN (board|rank)/.test(said)) bad.push(`${JSON.stringify(fen)} leaked the parser: ${said}`);
         }
         expect(bad).toEqual([]);
@@ -130,8 +118,7 @@ describe('describeFenProblem', () => {
     });
 
     it('is the same verdict the editor shows for a board it can read', () => {
-        // Two readers of "is this position legal": one from a FEN string, one
-        // from a board the editor built. They must not disagree.
+        // The FEN reader and the board-editor reader must agree on legality.
         for (const fen of [
             START_POSITION_FEN,
             '3k5/9/9/9/9/9/9/9/9/4KR3 b - - 0 1',
@@ -148,7 +135,7 @@ describe('describeFenProblem', () => {
 
 describe('readFenBoard', () => {
     it('draws the board behind a FEN that breaks a rule of the game', () => {
-        // The point of the function: these are all refused, and all showable.
+        // All refused, and all showable.
         for (const [fen, pieces] of [
             ['3k5/9/9/9/9/9/9/9/9/3K5 w - - 0 1', 2],
             ['3k5/9/9/9/9/9/1P7/9/9/4K4 w - - 0 1', 3],
@@ -177,8 +164,7 @@ describe('readFenBoard', () => {
     });
 
     it('reads the same board the legality check judged', () => {
-        // Two readers of one string; if they part company the editor opens on
-        // a different position from the one that was refused.
+        // If the two readers part, the editor opens on a different position from the one refused.
         const fen = '3k5/9/9/9/9/9/1P7/9/9/4K4 w - - 0 1';
         const read = readFenBoard(fen)!;
         expect(describeSetupProblem(read.board, read.sideToMove)).toBe(describeFenProblem(fen));

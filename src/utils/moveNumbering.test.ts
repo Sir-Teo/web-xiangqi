@@ -18,15 +18,13 @@ describe('what number a move is called', () => {
     });
 
     it('agrees with the move list on the ply that started this', () => {
-        // A 40-ply game from the opening: the breadcrumb used to call this
-        // move 39 while the move list beneath it called the same move 20.
+        // A 40-ply game: the breadcrumb and the move list must agree on move 20.
         expect(describeMoveNumber(FROM_THE_OPENING, 39).label).toBe('20.');
         expect(describeMoveNumber(FROM_THE_OPENING, 40).label).toBe('20...');
     });
 
     it('counts from the root FEN when a study does not start at move one', () => {
-        // Without the offset this would read `1...`, and the whole point of a
-        // pasted position is that its moves keep the numbers the record uses.
+        // A pasted position's moves keep the numbers the record uses.
         expect(describeMoveNumber(BLACK_AT_MOVE_20, 1)).toEqual({ moveNumber: 20, side: 'b', label: '20...' });
         expect(describeMoveNumber(BLACK_AT_MOVE_20, 2)).toEqual({ moveNumber: 21, side: 'w', label: '21.' });
         expect(describeMoveNumber(BLACK_AT_MOVE_20, 3)).toEqual({ moveNumber: 21, side: 'b', label: '21...' });
@@ -39,8 +37,7 @@ describe('what number a move is called', () => {
     });
 
     it('falls back to move one when the FEN carries no usable counter', () => {
-        // `plyOffsetFromRootFen` returns 0 for these, so a record still gets a
-        // number rather than NaN reaching a label.
+        // `plyOffsetFromRootFen` returns 0 here, so no NaN reaches a label.
         for (const fen of ['', 'not a fen', 'rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w']) {
             expect(describeMoveNumber(fen, 1)).toEqual({ moveNumber: 1, side: 'w', label: '1.' });
         }

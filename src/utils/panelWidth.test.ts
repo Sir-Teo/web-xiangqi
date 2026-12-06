@@ -16,8 +16,7 @@ describe('the width a panel opens at', () => {
     });
 
     it('leaves the board more than either panel on a narrow window', () => {
-        // The defect: at 920px two 320px panels took 640 and left the board 248,
-        // smaller than either of them.
+        // Two 320px panels at 920px must not leave the board smaller than either.
         const width = 920;
         const panel = initialPanelWidth(DEFAULT_PANEL_WIDTH, width);
         expect(width - panel * 2).toBeGreaterThan(panel);
@@ -30,9 +29,7 @@ describe('the width a panel opens at', () => {
     });
 
     it('treats a window with no width as unknown rather than as narrow', () => {
-        // A tab rendered before it is shown, or an embedded pane, reports 0.
-        // Sizing to it collapsed both panels to the minimum until the next
-        // resize event, which does not always come.
+        // A hidden tab or embedded pane reports 0, and the next resize event may never come.
         for (const width of [0, -1, Number.NaN]) {
             expect(initialPanelWidth(DEFAULT_PANEL_WIDTH, width)).toBe(DEFAULT_PANEL_WIDTH);
         }
@@ -47,8 +44,7 @@ describe('the width a panel opens at', () => {
 
 describe('holding a width inside what a panel may be', () => {
     it('closes rather than snapping back open below the minimum', () => {
-        // A panel narrower than the minimum is one the user is closing.
-        // Returning the minimum would make it impossible to close by dragging.
+        // Below the minimum means closing; returning the minimum would make drag-to-close impossible.
         expect(clampPanelWidth(PANEL_MIN_WIDTH - 1)).toBe(0);
         expect(clampPanelWidth(10)).toBe(0);
         expect(clampPanelWidth(0)).toBe(0);
@@ -71,15 +67,13 @@ describe('holding a width inside what a panel may be', () => {
 
 describe('one keyboard step', () => {
     it('reopens a closed panel at the default rather than doing nothing', () => {
-        // Stepping 0 -> 40 lands under the minimum and clamps back to 0, so
-        // without the fallback the widen key does nothing on a closed panel.
+        // 0 -> 40 clamps back to 0, so the widen key needs the fallback on a closed panel.
         expect(stepPanelWidth(0, PANEL_KEYBOARD_STEP, DEFAULT_PANEL_WIDTH))
             .toBe(DEFAULT_PANEL_WIDTH + PANEL_KEYBOARD_STEP);
     });
 
     it('lets a keyboard user come to rest on collapsed', () => {
-        // Shrinking used to borrow the same fallback, so the narrow key reopened
-        // a closed panel to 280 and collapsed was unreachable from the keyboard.
+        // Shrinking must not use the fallback, or collapsed is unreachable from the keyboard.
         expect(stepPanelWidth(0, -PANEL_KEYBOARD_STEP, DEFAULT_PANEL_WIDTH)).toBe(0);
     });
 

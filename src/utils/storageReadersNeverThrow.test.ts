@@ -3,15 +3,7 @@ import { normalizeSavedGames, normalizeSavedGame, normalizeSavedMoveTree } from 
 import { readAutoSavedGame } from './autoSave';
 import { parseMistakeQueue } from './mistakeQueue';
 
-/**
- * "Storage readers must never throw on bad data; drop the record and move on"
- * is one of this repo's stated invariants, and until now it was only a
- * sentence. Browser storage is shared with every other tab, survives upgrades,
- * and is trivially editable, so a reader that throws takes the app down at
- * startup with no way back short of clearing site data.
- *
- * Each reader is fed the same catalogue of junk. Anything that throws fails.
- */
+/** Browser storage is shared, survives upgrades and is editable; a reader that throws breaks startup. */
 const JUNK: Array<[name: string, value: unknown]> = [
     ['null', null],
     ['undefined', undefined],
@@ -33,7 +25,6 @@ const JUNK: Array<[name: string, value: unknown]> = [
     ['a replacement character', '\uFFFD unknown'],
 ];
 
-/** A localStorage stand-in that hands back whatever it is given. */
 const storageReturning = (value: unknown) => ({
     getItem: () => (typeof value === 'string' ? value : JSON.stringify(value ?? null)),
     setItem: () => {},

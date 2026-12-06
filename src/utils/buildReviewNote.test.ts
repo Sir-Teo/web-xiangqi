@@ -4,13 +4,7 @@ import { MAX_REPORTED_CENTIPAWN_LOSS, buildReviewNote, formatReviewNoteForDispla
 const note = (over: Partial<Parameters<typeof buildReviewNote>[0]> = {}) =>
     buildReviewNote({ quality: 'good', playedMove: 'h2e2', swing: 40, ...over });
 
-/**
- * The sentence under every reviewed move. It is a priority chain, and the order
- * is the behaviour: whether a move was best, whether there is a better move to
- * name, and whether the player is still winning all change what is said before
- * the number does. None of it was tested; the layout suite asserted one branch
- * in passing.
- */
+/** A priority chain: whether the move was best, has a better alternative, or keeps a win changes what is said. */
 describe('the note under a reviewed move', () => {
     it('says nothing about a number when the move was best', () => {
         expect(note({ quality: 'best' })).toBe('Engine-approved move.');
@@ -38,11 +32,7 @@ describe('the note under a reviewed move', () => {
         expect(text).toBe('Noticeable drop of 240cp.');
     });
 
-    /**
-     * Being still winning changes the message, not just the number: a player
-     * who threw away half a winning position has not lost, and the note should
-     * not read like they had.
-     */
+    /** A player who threw away half a winning position has not lost, and the note should not read as if they had. */
     it('says so when the position is still won', () => {
         const named = note({
             quality: 'blunder', swing: 500, bestMove: 'b0c2', retainedDecisiveAdvantage: true,
@@ -64,11 +54,7 @@ describe('the note under a reviewed move', () => {
         expect(note({ quality: 'blunder', swing: 900 })).toBe('Major evaluation swing: 900cp.');
     });
 
-    /**
-     * A forced mate is off this scale rather than a large number on it. The
-     * swing is bounded like the averages are, and the "+" is what says the
-     * reported figure is a bound and not a measurement.
-     */
+    /** Mate is off the scale: the swing is bounded, and "+" marks the figure as a bound. */
     it('marks a bounded swing as a bound, not as a measurement', () => {
         const mate = note({ quality: 'blunder', swing: 30_000, bestMove: 'b0c2' });
         expect(mate).toMatch(new RegExp(`${MAX_REPORTED_CENTIPAWN_LOSS}\\+cp`));
@@ -80,16 +66,12 @@ describe('the note under a reviewed move', () => {
     });
 
     it('leaves the note alone when the best move is not a coordinate', () => {
-        // The guard is what keeps a move string out of `new RegExp`. Anything
-        // that is not four coordinate characters is refused before it can be
-        // spliced into a pattern; `(` would otherwise throw and `+` would
-        // quietly match something else. Only an empty best move was covered,
-        // and empty is the one value that cannot carry a metacharacter.
+        // Only four coordinate characters may reach `new RegExp`: `(` would throw and `+` would match something else.
         const note = 'Big miss. B0→C2 was stronger by 520cp.';
         for (const bestMove of ['C2(', 'b0c2+', 'not a move', 'b0c', 'b0c2b0c2']) {
             expect(formatReviewNoteForDisplay(note, bestMove)).toBe(note);
         }
-        // The control: the valid spelling of the same move still rewrites it.
+        // Control: the valid spelling of the same move still rewrites it.
         expect(formatReviewNoteForDisplay(note, 'b0c2')).not.toBe(note);
     });
 
@@ -105,9 +87,7 @@ describe('the note under a reviewed move', () => {
     });
 
     it('never puts a non-number in front of the reader', () => {
-        // `reportedCentipawnLoss` guards this, and web-chess's copy guards it
-        // too -- checked, because a NaN reaching this string would be read as
-        // "NaNcp" by every user of the review panel.
+        // A NaN must not reach the string as "NaNcp".
         expect(note({ quality: 'mistake', swing: Number.NaN })).toBe('Noticeable drop of 0cp.');
         expect(note({ quality: 'good', swing: Number.POSITIVE_INFINITY }))
             .toBe('Solid choice. Only 0cp off the best line.');

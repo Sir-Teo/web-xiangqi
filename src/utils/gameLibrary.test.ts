@@ -113,11 +113,9 @@ describe('validating a stored start position', () => {
     });
 
     it('rejects a position where the side not to move is already in check', () => {
-        // Generals on different files so the flying-general rule is not what
-        // decides these; a rook off to the side keeps the first one legal.
+        // Generals on different files so the flying-general rule does not decide these.
         expect(normalizeSavedGame(game({ startFen: '3k5/9/9/9/9/9/9/9/9/4K3R w - - 0 1' }))).not.toBeNull();
-        // Same position, rook swung onto the black general's open file: Black
-        // is in check with Red to move, which no legal position reaches.
+        // Rook on the black general's file: Black in check with Red to move is unreachable.
         expect(normalizeSavedGame(game({ startFen: '3k5/9/9/9/9/9/9/9/9/3RK4 w - - 0 1' }))).toBeNull();
     });
 
@@ -152,12 +150,7 @@ describe('what a review keeps through the library', () => {
         },
     });
 
-    /**
-     * Every field on a key moment is whitelisted here, so a new one does not
-     * arrive for free. A review read back without its line showed the move the
-     * engine preferred and not what it was for -- so the same review looked
-     * different after a trip through the library than it did when it ran.
-     */
+    /** Key-moment fields are whitelisted, so the engine line must be kept explicitly. */
     it('keeps the engine line on a key moment and on its annotation', () => {
         const normalized = normalizeSavedGame(reviewed(
             { bestMove: 'b0c2', bestLine: ['b0c2', 'b9c7', 'h0g2'] },
@@ -304,9 +297,7 @@ describe('the invariant every panel downstream relies on', () => {
         },
     });
 
-    // Nine `typeof x === 'number'` checks across LibraryPanel and App render
-    // these figures. That test narrows the type but admits NaN, so it is only
-    // safe because nothing non-finite gets this far -- which is this.
+    // Render code checks `typeof x === 'number'`, which admits NaN; only this keeps non-finite values out.
     it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
         'lets no %p reach a reader, anywhere in the record',
         (bad) => {
@@ -318,7 +309,7 @@ describe('the invariant every panel downstream relies on', () => {
     );
 
     it('would notice if the sweep stopped looking', () => {
-        // A guard on the guard: the helper must actually find one.
+        // The helper must actually find one.
         expect(nonFiniteNumbersIn({ a: { b: [1, Number.NaN] } })).toEqual(['a.b.1']);
         expect(nonFiniteNumbersIn({ a: 1, b: 'two' })).toEqual([]);
     });

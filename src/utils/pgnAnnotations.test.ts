@@ -10,8 +10,7 @@ describe('the eval command', () => {
     });
 
     it('writes a mate as a distance in moves rather than as 300 pawns', () => {
-        // The engine encodes mate as a sentinel score, so writing it as an
-        // evaluation would put "#3" into the file as "299.97".
+        // Mate is a sentinel score; written as an evaluation it would read "299.97".
         expect(formatEvalCommand(MATE_SCORE_BASE - 3)).toBe('[%eval #3]');
         expect(formatEvalCommand(-(MATE_SCORE_BASE - 3))).toBe('[%eval #-3]');
         expect(formatEvalCommand(MATE_SCORE_BASE)).toBe('[%eval #0]');

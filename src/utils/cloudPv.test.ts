@@ -14,8 +14,7 @@ describe('buildCloudPvUrl', () => {
 });
 
 describe('parseCloudPvResponse', () => {
-    // Recorded from the live service for the start position, the first
-    // twelve plies of its 62.
+    // A recorded reply for the start position, the first twelve plies of 62.
     const live = 'score:1,depth:62,pv:c3c4|b7c7|c0e2|b9a7|b0c2|a9b9|a0b0|h7e7|h2f2|h9g7|h0g2|i9h9';
 
     it('reads the score, the depth and the bar-separated line', () => {
@@ -60,12 +59,10 @@ describe('parseCloudPvResponse', () => {
     });
 
     it('refuses a reading that is missing either number, not only both', () => {
-        // Found by mutation: `||` joined to `&&` accepts a response carrying a
-        // score and no depth, and the depth reaches the panel as NaN. This app
-        // has a rule about that -- see `isFiniteNumber` in review.ts.
+        // A score with no depth would reach the panel as NaN.
         expect(parseCloudPvResponse('score:1,pv:c3c4').status).toBe('unreadable');
         expect(parseCloudPvResponse('depth:20,pv:c3c4').status).toBe('unreadable');
-        // The control: both present and the same line reads.
+        // Control: both present and the same line reads.
         expect(parseCloudPvResponse('score:1,depth:20,pv:c3c4').status).toBe('ok');
         expect(parseCloudPvResponse('<html>').status).toBe('unreadable');
     });

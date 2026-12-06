@@ -3,24 +3,9 @@ import { START_FEN, parseFenBoard } from './xiangqi';
 import { formatLineInStyle, parseNotationRecord } from './xiangqiNotation';
 
 /**
- * A whole game written in Chinese and in WXF, then read back.
- *
- * `xiangqiNotation.test.ts` round trips every legal move in five *positions*,
- * which pins the formatter and the parser against each other one move at a
- * time. A whole game is a different claim, and the one a user actually makes
- * when they paste a record:
- *
- * - it threads the board across 120 plies, so a formatter that is right about
- *   a move but wrong about the position it leaves behind desynchronises here
- *   and nowhere else;
- * - the front/rear markers (前/後, `+`/`-`) only arise once pieces double up
- *   on a file, which does not happen in an opening excerpt;
- * - the tokeniser meets a realistic record rather than a single line.
- *
- * `realWorldPgn.test.ts` covers pasted Chinese, but in three-move fragments.
- *
- * The fixture is the same 120-ply engine self-play game
- * `exportRoundTripLong.test.ts` uses, so both round trips describe one game.
+ * A whole 120-ply game written in Chinese and WXF, then read back: this threads the board
+ * across the game and reaches front/rear markers, which per-position tests do not.
+ * Same fixture as `exportRoundTripLong.test.ts`.
  */
 const LONG = [
     'b2e2', 'b9c7', 'b0c2', 'a9b9', 'c3c4', 'b7a7', 'h0i2', 'i6i5', 'i0i1', 'g6g5',
@@ -55,8 +40,7 @@ describe('a whole game written in notation and read back', () => {
             const text = formatLineInStyle(parseFenBoard(START_FEN), LONG, style, LONG.length);
             const tokens = text.split(/\s+/).filter(Boolean);
             expect(tokens).toHaveLength(LONG.length);
-            // A token that came back empty or as raw UCI would round trip fine
-            // and mean the formatter had given up somewhere in the middle.
+            // An empty or raw-UCI token would round-trip yet mean the formatter gave up.
             for (const [index, token] of tokens.entries()) {
                 expect(token, `ply ${index + 1}`).not.toMatch(/^[a-i][0-9][a-i][0-9]$/i);
                 expect(token.length, `ply ${index + 1}`).toBeGreaterThan(0);
@@ -79,13 +63,8 @@ describe('a whole game written in notation and read back', () => {
     }
 
     it('actually reaches the doubled-file case the round trips are meant to cover', () => {
-        // Without this the two round trips above could be passing on simple
-        // shapes alone, and a later change to the fixture could quietly remove
-        // the tandem case without any test noticing.
-        //
-        // Checked precisely on purpose: in WXF `+` and `-` are also advance and
-        // retreat, so "contains a plus or minus" matches nearly every move and
-        // asserts nothing. The tandem marker is the *leading* character.
+        // Pins that the fixture keeps a tandem case. Matched on the leading character: in WXF
+        // `+` and `-` are also advance and retreat.
         const chineseTokens = formatLineInStyle(parseFenBoard(START_FEN), LONG, 'chinese', LONG.length)
             .split(/\s+/).filter(Boolean);
         const wxfTokens = formatLineInStyle(parseFenBoard(START_FEN), LONG, 'wxf', LONG.length)

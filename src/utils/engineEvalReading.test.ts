@@ -26,23 +26,13 @@ describe('formatEvaluationText', () => {
         expect(formatEvaluationText(150, 1)).toBe('+1.5');
     });
 
-    /**
-     * The defect this function exists for: the graph, the review panel and the
-     * library each divided the mate sentinel by a hundred and printed the
-     * result as pawns, so a mate in 15 read as three hundred pawns while the
-     * eval bar beside it read `+M15` for the same position.
-     */
     it('names a mate rather than dividing its sentinel by a hundred', () => {
         expect(formatEvaluationText(MATE_SCORE_BASE - 15)).toBe('+M15');
         expect(formatEvaluationText(-(MATE_SCORE_BASE - 15))).toBe('-M15');
         expect(formatEvaluationText(MATE_SCORE_BASE - 15)).not.toBe('+299.85');
     });
 
-    /**
-     * Guards the assertion above against passing for the wrong reason: the
-     * sentinel really is 299.85 pawns on the arithmetic the old code used, so
-     * the test would still pass if the sentinel had merely moved.
-     */
+    /** Guards the test above: the sentinel really is 299.85 pawns when divided by a hundred. */
     it('is reading the same number the old code turned into 299.85', () => {
         expect(((MATE_SCORE_BASE - 15) / 100).toFixed(2)).toBe('299.85');
         expect(mateDistanceFromScore(MATE_SCORE_BASE - 15)).toBe(15);
@@ -84,16 +74,7 @@ describe('explicit score kinds', () => {
         expect(takeEvalReading(mate, 20000, false, 'cp')).toEqual(numeric);
     });
 
-    /**
-     * The identity shortcut, in both directions.
-     *
-     * "Returns the same object when nothing changes" is what lets `useEngine`
-     * skip a render for every repeated reading in a search, and the tests
-     * above only ever ask for the *same* object back. Nothing asked what
-     * happens when the score moves -- so a reading that returned `current`
-     * whenever the score *differed*, freezing the eval for the rest of the
-     * search, passed the file.
-     */
+    /** Returning the same object only for an unchanged reading lets `useEngine` skip renders without freezing the eval. */
     it('keeps the object only while the reading is the same one', () => {
         const held = takeEvalReading(emptyEvalReading(), 35, false);
         expect(takeEvalReading(held, 35, false)).toBe(held);
@@ -102,8 +83,7 @@ describe('explicit score kinds', () => {
         expect(moved).not.toBe(held);
         expect(moved.score).toBe(36);
 
-        // The exactness is half of "the same reading" too: an exact score and
-        // a bound with the same number are different readings.
+        // An exact score and a bound with the same number are different readings.
         const bound = takeEvalReading(emptyEvalReading(), 35, true);
         expect(bound.exact).toBe(false);
         const exact = takeEvalReading(bound, 35, false);

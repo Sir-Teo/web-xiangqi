@@ -3,12 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { LazyPanelBoundary } from './LazyPanelBoundary';
 
-/**
- * The failure contained here is a lazily loaded panel whose chunk will not
- * fetch — what a tab left open across a deploy sees, since the old chunk
- * filenames are gone. Without the boundary that reaches AppErrorBoundary and
- * replaces the board.
- */
+/** A lazy chunk that will not fetch (a tab open across a deploy) must not reach AppErrorBoundary and replace the board. */
 describe('LazyPanelBoundary', () => {
     it('renders its children when nothing is wrong', () => {
         const html = renderToStaticMarkup(

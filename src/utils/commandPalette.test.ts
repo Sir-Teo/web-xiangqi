@@ -128,7 +128,6 @@ describe('recent commands', () => {
     });
 });
 
-// Ported with the helper from web-chess; keep the two suites in step.
 describe('platform-aware shortcut label', () => {
     afterEach(() => {
         vi.unstubAllGlobals();

@@ -43,11 +43,7 @@ describe('engineDownloadPercent', () => {
         expect(engineDownloadPercent(at(53))).toBe(100);
     });
 
-    /**
-     * `content-length` is the encoded length. GitHub Pages gzips this net to
-     * slightly more than it started as, so the decoded body can outrun the
-     * number the bar is drawn against.
-     */
+    /** `content-length` is the encoded length, and a gzipped body can decode to more than it. */
     it('cannot exceed its own end', () => {
         expect(engineDownloadPercent(at(60))).toBe(100);
         expect(engineDownloadPercent({ loaded: -5, total: 53 * MB, done: false })).toBeNull();
@@ -79,11 +75,7 @@ describe('what the status line reads', () => {
         expect(formatEngineDownloadShort({ loaded: 12 * MB, total: 0, done: false })).toBe('12MB');
     });
 
-    /**
-     * After the last byte the wait is the engine starting rather than the
-     * network, and "53 of 53 MB" would sit there through it claiming otherwise.
-     */
-    /** The word "Loading" it would replace says more than "0%" does. */
+    /** "Loading" says more than "0%". */
     it('holds the short form back until there is a whole percent of it', () => {
         expect(formatEngineDownloadShort({ loaded: 0.2 * MB, total: 53 * MB, done: false })).toBeNull();
         expect(formatEngineDownloadShort({ loaded: 0.6 * MB, total: 53 * MB, done: false })).toBe('1%');

@@ -9,7 +9,6 @@ import {
     writeAutoSavedGame,
 } from './autoSave';
 
-/** Just the three methods autoSave reaches for. */
 function stubStorage(overrides: Partial<Storage> = {}) {
     const entries = new Map<string, string>();
     const storage = {
@@ -151,12 +150,7 @@ describe('refusing to restore something unusable', () => {
     });
 
     it('rejects a snapshot from a version it does not know', () => {
-        // The game inside has to be one that *would* be restored, or this
-        // passes without the version check doing anything: `GAME` is an
-        // AutoSaveInput and carries no `savedAt`, so `normalizeSavedGame`
-        // rejects it on its own and the version is never what decided.
-        // Confirmed by mutation: deleting `parsed.version !== 1` left the old
-        // form of this test green.
+        // The inner game must be restorable on its own, so only the version check can reject it.
         const { storage } = stubStorage();
         const restorable = { ...GAME, id: 'x', savedAt: 1_700_000_000_000 };
         storage.setItem(AUTO_SAVED_GAME_KEY, JSON.stringify({ version: 1, savedAt: 1, game: restorable }));

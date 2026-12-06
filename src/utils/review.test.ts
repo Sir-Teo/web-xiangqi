@@ -65,11 +65,7 @@ describe('move accuracy', () => {
 
 describe('an advantage still standing after a slip', () => {
     it('needs a decisive edge, not merely a better position', () => {
-        // This flag is what turns "Big miss." into "Still winning, but ...".
-        // `buildReviewNote` is tested by passing the flag in directly, so the
-        // threshold that produces it was never exercised: dropping it from 600
-        // to 60 -- telling a player at six tenths of a pawn that they are still
-        // winning -- broke nothing.
+        // This flag turns "Big miss." into "Still winning, but ..."; `buildReviewNote` tests pass it in directly.
         expect(hasDecisiveAdvantageAfterMove(REVIEW_DECISIVE_ADVANTAGE_CP, 'red')).toBe(true);
         expect(hasDecisiveAdvantageAfterMove(REVIEW_DECISIVE_ADVANTAGE_CP - 1, 'red')).toBe(false);
         expect(hasDecisiveAdvantageAfterMove(100, 'red')).toBe(false);
@@ -78,8 +74,7 @@ describe('an advantage still standing after a slip', () => {
     });
 
     it('reads the evaluation from the moving side', () => {
-        // Scores are Red's point of view, so Black's decisive advantage is a
-        // large negative number.
+        // Scores are from Red's point of view, so Black's advantage is negative.
         expect(hasDecisiveAdvantageAfterMove(-800, 'black')).toBe(true);
         expect(hasDecisiveAdvantageAfterMove(-800, 'red')).toBe(false);
         expect(hasDecisiveAdvantageAfterMove(800, 'red')).toBe(true);
@@ -97,15 +92,7 @@ describe('quality classification', () => {
         expect(classifyMoveQuality(REVIEW_THRESHOLDS.mistake + 1)).toBe('blunder');
     });
 
-    /**
-     * Every threshold, on the value itself and just past it.
-     *
-     * The thresholds are inclusive -- a loss *equal* to the `good` figure is
-     * still `good` -- and this only said so for `best`. The two middle bands
-     * could each be turned exclusive without a single test noticing, which
-     * moves the label a reader is shown on the move that sits exactly on the
-     * line, in both the review list and the accuracy score built from it.
-     */
+    /** Thresholds are inclusive: a loss equal to a band's figure stays in that band. */
     it('places a win-percent loss on the right side of each threshold', () => {
         const T = REVIEW_WIN_PERCENT_LOSS_THRESHOLDS;
         for (const [name, quality, next] of [
@@ -117,8 +104,7 @@ describe('quality classification', () => {
             expect(classifyWinPercentLoss(T[name]), `at ${name}`).toBe(quality);
             expect(classifyWinPercentLoss(T[name] + 0.1), `past ${name}`).toBe(next);
         }
-        // And the bands are in the order the names imply, so the loop above is
-        // reading four distinct lines rather than the same one four times.
+        // The bands are distinct and ordered, so the loop above reads four different lines.
         expect(T.best).toBeLessThan(T.good);
         expect(T.good).toBeLessThan(T.inaccuracy);
         expect(T.inaccuracy).toBeLessThan(T.mistake);
@@ -135,8 +121,7 @@ describe('quality classification', () => {
 
 describe('classifying against practical winning chances', () => {
     it('forgives a large centipawn drop in an already decided position', () => {
-        // 500cp is a "blunder" on the raw scale, but going from +2000 to +1500
-        // costs well under a percentage point of practical winning chances.
+        // 500cp is a raw-scale blunder, but +2000 to +1500 costs well under a point of winning chances.
         expect(classifyMoveQuality(500)).toBe('blunder');
         expect(classifyMoveQualityForEval(500, 2000, 1500, 'red')).toBe('best');
     });
@@ -218,12 +203,7 @@ describe('evaluation overrides', () => {
 });
 
 describe('naming a quality in prose', () => {
-    /**
-     * "the review found a inaccuracy" shipped in the mistake drill's banner.
-     * Only "inaccuracy" of the five words takes "an", so the whole set is
-     * listed rather than the one that was wrong -- the point is that adding a
-     * sixth quality cannot reintroduce this.
-     */
+    /** Only "inaccuracy" takes "an"; the whole set is listed so a new quality cannot get it wrong. */
     it.each([
         ['best', 'a best'],
         ['good', 'a good'],
@@ -244,7 +224,7 @@ describe('naming a quality in prose', () => {
 
 describe('formatReviewProgressDetail', () => {
     it('counts positions, because a review searches one per move plus the start', () => {
-        // A 240-move game is 241 searches; calling them moves would be off by one.
+        // A 240-move game is 241 searches.
         expect(formatReviewProgressDetail(104, 241)).toBe('104 of 241 positions');
     });
 

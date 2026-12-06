@@ -69,7 +69,7 @@ describe('judgeDrillAttempt', () => {
         // Evaluations are Red-positive: a rise from -60 to +200 is Black losing ground.
         const lost = judgeDrillAttempt(blackBlunder, 'a9a8', 200);
         expect(lost?.kind).toBe('wrong');
-        // And a fall to -90 is Black gaining, which the review calls best.
+        // A fall to -90 is Black gaining, which the review calls best.
         const gained = judgeDrillAttempt(blackBlunder, 'a9a8', -90);
         expect(gained?.kind).toBe('good');
     });

@@ -2,14 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MAX_REPORTED_CENTIPAWN_LOSS, computeReviewArtifacts } from './review';
 import type { ReviewTreeNodeLike } from './review';
 
-/**
- * Reproduces the centipawn-average defect without an engine.
- *
- * `useEngine.ts` encodes a mate as `MATE_SCORE_BASE - mateIn` with
- * MATE_SCORE_BASE = 30000, so these are the numbers a real review sees. The
- * engine is only needed to *produce* them; the arithmetic that follows is
- * deterministic, which is what these tests pin.
- */
+/** Mates are stored as `MATE_SCORE_BASE - mateIn` (30000), as `useEngine.ts` encodes them. */
 const MATE_SCORE_BASE = 30000;
 /** Red mates in 3: the score a real review would store on that node. */
 const RED_MATES = MATE_SCORE_BASE - 3;
@@ -42,8 +35,7 @@ describe('a game that ends in mate', () => {
     it('still grades the moves sensibly, because quality reads winning chances', () => {
         const { nodes, ids } = lineWith([-50, -60, -40, -70, -55, RED_MATES]);
         const { summary } = computeReviewArtifacts(ids, nodes, undefined, 1);
-        // The accuracy figures are bounded by construction and were never the
-        // broken half; this pins that the fix does not disturb them.
+        // Accuracy is bounded by construction; this pins that it is undisturbed.
         expect(summary.accuracy).toBeGreaterThanOrEqual(0);
         expect(summary.accuracy).toBeLessThanOrEqual(100);
     });
@@ -51,9 +43,7 @@ describe('a game that ends in mate', () => {
     it('books the mate at the bound rather than at the sentinel', () => {
         const { nodes, ids } = lineWith([-50, RED_MATES]);
         const { summary, annotations } = computeReviewArtifacts(ids, nodes, undefined, 1);
-        // Two moves are scored: the first gives up 50, the second walks into
-        // mate and is booked at the bound. Unbounded, the second alone was
-        // 30047 and the average was 15048.
+        // Two moves scored: the first gives up 50, the mating one is booked at the bound.
         expect(summary.averageCentipawnLoss).toBe((50 + MAX_REPORTED_CENTIPAWN_LOSS) / 2);
         // The raw swing is preserved on the annotation; only reporting is bounded.
         expect(annotations[annotations.length - 1].swing).toBeGreaterThan(MAX_REPORTED_CENTIPAWN_LOSS);

@@ -35,11 +35,7 @@ describe('describeShareLinkFailure', () => {
         expect(seen.size).toBe(ALL.length);
     });
 
-    /**
-     * The two problems a bad `fen` parameter can be -- the link arrived damaged,
-     * or the sender built a position no game could reach -- get the same notice
-     * and want different answers, so the reason distinguishes them.
-     */
+    /** A damaged link and an unreachable position get the same notice but different reasons. */
     it('carries the reason a start position was refused, when there is one', () => {
         expect(describeShareLinkFailure({ kind: 'bad-start-position', reason: 'The generals face each other on an open file.' }))
             .toBe('The starting position in the link is not one a game could reach. The generals face each other on an open file.');
@@ -47,10 +43,7 @@ describe('describeShareLinkFailure', () => {
             .toBe('The starting position in the link is not one a game could reach.');
     });
 
-    /**
-     * The recipient did not write the link and cannot see the sender's console,
-     * which is where this reason used to go.
-     */
+    /** The recipient cannot see the sender's console, so the notice names the move. */
     it('names the move a broken link stops at, counted the way a record counts', () => {
         expect(describeShareLinkFailure({ kind: 'illegal-move', moveNumber: 1 })).toContain('move 1 for Red');
         expect(describeShareLinkFailure({ kind: 'illegal-move', moveNumber: 2 })).toContain('move 1 for Black');
@@ -69,10 +62,7 @@ describe('describeShareLinkFailure', () => {
         expect(describeShareLinkFailure({ kind: 'unreadable-move', token: 'z9z9' })).toContain('"z9z9"');
     });
 
-    /**
-     * Only the case where the main line *did* load gets the softer headline.
-     * A link that carried nothing usable did not load, whatever was in it.
-     */
+    /** Only a link whose main line loaded gets the softer headline. */
     it('keeps the headline the variations case earned, and only it', () => {
         expect(shareLinkHeadline({ kind: 'variations' })).toBe(SHARE_VARIATIONS_FAILED_HEADLINE);
         expect(shareLinkHeadline({ kind: 'variations-only' })).toBe(SHARE_LINK_FAILED_HEADLINE);

@@ -15,17 +15,13 @@ describe('passing the move to the other side', () => {
     });
 
     it('keeps the halfmove clock, which the engine adjudicates from', () => {
-        // Not decoration: the same endgame reads mate in 3 at 0 and 0.00 at 119,
-        // so a threat evaluated at a different clock is about a different game.
+        // The halfmove clock changes the result (mate in 3 at 0, 0.00 at 119), so the pass keeps it.
         expect(passMoveFen(`${START_FEN} w - - 119 60`)).toBe(`${START_FEN} b - - 119 60`);
     });
 
     it('refuses to pass when the side to move is in check', () => {
-        // A minimal pair: the same position with the chariot one file over, so
-        // the only thing that differs between them is the check. Both carry a
-        // soldier on e5 because without it the generals face down the open
-        // e-file and the control is refused for the *other* reason -- which is
-        // how this test first passed while proving nothing.
+        // A minimal pair: the chariot one file over, so only the check differs. The e5 soldier
+        // keeps the generals from facing, which would refuse the control for another reason.
         const redInCheck = '3ak4/9/9/9/4p4/9/9/9/4r4/3AKA3 w - - 4 12';
         const noCheck = '3ak4/9/9/9/4p4/9/9/9/3r5/3AKA3 w - - 4 12';
         expect(isInCheck(parseFenBoard(redInCheck.split(' ')[0]), 'w')).toBe(true);
@@ -58,9 +54,7 @@ describe('passing the move to the other side', () => {
         const passed = passMoveFen(OPENING);
         expect(passed).not.toBeNull();
         const board = parseFenBoard(passed!.split(' ')[0]);
-        // Neither side may be in check in the passed position -- the side to
-        // move being safe is incidental, the side *not* to move being safe is
-        // the whole reason the pass was allowed.
+        // The side not to move must be safe; that is why the pass was allowed.
         expect(isInCheck(board, 'w')).toBe(false);
         expect(isInCheck(board, 'b')).toBe(false);
     });

@@ -24,13 +24,7 @@ describe('GameOverModal', () => {
         expect(html).toContain('aria-describedby="game-over-subtitle"');
     });
 
-    /**
-     * The disc showed the *loser's* general on the winner's colour: "Red Wins"
-     * with 將, which is Black's, on a red disc. Both glyphs are taken from
-     * `pieceStyle`'s traditional set now, so this compares against the same
-     * source the board draws from rather than against a second copy that could
-     * be swapped the same way.
-     */
+    /** Compared against `pieceStyle`'s set, the same source the board draws from. */
     it('shows the winner their own general', () => {
         const red = render({ result: 'red-wins' });
         expect(red).toContain(RED_GENERAL_GLYPH);

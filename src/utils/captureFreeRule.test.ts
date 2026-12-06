@@ -34,12 +34,7 @@ describe('describeCaptureFree', () => {
         expect(describeCaptureFree(0)).toBeNull();
         expect(describeCaptureFree(CAPTURE_FREE_REPORT_PLIES - 1)).toBeNull();
         expect(describeCaptureFree(null)).toBeNull();
-        // `null` is not the only way to have no count. This is exported and
-        // takes `number`, so NaN and Infinity reach it from anywhere that
-        // arithmetic went wrong upstream, and both are larger-than or
-        // unordered against the report threshold rather than smaller: the
-        // `null` and `< threshold` tests above pass with the finite check
-        // removed, and a NaN would go on to build a report of NaN moves.
+        // NaN and Infinity are not smaller than the threshold, so only the finite check stops them.
         expect(describeCaptureFree(Number.NaN)).toBeNull();
         expect(describeCaptureFree(Number.POSITIVE_INFINITY)).toBeNull();
     });
@@ -77,11 +72,7 @@ describe('what the notice reads', () => {
         expect(formatCaptureFreeRule(describeCaptureFree(119)!)).toContain('1 move left');
     });
 
-    /**
-     * The app never ends a game on a rule whose edition it cannot know, and
-     * the wording has to keep saying so -- the same promise the repetition
-     * notice makes.
-     */
+    /** The app never adjudicates a rule whose edition it cannot know; the wording must say so. */
     it('reports the engine rather than adjudicating the game', () => {
         const rule = formatCaptureFreeRule(describeCaptureFree(CAPTURE_FREE_DRAW_PLIES)!);
         expect(rule).toContain('Play is not stopped');

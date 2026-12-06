@@ -45,8 +45,7 @@ describe('piece identity across a move', () => {
         const start = parseFenBoard(START_FEN);
         const before = step(start);
         const cannonId = idAt(before, 'h2');
-        // The fixture must be a piece that is actually there, or "the id
-        // travelled" is a claim about two empty strings.
+        // The fixture must be a real piece, or this compares two empty strings.
         expect(cannonId).not.toBe('');
 
         const after = step(apply(start, 'h2e2'), before);
@@ -103,8 +102,7 @@ describe('piece identity across a move', () => {
         const undone = step(start, captured);
 
         expect(idAt(undone, 'h2')).toBe(cannonId);
-        // The soldier is back on the board and is new to the DOM, so it must
-        // not reuse the id that just travelled away from its square.
+        // The restored soldier is new to the DOM and must not reuse the id that travelled away.
         expect(idAt(undone, 'e6')).not.toBe('');
         expect(idAt(undone, 'e6')).not.toBe(cannonId);
         expect(idAt(undone, 'e6')).not.toBe(soldierId);
@@ -163,8 +161,7 @@ describe('piece identity across a move', () => {
             state = step(boards[index], state);
             expect(new Set(allIds(state)).size).toBe(allIds(state).length);
         }
-        // Every step was a real move, so every one of them had something to
-        // carry -- an all-empty list would satisfy the uniqueness checks above.
+        // Every step carried an id; an all-empty list would satisfy the uniqueness checks.
         expect(seen.filter(Boolean)).toHaveLength(line.length);
         expect(state.generation).toBe(0);
     });

@@ -96,12 +96,7 @@ describe('WatchControls playback', () => {
 });
 
 describe('the move scrubber', () => {
-    /**
-     * A slider has a name and a value, and they are different things. The name
-     * carried the value too, so a screen reader read the position twice on
-     * every arrow press -- and a name that changes under a control is
-     * re-announced as though the reader had moved to a different control.
-     */
+    /** The slider's name must not carry its value, or screen readers announce it twice and as a new control. */
     const nameOf = (html: string) => html.match(/class="wc-scrubber"[^>]*aria-label="([^"]*)"/)?.[1]
         ?? html.match(/aria-label="([^"]*)"[^>]*class="wc-scrubber"/)?.[1]
         ?? null;

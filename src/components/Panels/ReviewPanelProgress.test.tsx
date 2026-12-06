@@ -2,14 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ReviewPanel } from './ReviewPanel';
 
-/**
- * What a reader is told while a review is running.
- *
- * A percentage alone says nothing about the scale, and the scale is the whole
- * question on a long game: at roughly a second a position, a 240-move game is
- * nearly four minutes of "42%". The count is the same fact at a resolution
- * that answers "how much longer".
- */
+/** A count alongside the percentage says how much longer a long review will take. */
 const running = (props: { progress: number; progressCompleted?: number; progressTotal?: number }) =>
     renderToStaticMarkup(
         <ReviewPanel

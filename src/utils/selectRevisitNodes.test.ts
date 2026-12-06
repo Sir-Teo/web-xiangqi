@@ -14,11 +14,7 @@ describe('choosing what a review revisits', () => {
         expect(chosen).toEqual(['b', 'c']);
     });
 
-    /**
-     * Two equally bad moments should be revisited in the order they were
-     * played. `Array.prototype.sort` is stable, so insertion order decides --
-     * this pins that rather than leaving it to the engine's discretion.
-     */
+    /** Ties keep play order (`Array.prototype.sort` is stable). */
     it('breaks a tie by when the moment happened', () => {
         const chosen = selectRevisitNodes(swings([['first', 200], ['second', 200], ['third', 200]]), 2);
         expect(chosen).toEqual(['first', 'second']);
@@ -59,12 +55,7 @@ describe('deciding which swings are worth revisiting', () => {
         expect(nextCriticalSwing(undefined, 300, THRESHOLD)).toBe(300);
     });
 
-    /**
-     * The boundary is `>=`, so a swing exactly on the threshold counts. It is
-     * the kind of comparison that changes meaning under a one-character edit
-     * and produces no visible symptom, which is why it is pinned from both
-     * sides.
-     */
+    /** The boundary is `>=`: pinned from both sides. */
     it('counts a swing exactly on the threshold, and not one just under', () => {
         expect(nextCriticalSwing(undefined, THRESHOLD, THRESHOLD)).toBe(THRESHOLD);
         expect(nextCriticalSwing(undefined, THRESHOLD - 1, THRESHOLD)).toBeNull();
@@ -82,8 +73,7 @@ describe('deciding which swings are worth revisiting', () => {
     });
 
     it('feeds the revisit queue it exists to fill', () => {
-        // The two rules in sequence: record the worst swings, then take the
-        // biggest of what was recorded.
+        // Record the worst swings, then take the biggest of those.
         const swings = new Map<string, number>();
         for (const [node, swing] of [['a', 90], ['b', 400], ['a', 250], ['c', 130], ['b', 200]] as const) {
             const next = nextCriticalSwing(swings.get(node), swing, THRESHOLD);

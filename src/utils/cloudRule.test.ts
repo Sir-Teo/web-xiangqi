@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseCloudBookResponse } from './cloudBook';
 import { currentCloudRuleState, buildCloudRuleUrl, parseCloudRuleResponse, summarizeCloudRule } from './cloudRule';
 
-// The service's own answer, recorded, to a chariot checking a bare general
-// back and forth from a0: after the fourth check the next one is forbidden.
+// A recorded reply for a chariot checking a bare general from a0: after the fourth check the next is forbidden.
 const LIVE_REPLY = 'move:f0f1,rule:none|move:e0d0,rule:ban|move:e0c0,rule:none|move:e0b0,rule:none|move:e0e1,rule:draw ';
 
 describe('buildCloudRuleUrl', () => {
@@ -58,11 +57,7 @@ describe('verdict freshness', () => {
 });
 
 describe('a reply the service means as an answer', () => {
-    // Its two siblings, `parseCloudBookResponse` and `parseCloudPvResponse`,
-    // have always read these as answers. This parser did not, so "unknown"
-    // fell through to `unreadable` -- which the hook throws on, so a line
-    // chessdb simply does not hold was reported as a failed request and, worse,
-    // never cached, and asked again on every return to it.
+    // A line chessdb does not hold is an answer; reading it as unreadable makes the hook throw and never cache it.
     it('reads "unknown" as having no ruling rather than as a broken reply', () => {
         expect(parseCloudRuleResponse('unknown')).toEqual({ status: 'unknown' });
         expect(parseCloudRuleResponse('UNKNOWN')).toEqual({ status: 'unknown' });
@@ -74,8 +69,7 @@ describe('a reply the service means as an answer', () => {
     });
 
     it('agrees with the book parser about every non-move reply', () => {
-        // One service, one vocabulary. Whatever the three parsers do with these,
-        // they have to do the same thing, which is the property that broke.
+        // One service, one vocabulary: the three parsers must agree.
         for (const reply of ['unknown', 'nobestmove', 'invalid board', 'checkmate', 'stalemate', '']) {
             expect(parseCloudRuleResponse(reply).status, reply)
                 .toBe(parseCloudBookResponse(reply).status);

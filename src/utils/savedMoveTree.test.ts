@@ -25,8 +25,7 @@ describe('writing a study out', () => {
     });
 
     it('leaves the children key off a move with none', () => {
-        // The reader treats a missing key as an empty array, and a share link is
-        // short enough already.
+        // The reader treats a missing key as empty, and share links should stay short.
         expect(serializeSavedMoveTree(tree({ root: ['a'], a: [] }), 'root')).toEqual([{ uci: 'a' }]);
     });
 
@@ -55,13 +54,8 @@ describe('writing a study out', () => {
 
 describe('the cycle guard', () => {
     it('terminates on a node that points back at itself', () => {
-        // Nothing in the type stops this, and unguarded it is infinite
-        // recursion during a save -- which takes the tab with it.
-        //
-        // The guard fires when the node is reached a *second* time, so the
-        // repeat is written once and its own children are not. That is the
-        // behaviour, not an off-by-one: cutting before writing would lose a
-        // move that genuinely is in the tree.
+        // Unguarded, a cycle recurses forever during a save. The guard fires on the second visit,
+        // so the repeat is written once without its children.
         const nodes = tree({ root: ['a'], a: ['a'] });
         expect(serializeSavedMoveTree(nodes, 'root')).toEqual([
             { uci: 'a', children: [{ uci: 'a' }] },
@@ -76,9 +70,7 @@ describe('the cycle guard', () => {
     });
 
     it('writes a shared subtree under both branches that reach it', () => {
-        // `seen` is copied per branch, not shared. A single shared set would
-        // silently drop the second branch's whole subtree, which is exactly
-        // what a transposition looks like.
+        // `seen` is per branch: a shared set would drop a transposition's second subtree.
         const nodes = tree({ root: ['a', 'b'], a: ['shared'], b: ['shared'], shared: ['end'], end: [] });
         expect(serializeSavedMoveTree(nodes, 'root')).toEqual([
             { uci: 'a', children: [{ uci: 'shared', children: [{ uci: 'end' }] }] },

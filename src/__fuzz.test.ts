@@ -13,23 +13,8 @@ import { normalizeSavedGame, normalizeSavedGames, normalizeSavedMoveTree } from 
 import { matchesSearchTerms, toSearchTerms } from './utils/searchTerms';
 
 /**
- * Pathological input over every module here that reads text the app did not
- * write: pasted or imported move text, a FEN typed into the position box, a
- * shared link's encoded tree, and saved games read back out of storage.
- *
- * Ported from web-chess `src/__fuzz.test.ts` alongside the web-katrain port;
- * this repo was the last of the three without one. The suite exists because an
- * unbounded search query froze all three apps and nothing noticed, and the same
- * reasoning applies to every parser reachable from a paste.
- *
- * The assertion is deliberately weak: not that anything parses -- rejecting
- * junk is the correct outcome for most of these -- only that nothing hangs and
- * nothing throws past a caller that cannot catch it. All of it runs on the UI
- * thread while someone waits.
- *
- * Note that this app already defends its importer with explicit ceilings
- * (`MAX_MOVE_IMPORT_TEXT_LENGTH` and friends), so the useful output here is not
- * "it survived" but the margin printed when the budget is tightened.
+ * Pathological input to every module that reads text the app did not write. The assertion
+ * is only that nothing hangs or throws: it all runs on the UI thread.
  */
 
 const big = (unit: string, n: number) => unit.repeat(n);
@@ -74,10 +59,7 @@ for (const [name, input] of NASTY) {
         extractUciMoveLine(input);
         extractUciMoveTree(input);
         extractFenTag(input);
-        // The annotated pass walks the same text a second time, with its own
-        // scanner for `{...}` comments and `$` glyphs, and now pulls prose out
-        // of every comment it finds. `many braces` and `alternating` are the
-        // inputs that pass the most work through it.
+        // The annotated pass rescans the text for `{...}` comments and `$` glyphs.
         normalizeMoveComment(input);
 
         try { parseFenBoard(input); } catch { /* invalid FEN is expected to throw */ }
@@ -85,8 +67,7 @@ for (const [name, input] of NASTY) {
 
         decodeSavedMoveTreeParam(input);
 
-        // Storage is outside input too: another tab, an older version, or a
-        // hand-edited localStorage all reach these.
+        // Storage is outside input too: another tab, an older version, or a hand edit.
         normalizeSavedMoveTree(input);
         normalizeSavedGame(input);
         normalizeSavedGames(input);

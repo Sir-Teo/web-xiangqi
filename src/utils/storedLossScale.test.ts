@@ -2,12 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MAX_REPORTED_CENTIPAWN_LOSS } from './review';
 import { normalizeSavedGames } from './gameLibrary';
 
-/**
- * Reviews saved before the per-move bound existed hold averages on the old,
- * unbounded scale — the same game that now scores 525 was stored as 5017. The
- * library sorts by this value and averages it across games, so a stored record
- * must not be able to exceed what a fresh review could produce.
- */
+/** Averages saved before the per-move bound are on the old scale; a stored value must not exceed what a fresh review produces. */
 function libraryWith(averageCentipawnLoss: number) {
     return ([{
         id: 'g1',
@@ -41,7 +36,7 @@ describe('reading a stored average loss', () => {
     });
 
     it('brings a pre-bound record onto the current scale', () => {
-        // 5017 is what a six-move review with one forced mate used to store.
+        // An old-scale average for a six-move review with one forced mate.
         expect(summaryOf(libraryWith(5017))?.averageCentipawnLoss)
             .toBe(MAX_REPORTED_CENTIPAWN_LOSS);
     });

@@ -3,15 +3,7 @@ import { extractUciMoveTree, extractFenTag, stripRecordMetadata } from './moveIm
 import { parseNotationRecord } from './xiangqiNotation';
 import { START_FEN } from './xiangqi';
 
-/**
- * Records as they actually arrive, rather than as they are written by hand.
- *
- * The import box takes a paste, and what people paste comes out of Windows
- * xiangqi software, a database export or a web page: CRLF line endings, a UTF-8
- * byte order mark, full-width punctuation, NAGs, a result token, several games
- * in one file. Every one of these is ordinary in the wild and none of them
- * appear in the hand-written fixtures the other import tests use.
- */
+/** Records as pasted from real software: CRLF, a BOM, full-width punctuation, NAGs, results, several games per file. */
 
 const LINE = ['h2e2', 'h9g7', 'b0c2', 'b9c7', 'a0b0', 'a9b9'];
 
@@ -30,7 +22,7 @@ describe('a record pasted from somewhere real', () => {
     });
 
     it('survives a UTF-8 byte order mark', () => {
-        // What a file saved by Notepad begins with, and it is invisible.
+        // Notepad's invisible BOM.
         expectLine(extractUciMoveTree('﻿' + LINE.join(' ')), 'BOM');
     });
 
@@ -107,10 +99,7 @@ describe('telling the reader a file held more than one game', () => {
     });
 
     it('ends the game at a result even when no tags follow', () => {
-        // Every other multi-game fixture here carries a `[Event]` for the next
-        // game, and the tag branch alone stops those -- so the result branch
-        // went unexercised. Stray moves after a result, with no header of their
-        // own, are what only the result token can stop.
+        // No `[Event]` follows, so only the result token can stop the stray moves.
         const pgn = `[Event "One"]\n\n${LINE.join(' ')} 1-0\nc3c4 c6c5\n`;
         const result = extractUciMoveTree(pgn);
         expect(result.moves, 'moves after the result must not join the game').toEqual(LINE);
@@ -118,11 +107,7 @@ describe('telling the reader a file held more than one game', () => {
     });
 
     it('does not end the game on a result sitting inside a comment', () => {
-        // The boundary scan skips lines inside `{...}`, and this is the shape
-        // that needs it: a comment spanning lines with a result alone on one of
-        // them. A mid-line mention cannot test it, because the pattern only
-        // matches a result at the end of a line -- which is why the earlier
-        // version of this passed with the comment shield removed entirely.
+        // A multi-line comment with a result alone on one line: the only shape that needs the scan's `{...}` shield.
         const pgn = `[Event "One"]\n\n1. ${LINE[0]} {red was winning\n1-0\nlooked certain} ${LINE.slice(1).join(' ')}\n`;
         const result = extractUciMoveTree(pgn);
         expect(result.moves, 'the comment must not cut the game short').toEqual(LINE);

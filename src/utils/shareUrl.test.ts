@@ -6,12 +6,7 @@ import type { SavedMoveTreeNode } from './gameLibrary';
 const HERE = 'https://example.test/web-xiangqi/?moves=old&tree=old#somewhere';
 const params = (url: string) => Object.fromEntries(new URL(url).searchParams.entries());
 
-/**
- * A share link carries only what the app would not have assumed anyway, which
- * is why three of its four parameters are conditional. Each case below is one
- * of those conditions, plus the one thing a caller must not ignore: a tree that
- * did not fit.
- */
+/** A share link carries only what the app would not assume, so most parameters are conditional. */
 describe('buildShareUrl', () => {
   it('carries nothing at all from the opening position', () => {
     const { url, treeOmitted } = buildShareUrl(HERE, START_POSITION_FEN, [], 'PvP');
@@ -57,9 +52,7 @@ describe('buildShareUrl', () => {
   });
 
   it('reports a tree that would not fit rather than a link that quietly lost it', () => {
-    // The encoder's budget is on the JSON's length and nothing else -- it does
-    // not look at the moves -- so size is the only thing separating these two.
-    // The small one is here so the large one cannot pass for some other reason.
+    // The encoder's budget is on JSON length only, so size is all that separates these two.
     const branches = (count: number): SavedMoveTreeNode[] => Array.from({ length: count }, (_, index) => ({
       uci: `h2e${index % 10}`,
       children: Array.from({ length: 20 }, (__, child) => ({ uci: `b${child % 10}c2`, children: [] })),
@@ -116,19 +109,7 @@ describe('moveTreeContainsLine', () => {
   });
 });
 
-/**
- * A note goes into the link as a query parameter, and readers write notes with
- * the characters that break query parameters.
- *
- * `&` starts another parameter and `#` starts the fragment, so a note built by
- * string concatenation is truncated at the first `#` and split at the first
- * `&` -- the recipient opens the link and the note is half there, or gone. `%`
- * is worse than either: it makes the whole parameter undecodable.
- *
- * `url.searchParams.set` handles all of it, and nothing checked that it is
- * what is being used. Replacing that one line with `url.search += ...` passed
- * the entire suite.
- */
+/** `&`, `#` and `%` in a note must survive the query string, so it must go through `searchParams.set`. */
 describe('a note survives the trip through the link', () => {
     const noteIn = (note: string) => {
         const { url } = buildShareUrl(HERE, START_POSITION_FEN, ['h2e2'], 'PvP', undefined, note);
@@ -147,8 +128,7 @@ describe('a note survives the trip through the link', () => {
     });
 
     it('normalises the note on the way in, as a stored one is normalised', () => {
-        // One line and no padding: the same shape `normalizeMoveComment` gives
-        // a note saved with the game, so a note does not change by being shared.
+        // The same shape `normalizeMoveComment` gives a saved note, so sharing does not change it.
         expect(noteIn('line one\nline two')).toBe('line one line two');
         expect(noteIn('  padded  ')).toBe('padded');
     });

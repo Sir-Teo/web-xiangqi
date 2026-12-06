@@ -88,9 +88,7 @@ describe('the position index', () => {
 
 describe('positions that are the same position', () => {
     it('reaches the same entry by a different move order', () => {
-        // 1. C2=5 H8+7 2. H8+7 and 1. H8+7 H8+7 2. C2=5 stand in the same
-        // place. An explorer keyed on the move list would miss that; this is
-        // keyed on the position.
+        // Two move orders reaching the same place: the index is keyed on the position, not the move list.
         const index = buildLibraryPositionIndex([
             game('one', ['h2e2', 'h9g7', 'b0c2']),
             game('two', ['b0c2', 'h9g7', 'h2e2']),
@@ -100,8 +98,7 @@ describe('positions that are the same position', () => {
     });
 
     it('counts a game once however often it revisits a position', () => {
-        // A chariot shuffling back and forth returns to the same position, and
-        // that is one game reaching it, not three.
+        // A shuffle revisits the same position, but that is one game reaching it.
         const index = buildLibraryPositionIndex([
             game('shuffle', ['a0a1', 'a9a8', 'a1a0', 'a8a9', 'a0a1', 'a9a8']),
         ]);
@@ -125,8 +122,7 @@ describe('records that do not replay', () => {
     });
 
     it('keeps what the bad game managed before it broke', () => {
-        // Its first move was real, and dropping the whole game would lose a
-        // position that genuinely occurred.
+        // The first move was real, so the game's earlier positions still count.
         const index = buildLibraryPositionIndex([game('bad', ['h2e2', 'a5a6'])]);
         const { board, sideToMove } = positionAfter(['h2e2']);
         expect(lookupLibraryPosition(index, board, sideToMove).games).toBe(1);
@@ -161,8 +157,7 @@ describe('records that do not replay', () => {
 
 describe('a game still in progress', () => {
     it('counts toward how often a move was played, but not toward its record', () => {
-        // 'ongoing' is not a result: a game the player stopped mid-way says
-        // nothing about how the move did.
+        // 'ongoing' is not a result.
         const index = buildLibraryPositionIndex([
             game('done', ['h2e2'], { result: 'red' }),
             game('paused', ['h2e2'], { result: 'ongoing' }),
@@ -190,8 +185,7 @@ describe('how a record reads', () => {
     });
 
     it('says so when nothing was decided, rather than repeating the game count', () => {
-        // The count is already on the row beside this, and repeating it read
-        // as "1 game / 1 game".
+        // The count is already on the row beside this.
         expect(formatExplorerRecord({ uci: 'h2e2', games: 3, redWins: 0, blackWins: 0, draws: 0, unknown: 3 }))
             .toBe('no result saved');
         expect(formatExplorerRecord({ uci: 'h2e2', games: 1, redWins: 0, blackWins: 0, draws: 0, unknown: 1 }))

@@ -120,8 +120,7 @@ describe('buildBoardArrows', () => {
         });
 
         it('would have drawn those engine arrows if it were not asking', () => {
-            // The guard on the guard: the same input with the drill idle has to
-            // differ, or the assertions above pass for the wrong reason.
+            // Control: with the drill idle the arrows differ.
             expect(kinds(buildBoardArrows({ ...asking, drillAsking: false }))).toContain('engine');
         });
     });
@@ -208,15 +207,7 @@ describe('buildBoardArrows', () => {
     });
 });
 
-/**
- * A move string whose halves are not both squares draws nothing.
- *
- * Found by mutation: `if (!from || !to) return null` joined with `&&` still
- * rejects a move where *both* halves are unreadable, which is the only shape
- * anything tested. Where one half reads and the other does not -- a truncated
- * or half-corrupted move out of a share link or an imported study -- it builds
- * an arrow with a null endpoint and hands it to the renderer.
- */
+/** A move with only one readable half (a truncated share link or study) must not become an arrow. */
 describe('a move that is not two squares', () => {
     it.each(['a0zz', 'zza0', 'a0', 'a0b', ''])('draws no arrow for %o', (move) => {
         const arrows = buildBoardArrows(input({ threatMove: move }));
@@ -225,8 +216,7 @@ describe('a move that is not two squares', () => {
     });
 
     it('still draws the same move written properly', () => {
-        // The control: the rejection above is about the move, not about
-        // threatMove being ignored.
+        // Control: the rejection is about the move, not threatMove being ignored.
         expect(kinds(buildBoardArrows(input({ threatMove: 'a0a1' })))).toContain('threat');
     });
 });
