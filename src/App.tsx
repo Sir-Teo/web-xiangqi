@@ -133,7 +133,7 @@ import { formatRecordText } from './utils/recordText';
 import { useCloudBook } from './hooks/useCloudBook';
 import { useCloudRule } from './hooks/useCloudRule';
 import { useCloudPv } from './hooks/useCloudPv';
-import { CLOUD_BOOK_SITE_NAME, formatCloudBookScore } from './utils/cloudBook';
+import { CLOUD_BOOK_SITE_NAME, describeCloudForcedResult, formatCloudBookScore, readCloudForcedResult } from './utils/cloudBook';
 import {
   NOTATION_STYLES,
   NOTATION_STYLE_DESCRIPTIONS,
@@ -6297,8 +6297,10 @@ function App() {
                       <div className="opening-candidates-list">
                         {cloudBook.moves.slice(0, cloudBookMoveLimit).map((move) => {
                           const moveText = formatLineInStyle(board, [move.uci], notationStyle, 1);
-                          const scoreText = formatCloudBookScore(move.score, sideToMove);
-                          const winrateText = move.winrate === null ? '' : `${move.winrate.toFixed(1)}% for ${sideToMoveLabel}`;
+                          const scoreText = formatCloudBookScore(move.score, sideToMove, move.note);
+                          const forced = readCloudForcedResult(move.score, move.note);
+                          // A proved result says more than a win rate, and reads better than its code.
+                          const winrateText = forced ? describeCloudForcedResult(forced, sideToMove) : move.winrate === null ? '' : `${move.winrate.toFixed(1)}% for ${sideToMoveLabel}`;
                           return (
                             <button
                               key={move.uci}
@@ -6306,14 +6308,14 @@ function App() {
                               className={`opening-candidate-btn cloud-book-move cloud-book-rank-${move.rank}`}
                               onClick={() => handlePlayBookMove(move.uci)}
                               disabled={Boolean(gameResult) || isAiTurn}
-                              title={isAiTurn ? 'Wait for the AI move to finish' : `${CLOUD_BOOK_SITE_NAME} ${move.note ? `note ${move.note}, ` : ''}score ${scoreText} Red POV${winrateText ? `, win rate ${winrateText}` : ''}`}
-                              aria-label={`Play cloud book move ${moveText}, score ${scoreText} Red POV${winrateText ? `, win rate ${winrateText}` : ''}`}
+                              title={isAiTurn ? 'Wait for the AI move to finish' : `${CLOUD_BOOK_SITE_NAME} ${move.note ? `note ${move.note}, ` : ''}score ${scoreText} Red POV${winrateText ? `, ${forced ? '' : 'win rate '}${winrateText}` : ''}`}
+                              aria-label={`Play cloud book move ${moveText}, score ${scoreText} Red POV${winrateText ? `, ${forced ? '' : 'win rate '}${winrateText}` : ''}`}
                               data-testid={`cloud-book-move-${move.uci}`}
                             >
                               <strong>{moveText}</strong>
                               <span className="opening-candidate-main">
                                 <span>{winrateText || move.note || 'Known move'}</span>
-                                {move.note && winrateText ? <small>{move.note}</small> : null}
+                                {move.note && winrateText && !forced ? <small>{move.note}</small> : null}
                               </span>
                               <em>{scoreText}</em>
                             </button>

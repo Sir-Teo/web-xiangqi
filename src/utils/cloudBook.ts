@@ -106,10 +106,53 @@ export function parseCloudBookResponse(text: string): CloudBookReading {
 }
 
 /**
- * The book's score, written the way the rest of the app writes evaluations:
- * Red-positive, in pawns, one decimal.
+ * A result the service has proved rather than estimated. chessdb scores a
+ * forced mate as 30000 less the plies to it, and marks a position its endgame
+ * tablebase has solved with a note such as "! (W-M-0009)": win, distance to
+ * mate, nine plies. Other metrics (distance to conversion) carry no mate
+ * distance, so `moves` is null for them.
  */
-export function formatCloudBookScore(score: number, sideToMove: 'w' | 'b'): string {
+export interface CloudForcedResult {
+    /** For the side to move. */
+    result: 'win' | 'draw' | 'loss';
+    /** Moves the winning side needs to mate; null when unknown or drawn. */
+    moves: number | null;
+    tablebase: boolean;
+}
+
+const TABLEBASE_NOTE = /\(([WDL])-([A-Z])-(\d{1,5})\)/;
+
+export function readCloudForcedResult(score: number, note = ''): CloudForcedResult | null {
+    const solved = TABLEBASE_NOTE.exec(note);
+    if (solved) {
+        const result = solved[1] === 'W' ? 'win' : solved[1] === 'L' ? 'loss' : 'draw';
+        const moves = result === 'draw' || solved[2] !== 'M' ? null : Math.max(1, Math.ceil(Number(solved[3]) / 2));
+        return { result, moves, tablebase: true };
+    }
+    const plies = 30000 - Math.abs(score);
+    if (plies < 0 || plies > 1000) return null;
+    return { result: score > 0 ? 'win' : 'loss', moves: Math.max(1, Math.ceil(plies / 2)), tablebase: false };
+}
+
+/** "Tablebase: Red mates in 5", "Tablebase: draw", "Black mates in 3". */
+export function describeCloudForcedResult(forced: CloudForcedResult, sideToMove: 'w' | 'b'): string {
+    const prefix = forced.tablebase ? 'Tablebase: ' : '';
+    if (forced.result === 'draw') return `${prefix}draw`;
+    const winner = (forced.result === 'win') === (sideToMove === 'w') ? 'Red' : 'Black';
+    return `${prefix}${winner} ${forced.moves === null ? 'wins' : `mates in ${forced.moves}`}`;
+}
+
+/**
+ * The book's score, written the way the rest of the app writes evaluations:
+ * Red-positive, in pawns, one decimal, or "+M5" for a proved mate as the
+ * engine panel writes one.
+ */
+export function formatCloudBookScore(score: number, sideToMove: 'w' | 'b', note = ''): string {
+    const forced = readCloudForcedResult(score, note);
+    if (forced && forced.result !== 'draw' && forced.moves !== null) {
+        const redWins = (forced.result === 'win') === (sideToMove === 'w');
+        return `${redWins ? '+' : '-'}M${forced.moves}`;
+    }
     const redPov = sideToMove === 'b' ? -score : score;
     const pawns = redPov / 100;
     // A single centipawn either way is level, and '+0.0' reads as a sign error.
