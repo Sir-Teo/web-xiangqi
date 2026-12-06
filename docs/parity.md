@@ -130,9 +130,11 @@ Only this repo also has to *earn* its threads at runtime. The other two are not
 built with a threaded WASM core, so cross-origin isolation costs them nothing;
 here it is the difference between 479k and 3.9M nodes per second, and GitHub
 Pages does not send the headers that grant it. `public/coi-sw.js` adds them --
-isolation only, no caching -- which is the one service worker this repo has
-ever deliberately kept. Offline support is still missing, and web-chess's
-`public/sw.js` remains the pattern for it.
+isolation, and since December 2026 a network-first offline copy of the app
+shell -- which is the one service worker this repo has ever deliberately kept.
+Unlike web-chess's `public/sw.js` it never serves a cached file while the
+network answers; see "The deployed site is single-threaded" in
+[architecture.md](architecture.md).
 
 **The rule this file exists to enforce:** any check that a sibling has and this
 repo does not should be either adopted or explained here. The gaps found this

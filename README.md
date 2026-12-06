@@ -7,14 +7,17 @@ browser, and your games stay in your browser.
 
 **Open it: [teozeng.dev/web-xiangqi](https://teozeng.dev/web-xiangqi/)**
 
+![The analysis board: Pikafish's three best lines beside the board with their arrows on it, the win/draw/loss bar and the evaluation graph](docs/screenshot.jpg)
+
 ## What it does
 
 - **Analyse** any position with Pikafish: several lines at once, win/draw/loss
   odds, a deep or infinite search, and what the opponent is threatening.
 - **Review a game**: accuracy for each side, the key moments, the line the
   engine preferred, and *Learn from mistakes* to replay your errors as exercises.
-- **Practise**: puzzles from your own reviewed mistakes, scheduled to come back
-  until you solve them, plus classic endgame studies.
+- **Practise** in the Train tab: puzzles from your own reviewed mistakes,
+  scheduled to come back until you solve them, and eleven classic endgames to
+  play out against the engine, each result checked by Pikafish.
 - **Play the engine** at six levels, from beginner to full strength, with hints
   and take-backs, then review the game in one click.
 - **Study**: variations, notes, annotation symbols, tournament details, a saved
@@ -23,10 +26,15 @@ browser, and your games stay in your browser.
   (东萍), FEN, and share links; read and write WXF or Chinese notation.
 - **Cloud book** (象棋云库, chessdb.cn), off until you turn it on: database
   moves, its main line, endgame tablebase results and repetition rulings.
-- Works with a keyboard, a mouse or a touch screen, and installs as an app.
+- **In your language**: English, 简体中文, 繁體中文 or Tiếng Việt for the menus
+  and main controls (longer explanations are still in English), in a dark or
+  light theme.
+- Works with a keyboard, a mouse or a touch screen, installs as an app, and
+  opens offline after your first visit.
 
-The only thing that ever leaves your machine is the position you send to
-chessdb.cn when the cloud book is on.
+The only thing that ever leaves your machine is what the cloud book sends to
+chessdb.cn when you turn it on: the position, and for a repetition ruling the
+moves that led to it.
 
 ## Run it locally
 

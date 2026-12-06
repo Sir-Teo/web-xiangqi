@@ -177,7 +177,12 @@ const scripts = [
   'test-audit-followup-browser.cjs',
   'test-palette-stationary-pointer-browser.cjs',
   'test-dialog-keyboard-browser.cjs',
-  'test-clear-board-markers-browser.cjs'];
+  'test-clear-board-markers-browser.cjs',
+  'test-train-browser.cjs',
+  'test-i18n-browser.cjs',
+  'test-theme-browser.cjs',
+  'test-cloud-tablebase-browser.cjs',
+  'test-offline-browser.cjs'];
 
 function selectShard(suites, shard = '1/1') {
   const match = /^([1-9]\d*)\/([1-9]\d*)$/.exec(shard);

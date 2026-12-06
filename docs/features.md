@@ -4,6 +4,26 @@ Everything the app does, in more detail than the README has room for. Newest
 additions are mixed in with older ones; each entry says what it does and, where
 it matters, what it deliberately does not do.
 
+Added in December 2026 (see [the December review](audit-2026-12-05.md#what-changed)):
+
+- **Train tab**: mistakes and blunders from each finished review come back as
+  questions on a five-box spaced schedule, asked from the position before the
+  mistake; eleven classic endgames, wins and draws, start a game against the
+  engine, each result checked by Pikafish at depth 20.
+- **Languages**: English, 简体中文, 繁體中文 and Tiếng Việt for the frame of the app,
+  picked from the browser's language and changeable in Settings. Long panel
+  prose is still English.
+- **Light theme**: Settings → Theme → Dark, Light or System.
+- **Offline**: after one visit the app opens and the engine starts with no
+  network, on the deployed site.
+- **Play screen**: against the computer, a Game card replaces the graph and
+  books, and the finished game goes to a full review in one click.
+- **Coach mode in words**: "Black is slightly better" rather than engine
+  diagnostics, which stay in Pro.
+- **Phone strip**: an eval bar and the engine's best line under the board on a
+  phone, tappable.
+- **Cloud book tablebase**: solved endgames read "Tablebase: Red mates in 5".
+
 Working end-to-end in Node.js and ready for browser analysis-app use (tested on macOS arm64):
 
 - builds WASM from upstream `Pikafish`

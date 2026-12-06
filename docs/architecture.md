@@ -367,7 +367,7 @@ value to limit fingerprinting, and Chromium 148 was observed here reporting
 one browser and the high tier under another — sizing the engine by browser
 rather than by machine. Every browser agrees that 4GB is constrained.
 
-### A four-core desktop is graded as a phone (open question)
+### A four-core desktop is graded as a phone (changed; still unmeasured on real hardware)
 
 `detectDeviceTier` sends anything with `hardwareConcurrency <= 4` to the `low`
 tier, which means the single-threaded core, one thread, and a 16–24MB hash. That
@@ -401,6 +401,16 @@ is specifically three- and four-core machines with a fine pointer, a large
 window, and more than 4GB — desktops and laptops, not phones. **Wanted before
 changing it: engine-ready time and nodes/second on a real four-core machine,
 threaded core, and confirmation the UI stays responsive while the search runs.**
+
+**Changed in December 2026 (`9724613`), on the review's reading that a quarter
+of the deployed audience was paying for this.** The tier is unchanged; a
+three- or four-core machine with a fine pointer, a large window and more than
+4GB now boots the threaded core at `QUAD_CORE_DESKTOP_THREADS` = 2 inside the
+low tier's hash and search policy (`resolveEngineBootConfig`). Phones and
+anything reporting 4GB or less keep the single core. The measurement asked for
+above has still not been taken on a real four-core machine, so this is the
+place to look first if such a machine reports a slow boot or a sluggish board
+while analysing.
 
 #### The phone half of that clause has never been measured
 
@@ -537,12 +547,23 @@ from the host. Measured over a server sending none, MultiPV 3:
 | seldepth | 31 | 41 |
 | hash used | 4% | 26% |
 
-It caches nothing on purpose. The cleanup this repo carries exists because an
-older demo shipped a *caching* worker and a stale one went on serving old engine
-artifacts; this one only rewrites headers on responses it fetches from the
-network, so there is no cache to go stale and no build that can outlive a
-deploy. Offline support is the other half of what web-chess's worker does and is
-deliberately not here.
+It used to cache nothing on purpose. The cleanup this repo carries exists
+because an older demo shipped a *caching* worker and a stale one went on serving
+old engine artifacts. Since December 2026 (`fdc7c50`) it also keeps the app
+working offline, without reopening that hole: **every request still goes to the
+network first**, and the copy it keeps (`web-xiangqi-offline-v1`, at most 80
+entries) is served only when the network cannot be reached at all. An online
+visit therefore always gets the current build; an offline one gets the last
+build that loaded. The page is stored once under the scope, whatever a share
+link put after it. Engine files are not copied: the wrapper's hash-pinned cache
+already holds them, and an offline load cannot pair one build's core with
+another's network because the wrapper checks them against `engine-assets.json`
+as before. `scripts/test-offline-browser.cjs` loads the built app, goes offline,
+reloads, and plays a move; it fails against the old worker.
+
+The worker only exists where the host omits the isolation headers, which is
+GitHub Pages. A host that sends them registers no worker and so has no offline
+copy either; that trade was kept rather than registering a second worker.
 
 Every branch fails safe — no worker support, an insecure context, a rejected
 registration, or a worker that never controls the page all leave the app
@@ -2287,6 +2308,66 @@ shows first.
 The dialogs that draw a board -- the editor, rule lessons, study practice --
 size it from the dialog's height as well as its width for the same reason: on
 a phone held sideways a width-sized board is taller than the screen.
+
+## Practice: the Train tab
+
+Two kinds of exercise, both checked by the engine rather than by an editor.
+
+- **Your own mistakes** (`utils/mistakeQueue.ts`). When a review finishes, each
+  key moment graded mistake or blunder becomes a card (against the computer,
+  only the human side's): the position before it, the move played, the engine's
+  move and the evaluation before it. Reopening a saved review adds nothing. A
+  new card is due at once; after that a five-box Leitner schedule brings it back
+  in 10 minutes, a day, 3, 7 or 21 days. A found move goes up a box, a missed
+  one back to the first. The queue is a JSON array under
+  `xiangqi:mistake-queue:v1`, capped at 300 cards, read by a parser that keeps
+  only well-formed cards and is in the hostile-storage sweep. Answers are graded
+  by the same drill code as *Learn from mistakes*.
+- **Classic endgames** (`utils/classicEndgames.ts`). Eleven positions every
+  player is taught, five of them draws. Each claimed result is the shipped
+  Pikafish's verdict at depth 20, which `npm run check:endgames` prints again;
+  the unit test holds every position legal, not in check and playable.
+
+## Languages
+
+`src/i18n` is a typed catalogue: `en.ts` defines the keys, and the other three
+(`zh-Hans`, `zh-Hant`, `vi`) must supply the same keys or fail the typecheck.
+English is in the startup bundle and is the fallback for anything missing; the
+others are separate chunks loaded when chosen, so a reader who never changes
+language downloads none of them. The browser's language picks the first one
+(`detectLocale`: `zh-TW`, `zh-HK` and `zh-MO` read as Traditional), and a choice
+in Settings is stored with the other preferences. A Chinese reader also starts
+with Chinese notation.
+
+What is translated is the frame: the top bar, tabs, mode names, the play card,
+watch controls, the phone strip, the beginner guide, the Train tab and the
+classic endgames, and Settings. Long explanatory prose (engine panel, review,
+library, dialogs, aria descriptions) is still English, and Settings says so in
+each language. New user-facing strings in those translated areas go through
+`t()`; `scripts/test-i18n-browser.cjs` is the browser check.
+
+## Themes
+
+Dark is the default and the design reference. `src/theme-light.css` restates
+the colour tokens of `index.css` under `:root[data-theme="light"]` and overrides
+the rules that wrote a colour directly (translucent near-black bars and pale
+text that only reads on black). `utils/theme.ts` sets `data-theme` and the
+`color-scheme`/`theme-color` meta tags; `main.tsx` calls it before the first
+render, so a light-theme reader never sees a dark frame, and "System" keeps
+following the OS while the page is open. A new rule that hard-codes a colour
+needs a light counterpart; `scripts/test-theme-browser.cjs` measures every
+visible line of text against its composited background and fails below WCAG AA.
+
+## What loads at startup
+
+`node scripts/measure-startup-bundle.mjs --check` holds the static JavaScript
+closure under 560,000 bytes and 175,000 gzip bytes (CSS and dynamic imports
+excluded). The December 2026 work kept it there by loading on first use:
+the engine, graph, candidate and Train panels, the play card, the phone engine
+strip (with a fixed-height placeholder so the board does not move), the
+move-annotation editor, the idle engine prefetch and the three non-English
+catalogues. Something new that is not on screen at first load belongs in
+`components/DeferredAnalysisPanels.tsx` or behind a dynamic `import()`.
 
 ## Project Invariants
 
