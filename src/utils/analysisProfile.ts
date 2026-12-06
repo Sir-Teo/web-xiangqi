@@ -82,43 +82,15 @@ function resolveThreadedVariant(allowSIMD: boolean): EngineRuntimeVariant {
 const CORES_RESERVED_FOR_THE_REST_OF_THE_MACHINE = 2;
 
 /**
- * The hard ceiling on engine threads, and it comes from the *build*.
- *
- * `WASM_PTHREAD_POOL_SIZE` in `scripts/build-pikafish.sh` prewarms this many
- * pthread workers into the shipped core, and it is not merely a warm-up: the
- * engine runs inside a worker, so when Pikafish asks for more search threads
- * than the pool holds, the thread that asked blocks in `pthread_create` and
- * never returns to the event loop that would start the new worker. The engine
- * does not error -- it simply never answers `readyok`.
- *
- * So the number here is *not* a judgement about how much of the machine to
- * take. It mirrors the build, and `ENGINE_THREAD_HEADROOM` below is what keeps
- * an ask away from the edge of it.
- *
- * The pool was 4, which cost most of the machine's search. Measured under Node
- * on the rebuilt SIMD core, 18 cores, depth 20, 256MB hash:
- *
- *     threads   1     4      8      12
- *     nodes/s   448k  1.80M  3.51M  3.28M
- *
- * Eight threads is roughly twice four, and twelve is slower than eight on this
- * machine, so the ask stops at eight and the pool is built four above it.
- *
- * Raising this needs the build raised with it and the artifacts rebuilt --
- * `WASM_PTHREAD_POOL_SIZE=<n> npm run build`, which needs emsdk -- and the two
- * must move together. Anything asking for more threads than the shipped core
- * was built for hangs it.
+ * Hard thread ceiling, mirroring `WASM_PTHREAD_POOL_SIZE` in `scripts/build-pikafish.sh`.
+ * Asking for more threads than the pool holds blocks in `pthread_create` and the engine
+ * never answers `readyok`, so raise both together.
  */
 export const ENGINE_PTHREAD_POOL_SIZE = 12;
 
 /**
- * How much of the pool is never asked for.
- *
- * The pool is what the core can hand out; asking for all of it leaves nothing
- * for a thread Pikafish wants for its own bookkeeping, and the failure mode is
- * the silent hang above rather than an error. The old code let a tier reach
- * the pool size exactly, which is why the ceiling and the pool were the same
- * number and there was nowhere to be wrong by one.
+ * Pool slots never asked for: Pikafish needs spare threads of its own, and exhausting
+ * the pool hangs silently rather than erroring.
  */
 export const ENGINE_THREAD_HEADROOM = 4;
 
@@ -129,14 +101,8 @@ export const MID_TIER_MAX_THREADS = 6;
 export const HIGH_TIER_MAX_THREADS = 8;
 
 /**
- * How many threads a machine with this many cores gets.
- *
- * Both tiers used to be a constant, so every desktop above the tier boundary
- * got 3 threads whether it had 9 cores or 64.
- *
- * The clamp to `MAX_ENGINE_THREADS` is here rather than at the call sites so
- * that no caller can raise a tier into the hang described above without also
- * raising the build.
+ * Threads for a machine with this many cores. Clamped to `MAX_ENGINE_THREADS` here so no
+ * caller can ask past the build's pool.
  */
 export function threadsForCores(hardwareConcurrency: number, min: number, max: number): number {
     const cores = Math.max(1, Math.trunc(finiteNumber(hardwareConcurrency, 1)));
@@ -152,21 +118,15 @@ export function detectDeviceTier(input: DeviceProfileInput = {}): DeviceProfile 
     const hardwareConcurrency = Math.max(1, Math.trunc(finiteNumber(input.hardwareConcurrency, 4)));
     const deviceMemoryGB = Math.max(0, finiteNumber(input.deviceMemoryGB, 0));
     const coarsePointer = Boolean(input.coarsePointer);
-    // Touch and screen dimensions describe interaction, not CPU capability.
-    // Require both signals for the separate handheld resource policy.
+    // Touch and screen size describe interaction, not CPU; require both for the handheld policy.
     const mobileLike = coarsePointer && minViewport < 700;
 
     let tier: DeviceTier;
     if (hardwareConcurrency <= 4 || hasLowMemory(deviceMemoryGB, 4)) {
         tier = 'low';
     } else if (hardwareConcurrency <= 8) {
-        // No memory clause here. It used to be `|| hasLowMemory(memory, 8)`,
-        // and browsers disagree about the top of navigator.deviceMemory's
-        // range — the spec describes clamping it to limit fingerprinting, and
-        // Chromium 148 was observed reporting 32 — so that clause put the same
-        // machine in the mid tier under one browser and the high tier under
-        // another. Anything genuinely short of memory has already gone to the
-        // low tier above, on the 4GB test, where every browser agrees.
+        // No memory clause: browsers disagree on navigator.deviceMemory's upper clamp,
+        // so it would tier the same machine differently per browser.
         tier = 'mid';
     } else {
         tier = 'high';
@@ -185,18 +145,8 @@ export function detectDeviceTier(input: DeviceProfileInput = {}): DeviceProfile 
 }
 
 /**
- * The hash sizes a tier may be asked for, smallest first.
- *
- * The transposition table is the one engine resource a strong player expects to
- * set, and it matters more now that a search runs for a second or two rather
- * than nine milliseconds: a table that fills mid-search starts discarding work
- * the search is about to want again. `hashfull` in the engine dashboard is what
- * tells you the current size is too small.
- *
- * The ceiling per tier is a memory judgement, not a taste one. The core is
- * built with `MAXIMUM_MEMORY=2147483648`, and the NNUE alone is 53MB on top of
- * the engine itself, so the top of this ladder has to leave the module room to
- * grow into. A low-tier device is a phone and gets no ladder worth offering.
+ * The hash sizes a tier may be asked for, smallest first. Ceilings leave room under the
+ * core's 2GB `MAXIMUM_MEMORY` for the engine and NNUE.
  */
 const HASH_CHOICES_BY_TIER: Record<DeviceTier, readonly number[]> = {
     low: [16, 24, 48],
@@ -209,11 +159,8 @@ export function hashChoicesForTier(tier: DeviceTier): readonly number[] {
 }
 
 /**
- * An asked-for hash size, held inside what the tier allows.
- *
- * Anything outside the ladder falls back to the tier's default rather than to
- * the nearest rung, because a stored preference from another machine is a
- * statement about *that* machine and this one has its own default.
+ * An asked-for hash size, held inside what the tier allows. Off-ladder values (e.g. a
+ * preference stored on another machine) fall back to the tier default, not the nearest rung.
  */
 export function resolveHashMB(tier: DeviceTier, requested: unknown, fallback: number): number {
     const wanted = Math.trunc(finiteNumber(requested, Number.NaN));
@@ -221,17 +168,8 @@ export function resolveHashMB(tier: DeviceTier, requested: unknown, fallback: nu
 }
 
 /**
- * The thread counts a machine may be asked for, smallest first.
- *
- * The tier already picks a sensible number -- cores less two, capped at
- * `MAX_ENGINE_THREADS` -- and the useful direction to override it is *down*:
- * an unplugged laptop, or a machine doing something else that matters more
- * than the search. Upward has nothing to offer, because the cap is the shipped
- * core's thread pool rather than a policy.
- *
- * Built from the tier's own choice so the ladder never offers a machine more
- * than it was going to take anyway, and always includes 1, which is the answer
- * to "stop the fans".
+ * The thread counts a machine may be asked for, smallest first: never above the tier's
+ * own choice, and always including 1.
  */
 export function threadChoicesForProfile(profile: DeviceProfile, allowThreads = true): readonly number[] {
     const ceiling = resolveEngineBootConfig(profile, { allowThreads }).threads;
@@ -267,13 +205,8 @@ export function resolveEngineBootConfig(
     let hashMB: number;
 
     if (profile.tier === 'low' && quadCoreDesktop(profile)) {
-        // A four-core desktop or laptop lands in the low tier on its core
-        // count alone, and so got the single-thread core: the review measured
-        // 479k nodes per second there against several million threaded. Two
-        // threads still leave two cores for the browser and the rest of the
-        // machine (the same reserve `threadsForCores` keeps), and the low
-        // tier's hash and search policy are unchanged. Phones, and anything
-        // short of memory, keep the single core.
+        // A four-core desktop is low tier by core count, but two threads still leave two
+        // cores free; phones and low-memory devices keep the single core.
         variant = resolveThreadedVariant(allowSIMD);
         threads = QUAD_CORE_DESKTOP_THREADS;
         hashMB = 24;
@@ -288,43 +221,26 @@ export function resolveEngineBootConfig(
     } else {
         variant = resolveThreadedVariant(allowSIMD);
         threads = threadsForCores(profile.hardwareConcurrency, 4, HIGH_TIER_MAX_THREADS);
-        // Sized for the deep search, not the live one. Measured in the browser
-        // on the high tier at 128MB, 8 threads, a middlegame position, during
-        // the 30s Go Deep: hashfull 49% at 5s, 80% at 10s, 94% at 15s, 100% at
-        // 30s -- so the second half of every deep search was overwriting the
-        // first half's work, and an infinite search filled it and stayed
-        // full. At 256MB the same search read 51% at 15s, 86% at 25s and 97%
-        // at the end, one ply deeper (24 against 23): full only in its last
-        // seconds rather than for half its length. The mid tier moved up for
-        // the same reason at its own 20s budget. Both sit two rungs below
-        // their ladder's top, so a reader on a tight machine can step down,
-        // and one who runs infinite searches can step up.
+        // Sized so a 30s deep search does not fill the table; two rungs below the top.
         hashMB = 256;
     }
 
-    // Keep sustained phone load modest without misclassifying its CPU or
-    // denying the stronger analysis policy to tablets and touch laptops.
+    // Keep sustained phone load modest.
     if (profile.mobileLike) {
         threads = Math.min(threads, 2);
         hashMB = Math.min(hashMB, 64);
     }
 
-    // An explicit ask, held inside the tier's ladder. Applied before the safer
-    // boot halves it, so a retry after a crash still backs off from whatever
-    // was actually in use.
+    // Applied before the safer boot halves it, so a crash retry backs off from what was in use.
     hashMB = resolveHashMB(profile.tier, options.hashMB, hashMB);
-    // Threads are checked against the tier's own number rather than a ladder,
-    // because the ladder is derived *from* that number -- asking
-    // threadChoicesForProfile here would recurse.
+    // Checked against the tier's own number: threadChoicesForProfile derives from it and would recurse.
     const wantedThreads = Math.trunc(finiteNumber(options.threads, Number.NaN));
     if (Number.isFinite(wantedThreads) && wantedThreads >= 1 && wantedThreads <= threads) {
         threads = wantedThreads;
     }
 
-    // Not a preference and not a fallback: on a page without cross-origin
-    // isolation the threaded core cannot load, so this is the same answer the
-    // wrapper is going to reach anyway. Resolving it here is what keeps the
-    // dashboard and the thread picker honest -- they read this config.
+    // Without cross-origin isolation the threaded core cannot load; resolve it here so the
+    // dashboard and thread picker, which read this config, agree with the wrapper.
     if (!allowThreads) {
         variant = resolveSingleVariant(allowSIMD);
         threads = 1;
@@ -357,22 +273,8 @@ export function resolveLiveAnalysisPolicy(input: {
     const normalizedDepth = Math.max(1, Math.trunc(input.searchDepth));
     const debounceMs = input.tier === 'low' ? 300 : 150;
 
-    // Depth is a ceiling; `moveTimeMs` is the budget. A search stops at
-    // whichever comes first, and these are set so that on the tier they belong
-    // to it is the *time* -- which is the one that adapts to the position and
-    // the machine, where a depth number does neither.
-    //
-    // They used to bind the other way round, and by a wide margin. Measured in
-    // the browser on the threaded SIMD core at 8 threads, from the start
-    // position, which is about the slowest position there is to search:
-    //
-    //     depth   8     12     14     16     18      20      22
-    //     time    9ms   128ms  250ms  524ms  1054ms  1445ms  4944ms
-    //
-    // The high tier was capped at depth 12 with 1800ms to spend, so it finished
-    // in 128ms and sat idle for the rest -- and the *default* Search Depth of 8
-    // pulled it lower still, to a 9ms search, because the preference clamps
-    // this. A whole second of the budget went unused on every position.
+    // Depth is a ceiling; `moveTimeMs` is the budget and should be what binds, since time
+    // adapts to the position and machine where depth does not.
     const primaryByTier = {
         stable: {
             low: { depth: Math.min(12, normalizedDepth), moveTimeMs: 700 },
@@ -415,23 +317,8 @@ export function resolveLiveAnalysisPolicy(input: {
 }
 
 /**
- * One position, thought about properly, because the user asked.
- *
- * Live analysis is budgeted to keep up with someone stepping through a game:
- * it has a second or two per position and has to be ready for the next one. The
- * thing it cannot do is the thing a strong player most often wants -- stop on
- * *this* position and go as deep as the machine can in a reasonable wait.
- *
- * A one-shot search rather than an infinite mode. `go infinite` returns no
- * `bestmove` until it is stopped, and several paths here wait on `bestmove`; a
- * bounded search settles on its own, so nothing has to remember to end it, and
- * the user can still stop it early.
- *
- * The time is the budget and the depth is a ceiling well past what the time
- * will reach, for the same reason as everywhere else in this module. Thirty
- * seconds is chosen to be long enough to be worth pressing and short enough
- * that nobody wonders whether it is stuck -- the search reports rising depth
- * throughout.
+ * The user-requested deep search on one position. Bounded rather than `go infinite`, so
+ * it ends with a `bestmove` on its own; time is the budget, depth a ceiling.
  */
 export function resolveDeepDiveBudget(tier: DeviceTier): SearchBudget {
     const byTier = {
@@ -444,12 +331,8 @@ export function resolveDeepDiveBudget(tier: DeviceTier): SearchBudget {
 }
 
 export function resolveReviewPolicy(profile: DeviceProfile): ReviewPolicy {
-    // Ceilings, as above -- but held lower than live analysis on purpose. A
-    // review searches every unevaluated move in the game, so its depth is
-    // multiplied by the length of the game in a way live analysis is not, and
-    // the whole point of the pass is that it finishes while the player is still
-    // looking at it. The revisit pass below is where the depth goes, on the few
-    // moves that turned out to matter.
+    // Lower than live analysis: a review searches every move, so it must finish promptly.
+    // The revisit pass spends the depth on the moves that mattered.
     const baseByTier = {
         low: { depth: 12, moveTimeMs: 900 },
         mid: { depth: 14, moveTimeMs: 1200 },
@@ -488,19 +371,8 @@ export function resolveReviewPolicy(profile: DeviceProfile): ReviewPolicy {
 }
 
 /**
- * Reading the machine, rather than the window, for every caller that needs it.
- *
- * These three lived in App.tsx while `useEngine` kept a second, contradictory
- * copy of the same judgement: it sized the engine from `window.innerWidth <=
- * 900`, which App.tsx's own comment explains is wrong -- min(width, height)
- * crosses the mobile threshold whenever a desktop window is made short, or
- * devtools is opened, and the engine reboots single-threaded on hardware that
- * has not changed. An off-screen tab reports 0 and looks like the weakest
- * device there is. The two policies disagreed by 3x on threads on the machine
- * this was written on.
- *
- * `screen` describes the device, and min() of its two sides is the same in
- * either orientation.
+ * Size the engine from the device, not the window: a short window or open devtools must
+ * not reboot the engine single-threaded. min() of `screen`'s sides ignores orientation.
  */
 export function detectCoarsePointer(): boolean {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
@@ -529,27 +401,9 @@ export function detectSimdSupport(): boolean {
 }
 
 /**
- * Whether this page may run the threaded core at all.
- *
- * Threads need `SharedArrayBuffer`, and a browser only hands that out to a
- * cross-origin isolated page -- one served with COOP and COEP. `vite.config.ts`
- * sets both, so every dev server and every browser test in this repo is
- * isolated. **GitHub Pages sets neither, and cannot be made to**: it serves
- * static files with fixed headers. So the deployed app -- the only build a
- * player actually uses -- always lands here, and every check in this repo ran
- * on the other side of the branch.
- *
- * `templates/pikafish.js` already handles it correctly: `resolveVariant` drops
- * `threaded-simd` to `single-simd`, and `recommendedThreads` returns 1 for a
- * non-threaded core, so the engine really is asked for one thread. What was
- * missing is that *the app never knew*, and it is the app that draws the
- * dashboard and the thread picker. The deployed engine dashboard read
- * `single-simd` and `8T · 128MB` at the same time, and offered a thread ladder
- * on which every rung was 1.
- *
- * Mirrors the wrapper's `wasmThreadsSupported` rather than testing
- * `crossOriginIsolated` alone, because the guarantee wanted here is the one the
- * wrapper will act on: a shared `WebAssembly.Memory` that actually constructs.
+ * Whether this page may run the threaded core. Needs cross-origin isolation (COOP/COEP),
+ * which GitHub Pages cannot set, so the deployed app is single-threaded. Mirrors the
+ * wrapper's `wasmThreadsSupported`: a shared `WebAssembly.Memory` must actually construct.
  */
 export function detectThreadSupport(): boolean {
     try {
@@ -575,10 +429,7 @@ export function detectDeviceProfile(): DeviceProfile {
     });
 }
 
-/**
- * The boot config for this machine. The single place any caller should reach
- * for when it has not been handed one.
- */
+/** The boot config for this machine, for callers not handed one. */
 export function detectEngineBootConfig(options: { saferBoot?: boolean } = {}): EngineBootConfig {
     return resolveEngineBootConfig(detectDeviceProfile(), {
         allowSIMD: detectSimdSupport(),

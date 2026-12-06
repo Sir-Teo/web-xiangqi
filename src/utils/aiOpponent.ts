@@ -15,29 +15,14 @@ export type AiMoveChoice = {
 };
 
 /**
- * The top of the AI opponent's strength ladder.
- *
- * This is a *game* setting -- how strong Master plays -- and it is deliberately
- * short of what the engine can do, because an opponent that searches as deep as
- * the analysis board is not an opponent anyone wants to play.
- *
- * It used to clamp live analysis too, through `safeSearchDepth` in App.tsx, so
- * the analysis board could never look deeper than the hardest opponent. The
- * analysis ceiling belongs to `resolveLiveAnalysisPolicy`, which sets it per
- * tier alongside the move-time budget it has to fit inside.
+ * The top of the AI opponent's depth ladder. A game setting only, kept short of the
+ * engine's reach; live analysis depth is set by `resolveLiveAnalysisPolicy`.
  */
 export const WORKER_SAFE_MAX_DEPTH = 12;
 
 /**
- * The one rung that is not held under `WORKER_SAFE_MAX_DEPTH`: the engine as
- * it is, for the player who wants to know what it would do to them.
- *
- * Master at depth 12 is a strong club player and the right top for a ladder
- * that beginners climb, but a strong player asks a different question of an
- * engine opponent, and depth 12 answers it wrongly. This rung is budgeted
- * the way live analysis is -- a depth ceiling well past what the time will
- * reach, and the time as the binding limit -- so it takes the same few
- * seconds a move on every machine, deeper where the machine is faster.
+ * The one rung not held under `WORKER_SAFE_MAX_DEPTH`: full strength, budgeted like live
+ * analysis (time binds, depth is a ceiling) so it takes a few seconds a move anywhere.
  */
 export const FULL_STRENGTH_DEPTH = 30;
 export const FULL_STRENGTH_MOVE_TIME_MS = 4000;

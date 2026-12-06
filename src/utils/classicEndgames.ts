@@ -1,12 +1,6 @@
 /**
- * The endgames every xiangqi player is taught, as positions to play out.
- *
- * Each entry was checked with the shipped Pikafish before it went in: the
- * claimed result is the engine's verdict at depth 20 from the position given
- * (`node scripts/check-classic-endgames.cjs` prints it again), not a book's.
- * Red is always the side to move and the side the reader plays; `goal` says
- * what Red can achieve against best defence. The draws are lessons too: the
- * extra piece that does not win is worth knowing before a game depends on it.
+ * Classic teaching endgames. `goal` is the shipped Pikafish's depth-20 verdict (re-check
+ * with `node scripts/check-classic-endgames.cjs`); Red always moves and is the reader.
  */
 export interface ClassicEndgame {
     id: string;

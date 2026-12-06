@@ -1,12 +1,6 @@
 /**
- * The engine speaks from the side to move; the board speaks from Red. Every
- * number the reader sees -- the eval bar, the chips, each candidate line's
- * score, the win/draw/loss split -- has to cross that boundary exactly once.
- *
- * Crossing it twice, or not at all, is the whole failure mode: nothing throws,
- * nothing looks broken, and the app confidently shows the losing side ahead.
- * Split out of `App.tsx` so the crossing can be tested directly rather than by
- * reading a rendered eval bar and hoping.
+ * Converts engine scores (side to move) to Red's perspective. Every displayed number must
+ * cross this boundary exactly once; getting it wrong silently shows the losing side ahead.
  */
 import type { Side } from './xiangqi';
 
@@ -62,9 +56,8 @@ export function formatMateScoreText(distance: number) {
 }
 
 /**
- * A candidate line's score as Red sees it. Mate has to be handled apart from
- * centipawns because it is carried as text rather than as a number, and because
- * flipping it means flipping who is being mated -- not negating a quantity.
+ * A candidate line's score as Red sees it. Mate is text, and flipping it changes who is
+ * mated rather than negating a number.
  */
 export function formatRedPovEngineScore(
   pv: { score: number; scoreStr?: string },

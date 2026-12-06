@@ -1,27 +1,10 @@
 /**
- * DhtmlXQ, the record format of 东萍象棋 (dpxq.com) and the one a Chinese
- * player is most likely to paste: every game page on that site, and many
- * forum posts, carry a block of `[DhtmlXQ_...]` tags with the whole game in
- * them. Nothing here read it, so the largest online xiangqi archive was a
- * paste that imported as nothing.
- *
- * The format, read off the records rather than a specification, since there
- * is none published:
- *
- * - `[DhtmlXQ_movelist]` is the moves, four digits each and run together:
- *   `2625` is from (2,6) to (2,5). `x` counts files 0-8 from the left with Red
- *   at the bottom, `y` counts ranks 0-9 from the *top*, so (2,6) is c3 and
- *   `2625` is the soldier c3-c4, 兵七进一 -- the most played first move.
- * - `[DhtmlXQ_binit]` is the start position: 32 pieces in a fixed order, two
- *   digits of `xy` each, `99` for a piece that is not on the board. The order
- *   is Red then Black, each as chariot, horse, elephant, advisor, general,
- *   advisor, elephant, horse, chariot, cannon, cannon, five soldiers; the
- *   standard opening array is the string every full game carries.
- * - `[DhtmlXQ_comment<n>]` is a note on move `n`, counted from 1; `comment0`
- *   is about the position before the first move. Line breaks are `||`.
- *
- * Variations live in `[DhtmlXQ_movelist<n>]` tags with their own numbering
- * and are not read: the main line is what a paste is for.
+ * DhtmlXQ, the `[DhtmlXQ_...]` record format of 东萍象棋 (dpxq.com). No published spec:
+ * - `movelist`: four digits per move, `xy` to `xy`; x is file 0-8 from the left (Red at
+ *   the bottom), y is rank 0-9 from the *top*, so `2625` is c3-c4.
+ * - `binit`: 32 two-digit `xy` slots in `BINIT_PIECES` order; `99` is off the board.
+ * - `comment<n>`: note on move n (1-based; 0 = before the game), `||` for line breaks.
+ * Variations (`movelist<n>`) are ignored; only the main line is read.
  */
 import { boardToFen, parseFenBoard, pieceSide, START_FEN, type BoardState, type Side } from './xiangqi';
 
@@ -54,8 +37,7 @@ function tagValue(text: string, name: string): string | null {
     const closing = new RegExp(`\\[/DhtmlXQ_${name}\\]`, 'gi');
     closing.lastIndex = contentStart;
     const end = closing.exec(text);
-    // Searching for the closer once avoids retrying the entire suffix at every
-    // opener. Regex case matching also preserves offsets around Unicode text.
+    // One closer search avoids rescanning the suffix; regex keeps Unicode offsets intact.
     return end ? text.slice(contentStart, end.index).trim() : null;
 }
 
@@ -71,12 +53,8 @@ export function isDhtmlXqRecord(text: string): boolean {
 }
 
 /**
- * The board `binit` describes, or null when the string is not one.
- *
- * Two generals are required, because a board without them is not a position
- * a game can be played from and the app's FEN reader refuses it anyway; the
- * rest of the legality check -- palaces, facing generals, a check against the
- * side not to move -- is the reader's, applied when the position is loaded.
+ * The board `binit` describes, or null. Requires both generals; full legality is checked
+ * by the FEN reader on load.
  */
 export function boardFromBinit(binit: string): BoardState | null {
     const digits = binit.replace(/\s+/g, '');
@@ -112,8 +90,7 @@ export function movesFromMovelist(movelist: string): string[] {
 /** Notes, with the site's `||` line breaks folded back to newlines. */
 function commentsFromRecord(text: string): Map<number, string> {
     const comments = new Map<number, string>();
-    // Index closers once. A missing closer must not cause a fresh suffix scan
-    // for every opening comment, including openings with different numbers.
+    // Index closers once so a missing closer cannot trigger a suffix scan per opener.
     const closers = new Map<string, { cursor: number; positions: Array<{ start: number; end: number }> }>();
     for (const match of text.matchAll(/\[\/DhtmlXQ_comment(\d+)\]/gi)) {
         let entries = closers.get(match[1]);
@@ -130,7 +107,7 @@ function commentsFromRecord(text: string): Map<number, string> {
         if (!end) continue;
         const body = text.slice(opening.lastIndex, end.start).replace(/\|\|/g, '\n').trim();
         if (body) comments.set(Number(match[1]), body);
-        // Preserve the old non-overlapping, outer-first matching behavior.
+        // Non-overlapping, outer-first matching.
         opening.lastIndex = end.end;
         entries.cursor++;
     }
@@ -138,13 +115,8 @@ function commentsFromRecord(text: string): Map<number, string> {
 }
 
 /**
- * Read a record. Null when the text is not one, or carries neither a
- * position nor a move; a record with a position and no moves is a diagram,
- * which is a thing this format is used for and worth loading.
- *
- * Who moves first is not written down. It is read off the first move: the
- * side of the piece it moves is the side to move. A diagram with no moves is
- * taken as Red to move, which is the convention of the site's endgame pages.
+ * Read a record; null when it is not one or has neither position nor moves (a position
+ * alone is a diagram). Side to move comes from the first move's piece; Red for a diagram.
  */
 export function parseDhtmlXqRecord(text: string): DhtmlXqRecord | null {
     if (!isDhtmlXqRecord(text)) return null;

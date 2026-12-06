@@ -1,14 +1,6 @@
 /**
- * How the engine's own numbers are written for a reader: the depth badge, the
- * one-line summary under it, and the longer form that goes in the title and the
- * accessible name.
- *
- * All of it is string work over an optional-everything stats record -- the
- * engine reports what it has, when it has it -- so the interesting cases are
- * the absences. Split out of `App.tsx` because a browser gate can only reach
- * the states a real search happens to produce, and the states worth being sure
- * about are the ones it does not: no stats at all, a queued search, a search
- * reporting nodes but no rate, a hash figure of zero.
+ * Engine stats as text: the depth badge, its one-line summary, and the long form for the
+ * title and accessible name. Every stat is optional, so absences are the cases that matter.
  */
 
 /** What the engine has told us about the search so far. Every field optional. */
@@ -21,11 +13,7 @@ export type EngineTelemetryStats = {
   timeMs?: number;
 };
 
-/**
- * Thousands and millions, with one decimal until the number is long enough that
- * the decimal is noise: three figures before the unit is the most this shows,
- * and a trailing `.0` is dropped rather than printed.
- */
+/** k/M with at most three figures before the unit and no trailing `.0`. */
 export function formatCompactCount(value: number) {
   const normalized = Math.max(0, Math.trunc(value));
   const write = (scaled: number, decimals: number, unit: string) =>
@@ -36,10 +24,7 @@ export function formatCompactCount(value: number) {
   }
   if (normalized >= 1_000) {
     const decimals = normalized >= 100_000 ? 0 : 1;
-    // Rounding can carry a number out of its own unit: 999,600 nps is 999.6
-    // thousand, which to no decimal places is "1000k" -- four figures where the
-    // rest of the scale shows three, and a unit the value has just left. Promote
-    // it rather than print that.
+    // Rounding can carry 999,600 to "1000k"; promote to M instead.
     if (Number((normalized / 1_000).toFixed(decimals)) >= 1_000) {
       return write(normalized / 1_000_000, 1, 'M');
     }
@@ -49,9 +34,8 @@ export function formatCompactCount(value: number) {
 }
 
 /**
- * Without a reported depth the badge says what the engine is doing. Node
- * counts alone do not establish a depth; a configured target is not a reading.
- * Selective depth may be reported independently of nominal depth.
+ * Without a reported depth the badge describes activity: node counts and a configured
+ * target are not depth readings, and seldepth may arrive without depth.
  */
 export function formatEngineDepthLabel(
   stats: EngineTelemetryStats | null,

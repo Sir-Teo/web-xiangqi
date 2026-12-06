@@ -26,23 +26,8 @@ import { bestLineForMove } from './engineBestLine';
 
 export { GAME_LIBRARY_STORAGE_KEY };
 /**
- * The allowlists a stored record is checked against, written so that leaving a
- * value out is a compile error rather than a quiet loss.
- *
- * Each of these is the runtime half of a union declared somewhere else, and
- * the two were kept in step by hand. That is a worse bargain than it looks,
- * because every omission fails silently and differently: a `gameMode` missing
- * from its list makes `normalizeSavedGame` return null, which drops **the
- * whole saved game** from the library; a quality missing from its list makes
- * `asMoveQuality` reject that grade, so a review loads with holes in it; a
- * critical quality missing makes the review's key moments quietly skip a
- * grade. None of the three is a type error on its own -- a short array is
- * still a valid array of the right element type -- and dropping a value from
- * any of them passed the entire test suite.
- *
- * `satisfies Record<Union, true>` is what fixes that: the keys have to be
- * exactly the union, so a value added to the union and not here stops the
- * build, and so does one removed from here.
+ * Allowlists for stored records. `satisfies Record<Union, true>` makes a value missing
+ * from the union a build error instead of silently dropping games or review grades.
  */
 const listOf = <T extends string>(members: Record<T, true>) => Object.keys(members) as T[];
 
@@ -79,13 +64,8 @@ const MAX_REVIEW_ANNOTATIONS = 1024;
 const MAX_REVIEW_ENGINE_DEPTH = 128;
 const MAX_REVIEW_ENGINE_MOVE_TIME_MS = 600_000;
 /**
- * A stored average can only be as large as the per-move bound the review now
- * applies, so reading is clamped to the same figure. Without this, a review
- * saved before that bound existed keeps an inflated average — the same game
- * re-reviewed scores 525 where the old record says 5017 — and the library both
- * sorts by this value and averages it across games, so the two scales would be
- * silently compared. Clamping does not recover the true figure for an old
- * record; it keeps every record on one scale, which is what sorting needs.
+ * Clamp stored averages to the current per-move bound so every record sorts and
+ * averages on one scale.
  */
 const MAX_REVIEW_AVERAGE_CENTIPAWN_LOSS = MAX_REPORTED_CENTIPAWN_LOSS;
 type SavedResult = typeof SAVED_RESULTS[number];
@@ -231,12 +211,7 @@ export function normalizeSavedMoveTree(value: unknown): SavedMoveTreeNode[] | un
     } catch { return null; }
 }
 
-/**
- * `undefined` for "no start FEN, use the opening", `null` for one that cannot
- * start a game. The test used to be spelled out here, and identically in
- * `parseRootPositionFromFen`; three copies of one rule is two chances for a
- * position the library accepts and the board refuses to load.
- */
+/** `undefined` for "no start FEN, use the opening", `null` for one that cannot start a game. */
 function normalizeStartFen(value: unknown): string | undefined | null {
     const fen = asString(value)?.trim();
     if (!fen) return undefined;
@@ -286,10 +261,7 @@ function normalizeSavedReviewAnnotation(raw: unknown, moveCount: number): SavedR
         evalScore: asFiniteNumber(raw.evalScore),
         evalScoreKind: evaluationKindOverride(asFiniteNumber(raw.evalScore) ?? NaN, raw.evalScoreKind),
         bestMove: normalizeSavedMove(raw.bestMove) ?? undefined,
-        // Bounded and re-checked on read like everything else here, and paired
-        // with the move it starts from: a saved review may predate the field
-        // entirely, or come from a build whose line and recommendation were
-        // written by different searches.
+        // Paired with its move: a saved line may be missing or from a different search.
         bestLine: bestLineForMove(normalizeSavedMove(raw.bestMove) ?? undefined, raw.bestLine),
         quality: asMoveQuality(raw.quality),
         swing: asFiniteNumber(raw.swing),
@@ -343,10 +315,6 @@ function normalizeReviewKeyMoment(raw: unknown, fallbackNodeId: string, moveCoun
         evalAfter,
         ...(evaluationKindOverride(evalAfter, raw.evalAfterKind) ? { evalAfterKind: evaluationKindOverride(evalAfter, raw.evalAfterKind) } : {}),
         bestMove: normalizeSavedMove(raw.bestMove) ?? undefined,
-        // Whitelisted like every other field here, which is why it had to be
-        // added rather than arriving for free: a key moment read back without
-        // it showed the move the engine preferred and not the line it was
-        // for, so a review looked different after a trip through the library.
         bestLine: bestLineForMove(normalizeSavedMove(raw.bestMove) ?? undefined, raw.bestLine),
         playedMove,
         note,
@@ -397,24 +365,9 @@ function normalizeSavedReview(raw: unknown, moves: string[], startFen?: string):
             .filter((annotation): annotation is SavedReviewAnnotation => Boolean(annotation))
         : [];
 
-    // Rebuilt here rather than trusted as stored, so every reader sees the
-    // same number: the library card and the loaded game used to disagree,
-    // because only the load path recomputed. This is the read boundary, which
-    // is where the guard belongs -- the same argument as `storage.ts` guarding
-    // failure once instead of at each call site.
-    // Only the accuracy figures are recomputed here, and only because they are
-    // the ones this change moved: they used to be a flat mean and are now
-    // weighted by how volatile the game was around each move, so a summary
-    // written before that reports a number the current code cannot produce.
-    // The library card and the loaded game were disagreeing for exactly that
-    // reason -- only the load path recomputed.
-    //
-    // Everything else stays as normalization left it. The counts, the average
-    // centipawn loss and the move count are not scale-dependent, and this file
-    // has its own validation and fallbacks for them that a wholesale rebuild
-    // would quietly override.
-    // The first mover comes from the start position: a study set up with
-    // Black to move had its Red and Black accuracies swapped on every read.
+    // Accuracy is recomputed at the read boundary so every reader sees the current
+    // (volatility-weighted) figure; other summary fields are kept as normalized.
+    // The first mover comes from the start FEN.
     const rebuilt = rebuildSummaryFromAnnotations(annotations, summary, reviewSideFromStartFen(startFen));
     return {
         summary: {
@@ -492,9 +445,8 @@ export interface LibraryState {
     raw: string | null;
 }
 
-// Saved records are immutable. Keep their identity (and downstream search /
-// explorer caches) across unrelated writes. Storage is still read under the
-// mutation lock, so another tab's writes always invalidate this snapshot.
+// Saved records are immutable; keep their identity (and downstream caches) across
+// unrelated writes. Storage is re-read under the mutation lock, so other tabs invalidate this.
 const libraryCache = new WeakMap<Storage, LibraryState>();
 const serializedGames = new WeakMap<SavedGame, string>();
 function serializeGame(game: SavedGame): string {
@@ -599,18 +551,7 @@ export function createSavedGameId() {
     return `game-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-/**
- * Newest first, which is a convenience rather than a contract.
- *
- * Nothing downstream depends on it: the library panel sorts what it is handed
- * with its own comparator and a sort the reader chooses, and the position
- * explorer indexes by position and does not care about order. Reversing this
- * line is invisible to the app, which a mutation sweep confirms — it is an
- * equivalent mutant, not a gap in the tests.
- *
- * Left in because a caller reading "all games" is entitled to a sensible
- * order, and noted because the line looks load-bearing and is not.
- */
+/** Newest first, as a convenience; no caller depends on the order. */
 export function loadAllGames(): SavedGame[] {
     return [...readAll()].sort((a, b) => (b.modifiedAt ?? b.savedAt) - (a.modifiedAt ?? a.savedAt));
 }
@@ -670,24 +611,15 @@ export function deleteGame(id: string): boolean {
 }
 
 /**
- * Put a deleted game back exactly as it was.
- *
- * Symmetric with `deleteGame`, and deliberately not `saveGame`: that mints a
- * fresh `id` and `savedAt`, so an undo through it would leave a *copy* at the
- * top of the list rather than the record the reader just lost, and anything
- * pointing at the old id -- an open study, a review snapshot -- would not find
- * it again.
- *
- * Returns true when the game is in the library afterwards, including when it
- * was already there: an undo pressed twice is not a failure.
+ * Undo a delete, keeping the original `id` and `savedAt` (unlike `saveGame`). True when
+ * the game is in the library afterwards, including when it already was.
  */
 export function restoreGame(game: SavedGame): boolean {
     const { games, mutationBlocked } = readAllResult();
     if (mutationBlocked) return false;
     if (games.some((existing) => existing.id === game.id)) return true;
     if (games.length >= MAX_SAVED_GAMES) return false;
-    // Through the same door everything else comes in by, so an undo cannot
-    // put back a record the reader could not have saved.
+    // Normalized like any save, so an undo cannot restore a record that could not be saved.
     const normalized = normalizeSavedGame(game);
     if (!normalized) return false;
     return writeAll([...games, normalized]);

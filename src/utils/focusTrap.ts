@@ -24,19 +24,15 @@ export const DIALOG_FOCUSABLE_SELECTOR = [
 ].join(',');
 
 /**
- * The focusable elements of `container`, in tab order, minus the ones the
- * browser will skip. A `display: none` or `visibility: hidden` control still
- * matches the selector and still cannot take focus, so leaving it in makes the
- * first or last element of the cycle a dead stop.
+ * Focusable elements of `container` in tab order, minus hidden ones that match the
+ * selector but cannot take focus (they would be dead stops at either end).
  */
 export function getDialogFocusableElements(container: HTMLElement): HTMLElement[] {
     return Array.from(container.querySelectorAll<HTMLElement>(DIALOG_FOCUSABLE_SELECTOR))
         .filter((element) => {
             if (element.tabIndex < 0 || element.matches(':disabled') || element.closest('[inert]')) return false;
-            // Recent Chromium can expose layout boxes inside a closed details
-            // element. Such controls still cannot receive focus. Use the native
-            // ancestor visibility check where available, then the geometry and
-            // CSS checks for browsers without it.
+            // Chromium can give controls in a closed <details> layout boxes; prefer
+            // checkVisibility, then fall back to geometry and CSS.
             if (typeof element.checkVisibility === 'function' && !element.checkVisibility()) return false;
             if (!element.getClientRects().length) return false;
             const style = window.getComputedStyle(element);
@@ -45,13 +41,8 @@ export function getDialogFocusableElements(container: HTMLElement): HTMLElement[
 }
 
 /**
- * Handle a Tab press so focus stays inside `container`. Call it from a keydown
- * listener; it does nothing unless the key is Tab.
- *
- * Focus that is *outside* the dialog is pulled back to whichever end the press
- * was heading for, which is what makes this a trap rather than a wrap: a click
- * on the dialog's own non-focusable chrome blurs to `body`, and without this
- * the next Tab would walk into the page behind.
+ * Keydown handler that keeps Tab focus inside `container`. Focus outside the dialog
+ * (e.g. on `body` after a click on chrome) is pulled back to the end Tab was heading for.
  */
 export function keepTabWithin(container: HTMLElement | null, event: KeyboardEvent): void {
     // Option+Tab remains available for macOS full keyboard navigation.
@@ -65,8 +56,7 @@ export function keepTabWithin(container: HTMLElement | null, event: KeyboardEven
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
     const active = document.activeElement;
-    // A long dialog initially focuses its title (tabindex=-1). Treat that as
-    // the start of the cycle too, so Shift+Tab cannot escape into the page.
+    // A long dialog first focuses its title (tabindex=-1); treat that as outside the cycle too.
     const outsideTabOrder = !focusable.some(element => element === active);
     if (event.shiftKey && (outsideTabOrder || active === first)) {
         event.preventDefault();

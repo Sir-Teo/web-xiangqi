@@ -1,20 +1,9 @@
 import { MAX_CLOUD_RESPONSE_BYTES } from './cloudResponse';
 import { BoundedLruCache } from './boundedCache';
 /**
- * The chessdb.cn xiangqi cloud book (象棋云库): what it says about a position,
- * read into a shape the app can draw.
- *
- * Every serious xiangqi player checks the cloud book -- it is the closest thing
- * the game has to a master database, built from engine analysis at depths no
- * browser will reach and from the games it has been fed. Pikafish itself is
- * one of its engines. The service answers plain GET requests from a browser
- * page, which was checked from this app before any of this was written: the
- * start position came back in 1.2s with sixteen ranked moves.
- *
- * Only the position leaves the machine, and only when the reader has turned
- * the lookup on. `App.tsx` keeps that switch; this file knows nothing about it.
- *
- * Reference: https://www.chessdb.cn/cloudbook_api_en.html
+ * Reads the chessdb.cn xiangqi cloud book (象棋云库) for a position. Only the FEN is
+ * sent, and only when the reader has turned the lookup on (`App.tsx` owns that switch).
+ * API: https://www.chessdb.cn/cloudbook_api_en.html
  */
 
 export const CLOUD_BOOK_ENDPOINT = 'https://www.chessdb.cn/chessdb.php';
@@ -55,14 +44,12 @@ const UCI_MOVE = /^[a-i][0-9][a-i][0-9]$/;
 /**
  * `move:c3c4,score:1,rank:2,note:! (44-02),winrate:50.08|move:...`
  *
- * The note carries spaces and parentheses, so fields are split on the commas
- * that start a known key rather than on every comma. Anything the service says
- * that is not a move list -- "unknown", "invalid board", "checkmate",
- * "stalemate", "nobestmove" -- is a status of its own.
+ * Fields split only on commas that start a known key, so free-text notes survive.
+ * Non-move-list replies ("unknown", "invalid board", "checkmate", ...) map to a status.
  */
 export function parseCloudBookResponse(text: string): CloudBookReading {
     const raw = String(text ?? '');
-    // Also bound direct parser calls before splitting or allocating move records.
+    // Bound direct parser calls too, before allocating.
     if (raw.length > MAX_CLOUD_RESPONSE_BYTES) return { status: 'unreadable' };
     const body = raw.trim();
     if (!body) return { status: 'unreadable' };
@@ -99,18 +86,15 @@ export function parseCloudBookResponse(text: string): CloudBookReading {
         });
     }
     if (moves.length === 0) return { status: 'unreadable' };
-    // The service already orders by score; keep that, but make it explicit so a
-    // reordered response cannot put a worse move first.
+    // The service orders by score already; sort anyway so a worse move is never first.
     moves.sort((a, b) => b.score - a.score);
     return { status: 'ok', moves };
 }
 
 /**
- * A result the service has proved rather than estimated. chessdb scores a
- * forced mate as 30000 less the plies to it, and marks a position its endgame
- * tablebase has solved with a note such as "! (W-M-0009)": win, distance to
- * mate, nine plies. Other metrics (distance to conversion) carry no mate
- * distance, so `moves` is null for them.
+ * A proved result. chessdb scores forced mate as 30000 minus plies, and marks tablebase
+ * positions with notes like "! (W-M-0009)" (win, distance-to-mate, 9 plies); other
+ * metrics carry no mate distance, so `moves` is null.
  */
 export interface CloudForcedResult {
     /** For the side to move. */
@@ -142,11 +126,7 @@ export function describeCloudForcedResult(forced: CloudForcedResult, sideToMove:
     return `${prefix}${winner} ${forced.moves === null ? 'wins' : `mates in ${forced.moves}`}`;
 }
 
-/**
- * The book's score, written the way the rest of the app writes evaluations:
- * Red-positive, in pawns, one decimal, or "+M5" for a proved mate as the
- * engine panel writes one.
- */
+/** Red-positive pawns to one decimal, or "+M5" for a proved mate. */
 export function formatCloudBookScore(score: number, sideToMove: 'w' | 'b', note = ''): string {
     const forced = readCloudForcedResult(score, note);
     if (forced && forced.result !== 'draw' && forced.moves !== null) {
@@ -155,15 +135,11 @@ export function formatCloudBookScore(score: number, sideToMove: 'w' | 'b', note 
     }
     const redPov = sideToMove === 'b' ? -score : score;
     const pawns = redPov / 100;
-    // A single centipawn either way is level, and '+0.0' reads as a sign error.
+    // '+0.0' reads as a sign error.
     const text = pawns.toFixed(1);
     if (text === '0.0' || text === '-0.0') return '0.0';
     return `${pawns > 0 ? '+' : ''}${text}`;
 }
 
-/** A bounded most-recently-used cache, keyed on the FEN as sent. */
-/**
- * Kept as a name rather than a class: `BoundedLruCache` is the same cache the
- * other two cloud hooks now share, and this is what the book calls it.
- */
+/** A bounded LRU cache keyed on the FEN as sent. */
 export class CloudBookCache extends BoundedLruCache<CloudBookReading> {}

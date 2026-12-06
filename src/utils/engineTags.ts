@@ -1,17 +1,7 @@
 /**
- * Every search the app starts carries a tag, and every reply the engine sends
- * carries it back. The tag is how a reply is matched to the request that asked
- * for it -- and, more to the point, how a reply to a request nobody wants any
- * more is dropped instead of drawn. Get the parsing wrong and the app shows a
- * stale evaluation, or plays a move chosen for a position that has since
- * changed.
- *
- * Split out of `App.tsx` because none of it is React and all of it is string
- * work with a round trip to prove. The five prefixes are distinct so that no
- * tag can be read as another kind: a threat search, in particular, is a search
- * of a *different* position -- the same board with the other side to move -- and
- * reading one as an analysis would put the opponent's evaluation on the eval bar
- * labelled as the position's own.
+ * Search tags, echoed back on every engine reply so replies to stale requests are dropped.
+ * Prefixes are distinct so no tag parses as another kind (a threat search is a different
+ * position and must never reach the eval bar).
  */
 import { isAiStrength, type AiStrength } from './aiOpponent';
 import { START_FEN } from './xiangqi';
@@ -26,11 +16,8 @@ export type AnalysisPhase = 'primary' | 'deepen' | 'deep';
 export type ReviewPhase = 'base' | 'revisit';
 
 /**
- * The payload is always the last field and is rejoined rather than taken as one
- * split part, because a request key or a position command may itself contain a
- * `|`. A parser that took `split('|')[2]` would silently truncate it, and the
- * reply would then be dropped as belonging to no request -- a search that
- * appears to have simply never answered.
+ * The payload is the last field and is rejoined, since request keys and position commands
+ * may contain `|`.
  */
 export function makeAnalysisTag(phase: AnalysisPhase, requestKey: string) {
   return `${ANALYSIS_TAG_PREFIX}|${phase}|${requestKey}`;
@@ -56,10 +43,8 @@ export function parseReviewTag(tag: string | null) {
 }
 
 /**
- * A threat search carries its own prefix so it cannot be mistaken for the
- * analysis of the position on screen. The request key inside it is still the
- * analysis one, so a threat is dropped by the same navigation that drops an
- * analysis.
+ * Threat searches get their own prefix but keep the analysis request key, so the same
+ * navigation drops both.
  */
 export function makeThreatTag(requestKey: string) {
   return `${THREAT_TAG_PREFIX}|${requestKey}`;
@@ -72,10 +57,8 @@ export function parseThreatTag(tag: string | null) {
 }
 
 /**
- * A hint is a search of the position the human is about to move in, during a
- * game against the engine -- where analysis is off, so nothing else is looking
- * at it. It carries the position command so a reply that arrives after the
- * position has changed is dropped rather than drawn.
+ * A hint search during a game against the engine. Carries the position command so a reply
+ * for a changed position is dropped.
  */
 export function makeHintTag(positionCommand: string) {
   return `${HINT_TAG_PREFIX}|${positionCommand}`;
@@ -92,22 +75,12 @@ export function makeAiTag(positionCommand: string, depth: number, strength: AiSt
 }
 
 /**
- * The `position` command that tells the engine which board to think about.
- *
- * `startpos` rather than the full FEN whenever the root really is the opening
- * position with Red to move and the default counters, because that is what every engine expects to see
- * and what its own logs and books are keyed on. Anything else -- a set-up
- * position, a loaded FEN, or the opening position with *Black* to move, which
- * is a different position -- goes as `position fen`.
- *
- * It lives beside the tags because the two travel together: this says which
- * position, the tag says which request, and getting either wrong shows a
- * reader an evaluation of a board that is not on their screen.
+ * The `position` command: `startpos` only for the exact default start (Red to move, default
+ * counters), otherwise `position fen`.
  */
 export function makeEnginePositionCommand(rootFen: string, moves: string[]) {
   const rootParts = rootFen.trim().split(/\s+/);
-  // Returning to the starting arrangement does not reset the capture-free
-  // clock. `startpos` resets all FEN fields, so it is only an exact shortcut.
+  // `startpos` resets every FEN field, so it is only safe for an exact match.
   const isDefaultStart = rootParts.join(' ') === `${START_FEN} w - - 0 1`;
   const baseCommand = isDefaultStart ? 'position startpos' : `position fen ${rootFen}`;
   return moves.length > 0 ? `${baseCommand} moves ${moves.join(' ')}` : baseCommand;

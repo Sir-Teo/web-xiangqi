@@ -1,18 +1,7 @@
 /**
- * Fetching the engine's network before anyone asks for it, on a link where
- * that costs nothing worth mentioning.
- *
- * The first local evaluation waits on `pikafish.nnue`, 53.7MB that no
- * compression shrinks: 1.7s with the file on disk, 24s at 20 Mbps and 89s at
- * 5 Mbps in the December 2026 review. The engine wrapper already keeps what it
- * downloads in Cache Storage, keyed by the build and the file's hash (see
- * `loadPublishedAssets` in `templates/pikafish.js`), so the second visit is
- * fast. This puts the network into that same cache while the page is idle on
- * the first visit, so that the first press of Analyze is the fast one too.
- *
- * Only on a link that says it is fast and unmetered. Browsers without the
- * Network Information API (Safari, Firefox) give no such signal, and 54MB is
- * too much to spend on a guess, so they wait for the click as before.
+ * Prefetch the NNUE into the engine wrapper's Cache Storage (`loadPublishedAssets` in
+ * `templates/pikafish.js`) while idle, so the first Analyze is fast. Only on a link that
+ * reports itself fast and unmetered; without the Network Information API, never.
  */
 
 /** Chromium reports `downlink` rounded and capped at 10 Mbps. */
@@ -34,8 +23,7 @@ export function shouldPrefetchEngine(connection: PrefetchConnection | null | und
     if (connection.type === 'cellular') return false;
     if (connection.effectiveType !== '4g') return false;
     if (typeof connection.downlink !== 'number' || connection.downlink < PREFETCH_MIN_DOWNLINK_MBPS) return false;
-    // A phone that reports a fast link may still be on a metered one; only a
-    // connection that names itself wifi or wired is taken at its word there.
+    // A fast phone link may still be metered; only trust one that says wifi or wired.
     if (mobileLike && connection.type !== 'wifi' && connection.type !== 'ethernet') return false;
     return true;
 }
@@ -74,9 +62,8 @@ export interface PrefetchDeps {
 export type PrefetchOutcome = 'cached' | 'fetched' | 'unavailable' | 'mismatch';
 
 /**
- * Put the engine network into the wrapper's cache, unless it is there already.
- * Resolves rather than throws on anything short of an abort: a prefetch that
- * fails leaves the app exactly where it was without one.
+ * Put the engine network into the wrapper's cache unless already there. Resolves on
+ * failure (only an abort rejects); a failed prefetch changes nothing.
  */
 export async function prefetchEngineWeights(baseUrl: string, deps: PrefetchDeps, signal?: AbortSignal): Promise<PrefetchOutcome> {
     try {

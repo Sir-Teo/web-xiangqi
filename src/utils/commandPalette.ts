@@ -1,27 +1,12 @@
 /**
- * The command palette's data half: what a command is, which ones a query
- * matches, and which order they come back in.
- *
- * Ported by copy from web-chess `src/components/commandPalette.ts`, which was
- * itself ported in shape from web-katrain. The three now agree on the rule:
- * every whitespace-separated term has to appear somewhere in the command's
- * text, and ranking prefers a label that *starts* with the query over one that
- * merely contains it, with recently used commands leading an empty query.
- *
- * This app has the most controls of the three -- over a hundred visible buttons
- * at desktop width -- so a searchable list of the actions that matter is worth
- * more here than in either sibling.
- *
- * The query goes through the same bounded tokeniser the library filter uses, so
- * pasting a game record into the palette cannot become thousands of terms
- * scanned against every command.
+ * Command palette matching (every term must appear) and ranking (label-prefix first; recent
+ * commands lead an empty query). Shared in shape with web-chess.
  */
 import { toSearchTerms, toSearchText } from './searchTerms';
 import { readStorage, writeStorage } from './storage';
 
 export const RECENT_COMMANDS_STORAGE_KEY = 'xiangqi:recent-commands:v1';
 
-/** Enough to cover what anyone reaches for repeatedly, without burying the rest. */
 export const MAX_RECENT_COMMANDS = 5;
 
 export interface Command {
@@ -69,8 +54,7 @@ export function rankCommands(commands: Command[], query: string, recentIds: stri
         return 3;
     };
 
-    // A stable sort keeps the caller's order inside each band, which is the
-    // order the commands are declared in -- grouped by area, not alphabetical.
+    // Stable sort keeps declaration order (grouped by area) within each band.
     return matched
         .map((command, index) => ({ command, index, score: score(command) }))
         .sort((left, right) => left.score - right.score || left.index - right.index)
@@ -96,18 +80,7 @@ export function rememberCommandId(id: string, current: string[] = readRecentComm
     return next;
 }
 
-/**
- * True on Apple platforms, where the palette chord is written with ⌘.
- *
- * `navigator.platform` is deprecated, `userAgentData` is Chromium-only, and
- * neither is present under Node, so all three sources are tried and the
- * portable spelling wins by default. A wrong guess costs a slightly odd
- * tooltip; it cannot break the shortcut, because the handler accepts either
- * modifier on every platform.
- *
- * Ported from web-chess `src/components/commandPalette.ts`; the two are the
- * same helper and should be kept that way.
- */
+/** Apple platforms label the chord with ⌘; the handler accepts either modifier everywhere. */
 export function isApplePlatform(): boolean {
     if (typeof navigator === 'undefined') return false;
     const withData = navigator as Navigator & { userAgentData?: { platform?: string } };
@@ -115,14 +88,7 @@ export function isApplePlatform(): boolean {
     return /mac|iphone|ipad|ipod/i.test(platform);
 }
 
-/**
- * How to write the palette chord for a human.
- *
- * Deliberately not shown as visible button text anywhere -- it goes in the
- * tooltip and in `aria-keyshortcuts`. A phone has no ⌘ and no hover, so a
- * shortcut printed next to a tappable control there is noise at best and a
- * lie at worst; the button itself is the affordance on touch.
- */
+/** For tooltips and `aria-keyshortcuts` only, never visible button text. */
 export function commandPaletteShortcutLabel(): string {
     return isApplePlatform() ? '⌘K' : 'Ctrl+K';
 }
@@ -131,10 +97,6 @@ export function saveStudyShortcutLabel(): string {
     return isApplePlatform() ? '⌘S' : 'Ctrl+S';
 }
 
-/**
- * The same chord in the token form `aria-keyshortcuts` specifies: a
- * space-separated list of alternatives, each modifier joined with `+`. Both
- * are listed because the handler really does accept both.
- */
+/** Both modifiers, because the handler accepts both. */
 export const COMMAND_PALETTE_ARIA_KEYSHORTCUTS = 'Meta+K Control+K';
 export const SAVE_STUDY_ARIA_KEYSHORTCUTS = 'Meta+S Control+S';

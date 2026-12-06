@@ -17,16 +17,11 @@ export function readEvalBar(evalScore: number | null | undefined): EvalBarReadin
         return { redShare: EVAL_BAR_NEUTRAL_SHARE, measured: false };
     }
     const percent = getWinningChancePercent(evalScore, 'red');
-    // The sigmoid cannot leave 0..100, but it is read off a value that arrives
-    // from the engine, and a bar that renders at -4% is a broken bar rather
-    // than a wrong one.
+    // Defensive clamp on engine-derived input.
     return { redShare: Math.max(0, Math.min(1, percent / 100)), measured: true };
 }
 
-/**
- * What a screen reader is told, which is the same three facts the bar shows:
- * whose evaluation it is, what it reads, and which way it is leaning.
- */
+/** Screen-reader text: whose evaluation, its value, and which way it leans. */
 export function describeEvalBar(evalScore: number | null | undefined, evalText: string | null, boundText?: string): string {
     const { redShare, measured } = readEvalBar(evalScore);
     if (!measured || !evalText) return 'Engine evaluation unavailable';

@@ -2,24 +2,9 @@ import { MAX_CLOUD_RESPONSE_BYTES } from './cloudResponse';
 import { CLOUD_BOOK_ENDPOINT } from './cloudBook';
 
 /**
- * chessdb.cn's adjudication of a repetition: which moves in the position on
- * screen are forbidden under the rules of perpetual check and chase, and
- * which would be ruled a draw.
- *
- * `repetition.ts` classifies perpetual check from the move records and says
- * so; it deliberately does not adjudicate chases, because deciding 長捉 needs
- * to know which piece is being chased, whether it is protected and whether the
- * chaser is really threatening it, with a rulebook of exceptions. chessdb has
- * that machinery, and its `queryrule` action answers the question for the
- * moves of the final position of a line: `move:e0d0,rule:ban` means playing
- * e0d0 repeats a cycle the rules forbid, so the side playing it is ruled to
- * have lost; `draw` means the repetition it makes is a draw.
- *
- * Sent only when the reader has turned the cloud book on, and only once the
- * position has stood here before: the moves of the line leave the machine
- * with it, which the switch's own description says.
- *
- * Reference: https://www.chessdb.cn/cloudbook_api_en.html
+ * chessdb.cn's `queryrule` ruling on each move from a line's final position: `ban` repeats
+ * a forbidden perpetual check/chase (the mover loses), `draw` repeats to a draw.
+ * Sent only with the cloud book on. API: https://www.chessdb.cn/cloudbook_api_en.html
  */
 
 export type CloudRuleVerdict = 'none' | 'draw' | 'ban';
@@ -31,11 +16,7 @@ export interface CloudRuleMove {
 
 export type CloudRuleReading =
     | { status: 'ok'; moves: CloudRuleMove[] }
-    /**
-     * The service answered, and has no ruling for this line. A clean answer,
-     * not a failure: it is worth caching, and it is worth telling the reader
-     * apart from a request that never arrived.
-     */
+    /** The service answered with no ruling: cacheable, and distinct from no answer. */
     | { status: 'unknown' }
     /** The service refused the board or the moves. */
     | { status: 'invalid' }
@@ -59,14 +40,12 @@ const UCI_MOVE = /^[a-i][0-9][a-i][0-9]$/;
 /** `move:f0f1,rule:none|move:e0d0,rule:ban|...` */
 export function parseCloudRuleResponse(text: string): CloudRuleReading {
     const raw = String(text ?? '');
-    // Also bound direct parser calls before splitting or allocating move records.
+    // Bound direct parser calls too, before allocating.
     if (raw.length > MAX_CLOUD_RESPONSE_BYTES) return { status: 'unreadable' };
     const body = raw.trim();
     if (!body) return { status: 'unreadable' };
     const lowered = body.toLowerCase();
-    // The same replies its two siblings read, which this parser did not: a
-    // service that says "unknown" has answered, and reading that as a broken
-    // reply cost a retry on every visit to a position it does not hold.
+    // "unknown" is an answer, not a broken reply that should be retried.
     if (lowered === 'unknown' || lowered === 'nobestmove') return { status: 'unknown' };
     if (lowered.startsWith('invalid')) return { status: 'invalid' };
     if (lowered === 'checkmate' || lowered === 'stalemate') return { status: 'terminal' };

@@ -1,16 +1,8 @@
 import { MAX_CLOUD_RESPONSE_BYTES } from './cloudResponse';
 /**
- * The cloud book's own line for a position: chessdb.cn's `querypv`.
- *
- * `queryall` (see `cloudBook.ts`) says what is played here and how each move
- * scores. This is the other thing the database knows and the one a strong
- * player asks for: the line it would play on, to a depth no browser reaches
- * -- 62 plies from the opening position, against the 20-odd a live search
- * here settles at. It is the second request the cloud book makes per
- * position, and it goes out under the same switch, since it sends the same
- * thing.
- *
- * Reference: https://www.chessdb.cn/cloudbook_api_en.html
+ * chessdb.cn's `querypv`: the cloud book's principal variation for a position, far deeper
+ * than a browser search. Sent under the same switch as `queryall` (`cloudBook.ts`).
+ * API: https://www.chessdb.cn/cloudbook_api_en.html
  */
 import { CLOUD_BOOK_ENDPOINT } from './cloudBook';
 
@@ -42,7 +34,7 @@ const UCI_MOVE = /^[a-i][0-9][a-i][0-9]$/;
 /** `score:1,depth:62,pv:c3c4|b7c7|...` -- moves separated by bars, not spaces. */
 export function parseCloudPvResponse(text: string): CloudPvResult {
     const raw = String(text ?? '');
-    // Also bound direct parser calls before splitting or allocating move records.
+    // Bound direct parser calls too, before allocating.
     if (raw.length > MAX_CLOUD_RESPONSE_BYTES) return { status: 'unreadable' };
     const body = raw.trim();
     if (!body) return { status: 'unreadable' };

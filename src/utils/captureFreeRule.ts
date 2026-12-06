@@ -1,39 +1,13 @@
 /**
- * Sixty moves without a capture, and why a won endgame reads level.
- *
- * `gameResultForPosition` deliberately never returns a draw: which repetition
- * and move-limit rules apply is the tournament's decision, and guessing would
- * put a wrong verdict on a real game. The engine has no such reticence.
- * Pikafish adjudicates the limit itself -- `rule60 >= 120` in `position.cpp`,
- * subject to mate and prior repetition rulings -- and, less visibly, `evaluate.cpp` shades every evaluation
- * towards level on the way there:
- *
- *     v -= (v * pos.rule60_count()) / 253;
- *
- * So the number on the eval bar starts drifting from the first capture-free
- * move and reaches roughly half its true value by the limit. A player grinding
- * a rook-and-soldier ending watches +3.00 become +1.60 with nothing taken and
- * no piece moved to explain it, and the app said nothing at all.
- *
- * This module says it. It reports the count and what the engine will do with
- * it; it does not end the game, for the same reason the repetition notice does
- * not. `docs/architecture.md` records this as a reporting gap and says the
- * clock is already on the board's FEN, including its extended-check adjustment,
- * which is where the count comes from --
- * there is no second copy to fall out of step.
+ * Reports the 60-move capture-free counter (FEN field 5). Pikafish draws at `rule60 >= 120`
+ * and scales every eval by `v -= v * rule60 / 253`, so a won ending drifts towards level.
+ * Report only: the app never adjudicates, since the ruleset is the tournament's call.
  */
 
 /** `position.cpp`: `if (st->rule60 >= 120)` is a draw, in plies. */
 export const CAPTURE_FREE_DRAW_PLIES = 120;
 
-/**
- * Where the notice starts.
- *
- * Half the budget. Thirty moves with nothing taken is already an ending rather
- * than a middlegame, the evaluation is discounted by about a quarter by then,
- * and a player who has not noticed has time to do something about it. Saying
- * it from the first capture-free move would be noise on every opening.
- */
+/** Where the notice starts: half the budget, early enough to act, late enough not to be noise. */
 export const CAPTURE_FREE_REPORT_PLIES = 60;
 
 export interface CaptureFreeReport {

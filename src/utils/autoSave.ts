@@ -2,12 +2,8 @@ import { normalizeLibrarySource, type LibrarySource } from './librarySource';
 import { type KeyValueStorage, getLocalStorage, removeStorage, writeStorage } from './storage';
 
 /**
- * Keeps the game in progress somewhere it survives a reload or a crash, so a
- * long analysis is not lost to a stray refresh. Separate from the library:
- * this is one slot, overwritten constantly, and the reader never asked for it.
- *
- * The payload is a SavedGame, so reading it back reuses normalizeSavedGame and
- * inherits every cap and validation the library already applies.
+ * One auto-save slot for the game in progress, surviving reloads and crashes; separate
+ * from the library. Stored as a SavedGame so normalizeSavedGame validates it on read.
  */
 
 import { MAX_SAVED_MOVES, MAX_SAVED_TREE_NODES, type SavedGame, normalizeSavedGame } from './gameLibrary';
@@ -89,8 +85,7 @@ export function writeAutoSavedGame(
     if (!storage) return 'failed';
     if (!isWorthAutoSaving(game)) { clearAutoSavedGame(storage); return 'empty'; }
     try {
-        // Ignore envelope timestamps, but verify the actual slot: deletion or
-        // external replacement must be repaired even without a new edit.
+        // Verify the slot itself, not timestamps: deletion or external replacement must be repaired.
         const content = JSON.stringify(game);
         const previous = savedSnapshots.get(storage);
         if (previous?.content === content && storage.getItem(AUTO_SAVED_GAME_KEY) === previous.raw) return 'saved';
@@ -106,8 +101,7 @@ export function prepareAutoSavedGame(game: AutoSaveInput, savedAt = Date.now(), 
     if (!isWorthAutoSaving(game)) return { result: 'empty' };
     try {
         content ??= JSON.stringify(game);
-        // The byte ceiling alone permits thousands of moves that the reader
-        // rejects. Report the capacity problem while the study is still open.
+        // Under the byte ceiling a study can still exceed the reader's move cap.
         if (exceedsRecoveryMoveLimit(game)) {
             return { result: 'too-large' };
         }

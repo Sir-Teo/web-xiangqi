@@ -15,11 +15,8 @@ export type BoardArrow = {
 };
 
 /**
- * Every arrow the board can draw, in one place, because the board reads as a
- * single picture and these have to be legible against each other. The last
- * move is wide and dim so it sits behind; the thing the reader asked for --
- * a threat, a hint, a spotlit line -- is the widest and brightest; the book's
- * second suggestion is deliberately faint enough to read as a second.
+ * All arrow styles together so they stay legible against each other: last move wide and
+ * dim, the asked-for arrow (threat, hint, spotlight) widest and brightest.
  */
 const STYLE = {
     last: { opacity: 0.82, strokeWidth: 5 },
@@ -31,7 +28,7 @@ const STYLE = {
     engineAlt: { color: '#6ee7b7', opacity: 0.55, strokeWidth: 3.5 },
 } as const;
 
-/** How many book suggestions get an arrow. Pro asks for more of everything. */
+/** How many book suggestions get an arrow. */
 const BOOK_ARROW_LIMIT: Record<AssistMode, number> = { coach: 2, pro: 3 };
 
 /** The engine alternatives drawn beside the best move, by line index. */
@@ -65,22 +62,9 @@ function arrowForUci(uci: string, style: { color: string; opacity: number; strok
 }
 
 /**
- * Which arrows belong on the board right now.
- *
- * The order matters twice over: later arrows paint over earlier ones, and the
- * two early returns are rules rather than optimisations.
- *
- * - `showArrows` off draws nothing at all, the reader's own arrows included.
- *   It is the one switch that means "clear the board".
- * - While a drill is asking, everything the engine knows is withheld. A
- *   question with the answer drawn on the board is not a question. What the
- *   reader already asked to see -- the last move, a threat, a hint -- stays,
- *   and so do arrows they drew themselves.
- *
- * The engine section is gated once on `engineEnabled` rather than per branch.
- * The original had no such gate on the alternative lines, which could not
- * differ: `analysisPvLines` is empty whenever the engine is off. Gating it
- * once says so, instead of leaving a branch that disagrees with its siblings.
+ * Which arrows belong on the board right now. Later arrows paint over earlier ones.
+ * `showArrows` off clears everything, user arrows included; while a drill is asking,
+ * engine and book arrows are withheld.
  */
 export function buildBoardArrows(input: BoardArrowInput): BoardArrow[] {
     if (!input.showArrows) return [];
@@ -103,12 +87,7 @@ export function buildBoardArrows(input: BoardArrowInput): BoardArrow[] {
     const lines = input.engineEnabled ? input.analysisPvLines : [];
     const hasEngineMoveArrows = lines.some((pv) => pv.moves[0]);
 
-    // The book answers "what is played here", which the engine's own line
-    // already answers when it has one. Two answers to one question read as a
-    // disagreement, so the book speaks only in the silence. A hint is the same
-    // answer asked for by hand: beside it the book drew two other moves, so a
-    // stuck beginner who pressed Hint got three suggestions and no way to tell
-    // which one the hint was.
+    // The book only speaks when there is no engine line or hint, so suggestions never compete.
     if (!hasEngineMoveArrows && !input.hintMove) {
         input.openingCandidates.slice(0, BOOK_ARROW_LIMIT[input.assistMode]).forEach((candidate, index) => {
             const arrow = arrowForUci(candidate.move, index === 0 ? STYLE.bookFirst : STYLE.bookRest, 'book');
@@ -116,8 +95,7 @@ export function buildBoardArrows(input: BoardArrowInput): BoardArrow[] {
         });
     }
 
-    // A spotlit line is drawn once, at the end, in its own colour -- so the
-    // index it came from is skipped here rather than drawn over.
+    // A spotlit line is drawn last in its own colour, so its index is skipped here.
     if (input.spotlightPvIndex !== 0 && lines[0]?.moves[0]) {
         const arrow = arrowForUci(lines[0].moves[0], STYLE.engineBest, 'engine');
         if (arrow) result.push(arrow);
@@ -138,10 +116,8 @@ export function buildBoardArrows(input: BoardArrowInput): BoardArrow[] {
 }
 
 /**
- * A per-board, one-result cache. Engine scores and PV tails can change without
- * changing any drawn arrow. Compare the complete drawing data so new colors,
- * styles, ordering, and endpoints still reach the board. Forgetting this cache
- * only costs a render; it never changes the result of the pure builder.
+ * A per-board, one-result cache keyed on the complete drawing data, so score or PV-tail
+ * changes that move no arrow do not re-render the board.
  */
 export function createBoardArrowSelector() {
     let previousKey: string | undefined;

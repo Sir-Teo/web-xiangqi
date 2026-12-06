@@ -18,8 +18,7 @@ function draftStorage(id: string, storage: KeyValueStorage): KeyValueStorage {
     const adapter: KeyValueStorage = {
         getItem: name => name === AUTO_SAVED_GAME_KEY ? storage.getItem(key) : null,
         setItem: (_name, value) => {
-            // The writer supplies an object envelope. Add ownership without
-            // parsing and serializing its entire study a second time.
+            // Splice ownership into the writer's object envelope rather than re-serializing the study.
             const serialized = `{"draftId":${JSON.stringify(id)},${value.slice(1)}`;
             storage.setItem(key, serialized);
             // Compatibility mirror for older app versions. Recovery always uses
@@ -80,8 +79,7 @@ export function readRecoveryState(storage = getLocalStorage()): RecoveryState {
             if (raw) slots.push({ draftId, raw });
         }
     } catch { /* The legacy reader below still works with restricted storage. */ }
-    // Local to this scan: a later read must see another tab's changed bytes,
-    // and old recovery records should be released when their UI is dismissed.
+    // Scan-local so later reads see other tabs' bytes and dismissed records can be freed.
     const parsed = new Map<string, ReturnType<typeof parseAutoSaveEnvelope>>();
     const parse = (raw: string) => {
         let envelope = parsed.get(raw);
