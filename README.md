@@ -40,85 +40,24 @@ moves that led to it.
 
 ```bash
 npm install
-npm run dev               # Vite dev server with the isolation headers threads need
-npm run verify            # typecheck, lint, tests, engine checks, production build
+npm run dev        # Vite dev server with the isolation headers threads need
+npm run verify     # typecheck, lint, tests, engine checks, production build
 ```
 
 The Pikafish `.wasm` and network files are checked in under `public/`, so the
-app runs without building the engine. To rebuild the engine from source, see
-[docs/engine-build.md](docs/engine-build.md).
-
-## Testing
-
-The app can be checked without rebuilding Pikafish — the shipped `.wasm` lives
-in `public/`, so even the engine scripts run:
-
-```bash
-npm install
-npm run verify            # typecheck, lint, tests, openings, library, engine
-                          # artifact contract, engine smoke + parity, React build
-```
-
-`verify` is deliberately **browser-free**, which is what lets it work offline.
-
-`verify` chains everything so the first failure stops it. Run it rather than the
-parts: chaining by hand is how a real failure gets reported as success, and
-`npm test` typechecks nothing on its own — Vitest transpiles without checking.
-
-`test:prod:smoke` loads the built app under isolation headers, a Pages-style
-service-worker host, and legacy-worker recovery. It runs locally as part of
-`npm run verify:local` before pushing. The audit and cross-browser runners also serve the existing `dist/`;
-run `npm run build:react` after editing the app, or use `npm run verify`, which
-includes that build. The cross-browser runner checks Chromium, Firefox, and
-WebKit. The layout suite starts a Vite development server.
-
-Not in `verify`:
-
-```bash
-npm audit --audit-level=moderate   # left out so verify works offline
-npm run test:serve-demo
-npm run test:ui:install            # once per machine
-npx playwright install --with-deps chromium firefox webkit # for cross-browser QA
-npm run test:ui:layout             # drives a real browser
-npm run test:ui:audit              # focused regressions; starts its own server
-npm run test:ui:soak               # seeded random walk, checks invariants
-npm run test:prod:smoke            # loads the built dist/ in a browser
-npm run test:performance           # built-app budgets and focused regressions
-npm run build                      # rebuilds the WASM; needs emsdk
-```
-
-Run `npm run verify:local` before pushing: it chains `verify`, production
-performance checks, and real-engine smoke tests. Every push to `main` then
-builds and publishes to GitHub Pages; GitHub Actions only handles deployment. See [Deployment](docs/ci.md).
-
-
-`npm run build:react` cleans only the React HTML/assets/favicon and any legacy demo `sw.js` from `dist/` before building, preserving the checked-in Pikafish JS/WASM/NNUE artifacts.
-
-Artifacts are written to `dist/`:
-
-- `dist/pikafish.js` (wrapper)
-- `dist/pikafish-core.js` / `dist/pikafish-core.wasm` (threaded)
-- `dist/pikafish-core-single.js` / `dist/pikafish-core-single.wasm` (fallback)
-- `dist/pikafish-core.worker.js` (pthread worker; if generated)
-- `dist/pikafish.nnue`
-- `dist/engine-assets.json` (SHA-256/size manifest for compatible engine assets)
-- `dist/index.html` (React analysis app after `npm run build:react`; browser demo after `npm run build`)
+app runs without building the engine. Before pushing, run
+`npm run verify:local`; every push to `main` is checked and published to GitHub
+Pages.
 
 ## Docs
 
-- [Feature log](docs/features.md): every feature in detail.
-- [Architecture](docs/architecture.md): how the React app is put together, the
-  board conventions that are easy to get backwards, and where new logic belongs.
-- [Engine build and delivery](docs/engine-build.md): building Pikafish for
-  WebAssembly, the service worker, asset caching and benchmarks.
-- [Deployment](docs/ci.md) and [gates and parity](docs/parity.md).
-- Audits: [December 5 competitive review](docs/audit-2026-12-05.md) and the
-  [September audits](docs/audit-2026-09-07.md).
+- [Architecture](docs/architecture.md) — how the app fits together and where new code goes.
+- [Engine build](docs/engine-build.md) — building Pikafish for WebAssembly.
+- [Checks and deployment](docs/ci.md) — what runs where, and the browser suites.
+- [Competitive review, December 2026](docs/audit-2026-12-05.md).
 
-Two sibling apps share this one's shape — an engine in a worker, a move tree, a
-review pass, a saved-game library — for Go and chess:
-[web-katrain](https://github.com/Sir-Teo/web-katrain) (KataGo) and
-[web-chess](https://github.com/Sir-Teo/web-chess) (Stockfish).
+Sibling apps with the same shape: [web-katrain](https://github.com/Sir-Teo/web-katrain)
+(Go, KataGo) and [web-chess](https://github.com/Sir-Teo/web-chess) (chess, Stockfish).
 
 ## Engine license
 
