@@ -394,12 +394,7 @@ export function buildReviewNote({
     return `Evaluation slipped by ${cpSwing}.`;
 }
 
-/**
- * Old saved reviews embedded a coordinate move in their prose. Current notes
- * keep the move in the dedicated, notation-aware suggestion beside the prose;
- * normalize the two historical sentence shapes so loading a saved study does
- * not bring the duplicate coordinates back.
- */
+/** Rewrites two older note shapes that embedded the coordinate move, which is now shown separately. */
 export function formatReviewNoteForDisplay(note: string, bestMove?: string): string {
     if (!bestMove || !/^[a-i][0-9][a-i][0-9]$/i.test(bestMove)) return note;
     const from = bestMove.slice(0, 2);
@@ -427,18 +422,10 @@ export interface PhaseAccuracyRecordLike extends ReviewRecordLike {
     winPercentLoss?: number;
 }
 
-/**
- * Accuracy split by phase, so a report can say *where* a game was lost rather
- * than only by how much.
- *
- * Scored with the same curve as the overall summary, so the phase figures
- * bracket the overall one instead of telling a different story. Moves with no
- * evaluation are skipped, and a phase with nothing scored is left out
- * altogether — an empty phase would otherwise read as a score of zero.
- */
+/** Accuracy per phase on the overall summary's curve; phases with no scored move are omitted. */
 export function summarizeAccuracyByPhase(
     records: PhaseAccuracyRecordLike[],
-    /** Plies played before the line began; see plyOffsetFromRootFen. */
+    /** Plies before the line began. */
     plyOffset = 0
 ): PhaseAccuracySummary[] {
     const totals = new Map<GamePhase, { sum: number; count: number; red: { sum: number; count: number }; black: { sum: number; count: number } }>();
@@ -478,13 +465,7 @@ export interface KeyMomentFilters {
     phase: GamePhase | 'all';
 }
 
-/**
- * The key moments left after the panel's filters.
- *
- * Phase is looked up per move rather than stored on the moment, so a review
- * restored from the library filters the same way a fresh one does without
- * anything new having to be persisted.
- */
+/** Phase is looked up per move, not stored, so restored reviews filter like fresh ones. */
 export function filterKeyMoments(
     moments: ReviewKeyMoment[],
     filters: KeyMomentFilters,
@@ -498,36 +479,7 @@ export function filterKeyMoments(
     });
 }
 
-/**
- * Which positions a review comes back to at greater depth.
- *
- * The base pass records, per decision point, how much the evaluation swung
- * there. The revisit pass re-examines the worst of them -- the moments the game
- * actually turned on -- because a deeper look at a handful of positions is worth
- * more than a slightly deeper look at all of them.
- *
- * This lived inside the review controller, reading a mutable ref, so the rule
- * could not be exercised without driving the whole component. It is three lines
- * and two decisions: biggest swing first, and no more than the budget allows.
- *
- * Ties keep the order they were recorded in, because `Array.prototype.sort` is
- * stable -- which means two equally bad moments are revisited in the order they
- * were played, not in whatever order a Map happened to yield.
- */
-/**
- * Whether a decision point's swing is worth remembering, and at what value.
- *
- * The base pass walks the line and notes, per decision point, how much the
- * evaluation moved there — but only the swings big enough to be worth a second,
- * deeper look, and only the worst one at each point. A decision point can be
- * reached by more than one explored child; the one that cost most is the one
- * that describes it.
- *
- * Returns the value to store, or null to leave what is already there. Both
- * decisions lived inline in the review controller, including the `>=` on the
- * threshold, which is the kind of boundary that is easy to change by accident
- * and hard to notice: a swing exactly on the threshold is worth revisiting.
- */
+/** The swing to store for a decision point (at least `threshold`, inclusive, and worse than `previous`), or null. */
 export function nextCriticalSwing(
     previous: number | undefined,
     swing: number,
@@ -538,12 +490,11 @@ export function nextCriticalSwing(
     return swing;
 }
 
+/** Nodes to re-search deeper: biggest swings first, at most `limit`; ties keep recorded order. */
 export function selectRevisitNodes(swings: Map<string, number>, limit: number): string[] {
     if (!Number.isFinite(limit) || limit <= 0) return [];
 
     return Array.from(swings.entries())
-        // A non-finite swing has no place in an ordering; dropping it beats
-        // letting it sort arbitrarily against everything else.
         .filter(([, swing]) => Number.isFinite(swing))
         .sort((left, right) => right[1] - left[1])
         .slice(0, Math.floor(limit))
@@ -568,9 +519,7 @@ export function computeReviewArtifacts(
         red: { sum: 0, lossSum: 0, count: 0 },
         black: { sum: 0, lossSum: 0, count: 0 },
     };
-    // Per-move accuracies kept in order, plus the winning-chance series they
-    // came from, so the game figure can be weighted by how volatile the game
-    // was rather than averaged flat. See utils/accuracyAggregate.
+    // Per-move accuracies and the win-chance series, for volatility weighting.
     const moveAccuracies: number[] = [];
     const sideMoveAccuracies: Record<ReviewSide, number[]> = { red: [], black: [] };
     const sideWeightIndices: Record<ReviewSide, number[]> = { red: [], black: [] };
@@ -587,21 +536,7 @@ export function computeReviewArtifacts(
         const parentKind = node.parentId
             ? (kindOverrides?.has(node.parentId) ? kindOverrides.get(node.parentId) : treeNodes[node.parentId]?.record?.evalScoreKind)
             : undefined;
-        /**
-         * The `: 0` here is unreachable, as it was in the move tree and in the
-         * board's last-move arrow, where it left the first move of every game
-         * ungraded: a root id is a truthy string, so the lookup always runs and
-         * the root holds no record.
-         *
-         * It does not bite here, and the reason is worth knowing before anyone
-         * "fixes" it. A review queues `[rootNodeId, ...activeLineNodeIds]`, so
-         * the root position is searched first and its score arrives as an
-         * override keyed by the root's id. The first move therefore has a real
-         * parent evaluation -- the engine's opinion of the start, not an
-         * assumed zero -- which is better than what the other two sites can do.
-         * `test-review-calibration.cjs` asserts the buckets add up to the whole
-         * game, so a first move dropped here would fail it.
-         */
+        /** The root is searched first, so the first move's parent eval comes from its override. */
         const parentOverride = node.parentId ? getEvalOverride(node.parentId, evalOverrides) : undefined;
         const parentEval = node.parentId
             ? (typeof parentOverride === 'number' ? parentOverride : treeNodes[node.parentId]?.record?.evalScore)
@@ -671,12 +606,7 @@ export function computeReviewArtifacts(
         }
     }
 
-    // Volatility-weighted, then averaged with the harmonic mean. The plain
-    // mean is what Lichess's own documentation -- the source of the per-move
-    // curve above -- says not to use: one blunder in an even game is diluted by
-    // fifty quiet moves, and fifty quiet moves in a decided game are scored as
-    // though the player had to find them. web-katrain weights by position
-    // difficulty for the same reason, from the other direction.
+    // Volatility-weighted harmonic mean: a flat mean dilutes one blunder across many quiet moves.
     const weights = volatilityWeights(winPercentSeries);
     const sideWeights = (side: ReviewSide) => sideWeightIndices[side].map((index) => weights[index] ?? MIN_WEIGHT);
     const accuracy = evaluated > 0
@@ -743,38 +673,19 @@ export function remapReviewSummaryToLine(
     };
 }
 
-/**
- * Rebuilds the derived half of a summary from the per-move annotations saved
- * beside it.
- *
- * This repo is the only one of the three that stores a conclusion rather than
- * the evidence for it: web-katrain recomputes its report from the tree, and
- * web-chess rebuilds a review from the evaluations in the PGN every time. That
- * is why this is the only one that needed a read-path clamp when the centipawn
- * bound landed, and the only one where changing the grading strands the records
- * already saved. `docs/architecture.md` names the fix; this is it.
- *
- * Everything reported except `reviewedAt`, `lineSignature`, `engine` and the
- * key moments is a function of the annotations, so those four are carried over
- * from the stored summary and the rest is recomputed. A summary written before
- * a scoring change therefore reads on the current scale instead of sorting and
- * averaging beside summaries that used a different one.
- */
 /** Who moved first in a saved game: the side the root FEN names, Red by default. */
 export function reviewSideFromStartFen(startFen?: string): ReviewSide {
     return String(startFen ?? '').trim().split(/\s+/)[1] === 'b' ? 'black' : 'red';
 }
 
+/**
+ * Recomputes a stored summary from its saved annotations so it reads on the current scale;
+ * `reviewedAt`, `lineSignature`, `engine` and key moments are kept.
+ */
 export function rebuildSummaryFromAnnotations(
     annotations: SavedReviewAnnotation[],
     stored: ReviewSummary,
-    /**
-     * The side that played the first annotated move. A saved annotation
-     * carries no piece, so the side has to come from the position the game
-     * began in: a study set up with Black to move used to have its Red and
-     * Black accuracies swapped on every read, because the rebuild assumed
-     * the first move was Red's.
-     */
+    /** Side of the first annotated move; annotations carry no piece. */
     firstMover: ReviewSide = 'red'
 ): ReviewSummary {
     const counts = { best: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 };
@@ -789,8 +700,7 @@ export function rebuildSummaryFromAnnotations(
 
     for (const annotation of annotations) {
         if (typeof annotation.winPercentLoss !== 'number' || typeof annotation.evalScore !== 'number') {
-            // An annotation without the evidence cannot contribute to a figure
-            // derived from it; the stored summary stays authoritative below.
+            // Missing evidence: keep the stored summary.
             return stored;
         }
         if (annotation.quality) counts[annotation.quality] += 1;
@@ -833,18 +743,7 @@ export function rebuildSummaryFromAnnotations(
     };
 }
 
-/**
- * How far a running review has got, in the units it actually counts.
- *
- * A review searches one position per move plus the starting position, so the
- * total is `moves + 1` and the unit is positions rather than moves — calling
- * it moves would be off by one, and on a long game the reader is watching the
- * number to work out how long this will take.
- *
- * A percentage on its own says nothing about the scale, and the scale is the
- * point: at roughly a second a position, a 240-move game is nearly four
- * minutes of waiting. Returns null when there is no scale to report.
- */
+/** "N of M positions" (a review searches moves + 1 positions); null without a total. */
 export function formatReviewProgressDetail(completed: number, total: number): string | null {
     if (!Number.isFinite(total) || total <= 0) return null;
     const cap = Math.floor(total);
