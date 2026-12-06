@@ -8344,12 +8344,16 @@ summary:active {
     padding-block: 0.15rem;
   }
 
+  /* The board's lacquered frame is a 13px box-shadow ring drawn outside its
+     box (Board.css), so layout does not see it: the space above the board and
+     the gap to the status line both have to clear it, or the ring covers the
+     top of the status text. */
   .board-stage {
-    padding: 0.5rem var(--space-lg);
+    padding: 1rem var(--space-lg) 0.5rem;
   }
 
   .board-workspace {
-    gap: 0.4rem;
+    gap: 1.05rem;
   }
 
   .position-dock {

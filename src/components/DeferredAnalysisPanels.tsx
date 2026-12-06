@@ -7,6 +7,7 @@ import type { PlayOpponentCardProps } from './PlayOpponentCard';
 import type { PhoneEngineStripProps } from './Board/PhoneEngineStrip';
 import type { ImportedGlyphs } from './ImportedGlyphs';
 import { LazyPanelBoundary } from './LazyPanelBoundary';
+import './ImportedGlyphs.css';
 
 const Graph = lazy(() => import('./Panels/EvalGraph').then(module => ({ default: module.EvalGraph })));
 const Candidates = lazy(() => import('./CandidatePanel').then(module => ({ default: module.CandidatePanel })));
@@ -36,9 +37,16 @@ export function DeferredPlayOpponentCard(props: PlayOpponentCardProps) {
 export function DeferredPhoneEngineStrip(props: PhoneEngineStripProps) {
   return <LazyPanelBoundary><Suspense fallback={<div className="phone-engine-strip phone-engine-strip-loading" aria-hidden="true" />}><PhoneStrip {...props} /></Suspense></LazyPanelBoundary>;
 }
-// Only a move that came from an imported record has study symbols to edit.
+// The editor's code loads on first use, but its closed shape is on screen from
+// the start: it sits under the move tree, and appearing a beat later shrank the
+// tree after it had scrolled to the current move, leaving that move below the
+// fold. So the styles load with the page and the placeholder is the same closed
+// <details>, one line high, until the real one replaces it.
 export function DeferredImportedGlyphs(props: ComponentProps<typeof ImportedGlyphs>) {
-  return <LazyPanelBoundary><Suspense fallback={null}><Glyphs {...props} /></Suspense></LazyPanelBoundary>;
+  const placeholder = <details className="imported-glyphs" data-testid="imported-glyphs-loading">
+    <summary>Move annotations{props.nags?.length ? ` (${props.nags.length})` : ''}</summary>
+  </details>;
+  return <LazyPanelBoundary><Suspense fallback={placeholder}><Glyphs {...props} /></Suspense></LazyPanelBoundary>;
 }
 export function DeferredCandidatePanel(props: ComponentProps<typeof CandidatePanel>) {
   const notice = (failed = false) => <div role={failed ? 'alert' : 'status'}>
