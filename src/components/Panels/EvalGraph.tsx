@@ -271,11 +271,11 @@ export const EvalGraph = React.memo(function EvalGraph({
     const currentPerspectiveDisplay = formatRedPovEval(currentPoint?.eval ?? null, currentPoint?.evalKind)
         + (currentPoint?.boundText ? ' · Bound' : '');
     // Coach mode's reading of the same point: the sentence first, the number
-    // after it for anyone who wants it. A bound is still searching, and says so.
+    // after it for anyone who wants it. A bound is not exact, and says so.
     const currentAdvantage = describeAdvantage(currentPoint?.eval ?? null, currentPoint?.evalKind);
     const currentPlainNumber = currentPoint?.eval == null ? null : formatEval(currentPoint.eval, currentPoint.evalKind);
     const currentPlainDisplay = currentAdvantage
-        ? `${currentAdvantage}${currentPoint?.boundText ? ' (still searching)' : ''}`
+        ? `${currentAdvantage}${currentPoint?.boundText ? ' (approximate)' : ''}`
         : 'Not evaluated yet';
     const currentValueText = currentPoint ? formatGraphValueText(currentPoint) : 'No moves';
     const hoveredPoint = hoverPointIndex == null ? null : points[hoverPointIndex];

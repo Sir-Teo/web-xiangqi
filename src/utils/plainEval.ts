@@ -37,7 +37,8 @@ export function describeAdvantage(score: number | null | undefined, kind?: Evalu
  */
 export function describeStandingPlain(standing: string): string {
     if (standing === 'Best') return 'Best';
-    if (standing === 'Not exact') return 'Still searching';
+    // A bound, not an exact score: true whether or not the search is still running.
+    if (standing === 'Not exact') return 'Approximate';
     if (standing === 'Equal') return 'As good';
     if (standing === 'Gets mated') return 'Loses';
     if (standing === 'No mate shown') return 'Weaker';

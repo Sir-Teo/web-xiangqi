@@ -31,7 +31,7 @@ describe('describeAdvantage', () => {
 describe('describeStandingPlain', () => {
     it('turns the engine panel standings into words', () => {
         expect(describeStandingPlain('Best')).toBe('Best');
-        expect(describeStandingPlain('Not exact')).toBe('Still searching');
+        expect(describeStandingPlain('Not exact')).toBe('Approximate');
         expect(describeStandingPlain('Equal')).toBe('As good');
         expect(describeStandingPlain('0.3 behind')).toBe('Nearly as good');
         expect(describeStandingPlain('1.1 behind')).toBe('Weaker');
