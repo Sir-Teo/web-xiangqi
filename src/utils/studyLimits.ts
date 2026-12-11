@@ -1,3 +1,6 @@
+import type { Translate } from '../i18n/core';
+import { englishTranslate } from '../i18n/english';
+
 /** Bound history depth separately from the number of alternatives in a study. */
 export const MAX_STUDY_LINE_MOVES = 1024;
 export const MAX_STUDY_TREE_NODES = 8192;
@@ -10,8 +13,8 @@ export function studyCapacityError(nodeCount: number, nextPly: number): StudyCap
     return undefined;
 }
 
-export function studyCapacityMessage(error: StudyCapacityError): string {
+export function studyCapacityMessage(error: StudyCapacityError, t: Translate = englishTranslate): string {
     return error === 'line-full'
-        ? `This line has reached its ${MAX_STUDY_LINE_MOVES}-move limit. Start a new study from this position to continue.`
-        : `This study has reached its ${MAX_STUDY_TREE_NODES}-move limit. Remove a variation or start a new study to continue.`;
+        ? t('ut.study.lineFull', { limit: MAX_STUDY_LINE_MOVES })
+        : t('ut.study.full', { limit: MAX_STUDY_TREE_NODES });
 }
