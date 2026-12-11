@@ -1,3 +1,5 @@
+import type { Translate } from '../i18n/core';
+import { englishTranslate } from '../i18n/english';
 import { getWinningChancePercent } from './review';
 
 /** Red's share of a normalized advantage indicator, using the review's sigmoid.
@@ -22,10 +24,15 @@ export function readEvalBar(evalScore: number | null | undefined): EvalBarReadin
 }
 
 /** Screen-reader text: whose evaluation, its value, and which way it leans. */
-export function describeEvalBar(evalScore: number | null | undefined, evalText: string | null, boundText?: string): string {
+export function describeEvalBar(
+    evalScore: number | null | undefined,
+    evalText: string | null,
+    boundText?: string,
+    t: Translate = englishTranslate,
+): string {
     const { redShare, measured } = readEvalBar(evalScore);
-    if (!measured || !evalText) return 'Engine evaluation unavailable';
-    if (boundText) return `Engine evaluation, Red POV ${evalText}, ${boundText}`;
+    if (!measured || !evalText) return t('ut.evalBar.unavailable');
+    if (boundText) return t('ut.evalBar.bound', { score: evalText, bound: boundText });
     const redPercent = Math.round(redShare * 100);
-    return `Engine evaluation, Red POV ${evalText}, red advantage indicator ${redPercent} out of 100`;
+    return t('ut.evalBar.reading', { score: evalText, percent: redPercent });
 }

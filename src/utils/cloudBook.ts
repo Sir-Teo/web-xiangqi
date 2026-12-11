@@ -1,3 +1,5 @@
+import type { Translate } from '../i18n/core';
+import { englishTranslate } from '../i18n/english';
 import { MAX_CLOUD_RESPONSE_BYTES } from './cloudResponse';
 import { BoundedLruCache } from './boundedCache';
 /**
@@ -119,11 +121,15 @@ export function readCloudForcedResult(score: number, note = ''): CloudForcedResu
 }
 
 /** "Tablebase: Red mates in 5", "Tablebase: draw", "Black mates in 3". */
-export function describeCloudForcedResult(forced: CloudForcedResult, sideToMove: 'w' | 'b'): string {
-    const prefix = forced.tablebase ? 'Tablebase: ' : '';
-    if (forced.result === 'draw') return `${prefix}draw`;
-    const winner = (forced.result === 'win') === (sideToMove === 'w') ? 'Red' : 'Black';
-    return `${prefix}${winner} ${forced.moves === null ? 'wins' : `mates in ${forced.moves}`}`;
+export function describeCloudForcedResult(forced: CloudForcedResult, sideToMove: 'w' | 'b', t: Translate = englishTranslate): string {
+    let result: string;
+    if (forced.result === 'draw') {
+        result = t('ut.cloud.draw');
+    } else {
+        const side = t((forced.result === 'win') === (sideToMove === 'w') ? 'side.red' : 'side.black');
+        result = forced.moves === null ? t('ut.cloud.wins', { side }) : t('ut.cloud.matesIn', { side, moves: forced.moves });
+    }
+    return forced.tablebase ? t('ut.cloud.tablebase', { result }) : result;
 }
 
 /** Red-positive pawns to one decimal, or "+M5" for a proved mate. */

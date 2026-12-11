@@ -3,6 +3,8 @@
  * chances so they agree with the review's scoring.
  */
 
+import type { Translate } from '../i18n/core';
+import { englishTranslate } from '../i18n/english';
 import { getWinningChancePercent } from './review';
 
 export type NarrativeTagTone = 'good' | 'bad' | 'neutral';
@@ -29,7 +31,8 @@ const MIN_POINTS = 6;
 
 export function narrativeTags(
     evalScores: Array<number | undefined>,
-    result: NarrativeGameResult
+    result: NarrativeGameResult,
+    t: Translate = englishTranslate,
 ): NarrativeTag[] {
     // Carry the last evaluation forward so a gap doesn't read as a swing to even.
     const series: number[] = [];
@@ -54,23 +57,23 @@ export function narrativeTags(
 
     if (winner === 'draw') {
         const tags: NarrativeTag[] = [
-            { id: 'draw', label: 'Draw', tone: 'neutral', title: 'The game was drawn.' },
+            { id: 'draw', label: t('ut.narrative.draw'), tone: 'neutral', title: t('ut.narrative.drawTitle') },
         ];
         const best = Math.max(maxRed, 100 - minRed);
         if (best >= MISSED_WIN_HIGH) {
             tags.push({
                 id: 'missedWin',
-                label: 'Missed win',
+                label: t('ut.narrative.missedWin'),
                 tone: 'bad',
-                title: `${maxRed >= 100 - minRed ? 'Red' : 'Black'} reached a winning position and drew.`,
+                title: t('ut.narrative.missedWinDrewTitle', { side: t(maxRed >= 100 - minRed ? 'side.red' : 'side.black') }),
             });
         }
         return tags;
     }
 
     const redWon = winner === 'red-wins';
-    const winnerName = redWon ? 'Red' : 'Black';
-    const loserName = redWon ? 'Black' : 'Red';
+    const winnerName = t(redWon ? 'side.red' : 'side.black');
+    const loserName = t(redWon ? 'side.black' : 'side.red');
     const winnerLowest = redWon ? minRed : 100 - maxRed;
     const loserHighest = redWon ? 100 - minRed : maxRed;
 
@@ -79,25 +82,25 @@ export function narrativeTags(
     if (winnerLowest <= COMEBACK_LOW) {
         tags.push({
             id: 'comeback',
-            label: 'Comeback',
+            label: t('ut.narrative.comeback'),
             tone: 'good',
-            title: `${winnerName} recovered from a losing position to win.`,
+            title: t('ut.narrative.comebackTitle', { side: winnerName }),
         });
     } else if (winnerLowest >= WIRE_LEVEL) {
         tags.push({
             id: 'wire',
-            label: 'Wire-to-wire',
+            label: t('ut.narrative.wire'),
             tone: 'neutral',
-            title: `${winnerName} led from the opening on.`,
+            title: t('ut.narrative.wireTitle', { side: winnerName }),
         });
     }
 
     if (loserHighest >= MISSED_WIN_HIGH) {
         tags.push({
             id: 'missedWin',
-            label: 'Missed win',
+            label: t('ut.narrative.missedWin'),
             tone: 'bad',
-            title: `${loserName} reached a winning position and lost.`,
+            title: t('ut.narrative.missedWinLostTitle', { side: loserName }),
         });
     }
 
@@ -106,9 +109,9 @@ export function narrativeTags(
         if (widest <= TIGHT_BAND) {
             tags.push({
                 id: 'tight',
-                label: 'Nail-biter',
+                label: t('ut.narrative.tight'),
                 tone: 'neutral',
-                title: `The game stayed close throughout before ${winnerName} won.`,
+                title: t('ut.narrative.tightTitle', { side: winnerName }),
             });
         }
     }
