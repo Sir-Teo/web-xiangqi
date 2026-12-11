@@ -52,6 +52,7 @@
     "test:ui:cross-browser": "node scripts/test-ui-cross-browser.cjs",
     "test:server:headers": "node scripts/test-server-headers.cjs",
     "check:css": "node --test scripts/test-check-built-css.cjs && node scripts/check-built-css.cjs",
+    "check:live": "node scripts/check-live-site.cjs",
     "test:performance": "node scripts/measure-startup-bundle.mjs --check && node scripts/test-performance.mjs",
     "bench:resources": "node scripts/bench-engine-resources.cjs",
     "bench:active-engine": "node scripts/test-performance.mjs bench-active-engine-browser.cjs",

@@ -1,0 +1,36 @@
+name: Live site
+
+# Is https://teozeng.dev/web-xiangqi/ serving a whole, working build? After every successful
+# deploy and once a day, so a broken deploy or a site that stopped serving its engine shows up as
+# a red run. See scripts/check-live-site.cjs.
+on:
+  workflow_run:
+    workflows: [Deploy GitHub Pages]
+    types: [completed]
+  schedule:
+    - cron: '17 11 * * *'
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'Site address'
+        required: false
+        default: 'https://teozeng.dev/web-xiangqi/'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup-node
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      # A deploy takes a minute to reach every CDN edge, so a failure is retried.
+      - name: Check the live site
+        env:
+          SITE_URL: ${{ inputs.url || 'https://teozeng.dev/web-xiangqi/' }}
+        run: node scripts/check-live-site.cjs "$SITE_URL" --attempts 4 --interval 30
