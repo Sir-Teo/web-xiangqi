@@ -1,7 +1,7 @@
 /**
  * XQF (XQStudio) reader.
  * - 1024-byte header: `XQ`, version, key bytes, 32 piece squares, GB18030 text fields.
- * - A square is one byte `x * 10 + y` (file from left, rank from Red's side); `0xFF` is off board.
+ * - A square is one byte `x * 10 + y` (file from left, rank from Red's side); past 89 is off board.
  * - Records from 0x400: from + 24, to + 32, flags, pad, optional comment length and comment.
  *   The first record is the root. Version 10 flags `0xF0` = move follows; from 11 the bytes are
  *   key-obscured and flags are 0x80 next, 0x40 variation (sibling), 0x20 comment.
@@ -107,26 +107,18 @@ function textField(header: Uint8Array, offset: number, capacity: number): string
 function boardFromHeader(header: Uint8Array, version: number, keys: Keys | null): BoardState | null {
     const raw = header.subarray(0x10, 0x30);
     const slots = new Uint8Array(32);
-    if (!keys) {
-        slots.set(raw);
-    } else {
-        for (let i = 0; i < 32; i += 1) {
-            const target = version >= 12 ? (keys.keyXY + i + 1) & 0x1f : i;
-            slots[target] = raw[i];
-        }
-        for (let i = 0; i < 32; i += 1) {
-            const value = (slots[i] - keys.keyXY) & 0xff;
-            slots[i] = value > 89 ? 0xff : value;
-        }
+    for (let i = 0; i < 32; i += 1) {
+        const target = keys && version >= 12 ? (keys.keyXY + i + 1) & 0x1f : i;
+        slots[target] = keys ? (raw[i] - keys.keyXY) & 0xff : raw[i];
     }
 
     const board: BoardState = Array.from({ length: 10 }, () => Array(9).fill(''));
     for (let slot = 0; slot < 32; slot += 1) {
         const value = slots[slot];
-        if (value === 0xff) continue;
+        // Any byte past the last square (89), not only 0xFF, is a piece off the board, keyed or not.
+        if (value > 89) continue;
         const x = Math.floor(value / 10);
         const y = value % 10;
-        if (x > 8 || y > 9) return null;
         if (board[y][x]) return null;
         board[y][x] = SLOT_PIECES[slot];
     }

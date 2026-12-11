@@ -230,16 +230,22 @@ describe('positions', () => {
         expect(parseXqf(writeXqf({ version: 10, slots, tree: [] }))).toBeNull();
     });
 
-    it('refuses a piece placed off the right-hand edge of the board', () => {
-        // A slot byte is `file * 10 + rank`, so 90 and up names no file. Only the `x > 8` half of
-        // the guard can fire, since `y` is `value % 10`.
+    it('takes any square byte past 89 as a piece off the board, keyed or not', () => {
+        // A slot byte is `file * 10 + rank`, so 90 and up names no square. Keyed files always read
+        // such a byte as off the board; unkeyed ones used to refuse the whole file instead.
+        for (const version of [10, 11, 12]) {
+            const slots = [...START_SLOTS];
+            slots[0] = 90;
+            slots[1] = 0xfe;
+            const record = parseXqf(writeXqf({ version, slots, tree: [], keyBytes: [0xff, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8] }));
+            expect(record?.startFen, `version ${version}`).toBe('rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKAB2 w - - 0 1');
+        }
+    });
+
+    it('refuses two pieces on one square', () => {
         const slots = [...START_SLOTS];
-        slots[0] = 90;
+        slots[1] = slots[0];
         expect(parseXqf(writeXqf({ version: 10, slots, tree: [] }))).toBeNull();
-        // Control: the same header with that slot on the board is read.
-        const onBoard = [...START_SLOTS];
-        onBoard[0] = 85;
-        expect(parseXqf(writeXqf({ version: 10, slots: onBoard, tree: [] }))).not.toBeNull();
     });
 
     it('stops a branch at a move the rules refuse and counts it', () => {
