@@ -1,4 +1,7 @@
 import { getWinningChancePercent } from './review';
+import { createTranslator, type Translate } from '../i18n/core';
+
+const englishTranslate: Translate = createTranslator({});
 
 /** Red's share of a normalized advantage indicator, using the review's sigmoid.
  * This centipawn transform is a heuristic, not calibrated Xiangqi win probability.
@@ -22,10 +25,15 @@ export function readEvalBar(evalScore: number | null | undefined): EvalBarReadin
 }
 
 /** Screen-reader text: whose evaluation, its value, and which way it leans. */
-export function describeEvalBar(evalScore: number | null | undefined, evalText: string | null, boundText?: string): string {
+export function describeEvalBar(
+    evalScore: number | null | undefined,
+    evalText: string | null,
+    boundText?: string,
+    t: Translate = englishTranslate,
+): string {
     const { redShare, measured } = readEvalBar(evalScore);
-    if (!measured || !evalText) return 'Engine evaluation unavailable';
-    if (boundText) return `Engine evaluation, Red POV ${evalText}, ${boundText}`;
+    if (!measured || !evalText) return t('panels.evalBar.unavailable');
+    if (boundText) return t('panels.evalBar.bounded', { eval: evalText, bound: boundText });
     const redPercent = Math.round(redShare * 100);
-    return `Engine evaluation, Red POV ${evalText}, red advantage indicator ${redPercent} out of 100`;
+    return t('panels.evalBar.reading', { eval: evalText, percent: redPercent });
 }

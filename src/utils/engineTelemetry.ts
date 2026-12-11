@@ -2,6 +2,9 @@
  * Engine stats as text: the depth badge, its one-line summary, and the long form for the
  * title and accessible name. Every stat is optional, so absences are the cases that matter.
  */
+import { createTranslator, type Translate } from '../i18n/core';
+
+const englishTranslate: Translate = createTranslator({});
 
 /** What the engine has told us about the search so far. Every field optional. */
 export type EngineTelemetryStats = {
@@ -42,13 +45,14 @@ export function formatEngineDepthLabel(
   isSearchQueued: boolean,
   isSearching: boolean,
   isReady: boolean,
+  t: Translate = englishTranslate,
 ) {
   if (typeof stats?.depth !== 'number') {
     if (typeof stats?.seldepth === 'number') return `S${stats.seldepth}`;
-    if (isSearchQueued) return 'Queued';
-    if (isSearching) return 'Pending';
-    if (stats) return 'No depth';
-    return isReady ? 'Idle' : 'Booting';
+    if (isSearchQueued) return t('panels.telemetry.queued');
+    if (isSearching) return t('panels.telemetry.pending');
+    if (stats) return t('panels.telemetry.noDepth');
+    return t(isReady ? 'panels.telemetry.idle' : 'panels.telemetry.booting');
   }
 
   const depth = stats.depth;
@@ -64,26 +68,27 @@ export function formatEngineTelemetry(
   stats: EngineTelemetryStats | null,
   isSearchQueued: boolean,
   isSearching: boolean,
+  t: Translate = englishTranslate,
 ) {
   if (!stats) {
-    if (isSearchQueued) return 'queued';
-    return isSearching ? 'waiting for data' : 'no search data';
+    if (isSearchQueued) return t('panels.telemetry.queuedLower');
+    return t(isSearching ? 'panels.telemetry.waitingForData' : 'panels.telemetry.noSearchData');
   }
 
   const parts: string[] = [];
   if (typeof stats.nps === 'number') {
-    parts.push(`${formatCompactCount(stats.nps)} nps`);
+    parts.push(t('panels.telemetry.nps', { count: formatCompactCount(stats.nps) }));
   } else if (typeof stats.nodes === 'number') {
-    parts.push(`${formatCompactCount(stats.nodes)} nodes`);
+    parts.push(t('panels.telemetry.nodes', { count: formatCompactCount(stats.nodes) }));
   }
   if (typeof stats.hashfull === 'number') {
-    parts.push(`hash ${Math.round(stats.hashfull / 10)}%`);
+    parts.push(t('panels.telemetry.hash', { percent: Math.round(stats.hashfull / 10) }));
   }
   if (parts.length === 0 && typeof stats.timeMs === 'number') {
     parts.push(`${stats.timeMs}ms`);
   }
 
-  return parts.length > 0 ? parts.slice(0, 2).join(' · ') : 'no timing data';
+  return parts.length > 0 ? parts.slice(0, 2).join(' · ') : t('panels.telemetry.noTimingData');
 }
 
 /** The long form, for a title and an accessible name: everything the engine said. */
@@ -92,23 +97,27 @@ export function formatEngineTelemetryDetail(
   isSearchQueued: boolean,
   isSearching: boolean,
   isReady: boolean,
+  t: Translate = englishTranslate,
 ) {
   if (!stats) {
-    return `Search ${formatEngineDepthLabel(stats, isSearchQueued, isSearching, isReady)}; ${formatEngineTelemetry(stats, isSearchQueued, isSearching)}`;
+    return t('panels.telemetry.summaryEmpty', {
+      depth: formatEngineDepthLabel(stats, isSearchQueued, isSearching, isReady, t),
+      summary: formatEngineTelemetry(stats, isSearchQueued, isSearching, t),
+    });
   }
 
-  const parts = [formatEngineDepthLabel(stats, isSearchQueued, isSearching, isReady)];
+  const parts = [formatEngineDepthLabel(stats, isSearchQueued, isSearching, isReady, t)];
   if (typeof stats.nodes === 'number') {
-    parts.push(`${formatCompactCount(stats.nodes)} nodes`);
+    parts.push(t('panels.telemetry.nodes', { count: formatCompactCount(stats.nodes) }));
   }
   if (typeof stats.nps === 'number') {
-    parts.push(`${formatCompactCount(stats.nps)} nps`);
+    parts.push(t('panels.telemetry.nps', { count: formatCompactCount(stats.nps) }));
   }
   if (typeof stats.hashfull === 'number') {
-    parts.push(`hash ${Math.round(stats.hashfull / 10)}%`);
+    parts.push(t('panels.telemetry.hash', { percent: Math.round(stats.hashfull / 10) }));
   }
   if (typeof stats.timeMs === 'number') {
     parts.push(`${stats.timeMs}ms`);
   }
-  return `Search ${parts.join(' · ')}`;
+  return t('panels.telemetry.summary', { parts: parts.join(' · ') });
 }

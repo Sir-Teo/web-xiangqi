@@ -1,3 +1,7 @@
+import { createTranslator, type MessageKey, type Translate } from '../i18n/core';
+
+const englishTranslate: Translate = createTranslator({});
+
 /**
  * What the analysis engine is doing right now, shared by the graph State card, the
  * engine Search card and the status line so they never disagree.
@@ -41,33 +45,33 @@ export function resolveAnalysisActivity(input: AnalysisActivityInput): AnalysisA
     return 'idle';
 }
 
-const ACTIVITY_LABELS: Record<AnalysisActivity, string> = {
+const ACTIVITY_LABELS: Record<AnalysisActivity, MessageKey> = {
     // "Analysis off", not "Engine off": in Play mode the engine is still running.
-    'analysis-off': 'Analysis off',
-    loading: 'Loading engine',
-    background: 'Paused',
-    queued: 'Queued',
-    searching: 'Analyzing',
-    idle: 'Idle',
+    'analysis-off': 'panels.activity.analysisOff',
+    loading: 'panels.activity.loading',
+    background: 'panels.activity.background',
+    queued: 'panels.activity.queued',
+    searching: 'panels.activity.searching',
+    idle: 'panels.activity.idle',
 };
 
 /** The short word that goes in a stat card. */
-export function formatAnalysisActivity(activity: AnalysisActivity): string {
-    return ACTIVITY_LABELS[activity];
+export function formatAnalysisActivity(activity: AnalysisActivity, t: Translate = englishTranslate): string {
+    return t(ACTIVITY_LABELS[activity]);
 }
 
-const ACTIVITY_HINTS: Record<AnalysisActivity, string> = {
-    'analysis-off': 'Switch to Analysis to evaluate this position.',
-    loading: 'The engine is still starting up.',
-    background: 'Analysis pauses while this tab is in the background, and resumes when you come back.',
-    queued: 'A search is waiting for the engine.',
-    searching: 'The engine is searching this position.',
-    idle: 'The engine has finished this position.',
+const ACTIVITY_HINTS: Record<AnalysisActivity, MessageKey> = {
+    'analysis-off': 'panels.activity.analysisOffHint',
+    loading: 'panels.activity.loadingHint',
+    background: 'panels.activity.backgroundHint',
+    queued: 'panels.activity.queuedHint',
+    searching: 'panels.activity.searchingHint',
+    idle: 'panels.activity.idleHint',
 };
 
 /** The sentence behind the word. */
-export function describeAnalysisActivity(activity: AnalysisActivity): string {
-    return ACTIVITY_HINTS[activity];
+export function describeAnalysisActivity(activity: AnalysisActivity, t: Translate = englishTranslate): string {
+    return t(ACTIVITY_HINTS[activity]);
 }
 
 /** Whether the state is one the user should be told about rather than left to infer. */
