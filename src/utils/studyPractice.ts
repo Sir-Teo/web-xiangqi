@@ -3,6 +3,9 @@ import { describeSetupProblem } from './positionSetup';
 import { formatMoveRuleHint } from './moveRuleHints';
 import { normalizeMoveComment } from './moveComment';
 import { START_POSITION_FEN, cloneBoardState, otherSide, parseFenBoard, validateMoveStr, type BoardState, type Side } from './xiangqi';
+import { createTranslator, type Translate } from '../i18n/core';
+
+const englishTranslate: Translate = /* @__PURE__ */ createTranslator({});
 
 export interface PracticeStudyNote { ply: number; move?: string; comment: string }
 interface PracticeTrie { children: Map<string, PracticeTrie>; parent?: PracticeTrie; line?: number; firstLine: number }
@@ -54,22 +57,22 @@ function movedBoard(board: BoardState, uci: string, side: Side): BoardState | nu
 }
 
 /** Validate the entire saved tree before teaching it; never silently drop a branch. */
-export function preparePracticeStudy(game: SavedGame): { study: PracticeStudy | null; error: string | null } {
+export function preparePracticeStudy(game: SavedGame, t: Translate = englishTranslate): { study: PracticeStudy | null; error: string | null } {
   const fail = (error: string) => ({ study: null, error });
   try {
     const fen = game.startFen || START_POSITION_FEN;
     const board = parseFenBoard(fen);
     const side = fen.trim().split(/\s+/)[1];
-    if (side !== 'w' && side !== 'b') return fail('The saved starting side is invalid.');
+    if (side !== 'w' && side !== 'b') return fail(t('studyUi.practice.badSide'));
     const problem = describeSetupProblem(board, side);
     if (problem) return fail(problem);
     let roots = game.moveTree;
     if (!roots?.length) {
-      if (game.moves.length > MAX_SAVED_MOVES) return fail('This line has too many moves to practice.');
+      if (game.moves.length > MAX_SAVED_MOVES) return fail(t('studyUi.practice.tooLong'));
       roots = [];
       for (let i = game.moves.length - 1; i >= 0; i--) roots = [{ uci: game.moves[i], children: roots }];
     }
-    if (!roots.length) return fail('Save a game or variation with moves to practice it.');
+    if (!roots.length) return fail(t('studyUi.practice.noMoves'));
     const root: PracticeTrie = { children: new Map(), firstLine: Infinity };
     const trieNodes = [root];
     const ends = new Map<PracticeTrie, PracticePath[]>();
@@ -90,8 +93,8 @@ export function preparePracticeStudy(game: SavedGame): { study: PracticeStudy | 
       }
       const node = frame.nodes[frame.index++];
       const depth = (frame.path?.length ?? 0) + 1;
-      if (depth > MAX_SAVED_MOVES) return fail('This line has too many moves to practice.');
-      if (++visited > MAX_SAVED_TREE_NODES || ancestors.has(node)) return fail('This study has too many moves or a circular variation.');
+      if (depth > MAX_SAVED_MOVES) return fail(t('studyUi.practice.tooLong'));
+      if (++visited > MAX_SAVED_TREE_NODES || ancestors.has(node)) return fail(t('studyUi.practice.tooLarge'));
       const next = movedBoard(frame.board, node.uci, frame.side);
       if (!next) return fail(`Saved move ${node.uci} at ply ${depth} is illegal. Correct the study before practicing.`);
       const comment = normalizeMoveComment(node.comment);
@@ -136,7 +139,7 @@ export function preparePracticeStudy(game: SavedGame): { study: PracticeStudy | 
       Object.defineProperty(notes, index, { enumerable: true, configurable: true, get: () => { materialize(index); return cachedNotes; } });
     });
     return { study: { board, side, lines, notes, lineLengths: leaves.map(paths => paths[0].length), root }, error: null };
-  } catch { return fail('This saved study could not be read. Load and correct it before practicing.'); }
+  } catch { return fail(t('studyUi.practice.unreadable')); }
 }
 
 export function practiceLineIndices(study: PracticeStudy, side: Side): number[] {
@@ -162,15 +165,15 @@ function advance(study: PracticeStudy, session: PracticeSession, uci: string, li
   return { ...session, board, side: otherSide(session.side), moves, line, completed, assisted: false };
 }
 
-export function attemptPracticeMove(study: PracticeStudy, session: PracticeSession, side: Side, uci: string) {
-  if (session.side !== side || practiceComplete(study, session)) return { session, message: 'Play the saved reply or start another line.', matched: false };
+export function attemptPracticeMove(study: PracticeStudy, session: PracticeSession, side: Side, uci: string, t: Translate = englishTranslate) {
+  if (session.side !== side || practiceComplete(study, session)) return { session, message: t('studyUi.practice.playReplyOrStart'), matched: false };
   const checked = validateMoveStr(uci, session.board, side);
   if (!checked.ok) return { session, message: formatMoveRuleHint(checked.reason), matched: false };
   let branch: PracticeTrie | undefined = study.root;
   for (const move of session.moves) branch = branch?.children.get(move);
   branch = branch?.children.get(uci);
   if (!branch) return { session: { ...session, assisted: true }, matched: false,
-    message: 'That move is legal, but outside this study. Try a saved continuation or ask for a hint.' };
+    message: t('studyUi.practice.outsideStudy') };
   let line = session.line;
   if (study.lines[line]?.[session.moves.length] !== uci) {
     const completed = new Set(session.completed);
@@ -186,7 +189,7 @@ export function attemptPracticeMove(study: PracticeStudy, session: PracticeSessi
   }
   const next = advance(study, session, uci, line);
   return { session: { ...next, answered: session.answered + 1, recalled: session.recalled + (session.assisted ? 0 : 1) },
-    message: 'That move is in your study.', matched: true };
+    message: t('studyUi.practice.inStudy'), matched: true };
 }
 
 export function playPracticeReply(study: PracticeStudy, session: PracticeSession, side: Side): PracticeSession {
