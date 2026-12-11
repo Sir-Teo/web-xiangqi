@@ -273,10 +273,9 @@ describe('damaged CBR files', () => {
         expect(parseCbr(offBoard)).toMatchObject({ moves: ['b2e2'], refused: 1 });
     });
 
-    it('survives random corruption: a game or a CcBridgeError, quickly', () => {
+    it('survives random corruption: a game or a CcBridgeError', () => {
         let seed = 7;
         const random = () => { seed = (seed * 1103515245 + 12345) >>> 0; return seed / 2 ** 32; };
-        const started = performance.now();
         for (let round = 0; round < 3000; round += 1) {
             const copy = file.slice();
             for (let hits = 1 + Math.floor(random() * 4); hits > 0; hits -= 1) {
@@ -285,7 +284,6 @@ describe('damaged CBR files', () => {
             }
             try { parseCbr(copy); } catch (error) { expect(error).toBeInstanceOf(CcBridgeError); }
         }
-        expect(performance.now() - started).toBeLessThan(5000);
     });
 });
 
@@ -306,9 +304,7 @@ describe('CBR limits', () => {
     });
 
     it('stops a hostile endless line at the tree limit', () => {
-        const started = performance.now();
         expect(() => parseCbr(deepCbr(100_000, ['a0a9']))).toThrow('This CCBridge game has more than 8,192 moves across its variations.');
-        expect(performance.now() - started).toBeLessThan(2000);
     });
 });
 

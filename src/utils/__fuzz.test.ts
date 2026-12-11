@@ -20,6 +20,8 @@ import { parseCloudRuleResponse } from './cloudRule';
 import { normalizeStoredPreferencesValue } from './preferences';
 import { readAutoSavedGame } from './autoSave';
 import { planMoveLineImport } from './moveLineImportPlan';
+import { CcBridgeError, parseCbr } from './cbr';
+import { readCcBridgeCollection } from './cbrCollection';
 
 /**
  * Every entry point that reads text the app did not write (pastes, share links, backups,
@@ -123,3 +125,61 @@ it('rejects a deeply nested saved tree without overflowing the stack', () => {
     expect(normalizeSavedMoveTree([deep])).toBeNull();
     expect(performance.now() - started).toBeLessThan(1000);
 });
+
+/** A CCBridge record header (back ranks, cannons and a pawn between the generals) followed by `moves`. */
+function ccbridgeRecord(moves: Uint8Array): Uint8Array {
+    const out = new Uint8Array(2214 + moves.length);
+    out.set(Array.from('CCBridge Record\0', (char) => char.charCodeAt(0)));
+    out[19] = 2;
+    out.set([0x21, 0x22, 0x23, 0x24, 0x25, 0x24, 0x23, 0x22, 0x21], 2120);
+    out.set([0x11, 0x12, 0x13, 0x14, 0x15, 0x14, 0x13, 0x12, 0x11], 2120 + 81);
+    out.set([0x16, 0, 0, 0, 0, 0, 0x16], 2120 + 64);
+    out[2120 + 58] = 0x17;
+    out.set(moves, 2214);
+    return out;
+}
+
+function ccbridgeLibrary(slots: number, entry: (slot: number) => number[], data: Uint8Array): Uint8Array {
+    const directoryEnd = 66624 + slots * 276;
+    const out = new Uint8Array(directoryEnd + data.length);
+    out.set(Array.from('CCBridgeLibrary\0', (char) => char.charCodeAt(0)));
+    new DataView(out.buffer).setUint32(60, slots, true);
+    for (let slot = 0; slot < slots; slot++) {
+        entry(slot).forEach((value, index) => new DataView(out.buffer).setUint32(66624 + slot * 276 + index * 4, value, true));
+    }
+    out.set(data, directoryEnd);
+    return out;
+}
+
+/** Binary readers bound their work by the study limits and the file length, never the input's claims. */
+const NASTY_BINARY: Array<[string, () => Uint8Array]> = [
+    ['cbr, endless line of refused moves', () => ccbridgeRecord(new Uint8Array(400_000).map((_, i) => (i % 4 === 3 ? 81 : 0)))],
+    ['cbr, every record branches', () => ccbridgeRecord(new Uint8Array(400_000).map((_, i) => (i % 4 === 0 ? 2 : i % 4 === 2 ? 70 : i % 4 === 3 ? 67 : 0)))],
+    ['cbr, notes claiming the whole file', () => ccbridgeRecord(new Uint8Array(200_000).map((_, i) => (i % 8 === 0 ? 4 : i % 8 === 4 ? 0xff : i % 8 === 7 ? 0x7f : 0)))],
+    ['cbr, random bytes', () => { let seed = 1; return ccbridgeRecord(new Uint8Array(200_000).map(() => (seed = (seed * 1103515245 + 12345) >>> 0) >>> 24)); }],
+    ['cbl, empty slots to the end of a large file', () => ccbridgeLibrary(80_000, () => [0, 0, 0, 0], new Uint8Array(0))],
+    ['cbl, slots claiming more blocks than the file', () => ccbridgeLibrary(80_000, (slot) => [7, slot, 0xffffffff, 4096], new Uint8Array(0))],
+    ['cbl, thousands of one-move games', () => {
+        const record = ccbridgeRecord(Uint8Array.from([0, 0, 0, 0, 1, 0, 70, 67]));
+        const data = new Uint8Array(3000 * 4096);
+        for (let slot = 0; slot < 3000; slot++) data.set(record, slot * 4096);
+        return ccbridgeLibrary(3000, (slot) => [7, slot, 1, record.length], data);
+    }],
+];
+
+it('the CCBridge fixture is a game the reader accepts', () => {
+    const game = parseCbr(ccbridgeRecord(Uint8Array.from([0, 0, 0, 0, 1, 0, 70, 67])));
+    expect(game.moves).toEqual(['h2e2']);
+    expect(game.mainLineComplete).toBe(true);
+});
+
+for (const [name, build] of NASTY_BINARY) {
+    it(`survives: ${name}`, () => {
+        const input = build();
+        const started = performance.now();
+        try { parseCbr(input); } catch (error) { expect(error).toBeInstanceOf(CcBridgeError); }
+        try { readCcBridgeCollection(input); } catch (error) { expect(error).toBeInstanceOf(Error); }
+        const elapsed = performance.now() - started;
+        expect(elapsed, `${name} took ${elapsed.toFixed(0)}ms`).toBeLessThan(1000);
+    });
+}
