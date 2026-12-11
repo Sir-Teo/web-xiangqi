@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     CcBridgeError, CcBridgePageError, cbrTitle, isCblFile, isCbrFile, isCcBridgeFile, parseCbr, readCblLibrary, readCcBridgeGame,
 } from './cbr';
 import { readCcBridgeCollection } from './cbrCollection';
 import { normalizeSavedGame, previewGameCollection } from './gameLibrary';
+import { unpackCollectionGames } from './moveTreeTransfer';
 import { START_FEN } from './xiangqi';
 
 /**
@@ -401,3 +402,37 @@ describe('a CBL collection for the library', () => {
     });
 });
 
+describe('the import workers', () => {
+    afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
+
+    async function worker(path: string) {
+        vi.resetModules();
+        const messages: unknown[] = [];
+        const scope = { onmessage: null as ((event: MessageEvent) => void) | null, postMessage: (data: unknown) => messages.push(structuredClone(data)) };
+        vi.stubGlobal('self', scope);
+        await import(/* @vite-ignore */ path);
+        return { send: (data: unknown) => { scope.onmessage!({ data } as MessageEvent); return messages.at(-1); } };
+    }
+
+    it('loads a CBR file like an XQF record, by signature or by name', async () => {
+        const { send } = await worker('../workers/directImport.worker');
+        const file = writeCbr({ ...DETAILS, result: 1, tree: GAME });
+        const reply = send({ kind: 'file', bytes: file.slice().buffer, name: 'game.bin' }) as { kind: string; record: { moves: string[]; round: string; flatMoveTree: unknown[] } };
+        expect(reply).toMatchObject({ kind: 'xqf', record: { moves: ['h2e2', 'h9g7', 'h0g2'], round: DETAILS.round, result: 'red' } });
+        expect(reply.record.flatMoveTree).toHaveLength(5);
+        expect(send({ kind: 'file', bytes: new Uint8Array(10).buffer, name: 'broken.CBR' })).toEqual({ error: 'This is not a CCBridge (.cbr) game record.' });
+        expect(send({ kind: 'file', bytes: writeCbl([{ record: file }, { record: file }]).buffer, name: 'many.cbl' }))
+            .toEqual({ error: 'This CCBridge library holds several games. Open it from Library → Import PGN collection to choose one.' });
+        expect(send({ kind: 'file', bytes: new TextEncoder().encode('1. h2e2 h9g7').buffer, name: 'line.txt' })).toEqual({ kind: 'text', text: '1. h2e2 h9g7' });
+    });
+
+    it('reads a CBL library in the collection worker and still reads PGN text', async () => {
+        const { send } = await worker('../workers/pgnCollection.worker');
+        const page = writeCbr({ title: '目录', board: '9/9/9/9/9/9/9/9/9/9' });
+        const reply = send(writeCbl([{ record: page }, { record: writeCbr({ ...DETAILS, tree: GAME }) }]).buffer) as { games: never[]; notices: string[] };
+        expect(unpackCollectionGames(reply.games)).toMatchObject([{ label: DETAILS.title, moves: ['h2e2', 'h9g7', 'h0g2'] }]);
+        expect(reply.notices).toEqual(['1 page holds only a title or note and was left out.']);
+        expect(send(new Uint8Array(66624).buffer)).toEqual({ error: 'This is not a CCBridge (.cbr) game record.' });
+        expect(send('[Red "A"] 1. h2e2 *')).toMatchObject({ games: [{ moves: ['h2e2'] }] });
+    });
+});
