@@ -210,6 +210,7 @@ export const study: AreaTranslation<typeof source> = {
     'studyUi.glyphs.addCode': 'Thêm mã',
     'studyUi.glyphs.codeError': 'Hãy nhập một số nguyên từ 0 đến 255.',
     'studyUi.glyphs.list': 'Ký hiệu nghiên cứu: {list}',
+    'studyUi.glyphs.item': '{symbol} ({name})',
     'studyUi.glyph.unknown': 'Ký hiệu PGN ${code}',
     'studyUi.glyph.0': 'Ký hiệu rỗng',
     'studyUi.glyph.1': 'Nước hay',

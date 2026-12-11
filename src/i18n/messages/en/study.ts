@@ -208,6 +208,7 @@ export const study = {
     'studyUi.glyphs.addCode': 'Add code',
     'studyUi.glyphs.codeError': 'Enter a whole number from 0 to 255.',
     'studyUi.glyphs.list': 'Study annotations: {list}',
+    'studyUi.glyphs.item': '{symbol} ({name})',
     'studyUi.glyph.unknown': 'PGN annotation ${code}',
     'studyUi.glyph.0': 'Null annotation',
     'studyUi.glyph.1': 'Good move',

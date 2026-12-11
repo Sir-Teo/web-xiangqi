@@ -43,7 +43,8 @@ export function describeGlyph(code: number, t: Translate = englishTranslate): st
 }
 export function describeMoveGlyphs(nags: number[] | undefined, t: Translate = englishTranslate): string {
     return nags?.length ? t('studyUi.glyphs.list', {
-        list: nags.map(code => `${glyphSymbol(code)} (${describeGlyph(code, t)})`).join(t('studyUi.listSeparator')),
+        list: nags.map(code => t('studyUi.glyphs.item', { symbol: glyphSymbol(code), name: describeGlyph(code, t) }))
+            .join(t('studyUi.listSeparator')),
     }) : '';
 }
 

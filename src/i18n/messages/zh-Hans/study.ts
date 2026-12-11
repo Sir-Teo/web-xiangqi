@@ -210,6 +210,7 @@ export const study: AreaTranslation<typeof source> = {
     'studyUi.glyphs.addCode': '添加代码',
     'studyUi.glyphs.codeError': '请输入 0 到 255 之间的整数。',
     'studyUi.glyphs.list': '研究标注：{list}',
+    'studyUi.glyphs.item': '{symbol}（{name}）',
     'studyUi.glyph.unknown': 'PGN 标注 ${code}',
     'studyUi.glyph.0': '空标注',
     'studyUi.glyph.1': '好棋',
