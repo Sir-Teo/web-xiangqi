@@ -209,25 +209,28 @@ function readStep(records: Records, version: number, keys: Keys | null, decodeCo
 }
 
 export class XqfMoveLimitError extends Error {
-    constructor(maxNodes: number) {
-        super(`XQF file is too large. Import ${maxNodes} moves or fewer across all variations.`);
+    constructor(maxNodes: number, maxLineMoves = Number.POSITIVE_INFINITY) {
+        super(Number.isFinite(maxLineMoves)
+            ? `XQF file is too large. Import up to ${maxLineMoves} moves per line and ${maxNodes} across all variations.`
+            : `XQF file is too large. Import ${maxNodes} moves or fewer across all variations.`);
         this.name = 'XqfMoveLimitError';
     }
 }
 
-/** Counts records across all branches (refused ones too) without checking moves. */
-function checkMoveLimit(body: Uint8Array, version: number, keys: Keys | null, maxNodes: number): void {
+/** Counts records across all branches (refused ones too) and each line's depth, without checking moves. */
+function checkMoveLimit(body: Uint8Array, version: number, keys: Keys | null, maxNodes: number, maxLineMoves: number): void {
     const records = new Records(body);
     const root = readStep(records, version, keys, false);
-    let pending = root?.hasNext ? 1 : 0;
+    // The ply of each record still to come; the stream is depth-first, so the last pushed comes next.
+    const pending: number[] = root?.hasNext ? [1] : [];
     let count = 0;
-    while (pending > 0) {
+    while (pending.length > 0) {
         const step = readStep(records, version, keys, false);
         if (!step) break;
-        if (++count > maxNodes) throw new XqfMoveLimitError(maxNodes);
-        pending -= 1;
-        if (step.hasNext) pending += 1;
-        if (step.hasVariation) pending += 1;
+        const ply = pending.pop()!;
+        if (++count > maxNodes || ply > maxLineMoves) throw new XqfMoveLimitError(maxNodes, maxLineMoves);
+        if (step.hasVariation) pending.push(ply);
+        if (step.hasNext) pending.push(ply + 1);
     }
 }
 
@@ -236,10 +239,15 @@ export function isXqfFile(bytes: Uint8Array): boolean {
 }
 
 /**
- * Null when not XQF or the position cannot be placed; throws XqfMoveLimitError past `maxNodes`.
+ * Null when not XQF or the position cannot be placed; throws XqfMoveLimitError past `maxNodes`
+ * records in all, or a line deeper than `maxLineMoves`.
  * A branch stops at its first illegal move. The side to move is that of the first moved piece.
  */
-export function parseXqf(bytes: Uint8Array, maxNodes = Number.POSITIVE_INFINITY): XqfRecord | null {
+export function parseXqf(
+    bytes: Uint8Array,
+    maxNodes = Number.POSITIVE_INFINITY,
+    maxLineMoves = Number.POSITIVE_INFINITY,
+): XqfRecord | null {
     if (!isXqfFile(bytes)) return null;
     const header = bytes.subarray(0, HEADER_SIZE);
     const version = header[2];
@@ -255,7 +263,7 @@ export function parseXqf(bytes: Uint8Array, maxNodes = Number.POSITIVE_INFINITY)
         }
         body = decoded;
     }
-    if (Number.isFinite(maxNodes)) checkMoveLimit(body, version, keys, maxNodes);
+    if (Number.isFinite(maxNodes) || Number.isFinite(maxLineMoves)) checkMoveLimit(body, version, keys, maxNodes, maxLineMoves);
     const records = new Records(body);
 
     const root = readStep(records, version, keys);

@@ -295,5 +295,16 @@ describe('deep XQF studies', () => {
             expect(parseXqf(file, 4)).toMatchObject({ moves: ['h2e2', 'h9g7'], refused: 1 });
             expect(parseXqf(writeXqf({ version, rootComment: 'Diagram', tree: [] }), 0)?.rootComment).toBe('Diagram');
         });
+
+        it(`holds every line, variations included, to its own limit in version ${version}`, () => {
+            // Six moves; the main line is three deep, the variation at ply 2 runs to ply 4.
+            const file = writeXqf({ version, tree: [{ uci: 'h2e2', children: [
+                { uci: 'h9g7', children: [{ uci: 'h0g2' }] },
+                { uci: 'h7e7', children: [{ uci: 'h0g2', children: [{ uci: 'b9c7' }] }] },
+            ] }] });
+            expect(() => parseXqf(file, 6, 3)).toThrow(XqfMoveLimitError);
+            expect(() => parseXqf(file, 5, 4)).toThrow(XqfMoveLimitError);
+            expect(parseXqf(file, 6, 4)).toMatchObject({ moves: ['h2e2', 'h9g7', 'h0g2'], refused: 0 });
+        });
     }
 });
