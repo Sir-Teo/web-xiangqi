@@ -1,4 +1,6 @@
 // Opening recognition; move sequences are UCI from the standard start.
+import type { MessageKey, Translate } from '../i18n/core';
+import { englishTranslate } from '../i18n/english';
 import { START_FEN } from './xiangqi';
 
 export interface OpeningEntry {
@@ -88,6 +90,25 @@ export const OPENINGS: OpeningEntry[] = [
     { name: 'Mirror Horse Opening', chinese: '對起馬', moves: ['b0c2', 'b9c7', 'h0g2', 'h9g7', 'a0b0', 'a9b9'] },
     { name: 'Mirror Pawn Opening', chinese: '對仙人指路', moves: ['c3c4', 'c6c5', 'g3g4', 'g6g5'] },
 ];
+/**
+ * An opening's name in the reader's language, from the entry or its English name. English gives
+ * the English name; Chinese gives the Chinese name in that script; Vietnamese its Sino-Vietnamese
+ * reading. Unknown names come back unchanged.
+ */
+export function openingName(opening: Pick<OpeningEntry, 'name'> | string, t: Translate = englishTranslate): string {
+    const name = typeof opening === 'string' ? opening : opening.name;
+    const key = openingNameKey(name);
+    return key ? t(key) : name;
+}
+
+let keysByName: Map<string, MessageKey> | null = null;
+
+/** `ut.opening.<moves>`, the message key for a book name. */
+export function openingNameKey(name: string): MessageKey | null {
+    keysByName ??= new Map(OPENINGS.map((entry) => [entry.name, `ut.opening.${entry.moves.join('-')}` as MessageKey]));
+    return keysByName.get(name) ?? null;
+}
+
 /** Only games from this position can match the book. */
 export const OPENING_BOOK_START_FEN = `${START_FEN} w - - 0 1`;
 
