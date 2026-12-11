@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { type Command, rankCommands, readRecentCommandIds, rememberCommandId } from '../utils/commandPalette';
 import { MAX_SEARCH_QUERY_LENGTH } from '../utils/searchTerms';
 import { keepTabWithin } from '../utils/focusTrap';
+import { useI18n } from '../i18n/react';
 import './CommandPaletteModal.css';
 
 interface CommandPaletteModalProps {
@@ -13,6 +14,7 @@ interface CommandPaletteModalProps {
 
 /** Disabled commands are shown with their reason as the hint, not hidden. */
 export function CommandPaletteModal({ open, commands, onClose }: CommandPaletteModalProps) {
+    const { t } = useI18n();
     const inputRef = useRef<HTMLInputElement>(null);
     const listRef = useRef<HTMLUListElement>(null);
     const dialogRef = useRef<HTMLDivElement>(null);
@@ -115,7 +117,7 @@ export function CommandPaletteModal({ open, commands, onClose }: CommandPaletteM
                 ref={dialogRef}
                 role="dialog"
                 aria-modal="true"
-                aria-label="Commands"
+                aria-label={t('top.commands')}
                 onClick={(event) => event.stopPropagation()}
                 onMouseDown={(event) => {
                     // Clicks on non-focusable chrome would blur the field to `body`.
@@ -136,9 +138,9 @@ export function CommandPaletteModal({ open, commands, onClose }: CommandPaletteM
                     aria-expanded={ranked.length > 0}
                     aria-controls={ranked.length > 0 ? "command-palette-list" : undefined}
                     aria-activedescendant={ranked[activeIndex] ? `command-${ranked[activeIndex].id}` : undefined}
-                    aria-label="Search commands"
+                    aria-label={t('dlg.palette.search')}
                     autoComplete="off"
-                    placeholder="Type a command…"
+                    placeholder={t('dlg.palette.placeholder')}
                     maxLength={MAX_SEARCH_QUERY_LENGTH}
                     value={query}
                     onChange={(event) => { setQuery(event.target.value); setActiveIndex(0); }}
@@ -148,8 +150,8 @@ export function CommandPaletteModal({ open, commands, onClose }: CommandPaletteM
                     {/* Spoken so screen-reader users hear the list narrow or empty. */}
                     <p className="command-palette-count" aria-live="polite" data-command-count>
                         {ranked.length === 0
-                            ? 'No commands match'
-                            : `${ranked.length} command${ranked.length === 1 ? '' : 's'}`}
+                            ? t('dlg.palette.none')
+                            : t(ranked.length === 1 ? 'dlg.palette.one' : 'dlg.palette.many', { count: ranked.length })}
                     </p>
 
                     {ranked.length > 0 && (
@@ -190,8 +192,8 @@ export function CommandPaletteModal({ open, commands, onClose }: CommandPaletteM
                     )}
                     <p className="command-palette-help" data-testid="command-palette-help">
                         {activeCommand?.hint || (ranked.length
-                            ? 'Use ↑ and ↓ to choose, Enter to run, or Escape to close.'
-                            : 'Try fewer words or search for an action such as “Flip” or “Settings”.')}
+                            ? t('dlg.palette.help')
+                            : t('dlg.palette.helpEmpty'))}
                     </p>
                 </div>
             </div>

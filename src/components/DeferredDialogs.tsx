@@ -6,6 +6,8 @@ import type { BoardEditorProps } from './Board/BoardEditor';
 import { keepTabWithin } from '../utils/focusTrap';
 import { isComposingKey } from '../utils/keyboard';
 import { LazyPanelBoundary } from './LazyPanelBoundary';
+import type { MessageKey } from '../i18n/core';
+import { useI18n } from '../i18n/react';
 import './DeferredDialogs.css';
 
 const Commands = lazy(() => import('./CommandPaletteModal').then(module => ({ default: module.CommandPaletteModal })));
@@ -14,7 +16,8 @@ const Lessons = lazy(() => import('./RuleLessons').then(module => ({ default: mo
 const Settings = lazy(() => import('./SettingsDialog').then(module => ({ default: module.SettingsDialog })));
 const NewGame = lazy(() => import('./NewGameDialog').then(module => ({ default: module.NewGameDialog })));
 
-function DialogNotice({ title, onClose, failed = false }: { title: string; onClose: () => void; failed?: boolean }) {
+function DialogNotice({ title, onClose, failed = false }: { title: MessageKey; onClose: () => void; failed?: boolean }) {
+  const { t } = useI18n();
   const dialog = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useEffect(() => { dialog.current?.querySelector('button')?.focus({ preventScroll: true }); }, []);
@@ -30,15 +33,15 @@ function DialogNotice({ title, onClose, failed = false }: { title: string; onClo
   return <>
     <div className="dialog-load-backdrop" onClick={onClose} aria-hidden="true" />
     <div className="dialog-load" ref={dialog} role="dialog" aria-modal="true" aria-labelledby={titleId} data-testid="dialog-load">
-      <header><h2 id={titleId}>{title}</h2><button type="button" onClick={onClose}>Close</button></header>
+      <header><h2 id={titleId}>{t(title)}</h2><button type="button" onClick={onClose}>{t('dlg.close')}</button></header>
       <p role={failed ? 'alert' : 'status'}>{failed
-        ? 'This tool could not be loaded. Your board is unchanged. Close this window to continue, or reload the page to try again.'
-        : 'Loading… You can close this window while you wait.'}</p>
+        ? t('dlg.deferred.failed')
+        : t('dlg.deferred.loading')}</p>
     </div>
   </>;
 }
 
-function DeferredDialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+function DeferredDialog({ title, onClose, children }: { title: MessageKey; onClose: () => void; children: ReactNode }) {
   const previous = useRef<HTMLElement | null>(null);
   useEffect(() => () => { if (previous.current?.isConnected) previous.current.focus({ preventScroll: true }); }, []);
   return <div style={{ display: 'contents' }} onFocusCapture={event => {
@@ -58,22 +61,22 @@ export function DeferredBoardEditor(props: BoardEditorProps) {
   // Preserve the position the user opened, even if an AI reply changes the
   // main board before the editor finishes downloading. Boards are immutable.
   const [position] = useState(() => ({ initialBoard: props.initialBoard, initialSide: props.initialSide }));
-  return <DeferredDialog title="Set up a position" onClose={props.onCancel}><Editor {...props} {...position} /></DeferredDialog>;
+  return <DeferredDialog title="dlg.editor.title" onClose={props.onCancel}><Editor {...props} {...position} /></DeferredDialog>;
 }
 
 export function DeferredRuleLessons(props: ComponentProps<typeof Lessons>) {
-  return <DeferredDialog title="Learn the rules" onClose={props.onClose}><Lessons {...props} /></DeferredDialog>;
+  return <DeferredDialog title="dlg.lessons.title" onClose={props.onClose}><Lessons {...props} /></DeferredDialog>;
 }
 
 export function DeferredSettingsDialog(props: SettingsDialogProps) {
-  return <DeferredDialog title="Settings" onClose={props.closeSettings}><Settings {...props} /></DeferredDialog>;
+  return <DeferredDialog title="settings.title" onClose={props.closeSettings}><Settings {...props} /></DeferredDialog>;
 }
 
 export function DeferredNewGameDialog(props: NewGameDialogProps) {
-  return <DeferredDialog title="New game" onClose={props.closeNewGameMenu}><NewGame {...props} /></DeferredDialog>;
+  return <DeferredDialog title="dlg.newGame.label" onClose={props.closeNewGameMenu}><NewGame {...props} /></DeferredDialog>;
 }
 
 export function DeferredCommandPalette(props: ComponentProps<typeof CommandPaletteModal>) {
   if (!props.open) return null;
-  return <DeferredDialog title="Commands" onClose={props.onClose}><Commands {...props} /></DeferredDialog>;
+  return <DeferredDialog title="top.commands" onClose={props.onClose}><Commands {...props} /></DeferredDialog>;
 }

@@ -1,6 +1,7 @@
 import type { BoardState } from '../utils/xiangqi';
 import { pieceLabel, type PieceStyle } from '../utils/pieceStyle';
 import type { BoardOrientation } from './Board/Board';
+import { useI18n } from '../i18n/react';
 
 /** A single return control keeps position context without duplicating board interactions. */
 export function AnalysisBoardContext({ board, orientation, pieceStyle, positionLabel, onReturn }: {
@@ -10,6 +11,7 @@ export function AnalysisBoardContext({ board, orientation, pieceStyle, positionL
   positionLabel: string;
   onReturn: () => void;
 }) {
+  const { t } = useI18n();
   const x = (file: number) => 10 + (orientation === 'red' ? file : 8 - file) * 12;
   const y = (rank: number) => 10 + (orientation === 'red' ? 9 - rank : rank) * 12;
   return <button type="button" className="analysis-board-context" onClick={onReturn}>
@@ -25,6 +27,6 @@ export function AnalysisBoardContext({ board, orientation, pieceStyle, positionL
         <text x={x(file)} y={y(rank) + 0.5} textAnchor="middle" dominantBaseline="middle" fontSize="8" fill={piece === piece.toUpperCase() ? '#a51e21' : '#292824'}>{pieceLabel(piece, pieceStyle)}</text>
       </g> : null))}
     </svg>
-    <span><strong>{positionLabel}</strong><span>Return to board</span></span>
+    <span><strong>{positionLabel}</strong><span>{t('dlg.boardContext.return')}</span></span>
   </button>;
 }

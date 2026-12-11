@@ -1,3 +1,5 @@
+import { createTranslator, type Translate } from '../i18n/core';
+
 export type AiStrength = 1 | 2 | 3 | 4 | 5 | 6;
 
 export type AiCandidateLine = {
@@ -29,6 +31,8 @@ export const FULL_STRENGTH_MOVE_TIME_MS = 4000;
 export const AI_MOVE_TIME_LIMIT: Record<AiStrength, number> = {
   1: 250, 2: 500, 3: 900, 4: 1500, 5: 2500, 6: FULL_STRENGTH_MOVE_TIME_MS,
 };
+
+const englishTranslate = createTranslator({});
 
 export const AI_STRENGTH_LABELS: Record<AiStrength, string> = {
   1: 'Beginner',
@@ -105,13 +109,18 @@ export function buildAiGoCommand(config: AiSearchConfig): string {
   return `go depth ${config.depth}${time}`;
 }
 
-export function describeAiStrength(strength: AiStrength) {
+export function describeAiStrength(strength: AiStrength, t: Translate = englishTranslate) {
   const config = getAiSearchConfig(strength, WORKER_SAFE_MAX_DEPTH);
-  const candidates = config.multiPv === 1 ? 'best move only' : `up to ${config.multiPv} candidate moves`;
+  const candidates = config.multiPv === 1 ? t('dlg.aiStrength.bestOnly') : t('dlg.aiStrength.candidates', { count: config.multiPv });
   const budget = typeof config.moveTimeMs === 'number'
-    ? `up to ${config.moveTimeMs < 1000 ? `${config.moveTimeMs}ms` : `${config.moveTimeMs / 1000}s`} a move, depth ${config.depth} at most`
-    : `depth ${config.depth}`;
-  return `${AI_STRENGTH_LABELS[strength]}: ${budget}, ${candidates}`;
+    ? t('dlg.aiStrength.timed', {
+      time: config.moveTimeMs < 1000
+        ? t('dlg.aiStrength.milliseconds', { n: config.moveTimeMs })
+        : t('dlg.aiStrength.seconds', { n: config.moveTimeMs / 1000 }),
+      depth: config.depth,
+    })
+    : t('dlg.aiStrength.depth', { depth: config.depth });
+  return t('dlg.aiStrength.summary', { level: t(`ai.level.${strength}`), budget, candidates });
 }
 
 function isUciMove(move: string) {

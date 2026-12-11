@@ -9,14 +9,18 @@ import { copyToClipboard } from '../../utils/gameExport';
 import { pieceLabel, type PieceStyle } from '../../utils/pieceStyle';
 import { IconX } from '../icons';
 import { keepTabWithin } from '../../utils/focusTrap';
+import type { MessageKey } from '../../i18n/core';
+import { useI18n } from '../../i18n/react';
 
 export type EditorBrush = string | 'erase';
 
 const RED_PIECES = ['K', 'A', 'B', 'N', 'R', 'C', 'P'] as const;
 const BLACK_PIECES = ['k', 'a', 'b', 'n', 'r', 'c', 'p'] as const;
-const NAMES: Record<string, string> = {
-    K: 'Red general', A: 'Red advisor', B: 'Red elephant', N: 'Red horse', R: 'Red chariot', C: 'Red cannon', P: 'Red soldier',
-    k: 'Black general', a: 'Black advisor', b: 'Black elephant', n: 'Black horse', r: 'Black chariot', c: 'Black cannon', p: 'Black soldier',
+const NAMES: Record<string, MessageKey> = {
+    K: 'dlg.editor.redGeneral', A: 'dlg.editor.redAdvisor', B: 'dlg.editor.redElephant', N: 'dlg.editor.redHorse',
+    R: 'dlg.editor.redChariot', C: 'dlg.editor.redCannon', P: 'dlg.editor.redSoldier',
+    k: 'dlg.editor.blackGeneral', a: 'dlg.editor.blackAdvisor', b: 'dlg.editor.blackElephant', n: 'dlg.editor.blackHorse',
+    r: 'dlg.editor.blackChariot', c: 'dlg.editor.blackCannon', p: 'dlg.editor.blackSoldier',
 };
 const FILE_LABELS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'] as const;
 const RANKS_TOP_DOWN = [9, 8, 7, 6, 5, 4, 3, 2, 1, 0] as const;
@@ -43,6 +47,7 @@ export interface BoardEditorProps {
  * bottom, as diagrams are printed.
  */
 export function BoardEditor({ initialBoard, initialSide, pieceStyle = 'traditional', onCancel, onApply }: BoardEditorProps) {
+    const { t } = useI18n();
     const [history, dispatch] = useReducer(editorHistory, { past: [], present: { board: initialBoard, side: initialSide }, future: [] });
     const { board, side } = history.present;
     const setBoard = useCallback((value: BoardState | ((board: BoardState) => BoardState)) => {
@@ -97,7 +102,7 @@ export function BoardEditor({ initialBoard, initialSide, pieceStyle = 'tradition
         try {
             next = parseFenBoard(parts[0]);
         } catch {
-            setFenNotice({ message: 'That is not a position this board can read.', invalid: true });
+            setFenNotice({ message: t('dlg.editor.unreadable'), invalid: true });
             return;
         }
         // Keep the current side when the FEN omits one.
@@ -107,7 +112,7 @@ export function BoardEditor({ initialBoard, initialSide, pieceStyle = 'tradition
         // An illegal position still loads: the editor exists to fix it, and the problem line
         // explains what is wrong.
         setFenNotice(null);
-    }, [clearCopyFeedback, fen, fenDraft, side]);
+    }, [clearCopyFeedback, fen, fenDraft, side, t]);
 
     const applyPosition = () => {
         clearCopyFeedback();
@@ -125,13 +130,13 @@ export function BoardEditor({ initialBoard, initialSide, pieceStyle = 'tradition
         const ok = await copyToClipboard(fenDraft ?? fen);
         if (request !== copyRequestRef.current) return;
         setCopied(ok);
-        setFenNotice(ok ? null : { message: 'The clipboard refused it. Select the text and copy it by hand.' });
+        setFenNotice(ok ? null : { message: t('dlg.editor.clipboardRefused') });
         if (!ok) return;
         copiedTimerRef.current = window.setTimeout(() => {
             copiedTimerRef.current = null;
             setCopied(false);
         }, 1800);
-    }, [clearCopyFeedback, fen, fenDraft]);
+    }, [clearCopyFeedback, fen, fenDraft, t]);
 
     /**
      * App's `inert` handling may have blurred focus to `body`; never restore to `body`,
@@ -215,8 +220,8 @@ export function BoardEditor({ initialBoard, initialSide, pieceStyle = 'tradition
             className={`board-editor-brush ${piece === piece.toUpperCase() ? 'board-editor-brush-red' : ''}${letterClass}`}
             onClick={() => setBrush(piece)}
             aria-pressed={brush === piece}
-            aria-label={`${NAMES[piece]} brush`}
-            title={NAMES[piece]}
+            aria-label={t('dlg.editor.brush', { piece: t(NAMES[piece]) })}
+            title={t(NAMES[piece])}
             data-testid={`editor-brush-${piece}`}
         >
             {pieceLabel(piece, pieceStyle)}
@@ -230,7 +235,7 @@ export function BoardEditor({ initialBoard, initialSide, pieceStyle = 'tradition
                 className="board-editor"
                 role="dialog"
                 aria-modal="true"
-                aria-label="Set up a position"
+                aria-label={t('dlg.editor.title')}
                 ref={dialogRef}
                 data-testid="board-editor"
             >
@@ -257,7 +262,7 @@ export function BoardEditor({ initialBoard, initialSide, pieceStyle = 'tradition
                             <span className="river-text">楚{'　'}河</span>
                             <span className="river-text river-text-flipped">漢{'　'}界</span>
                         </div>
-                        <div className="hitboxes-layer" onClick={handleBoardClick} role="grid" aria-label="Position board" aria-describedby={keyboardHelpId}>
+                        <div className="hitboxes-layer" onClick={handleBoardClick} role="grid" aria-label={t('dlg.editor.board')} aria-describedby={keyboardHelpId}>
                             {RANKS_TOP_DOWN.map((rank) => <div role="row" key={rank}>{FILES.map((file) => {
                                 const piece = board[rank][file];
                                 return (
@@ -268,7 +273,11 @@ export function BoardEditor({ initialBoard, initialSide, pieceStyle = 'tradition
                                         data-file={file}
                                         data-rank={rank}
                                         data-brush={brush === 'erase' ? 'erase' : undefined}
-                                        aria-label={`${FILE_LABELS[file]}${rank}, ${piece ? NAMES[piece] : 'empty'}. ${brush === 'erase' || piece === brush ? 'Clear' : `Place ${NAMES[brush]}`}`}
+                                        aria-label={t('dlg.editor.square', {
+                                            square: `${FILE_LABELS[file]}${rank}`,
+                                            content: piece ? t(NAMES[piece]) : t('dlg.editor.empty'),
+                                            action: brush === 'erase' || piece === brush ? t('dlg.editor.clear') : t('dlg.editor.place', { piece: t(NAMES[brush]) }),
+                                        })}
                                         aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Home End Control+Home Control+End Enter Space"
                                         tabIndex={focusedSquare.file === file && focusedSquare.rank === rank ? 0 : -1}
                                         onFocus={() => setFocusedSquare({ file, rank })}
@@ -298,20 +307,20 @@ export function BoardEditor({ initialBoard, initialSide, pieceStyle = 'tradition
 
                 <div className="board-editor-side">
                     <div className="board-editor-row board-editor-titlebar">
-                        <h2>Set up a position</h2>
-                        <button type="button" className="settings-close-btn" onClick={onCancel} aria-label="Close the editor">
+                        <h2>{t('dlg.editor.title')}</h2>
+                        <button type="button" className="settings-close-btn" onClick={onCancel} aria-label={t('dlg.editor.close')}>
                             <IconX />
                         </button>
                     </div>
-                    <div className="board-editor-palette" role="group" aria-label="Piece to place">
+                    <div className="board-editor-palette" role="group" aria-label={t('dlg.editor.palette')}>
                         {RED_PIECES.map(brushButton)}
                         <button
                             type="button"
                             className="board-editor-brush board-editor-brush-erase"
                             onClick={() => setBrush('erase')}
                             aria-pressed={brush === 'erase'}
-                            aria-label="Erase brush"
-                            title="Clear a point"
+                            aria-label={t('dlg.editor.erase')}
+                            title={t('dlg.editor.eraseTitle')}
                             data-testid="editor-brush-erase"
                             data-editor-first
                         >
@@ -319,24 +328,24 @@ export function BoardEditor({ initialBoard, initialSide, pieceStyle = 'tradition
                         </button>
                         {BLACK_PIECES.map(brushButton)}
                     </div>
-                    <p id={keyboardHelpId} className="board-editor-keyboard-help">Arrow keys move between squares. Enter or Space places or removes a piece. Tab moves to the controls.</p>
-                    <div className="board-editor-row" role="group" aria-label="Position history">
-                        <button type="button" className="pill-btn" disabled={!history.past.length} onClick={() => { followBoard(); dispatch({ type: 'undo' }); }} data-testid="editor-undo">Undo</button>
-                        <button type="button" className="pill-btn" disabled={!history.future.length} onClick={() => { followBoard(); dispatch({ type: 'redo' }); }} data-testid="editor-redo">Redo</button>
+                    <p id={keyboardHelpId} className="board-editor-keyboard-help">{t('dlg.editor.keyboardHelp')}</p>
+                    <div className="board-editor-row" role="group" aria-label={t('dlg.editor.history')}>
+                        <button type="button" className="pill-btn" disabled={!history.past.length} onClick={() => { followBoard(); dispatch({ type: 'undo' }); }} data-testid="editor-undo">{t('dlg.editor.undo')}</button>
+                        <button type="button" className="pill-btn" disabled={!history.future.length} onClick={() => { followBoard(); dispatch({ type: 'redo' }); }} data-testid="editor-redo">{t('dlg.editor.redo')}</button>
                     </div>
-                    <div className="board-editor-row" role="group" aria-label="Side to move">
-                        <button type="button" className={`pill-btn ${side === 'w' ? 'pill-btn-active' : ''}`} onClick={() => { followBoard(); setSide('w'); }} aria-pressed={side === 'w'} data-testid="editor-side-red">Red to move</button>
-                        <button type="button" className={`pill-btn ${side === 'b' ? 'pill-btn-active' : ''}`} onClick={() => { followBoard(); setSide('b'); }} aria-pressed={side === 'b'} data-testid="editor-side-black">Black to move</button>
+                    <div className="board-editor-row" role="group" aria-label={t('dlg.editor.sideToMove')}>
+                        <button type="button" className={`pill-btn ${side === 'w' ? 'pill-btn-active' : ''}`} onClick={() => { followBoard(); setSide('w'); }} aria-pressed={side === 'w'} data-testid="editor-side-red">{t('dlg.editor.redToMove')}</button>
+                        <button type="button" className={`pill-btn ${side === 'b' ? 'pill-btn-active' : ''}`} onClick={() => { followBoard(); setSide('b'); }} aria-pressed={side === 'b'} data-testid="editor-side-black">{t('dlg.editor.blackToMove')}</button>
                     </div>
                     <div className="board-editor-row">
-                        <button type="button" className="pill-btn" onClick={() => { followBoard(); setBoard(parseFenBoard(START_FEN)); }} data-testid="editor-start">Start position</button>
-                        <button type="button" className="pill-btn" onClick={() => { followBoard(); setBoard(emptyBoard()); }} data-testid="editor-clear">Clear board</button>
+                        <button type="button" className="pill-btn" onClick={() => { followBoard(); setBoard(parseFenBoard(START_FEN)); }} data-testid="editor-start">{t('dlg.editor.startPosition')}</button>
+                        <button type="button" className="pill-btn" onClick={() => { followBoard(); setBoard(emptyBoard()); }} data-testid="editor-clear">{t('dlg.editor.clearBoard')}</button>
                     </div>
                     <p className="board-editor-problem" role="status" data-ok={problem ? undefined : 'true'} data-testid="editor-problem">
-                        {problem ?? 'The position is legal. Done loads it onto the board.'}
+                        {problem ?? t('dlg.editor.legal')}
                     </p>
                     <div className="board-editor-fen-row">
-                        <label className="sr-only" htmlFor="board-editor-fen">Position as FEN</label>
+                        <label className="sr-only" htmlFor="board-editor-fen">{t('dlg.editor.fenLabel')}</label>
                         <input
                             id="board-editor-fen"
                             className="board-editor-fen"
@@ -353,23 +362,23 @@ export function BoardEditor({ initialBoard, initialSide, pieceStyle = 'tradition
                             onChange={(event) => { clearCopyFeedback(); setFenDraft(event.target.value); setFenNotice(null); }}
                             onKeyDown={(event) => { if (!isComposingKey(event.nativeEvent) && event.key === 'Enter') { event.preventDefault(); loadFenDraft(); } }}
                         />
-                        <button type="button" className="pill-btn" onClick={loadFenDraft} data-testid="editor-fen-load">Load</button>
-                        <button type="button" className="pill-btn" onClick={() => void copyFen()} title="Copy FEN text" data-testid="editor-fen-copy">
-                            {copied ? 'Copied' : 'Copy'}
+                        <button type="button" className="pill-btn" onClick={loadFenDraft} data-testid="editor-fen-load">{t('dlg.load')}</button>
+                        <button type="button" className="pill-btn" onClick={() => void copyFen()} title={t('dlg.editor.copyTitle')} data-testid="editor-fen-copy">
+                            {copied ? t('game.copied') : t('dlg.editor.copy')}
                         </button>
                     </div>
                     {fenNotice ? <p id="board-editor-fen-notice" className="board-editor-fen-notice" role="status" data-testid="editor-fen-notice">{fenNotice.message}</p> : null}
                     <div className="board-editor-row">
-                        <button type="button" className="gc-btn" onClick={onCancel}>Cancel</button>
+                        <button type="button" className="gc-btn" onClick={onCancel}>{t('dlg.editor.cancel')}</button>
                         <button
                             type="button"
                             className="gc-btn new-game-start-btn"
                             onClick={applyPosition}
                             disabled={fenDraft === null && problem !== null}
-                            title={fenDraft !== null ? 'Validate and load the typed FEN' : problem ?? 'Load this position'}
+                            title={fenDraft !== null ? t('dlg.editor.validateTitle') : problem ?? t('dlg.editor.loadTitle')}
                             data-testid="editor-done"
                         >
-                            Done
+                            {t('dlg.editor.done')}
                         </button>
                     </div>
                 </div>

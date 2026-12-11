@@ -5,32 +5,32 @@ import type { AnalysisEngineMode, AssistMode, ThemeChoice } from '../utils/prefe
 import type { EngineBootConfig } from '../utils/analysisProfile';
 import type { AiSpeed } from './Controls/WatchControls';
 import type { BoardOrientation } from './Board/Board';
-import { PIECE_STYLES, PIECE_STYLE_DESCRIPTIONS, PIECE_STYLE_LABELS, type PieceStyle } from '../utils/pieceStyle';
-import { isLocale, LOCALES, type Locale } from '../i18n/core';
+import { PIECE_STYLES, PIECE_STYLE_LABELS, type PieceStyle } from '../utils/pieceStyle';
+import { isLocale, LOCALES, type Locale, type MessageKey } from '../i18n/core';
 import { useI18n } from '../i18n/react';
-import { NOTATION_STYLES, NOTATION_STYLE_DESCRIPTIONS, NOTATION_STYLE_LABELS, type XiangqiNotationStyle } from '../utils/xiangqiNotation';
+import { NOTATION_STYLES, NOTATION_STYLE_LABELS, type XiangqiNotationStyle } from '../utils/xiangqiNotation';
 import { writeStorage } from '../utils/storage';
 import { BEGINNER_GUIDE_STORAGE_KEY } from '../utils/storageKeys';
 import { IconX, IconCheck, IconLink, IconRefresh } from './icons';
 
-const ANALYSIS_ENGINE_MODE_COPY: Record<AnalysisEngineMode, { ariaLabel: string; title: string }> = {
+const ANALYSIS_ENGINE_MODE_COPY: Record<AnalysisEngineMode, { ariaLabel: MessageKey; title: MessageKey }> = {
   stable: {
-    ariaLabel: 'Stable analysis engine profile, safer boot and conservative resources',
-    title: 'Stable profile: safer boot and conservative engine resources.',
+    ariaLabel: 'dlg.settings.stableLabel',
+    title: 'dlg.settings.stableTitle',
   },
   optimized: {
-    ariaLabel: 'Optimized analysis engine profile, faster search when supported',
-    title: 'Optimized profile: faster search when this device supports it.',
+    ariaLabel: 'dlg.settings.optimizedLabel',
+    title: 'dlg.settings.optimizedTitle',
   },
 };
-const ASSIST_MODE_COPY: Record<AssistMode, { ariaLabel: string; title: string }> = {
+const ASSIST_MODE_COPY: Record<AssistMode, { ariaLabel: MessageKey; title: MessageKey }> = {
   coach: {
-    ariaLabel: 'Coach interface, show rule hints and guided move context',
-    title: 'Coach interface: show rule hints and guided move context.',
+    ariaLabel: 'dlg.settings.coachLabel',
+    title: 'dlg.settings.coachTitle',
   },
   pro: {
-    ariaLabel: 'Pro interface, compact analysis with fewer teaching prompts',
-    title: 'Pro interface: compact analysis with fewer teaching prompts.',
+    ariaLabel: 'dlg.settings.proLabel',
+    title: 'dlg.settings.proTitle',
   },
 };
 const THEMES = [['dark', 'settings.themeDark'], ['light', 'settings.themeLight'], ['system', 'settings.themeSystem']] as const;
@@ -211,24 +211,24 @@ export function SettingsDialog({
               className={`pill-btn ${assistMode === 'coach' ? 'pill-btn-active' : ''}`}
               onClick={() => setAssistMode('coach')}
               aria-pressed={assistMode === 'coach'}
-              aria-label={ASSIST_MODE_COPY.coach.ariaLabel}
-              title={ASSIST_MODE_COPY.coach.title}
+              aria-label={t(ASSIST_MODE_COPY.coach.ariaLabel)}
+              title={t(ASSIST_MODE_COPY.coach.title)}
             >
-              Coach
+              {t('dlg.settings.coach')}
             </button>
             <button
               type="button"
               className={`pill-btn ${assistMode === 'pro' ? 'pill-btn-active' : ''}`}
               onClick={() => setAssistMode('pro')}
               aria-pressed={assistMode === 'pro'}
-              aria-label={ASSIST_MODE_COPY.pro.ariaLabel}
-              title={ASSIST_MODE_COPY.pro.title}
+              aria-label={t(ASSIST_MODE_COPY.pro.ariaLabel)}
+              title={t(ASSIST_MODE_COPY.pro.title)}
             >
-              Pro
+              {t('dlg.settings.pro')}
             </button>
           </div>
           {/* Visible hint: "Coach" and "Optimized" need explaining, and `title` does not exist on touch. */}
-          <p className="settings-hint">{ASSIST_MODE_COPY[assistMode].title}</p>
+          <p className="settings-hint">{t(ASSIST_MODE_COPY[assistMode].title)}</p>
           <button type="button" className={`chip-btn settings-guide-toggle ${!guideDismissed ? 'chip-btn-primary' : ''}`}
             aria-pressed={!guideDismissed}
             aria-describedby="settings-guide-hint"
@@ -238,9 +238,9 @@ export function SettingsDialog({
               writeStorage(BEGINNER_GUIDE_STORAGE_KEY, String(dismissed));
             }}>
             {!guideDismissed && <IconCheck aria-hidden="true" focusable="false" />}
-            First-move guide
+            {t('dlg.settings.guide')}
           </button>
-          <p className="settings-hint" id="settings-guide-hint">Appears on empty local boards in Coach mode.</p>
+          <p className="settings-hint" id="settings-guide-hint">{t('dlg.settings.guideHint')}</p>
         </div>
 
         <div className="settings-group">
@@ -253,15 +253,15 @@ export function SettingsDialog({
                 className={`pill-btn ${notationStyle === style ? 'pill-btn-active' : ''}`}
                 onClick={() => setNotationStyle(style)}
                 aria-pressed={notationStyle === style}
-                aria-label={`Write moves in ${NOTATION_STYLE_LABELS[style]} notation. ${NOTATION_STYLE_DESCRIPTIONS[style]}`}
-                title={NOTATION_STYLE_DESCRIPTIONS[style]}
+                aria-label={t('dlg.settings.notationLabel', { style: NOTATION_STYLE_LABELS[style], description: t(`dlg.notation.${style}`) })}
+                title={t(`dlg.notation.${style}`)}
                 data-testid={`notation-style-${style}`}
               >
                 {NOTATION_STYLE_LABELS[style]}
               </button>
             ))}
           </div>
-          <p className="settings-hint">{NOTATION_STYLE_DESCRIPTIONS[notationStyle]}</p>
+          <p className="settings-hint">{t(`dlg.notation.${notationStyle}`)}</p>
         </div>
 
         <div className="settings-group">
@@ -274,15 +274,15 @@ export function SettingsDialog({
                 className={`pill-btn ${pieceStyle === style ? 'pill-btn-active' : ''}`}
                 onClick={() => setPieceStyle(style)}
                 aria-pressed={pieceStyle === style}
-                aria-label={`${PIECE_STYLE_LABELS[style]}: Draw the pieces as ${style === 'letters' ? 'WXF letters' : 'traditional characters'}. ${PIECE_STYLE_DESCRIPTIONS[style]}`}
-                title={PIECE_STYLE_DESCRIPTIONS[style]}
+                aria-label={t(style === 'letters' ? 'dlg.settings.piecesLabelLetters' : 'dlg.settings.piecesLabelTraditional', { style: PIECE_STYLE_LABELS[style], description: t(`dlg.pieceStyle.${style}`) })}
+                title={t(`dlg.pieceStyle.${style}`)}
                 data-testid={`piece-style-${style}`}
               >
                 {PIECE_STYLE_LABELS[style]}
               </button>
             ))}
           </div>
-          <p className="settings-hint">{PIECE_STYLE_DESCRIPTIONS[pieceStyle]}</p>
+          <p className="settings-hint">{t(`dlg.pieceStyle.${pieceStyle}`)}</p>
         </div>
 
         <div className="settings-group">
@@ -303,7 +303,7 @@ export function SettingsDialog({
         </div>
 
         <div className="settings-group">
-          <span id="settings-orientation-label" className="settings-label">Board Orientation</span>
+          <span id="settings-orientation-label" className="settings-label">{t('dlg.settings.orientation')}</span>
           <div className="settings-inline-toggles" role="group" aria-labelledby="settings-orientation-label">
             <button
               type="button"
@@ -311,7 +311,7 @@ export function SettingsDialog({
               onClick={() => setOrientation('red')}
               aria-pressed={orientation === 'red'}
             >
-              Red at bottom
+              {t('dlg.settings.redBottom')}
             </button>
             <button
               type="button"
@@ -319,23 +319,23 @@ export function SettingsDialog({
               onClick={() => setOrientation('black')}
               aria-pressed={orientation === 'black'}
             >
-              Black at bottom
+              {t('dlg.settings.blackBottom')}
             </button>
           </div>
         </div>
 
         <div className="settings-group">
-          <label htmlFor="settings-ui-density">Interface density</label>
+          <label htmlFor="settings-ui-density">{t('dlg.settings.density')}</label>
           <select id="settings-ui-density" className="premium-select app-select" value={uiDensity}
             onChange={event => setUiDensity(event.target.value as 'comfortable' | 'compact')}>
-            <option value="compact">Compact</option>
-            <option value="comfortable">Comfortable</option>
+            <option value="compact">{t('dlg.settings.compact')}</option>
+            <option value="comfortable">{t('dlg.settings.comfortable')}</option>
           </select>
-          <p className="settings-hint">Comfortable enlarges panel text and controls while keeping the board size.</p>
+          <p className="settings-hint">{t('dlg.settings.densityHint')}</p>
         </div>
 
         <div className="settings-group">
-          <span id="settings-layout-label" className="settings-label">Layout</span>
+          <span id="settings-layout-label" className="settings-label">{t('dlg.settings.layout')}</span>
           <div className="settings-inline-toggles" role="group" aria-labelledby="settings-layout-label">
             <button
               type="button"
@@ -343,7 +343,7 @@ export function SettingsDialog({
               onClick={onToggleLeftPanel}
               aria-pressed={leftPanelOpen}
             >
-              Graph Panel
+              {t('dlg.settings.graphPanel')}
             </button>
             <button
               type="button"
@@ -351,39 +351,39 @@ export function SettingsDialog({
               onClick={onToggleRightPanel}
               aria-pressed={rightPanelOpen}
             >
-              Tree Panel
+              {t('dlg.settings.treePanel')}
             </button>
           </div>
         </div>
 
         <details className="engine-advanced settings-engine-advanced" data-testid="advanced-engine-settings">
-          <summary>Advanced engine settings</summary>
-          <p className="settings-hint">Tune search depth, CPU and memory. Device defaults work without adjustment.</p>
+          <summary>{t('dlg.settings.advanced')}</summary>
+          <p className="settings-hint">{t('dlg.settings.advancedHint')}</p>
         <div className="settings-group">
-          <span id="settings-analysis-engine-label" className="settings-label">Analysis Engine</span>
+          <span id="settings-analysis-engine-label" className="settings-label">{t('dlg.settings.analysisEngine')}</span>
           <div className="settings-inline-toggles" role="group" aria-labelledby="settings-analysis-engine-label">
             <button
               type="button"
               className={`pill-btn ${analysisEngineMode === 'stable' ? 'pill-btn-active' : ''}`}
               onClick={() => setAnalysisEngineMode('stable')}
               aria-pressed={analysisEngineMode === 'stable'}
-              aria-label={ANALYSIS_ENGINE_MODE_COPY.stable.ariaLabel}
-              title={ANALYSIS_ENGINE_MODE_COPY.stable.title}
+              aria-label={t(ANALYSIS_ENGINE_MODE_COPY.stable.ariaLabel)}
+              title={t(ANALYSIS_ENGINE_MODE_COPY.stable.title)}
             >
-              Stable
+              {t('dlg.settings.stable')}
             </button>
             <button
               type="button"
               className={`pill-btn ${analysisEngineMode === 'optimized' ? 'pill-btn-active' : ''}`}
               onClick={() => setAnalysisEngineMode('optimized')}
               aria-pressed={analysisEngineMode === 'optimized'}
-              aria-label={ANALYSIS_ENGINE_MODE_COPY.optimized.ariaLabel}
-              title={ANALYSIS_ENGINE_MODE_COPY.optimized.title}
+              aria-label={t(ANALYSIS_ENGINE_MODE_COPY.optimized.ariaLabel)}
+              title={t(ANALYSIS_ENGINE_MODE_COPY.optimized.title)}
             >
-              Optimized
+              {t('dlg.settings.optimized')}
             </button>
           </div>
-          <p className="settings-hint">{ANALYSIS_ENGINE_MODE_COPY[analysisEngineMode].title}</p>
+          <p className="settings-hint">{t(ANALYSIS_ENGINE_MODE_COPY[analysisEngineMode].title)}</p>
         </div>
 
         <div className="settings-group">
@@ -391,13 +391,13 @@ export function SettingsDialog({
           <label
             htmlFor="settings-search-depth"
             className="settings-label-value"
-            title="Caps live analysis; the AI opponent has its own ceiling per strength"
+            title={t('dlg.settings.depthTitle')}
           >
-            <span>Search Depth</span>
+            <span>{t('dlg.settings.depth')}</span>
             <strong>
               {searchDepth}
               {liveAnalysisDepth < searchDepth
-                ? ` · this device ${liveAnalysisDepth}`
+                ? t('dlg.settings.deviceDepth', { depth: liveAnalysisDepth })
                 : ''}
             </strong>
           </label>
@@ -420,9 +420,9 @@ export function SettingsDialog({
             <span
               id="settings-engine-threads-label"
               className="settings-label"
-              title="How much of the processor the search gets. Changing it restarts the engine."
+              title={t('dlg.settings.threadsTitle')}
             >
-              Engine Threads
+              {t('dlg.settings.threads')}
             </span>
             <div className="settings-inline-toggles" role="group" aria-labelledby="settings-engine-threads-label" aria-describedby="settings-engine-threads-help">
               {engineThreadChoices.map((count) => (
@@ -432,14 +432,14 @@ export function SettingsDialog({
                   className={`pill-btn ${engineBootConfig.threads === count ? 'pill-btn-active' : ''}`}
                   onClick={() => setEngineThreads(count)}
                   aria-pressed={engineBootConfig.threads === count}
-                  aria-label={`Engine threads ${count}`}
+                  aria-label={t('dlg.settings.threadsLabel', { count })}
                 >
                   {count}
                 </button>
               ))}
             </div>
             <p id="settings-engine-threads-help" className="settings-help">
-              Fewer threads leave more CPU available for other apps. More threads can speed up analysis.
+              {t('dlg.settings.threadsHelp')}
             </p>
           </div>
         ) : null}
@@ -448,9 +448,9 @@ export function SettingsDialog({
           <span
             id="settings-engine-hash-label"
             className="settings-label"
-            title="The engine's transposition table. Changing it restarts the engine."
+            title={t('dlg.settings.hashTitle')}
           >
-            Engine Hash
+            {t('dlg.settings.hash')}
           </span>
           <div className="settings-inline-toggles" role="group" aria-labelledby="settings-engine-hash-label" aria-describedby="settings-engine-hash-help">
             {engineHashChoices.map((size) => (
@@ -460,14 +460,14 @@ export function SettingsDialog({
                 className={`pill-btn ${engineBootConfig.hashMB === size ? 'pill-btn-active' : ''}`}
                 onClick={() => setEngineHashMB(size)}
                 aria-pressed={engineBootConfig.hashMB === size}
-                aria-label={`Engine hash ${size} megabytes`}
+                aria-label={t('dlg.settings.hashLabel', { size })}
               >
                 {size}MB
               </button>
             ))}
           </div>
           <p id="settings-engine-hash-help" className="settings-help">
-            Hash remembers positions already searched. A larger hash can help longer analysis, but uses more memory.
+            {t('dlg.settings.hashHelp')}
           </p>
         </div>
 
@@ -478,10 +478,10 @@ export function SettingsDialog({
             aria-describedby="settings-engine-defaults-help"
             onClick={() => { setEngineThreads(undefined); setEngineHashMB(undefined); }}
           >
-            Use device defaults
+            {t('dlg.settings.deviceDefaults')}
           </button>
           <p id="settings-engine-defaults-help" className="settings-help">
-            Restore automatic thread and hash choices for this device. Changing resources restarts the engine.
+            {t('dlg.settings.deviceDefaultsHelp')}
           </p>
         </div>
 
@@ -489,7 +489,7 @@ export function SettingsDialog({
 
         {gameMode !== 'PvP' && (
           <div className="settings-group">
-            <span id="settings-ai-speed-label" className="settings-label">AI Speed</span>
+            <span id="settings-ai-speed-label" className="settings-label">{t('dlg.settings.aiSpeed')}</span>
             <div className="settings-inline-toggles" role="group" aria-labelledby="settings-ai-speed-label">
               {(['slow', 'normal', 'fast', 'step'] as AiSpeed[]).map((s) => (
                 <button
@@ -499,7 +499,7 @@ export function SettingsDialog({
                   onClick={() => handleSpeedChange(s)}
                   aria-pressed={aiSpeed === s}
                 >
-                  {s.charAt(0).toUpperCase() + s.slice(1)}
+                  {t(`watch.${s}`)}
                 </button>
               ))}
             </div>
@@ -507,7 +507,7 @@ export function SettingsDialog({
         )}
 
         <div className="settings-group">
-          <span id="settings-sound-label" className="settings-label">Sound Effects</span>
+          <span id="settings-sound-label" className="settings-label">{t('dlg.settings.sound')}</span>
           <div className="settings-inline-toggles" role="group" aria-labelledby="settings-sound-label">
             <button
               type="button"
@@ -515,7 +515,7 @@ export function SettingsDialog({
               onClick={() => handleSoundToggle(true)}
               aria-pressed={soundEnabled}
             >
-              On
+              {t('dlg.settings.on')}
             </button>
             <button
               type="button"
@@ -523,7 +523,7 @@ export function SettingsDialog({
               onClick={() => handleSoundToggle(false)}
               aria-pressed={!soundEnabled}
             >
-              Off
+              {t('dlg.settings.off')}
             </button>
           </div>
         </div>
@@ -535,7 +535,7 @@ export function SettingsDialog({
             target="_blank"
             rel="noreferrer noopener"
           >
-            <IconLink /> Engine Notices
+            <IconLink /> {t('dlg.settings.notices')}
           </a>
           <button
             type="button"
@@ -543,14 +543,14 @@ export function SettingsDialog({
             onClick={resetPreferences}
             data-testid="reset-preferences-btn"
           >
-            <IconRefresh /> Reset Preferences
+            <IconRefresh /> {t('dlg.settings.reset')}
           </button>
           <button
             type="button"
             className="gc-btn gc-btn-danger"
             onClick={() => { resetGame(); closeSettings(); }}
           >
-            <IconRefresh /> New Game
+            <IconRefresh /> {t('game.newGame')}
           </button>
         </div>
       </div>

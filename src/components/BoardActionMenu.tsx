@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { isComposingKey } from '../utils/keyboard';
+import { useI18n } from '../i18n/react';
 
 type Props = {
   children: ReactNode;
@@ -10,6 +11,7 @@ type Props = {
 };
 
 export function BoardActionMenu({ children, initialFocus, openerRef, onClose }: Props) {
+  const { t } = useI18n();
   const menuRef = useRef<HTMLDivElement>(null);
   const typeaheadRef = useRef({ text: '', time: 0 });
   const items = () => Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? []);
@@ -33,7 +35,7 @@ export function BoardActionMenu({ children, initialFocus, openerRef, onClose }: 
   }, [initialFocus, openerRef]);
 
   return <div id="mobile-board-action-menu" className="mobile-board-action-menu"
-    ref={menuRef} role="menu" aria-label="More board actions"
+    ref={menuRef} role="menu" aria-label={t('dlg.boardMenu.label')}
     onBlur={event => {
       // A pointer click on the opener must reach its own toggle handler.
       if (event.relatedTarget !== openerRef.current
