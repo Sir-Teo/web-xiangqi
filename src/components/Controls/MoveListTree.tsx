@@ -6,7 +6,6 @@ import type { MoveTreeNode, MoveTreeStructure } from '../../hooks/useXiangqi';
 import {
     REVIEW_THRESHOLDS,
     REVIEW_WIN_PERCENT_LOSS_THRESHOLDS,
-    formatReviewQuality,
     getMoveQualityClassName,
     isCriticalReviewQuality,
     formatReviewNoteForDisplay,
@@ -24,6 +23,8 @@ import {
     type XiangqiNotationStyle,
 } from '../../utils/xiangqiNotation';
 import { IconSpark, IconCornerDownRight, IconX } from '../icons';
+import type { Translate } from '../../i18n/core';
+import { useI18n } from '../../i18n/react';
 
 type Props = {
     treeNodes: Record<string, MoveTreeNode>;
@@ -53,6 +54,7 @@ export const MoveListTree = memo(function MoveListTree({
     onShowBoard,
     onOpenLibrary,
 }: Props) {
+    const { t } = useI18n();
     const scrollRef = useRef<HTMLDivElement | null>(null);
     const pendingVariationFocus = useRef<{ nodeId: string; element: Element } | null>(null);
     const pendingDeleteFocus = useRef<{ parentId: string; element: Element } | null>(null);
@@ -228,26 +230,26 @@ export const MoveListTree = memo(function MoveListTree({
             <div className="mtree-pair">{row.nodeIds.map(id => renderMoveChip(id))}</div>
         </div>;
         const firstRecord = treeNodes[row.variationRootId]?.record;
-        const variationName = firstRecord ? formatMoveLabel(firstRecord, notationStyle) : 'variation';
+        const variationName = firstRecord ? formatMoveLabel(firstRecord, notationStyle) : t('studyUi.tree.variation');
         return <div className="mtree-variation">
             <IconCornerDownRight className="mtree-var-marker" />
             {row.nodeIds.map(id => renderMoveChip(id, true))}
-            {Boolean(row.remaining) && <span className="mtree-variation-rest" title={`${row.remaining} more ${row.remaining === 1 ? 'ply' : 'plies'} in this line — open it to read them`}>+{row.remaining}</span>}
+            {Boolean(row.remaining) && <span className="mtree-variation-rest" title={t(row.remaining === 1 ? 'studyUi.tree.morePly' : 'studyUi.tree.morePlies', { count: row.remaining! })}>+{row.remaining}</span>}
             {onDeleteNode && <button type="button" className="mtree-var-delete" onClick={event => {
                 pendingDeleteFocus.current = document.activeElement === event.currentTarget ? { parentId: row.parentId!, element: event.currentTarget } : null;
                 onDeleteNode(row.variationRootId!);
-            }} title={`Delete the variation starting ${variationName}`} aria-label={`Delete the variation starting ${variationName}`}
+            }} title={t('studyUi.tree.deleteVariation', { move: variationName })} aria-label={t('studyUi.tree.deleteVariation', { move: variationName })}
                 data-testid={`delete-variation-${row.variationRootId}`}><IconX aria-hidden="true" focusable="false" /></button>}
         </div>;
     };
     if (activeLineNodeIds.length === 0) {
         return (
             <div className="empty-state move-tree-empty">
-                <strong>No moves yet</strong>
-                <p>Play a move on the board or open a game to explore its move tree.</p>
+                <strong>{t('studyUi.tree.emptyTitle')}</strong>
+                <p>{t('studyUi.tree.emptyBody')}</p>
                 <div className="move-tree-empty-actions">
-                    {onShowBoard ? <button type="button" onClick={onShowBoard}>Go to board</button> : null}
-                    {onOpenLibrary ? <button type="button" onClick={onOpenLibrary}>Open library</button> : null}
+                    {onShowBoard ? <button type="button" onClick={onShowBoard}>{t('studyUi.tree.goToBoard')}</button> : null}
+                    {onOpenLibrary ? <button type="button" onClick={onOpenLibrary}>{t('studyUi.tree.openLibrary')}</button> : null}
                 </div>
             </div>
         );
@@ -261,7 +263,7 @@ export const MoveListTree = memo(function MoveListTree({
             onScroll={virtual.onScroll}
             onWheel={stopAutomaticScroll} onPointerDown={stopAutomaticScroll} onTouchStart={stopAutomaticScroll}
             role="group"
-            aria-label="Move list, one tab stop; the arrow keys move between moves"
+            aria-label={t('studyUi.tree.listLabel')}
         >
             {virtual.indices.map((index, position) => {
                 const previous = virtual.indices[position - 1];
@@ -273,21 +275,21 @@ export const MoveListTree = memo(function MoveListTree({
             })}
             {virtual.enabled && <div aria-hidden="true" style={{ height: virtual.offsets[rows.length] - (virtual.offsets[(virtual.indices.at(-1) ?? -1) + 1] ?? 0) }} />}
             {hasMoveQualityLegend ? <div className="mtree-quality-legend">
-                    <span className="legend-title">Move loss</span>
+                    <span className="legend-title">{t('studyUi.tree.legendTitle')}</span>
                     <div className="legend-items">
                         {/* Bounds come from the classifier's thresholds so the legend cannot drift. */}
                         {(['best', 'good', 'inaccuracy', 'mistake'] as const).map((quality) => (
                             <span key={quality} className={`legend-item quality-${quality}`}>
-                                <span className="mtree-quality-dot" /> {formatReviewQuality(quality)}{' '}
+                                <span className="mtree-quality-dot" /> {t(`quality.${quality}`)}{' '}
                                 <em>≤{REVIEW_THRESHOLDS[quality]}cp / {REVIEW_WIN_PERCENT_LOSS_THRESHOLDS[quality]}%</em>
                             </span>
                         ))}
-                        <span className="legend-item quality-blunder"><span className="mtree-quality-dot" /> {formatReviewQuality('blunder')} <em>larger</em></span>
+                        <span className="legend-item quality-blunder"><span className="mtree-quality-dot" /> {t('quality.blunder')} <em>{t('studyUi.tree.legendLarger')}</em></span>
                     </div>
-                    <p>Severity is capped by practical win-chance loss so lopsided positions are not over-punished.</p>
-                    {hasEstimatedQuality ? <p>Estimates compare separate position scores. Run Review to evaluate the whole line.</p> : null}
+                    <p>{t('studyUi.tree.legendCapped')}</p>
+                    {hasEstimatedQuality ? <p>{t('studyUi.tree.legendEstimated')}</p> : null}
                     {hasSavedQualityMarks
-                        ? <p>Saved PGN quality marks may use different criteria.</p> : null}
+                        ? <p>{t('studyUi.tree.legendSaved')}</p> : null}
                 </div> : null}
         </div>
     );
@@ -310,6 +312,7 @@ type MoveChipProps = {
 // Records are immutable, so cursor/focus changes redraw only the affected chips.
 const MoveChip = memo(function MoveChip({ nodeId, record, quality, compact, isCurrent,
     isTabStop, notationStyle, onRovingFocus, onKeyDown }: MoveChipProps) {
+    const { t } = useI18n();
     const qualityClass = getMoveQualityClassName(quality);
     const coachMove = record.bestMove && record.bestMove !== record.uci ? record.bestMove : null;
     const note = record.quality && isCriticalReviewQuality(record.quality) && record.reviewNote
@@ -319,7 +322,7 @@ const MoveChip = memo(function MoveChip({ nodeId, record, quality, compact, isCu
     const comment = record.comment ? summarizeMoveComment(record.comment) : null;
     return (
         <span className="mtree-chip-wrap">
-            {!compact ? <span className="mtree-side" aria-hidden="true">{record.sideToMove === 'b' ? 'Red' : 'Black'}</span> : null}
+            {!compact ? <span className="mtree-side" aria-hidden="true">{t(record.sideToMove === 'b' ? 'sideShort.red' : 'sideShort.black')}</span> : null}
             <button
                 data-node-id={nodeId}
                 data-testid={isCurrent ? 'move-tree-active' : undefined}
@@ -333,9 +336,9 @@ const MoveChip = memo(function MoveChip({ nodeId, record, quality, compact, isCu
                 onFocus={() => onRovingFocus(nodeId)}
                 onKeyDown={onKeyDown}
                 tabIndex={isTabStop ? 0 : -1}
-                title={formatMoveTitle(record, quality)}
+                title={formatMoveTitle(record, quality, t)}
                 aria-current={isCurrent ? 'step' : undefined}
-                aria-label={formatMoveAriaLabel(record, isCurrent, coachMove, notationStyle, quality)}
+                aria-label={formatMoveAriaLabel(record, isCurrent, coachMove, notationStyle, quality, t)}
                 aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home End"
             >
                 {/* The move in the chosen notation, then raw UCI (skipped in UCI mode). */}
@@ -349,7 +352,7 @@ const MoveChip = memo(function MoveChip({ nodeId, record, quality, compact, isCu
                 {qualityClass !== 'quality-pending' ? <span className="mtree-quality-dot" /> : null}
             </button>
             {isBadMove && coachMove && (
-                <span className="mtree-coach-hint" title={`Engine suggested: ${formatUciMove(coachMove)}`}>
+                <span className="mtree-coach-hint" title={t('studyUi.tree.engineSuggested', { move: formatUciMove(coachMove) })}>
                     <IconSpark /> {formatAlternative(record, coachMove, notationStyle)}
                 </span>
             )}
@@ -378,15 +381,15 @@ function formatMoveLabel(
     return formatMoveRecordLabel(record);
 }
 
-function qualityDescription(record: NonNullable<MoveTreeNode['record']>, quality?: ReviewMoveQuality): string {
-    return quality ? `${record.quality ? 'Move quality' : 'Estimated move quality'} ${formatReviewQuality(quality)}` : '';
+function qualityDescription(record: NonNullable<MoveTreeNode['record']>, quality: ReviewMoveQuality | undefined, t: Translate): string {
+    return quality ? t(record.quality ? 'studyUi.tree.moveQuality' : 'studyUi.tree.estimatedQuality', { quality: t(`quality.${quality}`) }) : '';
 }
 
-function formatMoveTitle(record: NonNullable<MoveTreeNode['record']>, quality?: ReviewMoveQuality) {
+function formatMoveTitle(record: NonNullable<MoveTreeNode['record']>, quality: ReviewMoveQuality | undefined, t: Translate) {
     // Quality in text too: the dot's colour is lost in forced-colors mode.
     const title = describeMoveWithCheck(record);
-    const description = qualityDescription(record, quality);
-    return [title, description, describeMoveGlyphs(record.nags)].filter(Boolean).join(' - ');
+    const description = qualityDescription(record, quality, t);
+    return [title, description, describeMoveGlyphs(record.nags, t)].filter(Boolean).join(' - ');
 }
 
 function formatMoveNotation(
@@ -412,19 +415,20 @@ function formatMoveAriaLabel(
     isCurrent: boolean,
     coachMove: string | null,
     notationStyle: XiangqiNotationStyle,
-    quality?: ReviewMoveQuality
+    quality: ReviewMoveQuality | undefined,
+    t: Translate
 ) {
     const visibleLabel = notationStyle === 'uci'
         ? formatMoveLabel(record, notationStyle)
         : `${formatMoveNotation(record, notationStyle)} ${record.uci}`;
     const parts = [
-        isCurrent ? 'Current move' : '',
+        isCurrent ? t('studyUi.tree.currentMove') : '',
         visibleLabel,
         describeMoveWithCheck(record),
-        qualityDescription(record, quality),
-        describeMoveGlyphs(record.nags),
-        coachMove ? `Engine suggestion ${formatAlternative(record, coachMove, notationStyle)}` : '',
-        record.comment ? `Note, ${record.comment}` : '',
+        qualityDescription(record, quality, t),
+        describeMoveGlyphs(record.nags, t),
+        coachMove ? t('studyUi.tree.engineSuggestion', { move: formatAlternative(record, coachMove, notationStyle) }) : '',
+        record.comment ? t('studyUi.tree.note', { note: record.comment }) : '',
     ].filter(Boolean);
-    return parts.join(', ');
+    return parts.join(t('studyUi.listSeparator'));
 }

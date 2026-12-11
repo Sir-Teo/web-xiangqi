@@ -5,6 +5,7 @@ import type { XiangqiNotationStyle } from '../../utils/xiangqiNotation';
 import { isComposingKey } from '../../utils/keyboard';
 import { rovingIndexForKey, rovingTabStopIndex } from '../../utils/rovingFocus';
 import { BreadcrumbChip } from './BreadcrumbChip';
+import { useI18n } from '../../i18n/react';
 
 type Props = {
   treeNodes: Record<string, MoveTreeNode>;
@@ -20,6 +21,7 @@ type Props = {
 /** Keep the long line and its keyboard focus independent of board and editor updates. */
 export const TreeBreadcrumb = memo(function TreeBreadcrumb({ treeNodes, rootNodeId, rootFen,
   currentNodeId, currentMoveIndex, activeLineNodeIds, notationStyle, onNavigate }: Props) {
+  const { t } = useI18n();
   const treeBreadcrumbRef = useRef<HTMLDivElement>(null);
   const breadcrumbNodeIds = useMemo(() => [rootNodeId, ...activeLineNodeIds.slice(0, currentMoveIndex + 1)], [activeLineNodeIds, currentMoveIndex, rootNodeId]);
   const breadcrumbCount = useRef(breadcrumbNodeIds.length);
@@ -86,7 +88,7 @@ export const TreeBreadcrumb = memo(function TreeBreadcrumb({ treeNodes, rootNode
       className="tree-breadcrumb"
       ref={treeBreadcrumbRef}
       role="toolbar"
-      aria-label="Current line, one chip per move"
+      aria-label={t('studyUi.breadcrumb.label')}
       aria-orientation="horizontal"
       aria-keyshortcuts="ArrowLeft ArrowRight Home End"
       onClick={event => {
@@ -102,7 +104,7 @@ export const TreeBreadcrumb = memo(function TreeBreadcrumb({ treeNodes, rootNode
         const hidden = previous === undefined ? 0 : index - previous - 1;
         return <Fragment key={nodeId}>
           {hidden > 0 && <button type="button" className="tree-breadcrumb-gap" tabIndex={-1}
-            aria-label={`Show ${hidden} earlier moves`} onClick={() => focusIndex(index === breadcrumbNodeIds.length - 1 ? previous! + 1 : index - 1)}>… {hidden}</button>}
+            aria-label={t('studyUi.breadcrumb.showEarlier', { count: hidden })} onClick={() => focusIndex(index === breadcrumbNodeIds.length - 1 ? previous! + 1 : index - 1)}>… {hidden}</button>}
           <BreadcrumbChip nodeId={nodeId} index={index}
           record={treeNodes[nodeId]?.record} rootFen={rootFen} notationStyle={notationStyle}
           isRoot={nodeId === rootNodeId} isCurrent={nodeId === currentNodeId}
