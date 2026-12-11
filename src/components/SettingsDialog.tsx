@@ -5,7 +5,7 @@ import type { AnalysisEngineMode, AssistMode, ThemeChoice } from '../utils/prefe
 import type { EngineBootConfig } from '../utils/analysisProfile';
 import type { AiSpeed } from './Controls/WatchControls';
 import type { BoardOrientation } from './Board/Board';
-import { PIECE_STYLES, PIECE_STYLE_DESCRIPTIONS, PIECE_STYLE_LABELS, type PieceStyle } from '../utils/pieceStyle';
+import { PIECE_STYLES, PIECE_STYLE_DESCRIPTIONS, PIECE_STYLE_LABELS, pieceStyleDescription, type PieceStyle } from '../utils/pieceStyle';
 import { isLocale, LOCALES, type Locale } from '../i18n/core';
 import { useI18n } from '../i18n/react';
 import { NOTATION_STYLES, NOTATION_STYLE_DESCRIPTIONS, NOTATION_STYLE_LABELS, type XiangqiNotationStyle } from '../utils/xiangqiNotation';
@@ -275,14 +275,14 @@ export function SettingsDialog({
                 onClick={() => setPieceStyle(style)}
                 aria-pressed={pieceStyle === style}
                 aria-label={`${PIECE_STYLE_LABELS[style]}: Draw the pieces as ${style === 'letters' ? 'WXF letters' : 'traditional characters'}. ${PIECE_STYLE_DESCRIPTIONS[style]}`}
-                title={PIECE_STYLE_DESCRIPTIONS[style]}
+                title={pieceStyleDescription(style, t)}
                 data-testid={`piece-style-${style}`}
               >
                 {PIECE_STYLE_LABELS[style]}
               </button>
             ))}
           </div>
-          <p className="settings-hint">{PIECE_STYLE_DESCRIPTIONS[pieceStyle]}</p>
+          <p className="settings-hint">{pieceStyleDescription(pieceStyle, t)}</p>
         </div>
 
         <div className="settings-group">
