@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { normalizeSavedGames, normalizeSavedGame, normalizeSavedMoveTree } from './gameLibrary';
 import { readAutoSavedGame } from './autoSave';
 import { parseMistakeQueue } from './mistakeQueue';
+import { parsePuzzleProgress } from './puzzleProgress';
 
 /** Browser storage is shared, survives upgrades and is editable; a reader that throws breaks startup. */
 const JUNK: Array<[name: string, value: unknown]> = [
@@ -39,6 +40,7 @@ describe('storage readers never throw', () => {
             expect(() => normalizeSavedMoveTree(value)).not.toThrow();
             expect(() => readAutoSavedGame(storageReturning(value))).not.toThrow();
             expect(() => parseMistakeQueue(typeof value === 'string' ? value : JSON.stringify(value ?? null))).not.toThrow();
+            expect(() => parsePuzzleProgress(typeof value === 'string' ? value : JSON.stringify(value ?? null))).not.toThrow();
         });
     }
 
@@ -46,6 +48,7 @@ describe('storage readers never throw', () => {
         for (const [, value] of JUNK) {
             expect(Array.isArray(normalizeSavedGames(value))).toBe(true);
             expect(Array.isArray(parseMistakeQueue(typeof value === 'string' ? value : JSON.stringify(value ?? null)))).toBe(true);
+            expect(Array.isArray(parsePuzzleProgress(typeof value === 'string' ? value : JSON.stringify(value ?? null)).daily)).toBe(true);
         }
     });
 
