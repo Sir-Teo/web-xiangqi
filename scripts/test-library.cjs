@@ -5,6 +5,7 @@ const ts = require("typescript");
 
 const root = path.resolve(__dirname, "..");
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "web-xiangqi-library-"));
+const utilsDir = path.join(tempDir, "src", "utils");
 
 const compiled = new Set();
 
@@ -16,7 +17,7 @@ function runtimeRelativeImports(source) {
   return [...found];
 }
 
-/** Compiles a module and its relative imports, flat in tempDir under their basenames. */
+/** Compiles a module and its relative imports into tempDir, keeping their folders so imports across folders resolve. */
 function compileTsModule(relativePath) {
   if (compiled.has(relativePath)) return;
   compiled.add(relativePath);
@@ -42,7 +43,8 @@ function compileTsModule(relativePath) {
     },
     fileName: sourcePath,
   });
-  const targetPath = path.join(tempDir, path.basename(relativePath).replace(/\.ts$/, ".js"));
+  const targetPath = path.join(tempDir, relativePath.replace(/\.ts$/, ".js"));
+  fs.mkdirSync(path.dirname(targetPath), { recursive: true });
   fs.writeFileSync(targetPath, output.outputText);
 }
 
@@ -64,15 +66,15 @@ try {
   compileTsModule("src/utils/analysisProfile.ts");
   compileTsModule("src/utils/storageKeys.ts");
 
-  const library = require(path.join(tempDir, "gameLibrary.js"));
-  const shareTree = require(path.join(tempDir, "shareTree.js"));
-  const gameExport = require(path.join(tempDir, "gameExport.js"));
-  const moveImport = require(path.join(tempDir, "moveImport.js"));
-  const moveNotation = require(path.join(tempDir, "moveNotation.js"));
-  const xiangqi = require(path.join(tempDir, "xiangqi.js"));
-  const aiOpponent = require(path.join(tempDir, "aiOpponent.js"));
-  const analysisProfile = require(path.join(tempDir, "analysisProfile.js"));
-  const storageKeys = require(path.join(tempDir, "storageKeys.js"));
+  const library = require(path.join(utilsDir, "gameLibrary.js"));
+  const shareTree = require(path.join(utilsDir, "shareTree.js"));
+  const gameExport = require(path.join(utilsDir, "gameExport.js"));
+  const moveImport = require(path.join(utilsDir, "moveImport.js"));
+  const moveNotation = require(path.join(utilsDir, "moveNotation.js"));
+  const xiangqi = require(path.join(utilsDir, "xiangqi.js"));
+  const aiOpponent = require(path.join(utilsDir, "aiOpponent.js"));
+  const analysisProfile = require(path.join(utilsDir, "analysisProfile.js"));
+  const storageKeys = require(path.join(utilsDir, "storageKeys.js"));
   const customFen = "4k4/9/9/9/4p4/9/9/9/9/4K4 w - - 0 1";
 
   const fenOnlySave = library.normalizeSavedGame({
