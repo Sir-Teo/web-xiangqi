@@ -241,7 +241,8 @@ export function isXqfFile(bytes: Uint8Array): boolean {
 /**
  * Null when not XQF or the position cannot be placed; throws XqfMoveLimitError past `maxNodes`
  * records in all, or a line deeper than `maxLineMoves`.
- * A branch stops at its first illegal move. The side to move is that of the first moved piece.
+ * A branch stops at its first illegal move. The first move the rules accept sets the side to move
+ * for every move from the root; the header's side (byte 0x32, 1 = Black) is used only without one.
  */
 export function parseXqf(
     bytes: Uint8Array,
@@ -272,7 +273,7 @@ export function parseXqf(
 
     let refused = 0;
     const startBoard = cloneBoardState(board);
-    let firstMoverSide: Side | null = null;
+    let rootSide: Side | null = null;
 
     // Depth-first stream: a child precedes its parent's next sibling. Explicit frames avoid deep recursion.
     type Frame = {
@@ -308,11 +309,11 @@ export function parseXqf(
             const fromRank = Number(fromSquare[1]);
             const toFile = toSquare.charCodeAt(0) - 97;
             const toRank = Number(toSquare[1]);
-            const mover = parentSide ?? pieceSide(parentBoard[fromRank]?.[fromFile] ?? '');
+            const mover: Side | null = parentSide ?? rootSide ?? pieceSide(parentBoard[fromRank]?.[fromFile] ?? '');
             if (mover) {
                 const result = validatePieceMove(parentBoard, { fromFile, fromRank, toFile, toRank, raw: `${fromSquare}${toSquare}` }, mover);
                 if (result.ok) {
-                    if (firstMoverSide === null && depth === 0) firstMoverSide = mover;
+                    if (rootSide === null && depth === 0) rootSide = mover;
                     nextBoard = cloneBoardState(parentBoard);
                     nextBoard[toRank][toFile] = result.piece ?? '';
                     nextBoard[fromRank][fromFile] = '';
@@ -344,7 +345,7 @@ export function parseXqf(
         cursor = cursor[0].children ?? [];
     }
 
-    const sideToMove: Side = firstMoverSide ?? 'w';
+    const sideToMove: Side = rootSide ?? (header[0x32] === 1 ? 'b' : 'w');
     const isStandardStart = boardToFen(board, 'w') === `${START_FEN} w - - 0 1` && sideToMove === 'w';
     const resultByte = header[0x33];
     const result: XqfResult = resultByte === 1 ? 'red' : resultByte === 2 ? 'black' : resultByte === 3 ? 'draw' : 'unknown';

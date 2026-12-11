@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { isXqfFile, parseXqf, XqfMoveLimitError } from './xqf';
+import { validateMoveTree } from './moveValidation';
 import * as rules from './xiangqi';
 
 /** Test-only XQF writer: real files from other apps cannot ship here, and it exercises the keyed versions' arithmetic. */
@@ -31,6 +32,8 @@ function writeXqf(options: {
     red?: string;
     black?: string;
     result?: number;
+    /** The header's side to move: 0 Red, 1 Black. */
+    whoPlay?: number;
     rootComment?: string;
     tree: WriteStep[];
     keyBytes?: number[];
@@ -65,6 +68,7 @@ function writeXqf(options: {
     put(0x50, options.title);
     put(0x130, options.red);
     put(0x140, options.black);
+    header[0x32] = options.whoPlay ?? 0;
     header[0x33] = options.result ?? 0;
 
     const body: number[] = [];
@@ -186,6 +190,38 @@ describe('positions', () => {
         const record = parseXqf(writeXqf({ version: 12, slots, tree: [{ uci: 'a9a8' }], keyBytes: [0xff, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8] }));
         expect(record?.startFen).toBe('r2k5/9/9/9/9/9/9/9/9/4K3R b - - 0 1');
         expect(record?.moves).toEqual(['a9a8']);
+    });
+
+    it('takes the side to move from the header when there are no moves', () => {
+        for (const version of [10, 12]) {
+            const slots = Array(32).fill(0xff);
+            slots[4] = 40;   // red general e0
+            slots[0] = 80;   // red chariot i0
+            slots[20] = 39;  // black general d9
+            slots[16] = 9;   // black chariot a9
+            const keyBytes = [0xff, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8];
+            expect(parseXqf(writeXqf({ version, slots, whoPlay: 1, tree: [], keyBytes }))?.startFen)
+                .toBe('r2k5/9/9/9/9/9/9/9/9/4K3R b - - 0 1');
+            expect(parseXqf(writeXqf({ version, slots, whoPlay: 0, tree: [], keyBytes }))?.startFen)
+                .toBe('r2k5/9/9/9/9/9/9/9/9/4K3R w - - 0 1');
+        }
+        // The opening layout with Black to move is not the standard start.
+        expect(parseXqf(writeXqf({ version: 10, whoPlay: 1, tree: [] }))?.startFen)
+            .toBe('rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR b - - 0 1');
+    });
+
+    it('follows the moves when they contradict the header', () => {
+        const record = parseXqf(writeXqf({ version: 10, whoPlay: 1, tree: [{ uci: 'h2e2' }] }));
+        expect(record?.startFen).toBeUndefined();
+        expect(record?.moves).toEqual(['h2e2']);
+    });
+
+    it('holds every first move to the side the first one set', () => {
+        // A root-level alternative for the other side would make a tree no position can start.
+        const record = parseXqf(writeXqf({ version: 10, tree: [{ uci: 'h2e2', children: [{ uci: 'h9g7' }] }, { uci: 'h7e7' }, { uci: 'b2e2' }] }));
+        expect(record?.moveTree).toEqual([{ uci: 'h2e2', children: [{ uci: 'h9g7' }] }, { uci: 'b2e2' }]);
+        expect(record?.refused).toBe(1);
+        expect(validateMoveTree(record!.moveTree, record!.startFen)).toEqual({ ok: true });
     });
 
     it('refuses a header without both generals', () => {
