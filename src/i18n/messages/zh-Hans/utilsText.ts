@@ -154,6 +154,22 @@ export const utilsText: AreaTranslation<typeof source> = {
     'ut.result.ongoing': '未结束',
     'ut.result.none': '无结果',
 
+    'ut.gameMode.PvP': '两人共用一个棋盘，引擎不走棋。',
+    'ut.gameMode.PvAI-Black': '你执红先走，引擎执黑应着。',
+    'ut.gameMode.PvAI-Red': '引擎执红先走，你执黑防守。',
+    'ut.gameMode.AIvAI': '双方都由引擎走棋，供观看和复盘。',
+
+    'ut.ai.describe': '{level}：{budget}，{candidates}',
+    'ut.ai.budget': '每步最多 {time}，深度不超过 {depth}',
+    'ut.ai.depth': '深度 {depth}',
+    'ut.ai.ms': '{ms} 毫秒',
+    'ut.ai.seconds': '{seconds} 秒',
+    'ut.ai.bestOnly': '只走最佳着法',
+    'ut.ai.candidates': '从最多 {count} 个候选着法中选择',
+
+    'ut.pieceStyle.traditional': '实物棋子上的汉字，红黑两色如同印刷。',
+    'ut.pieceStyle.letters': 'WXF 字母，与着法列表所用的相同：K、A、E、H、R、C、P。',
+
     'ut.glyph.0': '空注释',
     'ut.glyph.1': '好棋',
     'ut.glyph.2': '劣着',

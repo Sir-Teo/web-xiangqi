@@ -166,6 +166,25 @@ export const utilsText = {
     'ut.result.ongoing': 'Ongoing',
     'ut.result.none': 'No result',
 
+    // utils/gameModes (labels are `gameModeLong.*` and `gameMode.*`)
+    'ut.gameMode.PvP': 'Two players, one board, no engine moves.',
+    'ut.gameMode.PvAI-Black': 'Red moves first while the engine replies as Black.',
+    'ut.gameMode.PvAI-Red': 'The engine starts as Red, then you defend as Black.',
+    'ut.gameMode.AIvAI': 'Both sides are engine-driven for watching and review.',
+
+    // utils/aiOpponent (levels are `ai.level.*`)
+    'ut.ai.describe': '{level}: {budget}, {candidates}',
+    'ut.ai.budget': 'up to {time} a move, depth {depth} at most',
+    'ut.ai.depth': 'depth {depth}',
+    'ut.ai.ms': '{ms}ms',
+    'ut.ai.seconds': '{seconds}s',
+    'ut.ai.bestOnly': 'best move only',
+    'ut.ai.candidates': 'up to {count} candidate moves',
+
+    // utils/pieceStyle
+    'ut.pieceStyle.traditional': 'The characters on a real set, red and black as printed.',
+    'ut.pieceStyle.letters': 'WXF letters, the ones the move list uses: K, A, E, H, R, C, P.',
+
     // utils/moveGlyphs: PGN annotation glyphs by NAG number
     'ut.glyph.0': 'Null annotation',
     'ut.glyph.1': 'Good move',

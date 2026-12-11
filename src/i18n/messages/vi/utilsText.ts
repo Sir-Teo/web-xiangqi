@@ -154,6 +154,22 @@ export const utilsText: AreaTranslation<typeof source> = {
     'ut.result.ongoing': 'Đang chơi',
     'ut.result.none': 'Chưa có kết quả',
 
+    'ut.gameMode.PvP': 'Hai người chơi trên một bàn cờ, engine không đi quân.',
+    'ut.gameMode.PvAI-Black': 'Đỏ đi trước, engine cầm Đen đáp lại.',
+    'ut.gameMode.PvAI-Red': 'Engine cầm Đỏ đi trước, bạn cầm Đen phòng thủ.',
+    'ut.gameMode.AIvAI': 'Cả hai bên do engine điều khiển, để xem và đánh giá.',
+
+    'ut.ai.describe': '{level}: {budget}, {candidates}',
+    'ut.ai.budget': 'tối đa {time} mỗi nước, độ sâu tối đa {depth}',
+    'ut.ai.depth': 'độ sâu {depth}',
+    'ut.ai.ms': '{ms} ms',
+    'ut.ai.seconds': '{seconds} giây',
+    'ut.ai.bestOnly': 'chỉ đi nước tốt nhất',
+    'ut.ai.candidates': 'chọn trong tối đa {count} nước ứng viên',
+
+    'ut.pieceStyle.traditional': 'Chữ Hán như trên bộ cờ thật, đỏ và đen như bản in.',
+    'ut.pieceStyle.letters': 'Chữ cái WXF, giống trong danh sách nước đi: K, A, E, H, R, C, P.',
+
     'ut.glyph.0': 'Chú thích rỗng',
     'ut.glyph.1': 'Nước hay',
     'ut.glyph.2': 'Nước kém',
