@@ -36,7 +36,7 @@ export const library: AreaTranslation<typeof source> = {
     'library.filterResult': 'Lọc theo kết quả',
     'library.allResults': 'Mọi kết quả',
     'library.sortLabel': 'Sắp xếp ván đã lưu',
-    'library.sortRecent': 'Sửa gần đây',
+    'library.sortRecent': 'Sửa đổi gần đây',
     'library.sortOldest': 'Cũ nhất trước',
     'library.sortAccuracyHigh': 'Chính xác cao nhất',
     'library.sortAccuracyLow': 'Chính xác thấp nhất',

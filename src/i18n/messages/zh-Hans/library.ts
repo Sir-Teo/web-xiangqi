@@ -35,7 +35,7 @@ export const library: AreaTranslation<typeof source> = {
     'library.unreviewed': '未复盘',
     'library.filterResult': '按结果筛选',
     'library.allResults': '全部结果',
-    'library.sortLabel': '已保存对局的排序',
+    'library.sortLabel': '已保存对局的排序方式',
     'library.sortRecent': '最近修改',
     'library.sortOldest': '最早保存',
     'library.sortAccuracyHigh': '准确率最高',
