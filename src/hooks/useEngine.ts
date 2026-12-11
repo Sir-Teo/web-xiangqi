@@ -537,7 +537,7 @@ export function useEngine(options: EngineInitOptions = {}) {
 
     const queueSearch = useCallback((positionCmd: string, goCmd: string, debounceMs = 0, tag?: string) => {
         const signature = `${positionCmd}\n${goCmd}\n${tag ?? ''}`;
-        if (activeSearchSignatureRef.current === signature && isSearchingRef.current && !pendingSearchRef.current) {
+        if (activeSearchSignatureRef.current === signature && isSearchingRef.current && !stopRequestedRef.current && !pendingSearchRef.current) {
             return;
         }
         if (
