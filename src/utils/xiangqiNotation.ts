@@ -13,6 +13,7 @@ import {
  * WXF and Chinese notation. Files count from each player's own right. After `+`/`-` the number is
  * ranks crossed for straight movers but the destination file for horse, elephant and advisor.
  * When two files both hold a stacked pair, the file number is kept (`+R2+1`) so no two moves collide.
+ * Two advisors or elephants on one file keep their file (`A6+5`, `仕六進五`), as records write them.
  */
 
 export type XiangqiNotationStyle = 'uci' | 'wxf' | 'chinese';
@@ -58,6 +59,9 @@ const CHINESE_STACK_LABELS: Record<number, string[]> = {
     3: ['前', '中', '後'],
 };
 
+/** The highest own rank an advisor or elephant can stand on. */
+const DIAGONAL_MOVER_REACH: Record<string, number> = { A: 2, B: 4 };
+
 /** File number counted from the mover's own right. */
 export function fileNumberFor(side: Side, fileIndex: number): number {
     return side === 'w' ? 9 - fileIndex : fileIndex + 1;
@@ -84,6 +88,17 @@ function stackOnFile(board: BoardState, piece: string, file: number): number[] {
     return side === 'w' ? ranks.sort((a, b) => b - a) : ranks.sort((a, b) => a - b);
 }
 
+/**
+ * A pair of advisors or elephants on one file stands at both ends of its range, so only the rear
+ * one can advance and only the front one can retreat: `+`/`-` already says which moved.
+ */
+function pairNamedByFile(side: Side, type: string, stack: number[]): boolean {
+    const reach = DIAGONAL_MOVER_REACH[type];
+    if (reach === undefined || stack.length !== 2) return false;
+    const ownRank = (rank: number) => (side === 'w' ? rank : 9 - rank);
+    return ownRank(stack[0]) === reach && ownRank(stack[1]) === 0;
+}
+
 function stackedFileCount(board: BoardState, piece: string): number {
     let count = 0;
     for (let file = 0; file < 9; file += 1) {
@@ -105,6 +120,8 @@ interface MoveShape {
     stackSize: number;
     /** More than one file is stacked, so the marker alone would be ambiguous. */
     needsFileWithMarker: boolean;
+    /** Written by file alone, without a front/rear marker. */
+    namedByFile: boolean;
 }
 
 function readMoveShape(board: BoardState, uci: string): MoveShape | null {
@@ -117,10 +134,11 @@ function readMoveShape(board: BoardState, uci: string): MoveShape | null {
 
     const stack = stackOnFile(board, piece, move.fromFile);
     const stackIndex = stack.indexOf(move.fromRank);
+    const type = piece.toUpperCase();
     return {
         piece,
         side,
-        type: piece.toUpperCase(),
+        type,
         fromFile: move.fromFile,
         fromRank: move.fromRank,
         toFile: move.toFile,
@@ -128,6 +146,7 @@ function readMoveShape(board: BoardState, uci: string): MoveShape | null {
         stackIndex,
         stackSize: stack.length,
         needsFileWithMarker: stack.length > 1 && stackedFileCount(board, piece) > 1,
+        namedByFile: stack.length < 2 || pairNamedByFile(side, type, stack),
     };
 }
 
@@ -147,8 +166,10 @@ function targetValue(shape: MoveShape, sign: '=' | '+' | '-'): number {
 
 export function formatWxfMove(board: BoardState, uci: string): string | null {
     const shape = readMoveShape(board, uci);
-    if (!shape) return null;
+    return shape ? writeWxf(shape) : null;
+}
 
+function writeWxf(shape: MoveShape): string | null {
     const letter = WXF_LETTERS[shape.type];
     if (!letter) return null;
 
@@ -156,7 +177,7 @@ export function formatWxfMove(board: BoardState, uci: string): string | null {
     const target = String(targetValue(shape, sign));
     const fileNumber = String(fileNumberFor(shape.side, shape.fromFile));
 
-    if (shape.stackSize < 2) return `${letter}${fileNumber}${sign}${target}`;
+    if (shape.namedByFile) return `${letter}${fileNumber}${sign}${target}`;
 
     // Three or more soldiers: drop the letter and count from the front.
     if (shape.stackSize >= STACK_COUNTED_FROM) {
@@ -170,8 +191,10 @@ export function formatWxfMove(board: BoardState, uci: string): string | null {
 
 export function formatChineseMove(board: BoardState, uci: string): string | null {
     const shape = readMoveShape(board, uci);
-    if (!shape) return null;
+    return shape ? writeChinese(shape) : null;
+}
 
+function writeChinese(shape: MoveShape): string | null {
     const glyph = CHINESE_PIECES[shape.piece];
     if (!glyph) return null;
 
@@ -180,7 +203,7 @@ export function formatChineseMove(board: BoardState, uci: string): string | null
     const target = numeral(shape.side, targetValue(shape, sign));
     const fileNumeral = numeral(shape.side, fileNumberFor(shape.side, shape.fromFile));
 
-    if (shape.stackSize < 2) return `${glyph}${fileNumeral}${action}${target}`;
+    if (shape.namedByFile) return `${glyph}${fileNumeral}${action}${target}`;
 
     const labels = CHINESE_STACK_LABELS[shape.stackSize];
     // Deeper than 前中後: count from the front in the mover's own numerals.
@@ -374,10 +397,15 @@ function resolveNotationToken(board: BoardState, sideToMove: Side, token: Notati
         return legalMovesInPosition(board, sideToMove).includes(token.coordinate) ? token.coordinate : null;
     }
     for (const uci of legalMovesInPosition(board, sideToMove)) {
-        const wxf = formatWxfMove(board, uci);
-        if (wxf && canonicaliseNotationToken(wxf) === token.canonical) return uci;
-        const chinese = formatChineseMove(board, uci);
-        if (chinese && canonicaliseNotationToken(chinese) === token.canonical) return uci;
+        const shape = readMoveShape(board, uci);
+        if (!shape) continue;
+        const forms = [writeWxf(shape), writeChinese(shape)];
+        // Earlier versions wrote a file-named pair front/rear (`-A+5`, `後仕進五`); keep reading those.
+        if (shape.namedByFile && shape.stackSize === 2) {
+            const marked = { ...shape, namedByFile: false };
+            forms.push(writeWxf(marked), writeChinese(marked));
+        }
+        if (forms.some((form) => form && canonicaliseNotationToken(form) === token.canonical)) return uci;
     }
     return null;
 }

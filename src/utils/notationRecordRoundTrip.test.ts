@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { START_FEN, parseFenBoard } from './xiangqi';
+import { START_FEN, parseFenBoard, uciToSquare, type BoardState } from './xiangqi';
 import { formatLineInStyle, parseNotationRecord } from './xiangqiNotation';
 
 /**
  * A whole 120-ply game written in Chinese and WXF, then read back: this threads the board
- * across the game and reaches front/rear markers, which per-position tests do not.
+ * across the game and reaches a doubled advisor file, which per-position tests do not.
  * Same fixture as `exportRoundTripLong.test.ts`.
  */
 const LONG = [
@@ -63,15 +63,33 @@ describe('a whole game written in notation and read back', () => {
     }
 
     it('actually reaches the doubled-file case the round trips are meant to cover', () => {
-        // Pins that the fixture keeps a tandem case. Matched on the leading character: in WXF
-        // `+` and `-` are also advance and retreat.
+        // Pins that the fixture keeps a tandem case: a side's two advisors share a file before
+        // plies 68 and 101. Records name a doubled advisor by its file, so these plies used to
+        // read `後士進5` / `後仕進五` / `-A+5` and now carry no front/rear marker at all.
         const chineseTokens = formatLineInStyle(parseFenBoard(START_FEN), LONG, 'chinese', LONG.length)
             .split(/\s+/).filter(Boolean);
         const wxfTokens = formatLineInStyle(parseFenBoard(START_FEN), LONG, 'wxf', LONG.length)
             .split(/\s+/).filter(Boolean);
 
-        // Both advisors reach the same file twice in this game: 後士進5 / -A+5.
-        expect(chineseTokens.filter((token) => /^[前後中]/.test(token))).toEqual(['後士進5', '後仕進五']);
-        expect(wxfTokens.filter((token) => /^[+-]/.test(token))).toEqual(['-A+5', '-A+5']);
+        for (const [index, piece, file] of [[67, 'a', 3], [100, 'A', 5]] as const) {
+            const before = boardAfter(LONG.slice(0, index));
+            expect(before.filter((row) => row[file] === piece), `ply ${index + 1}`).toHaveLength(2);
+        }
+        expect([chineseTokens[67], wxfTokens[67]]).toEqual(['士4進5', 'A4+5']);
+        expect([chineseTokens[100], wxfTokens[100]]).toEqual(['仕四進五', 'A4+5']);
+        // Matched on the leading character: in WXF `+` and `-` are also advance and retreat.
+        expect(chineseTokens.filter((token) => /^[前後中]/.test(token))).toEqual([]);
+        expect(wxfTokens.filter((token) => /^[+-]/.test(token))).toEqual([]);
     });
 });
+
+function boardAfter(moves: string[]): BoardState {
+    const board = parseFenBoard(START_FEN);
+    for (const uci of moves) {
+        const from = uciToSquare(uci.slice(0, 2))!;
+        const to = uciToSquare(uci.slice(2, 4))!;
+        board[to.rank][to.file] = board[from.rank][from.file];
+        board[from.rank][from.file] = '';
+    }
+    return board;
+}

@@ -116,6 +116,62 @@ describe('two of a kind on one file', () => {
     });
 });
 
+/**
+ * Records name a doubled advisor or elephant by its file, not front/rear: the front one can only
+ * retreat and the rear one only advance, so `+`/`-` already tells them apart.
+ */
+describe('two advisors or two elephants on one file', () => {
+    // Red advisors on d0/d2 and elephants on c0/c4.
+    const red = board('3ak4/4a4/9/9/9/2B6/9/3A5/9/2BAK4');
+    // Black's on its own 4 and 3 files: advisors d9/d7, elephants c9/c5.
+    const black = board('2bak4/9/3a5/9/2b6/9/9/9/9/3K5');
+
+    it('writes them by file in both notations', () => {
+        expect(formatWxfMove(red, 'd0e1')).toBe('A6+5');
+        expect(formatChineseMove(red, 'd0e1')).toBe('仕六進五');
+        expect(formatWxfMove(red, 'd2e1')).toBe('A6-5');
+        expect(formatChineseMove(red, 'd2e1')).toBe('仕六退五');
+        expect(formatWxfMove(red, 'c0e2')).toBe('E7+5');
+        expect(formatChineseMove(red, 'c0e2')).toBe('相七進五');
+        expect(formatWxfMove(red, 'c4e2')).toBe('E7-5');
+        expect(formatChineseMove(red, 'c4e2')).toBe('相七退五');
+    });
+
+    it('writes black-s by file in its own numbering', () => {
+        expect(formatWxfMove(black, 'd9e8')).toBe('A4+5');
+        expect(formatChineseMove(black, 'd7e8')).toBe('士4退5');
+        expect(formatWxfMove(black, 'c9a7')).toBe('E3+1');
+        expect(formatChineseMove(black, 'c5e7')).toBe('象3退5');
+    });
+
+    it('reads the file form, in either script', () => {
+        for (const [text, uci] of [
+            ['A6+5', 'd0e1'], ['A6-5', 'd2e1'], ['仕六进五', 'd0e1'], ['仕六退五', 'd2e1'],
+            ['E7+5', 'c0e2'], ['E7-5', 'c4e2'], ['相七进五', 'c0e2'], ['相七退五', 'c4e2'],
+        ]) {
+            expect(parseMoveInNotation(red, 'w', text), text).toBe(uci);
+        }
+        expect(parseMoveInNotation(black, 'b', '士4进5')).toBe('d9e8');
+        expect(parseMoveInNotation(black, 'b', 'E3-1')).toBe('c5a7');
+    });
+
+    it('still reads the front/rear form earlier versions wrote', () => {
+        for (const [text, uci] of [
+            ['-A+5', 'd0e1'], ['+A-5', 'd2e1'], ['後仕進五', 'd0e1'], ['后仕进五', 'd0e1'], ['前仕退五', 'd2e1'],
+            ['-E+5', 'c0e2'], ['+E-5', 'c4e2'], ['後相進五', 'c0e2'], ['前相退五', 'c4e2'],
+        ]) {
+            expect(parseMoveInNotation(red, 'w', text), text).toBe(uci);
+        }
+        expect(parseMoveInNotation(black, 'b', '後士進5')).toBe('d9e8');
+    });
+
+    it('reads a record that brings both advisors to one file', () => {
+        const parsed = parseNotationRecord(undefined, '1. 炮二平五 马8进7 2. 仕四进五 车9平8 3. 仕五进六 卒7进1 4. 仕六进五 马2进3');
+        expect(parsed.rejected).toEqual([]);
+        expect(parsed.moves).toEqual(['h2e2', 'h9g7', 'f0e1', 'i9h9', 'e1d2', 'g6g5', 'd0e1', 'b9c7']);
+    });
+});
+
 describe('soldiers stacked more than two deep', () => {
     // Three red soldiers on the e file at ranks 4, 5 and 6.
     const three = board('4k4/9/9/4P4/4P4/4P4/9/9/9/4K4');
@@ -200,6 +256,14 @@ describe('a counted soldier on a named file, which needs both rules at once', ()
     });
 });
 
+/** Every file a pair of advisors or elephants can share, for both sides. */
+const DOUBLED_ADVISORS_AND_ELEPHANTS: Array<[string, string, Side]> = [
+    ['doubled advisors and elephants on the left, red', '3ak4/4a4/9/9/9/2B6/9/3A5/9/2BAK4', 'w'],
+    ['doubled advisors and elephants on the right, red', '4k4/9/9/9/9/6B2/9/5A3/9/3K1AB2', 'w'],
+    ['doubled advisors and elephants on the left, black', '2bak4/9/3a5/9/2b6/9/9/9/9/3K5', 'b'],
+    ['doubled advisors and elephants on the right, black', '4kab2/9/5a3/9/6b2/9/9/9/9/3K5', 'b'],
+];
+
 function everyLegalMove(state: BoardState, side: Side): string[] {
     const moves: string[] = [];
     for (let rank = 0; rank < 10; rank += 1) {
@@ -226,6 +290,7 @@ describe('no two legal moves may share a notation', () => {
         ['soldiers four deep on one file, black', '4k4/9/9/9/4p4/4p4/4p4/4p4/9/4K4', 'b'],
         ['black doubled on a file', 'r2ak4/r3a4/9/9/9/9/9/9/9/3AKA3', 'b'],
         ['advisors and elephants both able to move', '3ak4/4a4/2b1b4/9/9/9/9/2B1B4/4A4/3AK4', 'w'],
+        ...DOUBLED_ADVISORS_AND_ELEPHANTS,
     ];
 
     for (const [name, fen, side] of positions) {
@@ -393,6 +458,7 @@ describe('every legal move survives a round trip', () => {
         // Black's stack markers are Arabic (`1卒進1`).
         ['soldiers four deep on one file, black', '4k4/9/9/9/4p4/4p4/4p4/4p4/9/4K4', 'b'],
         ['advisors and elephants both able to move', '3ak4/4a4/2b1b4/9/9/9/9/2B1B4/4A4/3AK4', 'w'],
+        ...DOUBLED_ADVISORS_AND_ELEPHANTS,
     ];
 
     for (const [name, fen, side] of positions) {
