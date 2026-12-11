@@ -12,7 +12,8 @@ async function setHidden(page, hidden) {
 }
 
 async function check(browser, width) {
-  const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: width < 900 });
+  const touch = width < 900;
+  const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: touch });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   try {
@@ -63,15 +64,28 @@ async function check(browser, width) {
       await waitDepth(20);
     };
     await waitDepth(8);
-    // Completion while hidden must retain the deeper score, PV and WDL.
     await startDeep();
     const searches = await goCount();
     await setHidden(page, true);
-    await page.evaluate(() => window.__finishDeep());
-    await page.waitForTimeout(120);
-    await setHidden(page, false);
+    if (touch) {
+      // A phone pauses instead: the search stops while hidden and runs again on return.
+      const deepGo = await page.evaluate(() => window.__commands.findLast(command => command.startsWith('go ')));
+      assert.equal(await page.evaluate(() => window.__commands.at(-1)), 'stop', 'A hidden phone kept searching');
+      await page.waitForTimeout(120);
+      assert.equal(await goCount(), searches, 'A hidden phone started another search');
+      const starts = await page.evaluate(() => { window.__nextDeep = true; return window.__deepStarts; });
+      await setHidden(page, false);
+      await page.waitForFunction(previous => window.__deepStarts === previous + 1, starts);
+      assert.equal(await page.evaluate(() => window.__commands.findLast(command => command.startsWith('go '))), deepGo, 'The resumed search was not the paused one');
+      await page.evaluate(() => window.__finishDeep());
+    } else {
+      // Completion while hidden must retain the deeper score, PV and WDL.
+      await page.evaluate(() => window.__finishDeep());
+      await page.waitForTimeout(120);
+      await setHidden(page, false);
+    }
     await waitDepth(28);
-    assert.equal(await goCount(), searches, 'Returning replaced the completed deep search');
+    assert.equal(await goCount(), searches + (touch ? 1 : 0), 'Returning replaced the completed deep search');
     assert.match(await pv.getAttribute('aria-label'), /Red POV score -1\.2, depth 28, Red 10% · draw 20% · Black 70%/);
     assert.match(await page.getByTestId('deep-dive-btn').getAttribute('aria-label'), /^Go deep: search this position/);
 

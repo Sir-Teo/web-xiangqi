@@ -222,7 +222,12 @@ async function compare(browser, width, real = false) {
       await page.evaluate(() => { window.__holdStop = false; window.__emit('bestmove a9a8'); });
       await page.waitForTimeout(100);
       await setHidden(page, false);
-      assert.equal(await page.evaluate(() => window.__commands.filter(command => command.startsWith('go ')).length), beforeHidden, 'Returning replaced the completed deep search');
+      // A phone pauses a hidden search and runs it again on return; a desktop lets it finish.
+      const resumed = width < 900 ? 1 : 0;
+      await page.waitForFunction(count => window.__commands.filter(command => command.startsWith('go ')).length === count, beforeHidden + resumed);
+      await page.getByTestId('candidate-line-a9a8').waitFor();
+      await page.waitForTimeout(100);
+      assert.equal(await page.evaluate(() => window.__commands.filter(command => command.startsWith('go ')).length), beforeHidden + resumed, 'Returning replaced the completed deep search');
       assert.equal(await page.getByTestId('candidate-line-a9a8').count(), 1, 'A deep comparison finishing in the background lost its result');
     }
     if (!real) {

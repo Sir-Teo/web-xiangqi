@@ -7,7 +7,7 @@ import type { EvaluationScoreKind } from '../utils/engineEvalReading';
 import { parseScoreBound, type ScoreBound } from '../utils/engineScore';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { EngineRuntimeVariant } from '../utils/analysisProfile';
-import { detectEngineBootConfig } from '../utils/analysisProfile';
+import { detectCoarsePointer, detectEngineBootConfig } from '../utils/analysisProfile';
 import { MATE_SCORE_BASE, emptyEvalReading, takeEvalReading } from '../utils/engineEvalReading';
 import { shouldPublishAssetProgress, type EngineAssetProgress } from '../utils/engineAssetProgress';
 import { requestPersistentStorage } from '../utils/persistentStorage';
@@ -248,6 +248,10 @@ export function useEngine(options: EngineInitOptions = {}) {
     const pendingOptionCommandsRef = useRef<Map<string, string>>(new Map());
     const activeSearchSignatureRef = useRef('');
     const activeSearchTagRef = useRef<string | null>(null);
+    /** Touch devices only: the page is hidden, so searches wait (see the pause effect below). */
+    const pausedWhileHiddenRef = useRef(false);
+    /** The running search was stopped by that pause and will run again; its bestmove is not a result. */
+    const discardBestMoveRef = useRef(false);
     const navigationCacheRef = useRef(createNavigationAnalysisCache());
     const activeNavigationCacheKeyRef = useRef<string | null>(null);
     const handleUciOutRef = useRef<(rawMsg: string) => void>(() => {});
@@ -455,6 +459,7 @@ export function useEngine(options: EngineInitOptions = {}) {
             setIsSearching(true);
             isSearchingRef.current = true;
             stopRequestedRef.current = false;
+            discardBestMoveRef.current = false;
         }
         sendCommand(cmd);
     }, [sendCommand]);
@@ -482,7 +487,7 @@ export function useEngine(options: EngineInitOptions = {}) {
     }, []);
 
     const dispatchQueuedSearch = useCallback(() => {
-        if (!engineRef.current || !pendingSearchRef.current) return;
+        if (!engineRef.current || !pendingSearchRef.current || pausedWhileHiddenRef.current) return;
         // A stale bestmove must not dispatch the next position before the debounce.
         if (queuedSearchTimerRef.current !== null) return;
 
@@ -566,6 +571,37 @@ export function useEngine(options: EngineInitOptions = {}) {
             dispatchQueuedSearch();
         }, debounceMs);
     }, [dispatchQueuedSearch]);
+
+    // Pause while hidden on touch devices, as Lichess does: a phone keeps a background tab's
+    // worker running on battery. The running search stops and is queued again unless something
+    // newer is waiting; the queue is held until the page is visible.
+    useEffect(() => {
+        if (!detectCoarsePointer()) return;
+        const onVisibilityChange = () => {
+            if (document.visibilityState === 'hidden') {
+                pausedWhileHiddenRef.current = true;
+                if (queuedSearchTimerRef.current !== null) {
+                    window.clearTimeout(queuedSearchTimerRef.current);
+                    queuedSearchTimerRef.current = null;
+                }
+                const signature = activeSearchSignatureRef.current;
+                if (!isSearchingRef.current || stopRequestedRef.current || !signature) return;
+                if (!pendingSearchRef.current) {
+                    // The signature is queueSearch's `position\ngo\ntag`.
+                    const [positionCmd, goCmd, tag] = signature.split('\n');
+                    pendingSearchRef.current = { positionCmd, goCmd, signature, tag: tag || undefined };
+                    setIsSearchQueued(true);
+                }
+                discardBestMoveRef.current = true;
+                stopSearch();
+            } else if (pausedWhileHiddenRef.current) {
+                pausedWhileHiddenRef.current = false;
+                dispatchQueuedSearch();
+            }
+        };
+        document.addEventListener('visibilitychange', onVisibilityChange);
+        return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+    }, [dispatchQueuedSearch, stopSearch]);
 
     const initializeEngine = useCallback((initToken: number) => {
         navigationCacheRef.current.clear();
@@ -941,7 +977,11 @@ export function useEngine(options: EngineInitOptions = {}) {
                 navigationCacheRef.current.set(cacheKey, { bestMove: uciMove, reading: pendingEvalRef.current,
                     lines: pvLinesRef.current.slice(), wdl: wdlRef.current });
             }
-            onBestMoveRef.current?.(uciMove, latestEvalRef.current, completedSearchTag, pvLinesRef.current.slice(), pendingEvalRef.current.score !== null, pendingEvalRef.current.exact, pendingEvalRef.current.kind);
+            const pausedSearch = discardBestMoveRef.current;
+            discardBestMoveRef.current = false;
+            if (!pausedSearch) {
+                onBestMoveRef.current?.(uciMove, latestEvalRef.current, completedSearchTag, pvLinesRef.current.slice(), pendingEvalRef.current.score !== null, pendingEvalRef.current.exact, pendingEvalRef.current.kind);
+            }
             if (pendingSearchRef.current) {
                 dispatchQueuedSearch();
             } else {
