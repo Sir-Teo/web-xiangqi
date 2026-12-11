@@ -77,7 +77,8 @@ export function formatEngineTelemetry(
 
   const parts: string[] = [];
   if (typeof stats.nps === 'number') {
-    parts.push(t('panels.telemetry.nps', { count: formatCompactCount(stats.nps) }));
+    // A shorter form where a language's full unit would wrap the narrow card.
+    parts.push(t('panels.telemetry.npsShort', { count: formatCompactCount(stats.nps) }));
   } else if (typeof stats.nodes === 'number') {
     parts.push(t('panels.telemetry.nodes', { count: formatCompactCount(stats.nodes) }));
   }

@@ -134,6 +134,7 @@ export const panels = {
     'panels.telemetry.waitingForData': 'waiting for data',
     'panels.telemetry.noSearchData': 'no search data',
     'panels.telemetry.nps': '{count} nps',
+    'panels.telemetry.npsShort': '{count} nps',
     'panels.telemetry.nodes': '{count} nodes',
     'panels.telemetry.hash': 'hash {percent}%',
     'panels.telemetry.noTimingData': 'no timing data',

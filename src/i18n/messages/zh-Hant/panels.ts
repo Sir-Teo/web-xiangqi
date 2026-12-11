@@ -136,6 +136,7 @@ export const panels: AreaTranslation<typeof source> = {
     'panels.telemetry.waitingForData': '等待資料',
     'panels.telemetry.noSearchData': '無搜尋資料',
     'panels.telemetry.nps': '{count} 節點/秒',
+    'panels.telemetry.npsShort': '{count}/秒',
     'panels.telemetry.nodes': '{count} 節點',
     'panels.telemetry.hash': '置換表 {percent}%',
     'panels.telemetry.noTimingData': '無計時資料',
