@@ -29,6 +29,8 @@ const settle = page => page.evaluate(() => new Promise(resolve => requestAnimati
             reviewedAt: Date.UTC(2026, 10, 1, 3, 30), lineSignature: 'h2e2', keyMoments: [] },
             annotations: [{ moveIndex: 0, evalScore: 20, quality: 'best', swing: 0, winPercentLoss: 0 }] };
           localStorage.setItem('xiangqi:library:v1', JSON.stringify(games));
+          // English UI in every host locale: this suite checks the host's date format.
+          localStorage.setItem('xiangqi:preferences:v1', JSON.stringify({ locale: 'en' }));
           window.__dateWork = { nativeCalls: 0, constructors: 0, formats: 0, ms: 0 };
           const nativeDate = Date.prototype.toLocaleDateString;
           window.__expectedDate = ts => nativeDate.call(new Date(ts), undefined, { year: 'numeric', month: 'short', day: 'numeric' });
