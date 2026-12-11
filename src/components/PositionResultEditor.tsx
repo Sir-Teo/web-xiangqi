@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { normalizeRecordedResult, type RecordedResult } from '../utils/recordedResult';
+import { useI18n } from '../i18n/react';
 import './PositionResultEditor.css';
 
 export function PositionResultEditor({ value, automaticResult, target, disabled, onChange }: {
@@ -9,18 +10,19 @@ export function PositionResultEditor({ value, automaticResult, target, disabled,
   disabled: boolean;
   onChange: (result: RecordedResult | undefined) => void;
 }) {
+  const { t } = useI18n();
   const id = useId();
   return <div className="position-result-editor" data-testid="position-result-editor">
-    <label htmlFor={id}>Result at this position <span>{target}</span></label>
+    <label htmlFor={id}>{t('studyUi.result.label')} <span>{target}</span></label>
     <select id={id} value={automaticResult ?? value ?? ''} disabled={disabled || Boolean(automaticResult)}
       aria-describedby={`${id}-help`} onChange={event => onChange(normalizeRecordedResult(event.target.value))}>
-      <option value="">Not recorded</option>
-      <option value="red-wins">Red wins</option>
-      <option value="black-wins">Black wins</option>
-      <option value="draw">Draw</option>
+      <option value="">{t('studyUi.result.notRecorded')}</option>
+      <option value="red-wins">{t('studyUi.result.redWins')}</option>
+      <option value="black-wins">{t('studyUi.result.blackWins')}</option>
+      <option value="draw">{t('studyUi.result.draw')}</option>
     </select>
-    <p id={`${id}-help`}>{automaticResult ? 'Checkmate or stalemate determines this result.'
-      : disabled ? 'Wait for the move or pause play to edit this result.'
-        : 'Record a resignation or agreed draw. This result stays with the selected position in saves and PGN exports.'}</p>
+    <p id={`${id}-help`}>{automaticResult ? t('studyUi.result.automatic')
+      : disabled ? t('studyUi.result.paused')
+        : t('studyUi.result.help')}</p>
   </div>;
 }

@@ -1,16 +1,19 @@
 import { GAME_METADATA_FIELDS, MAX_METADATA_FIELD_LENGTH, type GameMetadata } from '../utils/gameMetadata';
 import type { ReactNode } from 'react';
+import type { MessageKey } from '../i18n/core';
+import { useI18n } from '../i18n/react';
 import './GameMetadataEditor.css';
 
-const labels: Record<keyof GameMetadata, string> = {
-  redPlayer: 'Red player', blackPlayer: 'Black player', event: 'Event',
-  site: 'Site', date: 'Game date', round: 'Round',
-  redRating: 'Red rating', blackRating: 'Black rating', timeControl: 'Recorded time control', annotator: 'Annotator',
+const labels: Record<keyof GameMetadata, MessageKey> = {
+  redPlayer: 'studyUi.metadata.redPlayer', blackPlayer: 'studyUi.metadata.blackPlayer', event: 'studyUi.metadata.event',
+  site: 'studyUi.metadata.site', date: 'studyUi.metadata.date', round: 'studyUi.metadata.round',
+  redRating: 'studyUi.metadata.redRating', blackRating: 'studyUi.metadata.blackRating',
+  timeControl: 'studyUi.metadata.timeControl', annotator: 'studyUi.metadata.annotator',
 };
-const placeholders: Partial<Record<keyof GameMetadata, string>> = {
-  date: 'YYYY.MM.DD or 2020.??.??',
-  redRating: 'e.g. 2500 or ?', blackRating: 'e.g. 2500 or ?',
-  timeControl: 'PGN seconds, e.g. 600+5', annotator: 'Person or team credited',
+const placeholders: Partial<Record<keyof GameMetadata, MessageKey>> = {
+  date: 'studyUi.metadata.datePlaceholder',
+  redRating: 'studyUi.metadata.ratingPlaceholder', blackRating: 'studyUi.metadata.ratingPlaceholder',
+  timeControl: 'studyUi.metadata.timeControlPlaceholder', annotator: 'studyUi.metadata.annotatorPlaceholder',
 };
 
 export function GameMetadataEditor({ metadata, onChange, children }: {
@@ -18,18 +21,22 @@ export function GameMetadataEditor({ metadata, onChange, children }: {
   onChange: (metadata: GameMetadata) => void;
   children?: ReactNode;
 }) {
+  const { t } = useI18n();
   const players = [metadata?.redPlayer, metadata?.blackPlayer].filter(Boolean).join(' · ');
   return <details className="game-metadata" data-testid="game-metadata">
-    <summary>Game details{players && <span title={players}>{players}</span>}</summary>
-    <p>Players, ratings, tournament details and annotation credits stay with saved games and PGN exports.</p>
+    <summary>{t('studyUi.metadata.summary')}{players && <span title={players}>{players}</span>}</summary>
+    <p>{t('studyUi.metadata.intro')}</p>
     <div className="game-metadata-fields">
-      {GAME_METADATA_FIELDS.map(field => <label key={field}>
-        {labels[field]}
-        <input value={metadata?.[field] ?? ''} maxLength={MAX_METADATA_FIELD_LENGTH}
-          onChange={event => onChange({ ...metadata, [field]: event.target.value })}
-          placeholder={placeholders[field]}
-          autoComplete="off" />
-      </label>)}
+      {GAME_METADATA_FIELDS.map(field => {
+        const placeholder = placeholders[field];
+        return <label key={field}>
+          {t(labels[field])}
+          <input value={metadata?.[field] ?? ''} maxLength={MAX_METADATA_FIELD_LENGTH}
+            onChange={event => onChange({ ...metadata, [field]: event.target.value })}
+            placeholder={placeholder && t(placeholder)}
+            autoComplete="off" />
+        </label>;
+      })}
     </div>
     {children}
   </details>;

@@ -8,6 +8,7 @@ import { isComposingKey } from '../utils/keyboard';
 import { rovingIndexForKey, rovingTabStopIndex } from '../utils/rovingFocus';
 import { IconX } from './icons';
 import { SearchText } from './SearchText';
+import { useI18n } from '../i18n/react';
 import './StudyNotes.css';
 
 const PAGE_SIZE = 20;
@@ -29,6 +30,7 @@ type Props = {
 
 export const StudyNotes = memo(function StudyNotes({ notes, treeNodes, rootId, rootFen, notationStyle,
     currentNodeId, gameIdentity, disabled, onNavigate, initialViewState, onViewStateChange }: Props) {
+    const { t } = useI18n();
     const [view, setView] = useState(initialViewState ?? EMPTY_VIEW);
     const hasNotes = notes.length > 0;
     const viewRef = useRef(view);
@@ -94,18 +96,18 @@ export const StudyNotes = memo(function StudyNotes({ notes, treeNodes, rootId, r
         button?.focus();
         button?.scrollIntoView({ block: 'nearest' });
     };
-    const label = (id: string) => id === rootId ? 'Starting position'
-        : formatBreadcrumbLabel(treeNodes[id]?.record, rootFen, notationStyle);
+    const label = (id: string) => id === rootId ? t('studyUi.notes.startingPosition')
+        : formatBreadcrumbLabel(treeNodes[id]?.record, rootFen, notationStyle, false, t);
 
     if (!hasNotes) return null;
     return <details id="study-notes" className="study-notes" data-testid="study-notes" ref={detailsRef}
         open={expanded} onToggle={event => updateView({ expanded: event.currentTarget.open })}>
-        <summary>Study notes <span>({notes.length})</span></summary>
+        <summary>{t('studyUi.notes.title')} <span>({notes.length})</span></summary>
         <div className="study-notes-body">
-            <label htmlFor="study-notes-search">Find a note in any variation</label>
+            <label htmlFor="study-notes-search">{t('studyUi.notes.searchLabel')}</label>
             <div className="study-notes-search">
                 <input id="study-notes-search" ref={searchRef} type="search" value={query} maxLength={MAX_SEARCH_QUERY_LENGTH}
-                    aria-controls="study-notes-results" aria-keyshortcuts="Escape ArrowDown ArrowUp" title="Press Esc to clear this search; use Up or Down to browse notes"
+                    aria-controls="study-notes-results" aria-keyshortcuts="Escape ArrowDown ArrowUp" title={t('studyUi.notes.searchTitle')}
                     onKeyDown={event => {
                         if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || isComposingKey(event.nativeEvent)) return;
                         if (event.key === 'Escape' && query) {
@@ -114,17 +116,19 @@ export const StudyNotes = memo(function StudyNotes({ notes, treeNodes, rootId, r
                             event.preventDefault(); focusNote(event.key === 'ArrowDown' ? 0 : visibleNotes.length - 1);
                         }
                     }}
-                    placeholder="Search note text" onChange={event => updateView({ query: event.target.value, limit: PAGE_SIZE })} />
+                    placeholder={t('studyUi.notes.searchPlaceholder')} onChange={event => updateView({ query: event.target.value, limit: PAGE_SIZE })} />
                 {query && <button type="button" className="chip-btn study-notes-search-clear"
-                    aria-label="Clear note search" title="Clear search"
+                    aria-label={t('studyUi.notes.clearLabel')} title={t('studyUi.notes.clearTitle')}
                     onClick={() => { updateView({ query: '', limit: PAGE_SIZE }); searchRef.current?.focus(); }}>
                     <IconX width="1rem" height="1rem" />
                 </button>}
             </div>
-            <p role="status">{matches.length ? `${matches.length} ${matches.length === 1 ? 'note' : 'notes'}${matches.length > limit ? ` · Showing ${limit}` : ''}. Choose one to go to its position.` : 'No notes match. Try fewer words.'}</p>
-            {disabled && <p>Pause play to visit a note.</p>}
-            {!disabled && matches.length > 1 && <p id="study-notes-keyboard-help">Use ↑ / ↓ to browse notes, Enter to open a position.</p>}
-            <ul id="study-notes-results" ref={listRef} aria-label="Study note results"
+            <p role="status">{!matches.length ? t('studyUi.notes.noMatches')
+                : matches.length > limit ? t('studyUi.notes.matchesPaged', { count: matches.length, limit })
+                    : t(matches.length === 1 ? 'studyUi.notes.matchesOne' : 'studyUi.notes.matchesMany', { count: matches.length })}</p>
+            {disabled && <p>{t('studyUi.notes.paused')}</p>}
+            {!disabled && matches.length > 1 && <p id="study-notes-keyboard-help">{t('studyUi.notes.keyboardHelp')}</p>}
+            <ul id="study-notes-results" ref={listRef} aria-label={t('studyUi.notes.resultsLabel')}
                 aria-describedby={!disabled && matches.length > 1 ? 'study-notes-keyboard-help' : undefined}
                 onKeyDown={event => {
                     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || isComposingKey(event.nativeEvent)) return;
@@ -147,14 +151,14 @@ export const StudyNotes = memo(function StudyNotes({ notes, treeNodes, rootId, r
                         aria-current={note.nodeId === currentNodeId ? 'location' : undefined}
                         onClick={() => onNavigate(note.nodeId)}>
                         <strong>{label(note.nodeId)}</strong>
-                        {note.nodeId !== rootId && <small>{note.variationId ? `Variation via ${label(note.variationId)}` : 'Main line'}</small>}
-                        {note.nodeId === currentNodeId && <small className="study-note-current">Current position</small>}
+                        {note.nodeId !== rootId && <small>{note.variationId ? t('studyUi.notes.variationVia', { move: label(note.variationId) }) : t('studyUi.notes.mainLine')}</small>}
+                        {note.nodeId === currentNodeId && <small className="study-note-current">{t('studyUi.notes.current')}</small>}
                         <span className="study-note-preview" title={note.comment}><SearchText text={note.comment} terms={terms} /></span>
                     </button>
                 </li>)}
             </ul>
             {matches.length > limit && <button type="button" className="chip-btn study-notes-more"
-                onClick={() => { nextPageFocusRef.current = limit; updateView({ limit: limit + PAGE_SIZE }); }}>Show {Math.min(PAGE_SIZE, matches.length - limit)} more notes</button>}
+                onClick={() => { nextPageFocusRef.current = limit; updateView({ limit: limit + PAGE_SIZE }); }}>{t('studyUi.notes.showMore', { count: Math.min(PAGE_SIZE, matches.length - limit) })}</button>}
         </div>
     </details>;
 });
