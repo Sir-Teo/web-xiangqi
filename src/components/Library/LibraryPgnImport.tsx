@@ -2,28 +2,31 @@ import { withLibraryMutation, LIBRARY_LOCK_ERROR } from '../../utils/libraryMuta
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { COLLECTION_SIZE_ERROR, MAX_COLLECTION_TEXT_LENGTH, type CollectionGame } from '../../utils/pgnCollection';
 import { isSavedGameMode, previewGameCollection, saveGameCollection, type LibraryState } from '../../utils/gameLibrary';
-import { resultLabel } from '../../utils/savedGameLabels';
 import { formatRatedPlayer, type GameMetadata } from '../../utils/gameMetadata';
 import { matchesSearchTerms, MAX_SEARCH_QUERY_LENGTH, toSearchTerms, toSearchText } from '../../utils/searchTerms';
 import { unpackCollectionGames, type PackedGame } from '../../utils/moveTreeTransfer';
 import { isComposingKey } from '../../utils/keyboard';
 import { SearchText } from '../SearchText';
+import { useI18n } from '../../i18n/react';
+import { gameCountText, resultText } from './libraryText';
 
 const PREVIEW_PAGE_SIZE = 20;
 
 const CollectionSearchDetails = memo(function CollectionSearchDetails({ metadata, terms }: { metadata?: GameMetadata; terms: string[] }) {
+  const { t } = useI18n();
   if (!metadata || !terms.length) return null;
   // Reveal only the hidden fields that explain the current match.
   return <>{([
-    ['Site', metadata.site], ['Time control', metadata.timeControl], ['Annotated by', metadata.annotator],
+    ['library.fieldSite', metadata.site], ['library.fieldTimeControl', metadata.timeControl], ['library.fieldAnnotator', metadata.annotator],
   ] as const).map(([label, value]) => value && terms.some(term => matchesSearchTerms(value, [term]))
-    ? <span className="lib-pgn-search-detail" key={label}>{label}: <SearchText text={value} terms={terms} /></span>
+    ? <span className="lib-pgn-search-detail" key={label}>{t(label)} <SearchText text={value} terms={terms} /></span>
     : null)}</>;
 });
 
 export function LibraryPgnImport({ state, onChange, onOpenGame }: {
   state: LibraryState; onChange: () => void; onOpenGame: (game: CollectionGame) => boolean;
 }) {
+  const { t } = useI18n();
   const [games, setGames] = useState<CollectionGame[]>([]);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [includeDuplicates, setIncludeDuplicates] = useState(false);
@@ -92,7 +95,7 @@ export function LibraryPgnImport({ state, onChange, onOpenGame }: {
     stop(); setGames([]); setSelected(new Set()); setQuery(''); setVisibleLimit(PREVIEW_PAGE_SIZE); setError(''); setMessage(''); setBusy(false);
     setFileName(file?.name || '');
     if (!file) return;
-    if (file.size > MAX_COLLECTION_TEXT_LENGTH * 3) { setError('This file is too large. Split it into smaller PGN files.'); return; }
+    if (file.size > MAX_COLLECTION_TEXT_LENGTH * 3) { setError(t('library.fileTooLarge')); return; }
     setBusy(true);
     try {
       const text = await file.text();
@@ -104,8 +107,8 @@ export function LibraryPgnImport({ state, onChange, onOpenGame }: {
         if (generation.current !== id || worker.current !== parser) return;
         stop(); setBusy(false); setError(message);
       };
-      parser.onerror = event => { event.preventDefault(); fail('The collection reader could not start. Please try again.'); };
-      parser.onmessageerror = () => fail('The collection reader returned an unreadable response. Please try again.');
+      parser.onerror = event => { event.preventDefault(); fail(t('library.readerStartFailed')); };
+      parser.onmessageerror = () => fail(t('library.readerUnreadable'));
       parser.onmessage = (event: MessageEvent<{games?: PackedGame<CollectionGame>[]; error?: string}>) => {
         if (generation.current !== id || worker.current !== parser) return;
         try {
@@ -113,18 +116,18 @@ export function LibraryPgnImport({ state, onChange, onOpenGame }: {
           if (!data || typeof data !== 'object') throw new Error();
           if (typeof data.error === 'string' && data.error) { fail(data.error); return; }
           if (!Array.isArray(data.games)) throw new Error();
-          if (!data.games.length) { fail('No games found.'); return; }
+          if (!data.games.length) { fail(t('library.noGamesFound')); return; }
           const parsed = unpackCollectionGames(data.games);
           if (parsed.some(game => !game || !Array.isArray(game.moves) || !isSavedGameMode(game.gameMode))) throw new Error();
           stop(); setBusy(false);
           setGames(parsed); setSelected(new Set(parsed.map((_, index) => index)));
-        } catch { fail('The collection reader returned an unreadable response. Please try again.'); }
+        } catch { fail(t('library.readerUnreadable')); }
       };
-      timeout.current = setTimeout(() => fail('Reading this collection took too long. Split it into smaller files.'), 30_000);
+      timeout.current = setTimeout(() => fail(t('library.readerTimeout')), 30_000);
       parser.postMessage(text);
     } catch (error) {
       if (generation.current !== id) return;
-      stop(); setBusy(false); setError(error instanceof Error ? error.message : 'The file could not be read.');
+      stop(); setBusy(false); setError(error instanceof Error ? error.message : t('library.fileUnreadable'));
     }
   }
   function clearPreview(restoreLostFocus = false) {
@@ -147,67 +150,73 @@ export function LibraryPgnImport({ state, onChange, onOpenGame }: {
     onChange();
     if (request !== generation.current) return;
     setError(result.error || '');
-    if (!result.error) { setMessage(`Imported ${result.added} ${result.added === 1 ? 'game' : 'games'}.${result.duplicates ? ` Skipped ${result.duplicates} duplicates.` : ''}`); clearPreview(restoreLostFocus); }
+    if (!result.error) { setMessage([t('library.importDone', { games: gameCountText(result.added, t) }), result.duplicates ? t('library.importSkipped', { count: result.duplicates }) : ''].filter(Boolean).join(' ')); clearPreview(restoreLostFocus); }
   }
 
-  return <section className="lib-transfer" aria-label="Import PGN collection">
+  return <section className="lib-transfer" aria-label={t('library.importLabel')}>
     <details data-testid="pgn-collection-import">
-      <summary>Import PGN collection</summary>
-      <p>Open a game on the board or add games to your library. Choose a Xiangqi PGN file with coordinate moves, such as h2e2 h9g7.</p>
-      <label className="lib-backup-file">Choose PGN collection
+      <summary>{t('library.importLabel')}</summary>
+      <p>{t('library.importIntro')}</p>
+      <label className="lib-backup-file">{t('library.importChoose')}
         <input ref={fileInput} type="file" accept=".pgn,.txt,text/plain,application/x-chess-pgn"
           onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; void read(file); }} />
       </label>
-      {busy && <><p role="status">Checking games and variations…</p><button type="button" onFocus={() => { readingCancelFocused.current = true; }} onClick={() => { generation.current++; stop(); fileInput.current?.focus(); setBusy(false); }}>Cancel reading</button></>}
+      {busy && <><p role="status">{t('library.importChecking')}</p><button type="button" onFocus={() => { readingCancelFocused.current = true; }} onClick={() => { generation.current++; stop(); fileInput.current?.focus(); setBusy(false); }}>{t('library.importCancelReading')}</button></>}
       {games.length > 0 && <div className="lib-restore-preview" ref={previewPanel}>
-        <p><strong className="lib-pgn-filename">{fileName}</strong><br />{games.length} {games.length === 1 ? 'game' : 'games'} checked. Open a game without saving it, or select games to add to your library. Existing saved games will be kept. Identical game content is skipped by default.</p>
-        <p>Players, ratings, tournament details, recorded time control, annotator credits, results, variations, notes, evaluations, saved analysis, and supported move-quality marks are retained. Evaluations use Red’s perspective. Run Review to calculate accuracy. Other PGN tags are not retained.</p>
-        <label className="lib-pgn-search">Find games in this collection
+        <p><strong className="lib-pgn-filename">{fileName}</strong><br />{t('library.importChecked', { games: gameCountText(games.length, t) })}</p>
+        <p>{t('library.importRetained')}</p>
+        <label className="lib-pgn-search">{t('library.importFind')}
           <input type="search" value={query} maxLength={MAX_SEARCH_QUERY_LENGTH}
-            placeholder="Players, events, dates, annotators…"
-            aria-keyshortcuts="Escape" title="Press Esc to clear this search"
+            placeholder={t('library.importFindPlaceholder')}
+            aria-keyshortcuts="Escape" title={t('library.escClearsSearch')}
             onKeyDown={event => {
               if (event.key !== 'Escape' || !query || isComposingKey(event.nativeEvent)) return;
               event.preventDefault(); event.stopPropagation(); setQuery(''); setVisibleLimit(PREVIEW_PAGE_SIZE);
             }}
             onChange={event => { setQuery(event.target.value); setVisibleLimit(PREVIEW_PAGE_SIZE); }} />
         </label>
-        <p role="status">{matchingGames.length} of {games.length} games match{matchingGames.length > visibleLimit ? ` · Showing ${visibleLimit}` : ''}. {selected.size} selected for import.{hiddenSelected > 0 ? ` ${hiddenSelected} selected ${hiddenSelected === 1 ? 'game is' : 'games are'} outside this search.` : ''}</p>
+        <p role="status">{[
+          matchingGames.length > visibleLimit
+            ? t('library.importMatchingShowing', { count: matchingGames.length, total: games.length, visible: visibleLimit })
+            : t('library.importMatching', { count: matchingGames.length, total: games.length }),
+          t('library.importSelected', { count: selected.size }),
+          hiddenSelected > 0 ? t(hiddenSelected === 1 ? 'library.importHiddenOne' : 'library.importHiddenMany', { count: hiddenSelected }) : '',
+        ].filter(Boolean).join(' ')}</p>
         <div className="lib-transfer-actions">
-          <button type="button" disabled={saving || !matchingGames.length} onClick={() => selectMatches(true)}>{terms.length ? 'Select all matches' : 'Select all'}</button>
-          <button type="button" disabled={saving || !matchingGames.length} onClick={() => selectMatches(false)}>{terms.length ? 'Deselect matches' : 'Select none'}</button>
+          <button type="button" disabled={saving || !matchingGames.length} onClick={() => selectMatches(true)}>{terms.length ? t('library.selectAllMatches') : t('library.selectAll')}</button>
+          <button type="button" disabled={saving || !matchingGames.length} onClick={() => selectMatches(false)}>{terms.length ? t('library.deselectMatches') : t('library.selectNone')}</button>
           {terms.length > 0 && hiddenSelected > 0 && matchingGames.length > 0 && <button type="button"
-            disabled={saving} onClick={() => setSelected(new Set(matchingGames.map(entry => entry.index)))}>Select only matches</button>}
+            disabled={saving} onClick={() => setSelected(new Set(matchingGames.map(entry => entry.index)))}>{t('library.selectOnlyMatches')}</button>}
         </div>
         <div className="lib-pgn-games" ref={previewList}>
-          {matchingGames.length === 0 && <p>No games match. Try fewer words or clear the search.</p>}
+          {matchingGames.length === 0 && <p>{t('library.importNoMatch')}</p>}
           {matchingGames.slice(0, visibleLimit).map(({ game, index }) => <div key={index} className="lib-pgn-game">
             <label>
             <input type="checkbox" disabled={saving} checked={selected.has(index)} onChange={() => setSelected(previous => {
               const next = new Set(previous); if (next.has(index)) next.delete(index); else next.add(index); return next;
             })} />
-            <span><strong>{index + 1}. <SearchText text={`${formatRatedPlayer(game.metadata?.redPlayer, game.metadata?.redRating, 'Red')} · ${formatRatedPlayer(game.metadata?.blackPlayer, game.metadata?.blackRating, 'Black')}`} terms={terms} /></strong>
-              <span><SearchText text={[game.metadata?.event, game.metadata?.date, game.metadata?.round ? `Round ${game.metadata.round}` : undefined,
-                `${game.moves.length} ${game.moves.length === 1 ? 'ply' : 'plies'}`, resultLabel(game.result || 'ongoing')].filter(Boolean).join(' · ')} terms={terms} /></span>
+            <span><strong>{index + 1}. <SearchText text={`${formatRatedPlayer(game.metadata?.redPlayer, game.metadata?.redRating, t('side.red'))} · ${formatRatedPlayer(game.metadata?.blackPlayer, game.metadata?.blackRating, t('side.black'))}`} terms={terms} /></strong>
+              <span><SearchText text={[game.metadata?.event, game.metadata?.date, game.metadata?.round ? t('library.round', { round: game.metadata.round }) : undefined,
+                t(game.moves.length === 1 ? 'library.pliesOne' : 'library.pliesMany', { count: game.moves.length }), resultText(game.result || 'ongoing', t)].filter(Boolean).join(' · ')} terms={terms} /></span>
               <CollectionSearchDetails metadata={game.metadata} terms={terms} /></span>
             </label>
-            <button type="button" aria-label={`Open game ${index + 1} on board`}
-              onClick={() => { if (!onOpenGame(game)) setError('This game could not be opened because its move data is invalid.'); }}>
-              Open on board
+            <button type="button" aria-label={t('library.openGameLabel', { number: index + 1 })}
+              onClick={() => { if (!onOpenGame(game)) setError(t('library.importOpenFailed')); }}>
+              {t('library.openOnBoard')}
             </button>
           </div>)}
         </div>
         {matchingGames.length > visibleLimit && <button type="button"
-          onClick={() => { nextPageFocus.current = visibleLimit; setVisibleLimit(value => value + PREVIEW_PAGE_SIZE); }}>Show {Math.min(PREVIEW_PAGE_SIZE, matchingGames.length - visibleLimit)} more games</button>}
-        <label><input type="checkbox" disabled={saving} checked={includeDuplicates} onChange={event => setIncludeDuplicates(event.target.checked)} /> Import duplicates as copies</label>
-        <p role="status">{preview.added} new games; {preview.duplicates} duplicates skipped.</p>
+          onClick={() => { nextPageFocus.current = visibleLimit; setVisibleLimit(value => value + PREVIEW_PAGE_SIZE); }}>{t('library.showMoreGames', { count: Math.min(PREVIEW_PAGE_SIZE, matchingGames.length - visibleLimit) })}</button>}
+        <label><input type="checkbox" disabled={saving} checked={includeDuplicates} onChange={event => setIncludeDuplicates(event.target.checked)} /> {t('library.importDuplicates')}</label>
+        <p role="status">{t('library.importPreview', { added: preview.added, duplicates: preview.duplicates })}</p>
         {selected.size > 0 && preview.error && <p role="alert">{preview.error}</p>}
         <div className="lib-transfer-actions">
-          <button type="button" disabled={saving || state.mutationBlocked || !selected.size || Boolean(preview.error)} onClick={save}>Import {preview.added} {preview.added === 1 ? 'game' : 'games'}</button>
-          <button type="button" onClick={() => { generation.current++; stop(); clearPreview(); setError(''); }}>Cancel import</button>
+          <button type="button" disabled={saving || state.mutationBlocked || !selected.size || Boolean(preview.error)} onClick={save}>{t('library.importButton', { games: gameCountText(preview.added, t) })}</button>
+          <button type="button" onClick={() => { generation.current++; stop(); clearPreview(); setError(''); }}>{t('library.importCancel')}</button>
         </div>
       </div>}
-      {error && <p className="lib-action-error" role="alert">{error} Nothing was saved.</p>}
+      {error && <p className="lib-action-error" role="alert">{t('library.nothingSaved', { error })}</p>}
       {message && <p role="status">{message}</p>}
     </details>
   </section>;

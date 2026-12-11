@@ -8,13 +8,7 @@ import { rovingIndexForKey, rovingTabStopIndex } from '../../utils/rovingFocus';
 import { LibraryTransfer } from './LibraryTransfer';
 import { createSavedGameId, type LibraryState, type SavedGame } from '../../utils/gameLibrary';
 import type { HistoricalGame } from '../../utils/historicalGames';
-import {
-  describeReviewEngineSummary,
-  formatAverageCentipawnLoss,
-  formatReviewCount,
-  formatReviewEngineSummary,
-  type ReviewSummary,
-} from '../../utils/review';
+import { formatAverageCentipawnLoss, type ReviewSummary } from '../../utils/review';
 import { HISTORICAL_GAMES } from '../../utils/historicalGames';
 import { formatEvaluationText } from '../../utils/engineEvalReading';
 import { matchesSearchTerms, toSearchText, toSearchTerms } from '../../utils/searchTerms';
@@ -22,15 +16,16 @@ import { copyToClipboard, downloadTextFile } from '../../utils/gameExport';
 import { buildSavedGamePgn } from '../../utils/savedGamePgn';
 import { LibraryPgnExport } from './LibraryPgnExport';
 import { pgnDownloadFilename } from '../../utils/pgnFilename';
-import { resultLabel } from '../../utils/savedGameLabels';
 import { savedGameLine } from '../../utils/savedGameLine';
 import { IconCheck, IconCopy, IconDownload, IconRefresh, IconX } from '../icons';
 import './LibraryPanel.css';
 import { MAX_SEARCH_QUERY_LENGTH } from '../../utils/searchTerms';
 import { evaluationSearchText, savedTreeSearchText } from '../../utils/savedStudySearch';
+import { useI18n } from '../../i18n/react';
+import type { MessageKey, Translate } from '../../i18n/core';
+import { countText, dateLocaleFor, englishTranslate, resultText, reviewCountText, reviewEngineDetail, reviewEngineText } from './libraryText';
 
 const SAVED_PAGE_SIZE = 100;
-const SAVED_PGN_PATH_ERROR = "This study's saved moves do not match its variations. PGN export could omit notes and branches. Use Download library backup under Backup and restore to keep the complete study.";
 type LibraryPrimaryLine = ReturnType<typeof savedGameLine> & { savedPath: 'complete' | 'prefix' | 'variation' };
 type SavedSort = 'recent' | 'oldest' | 'accuracy-high' | 'accuracy-low' | 'average-loss-low' | 'red-accuracy-high' | 'black-accuracy-high';
 
@@ -44,14 +39,14 @@ export interface LibraryViewState {
 
 export interface LibrarySearchFocusRequest { source: HTMLElement | null }
 
-const SAVED_SORT_LABELS: Record<SavedSort, string> = {
-  recent: 'Recently modified',
-  oldest: 'Oldest first',
-  'accuracy-high': 'Highest accuracy',
-  'accuracy-low': 'Lowest accuracy',
-  'average-loss-low': 'Lowest avg loss',
-  'red-accuracy-high': 'Red accuracy',
-  'black-accuracy-high': 'Black accuracy',
+const SAVED_SORT_LABELS: Record<SavedSort, MessageKey> = {
+  recent: 'library.sortRecent',
+  oldest: 'library.sortOldest',
+  'accuracy-high': 'library.sortAccuracyHigh',
+  'accuracy-low': 'library.sortAccuracyLow',
+  'average-loss-low': 'library.sortAverageLossLow',
+  'red-accuracy-high': 'library.sortRedAccuracy',
+  'black-accuracy-high': 'library.sortBlackAccuracy',
 };
 
 interface LibraryPanelProps {
@@ -70,20 +65,23 @@ interface LibraryPanelProps {
   onLoadHistorical: (game: HistoricalGame) => void;
 }
 
-let batchDateFormatter: Intl.DateTimeFormat | undefined;
-function getDateFormatter(): Intl.DateTimeFormat {
-  if (!batchDateFormatter) {
-    batchDateFormatter = new Intl.DateTimeFormat(undefined, {
-      year: 'numeric', month: 'short', day: 'numeric',
-    });
+let batchDateFormatter: { locale: string | undefined; formatter: Intl.DateTimeFormat } | undefined;
+function getDateFormatter(locale?: string): Intl.DateTimeFormat {
+  if (!batchDateFormatter || batchDateFormatter.locale !== locale) {
+    batchDateFormatter = {
+      locale,
+      formatter: new Intl.DateTimeFormat(locale, {
+        year: 'numeric', month: 'short', day: 'numeric',
+      }),
+    };
     // Shared for this synchronous batch only, so later renders pick up locale changes.
     queueMicrotask(() => { batchDateFormatter = undefined; });
   }
-  return batchDateFormatter;
+  return batchDateFormatter.formatter;
 }
 
-function formatDate(ts: number): string {
-  return getDateFormatter().format(ts);
+function formatDate(ts: number, locale?: string): string {
+  return getDateFormatter(locale).format(ts);
 }
 
 
@@ -99,45 +97,48 @@ function countStudyLines(nodes: SavedGame['moveTree']): number {
   }, 0);
 }
 
-function formatSavedGameMoveCount(game: SavedGame, line: LibraryPrimaryLine) {
+function formatSavedGameMoveCount(game: SavedGame, line: LibraryPrimaryLine, t: Translate = englishTranslate) {
   if (line.savedPath !== 'complete') {
-    const location = line.savedPath === 'variation' ? 'saved on variation' : 'saved';
-    return `${line.moves.length} main-line ${line.moves.length === 1 ? 'move' : 'moves'} · ${location} at ply ${game.moves.length}`;
+    const params = { count: line.moves.length, ply: game.moves.length };
+    if (line.savedPath === 'variation') {
+      return t(line.moves.length === 1 ? 'library.moveCountVariationOne' : 'library.moveCountVariationMany', params);
+    }
+    return t(line.moves.length === 1 ? 'library.moveCountPrefixOne' : 'library.moveCountPrefixMany', params);
   }
   if (game.moves.length > 0) {
-    return `${game.moves.length} ${game.moves.length === 1 ? 'move' : 'moves'}`;
+    return countText(t, game.moves.length, 'library.movesOne', 'library.movesMany');
   }
-  return game.moveTree?.length ? 'Start position' : '0 moves';
+  return game.moveTree?.length ? t('library.startPosition') : t('library.movesMany', { count: 0 });
 }
 
-function savedReviewScope(game: SavedGame, line: LibraryPrimaryLine): string | undefined {
+function savedReviewScope(game: SavedGame, line: LibraryPrimaryLine, t: Translate = englishTranslate): string | undefined {
   if (!game.review || line.savedPath === 'complete') return undefined;
-  if (line.savedPath === 'variation') return 'Review: saved variation';
-  if (!game.moves.length) return 'Review: start position';
-  return game.moves.length === 1 ? 'Review: first move' : `Review: first ${game.moves.length} moves`;
+  if (line.savedPath === 'variation') return t('library.reviewScopeVariation');
+  if (!game.moves.length) return t('library.reviewScopeStart');
+  return game.moves.length === 1 ? t('library.reviewScopeFirstMove') : t('library.reviewScopeFirstMoves', { count: game.moves.length });
 }
 
-function formatSavedStudyLines(game: SavedGame) {
+function formatSavedStudyLines(game: SavedGame, t: Translate = englishTranslate) {
   const lineCount = countStudyLines(game.moveTree);
   if (lineCount === 0) return null;
-  return `${lineCount} study ${lineCount === 1 ? 'line' : 'lines'}`;
+  return countText(t, lineCount, 'library.studyLinesOne', 'library.studyLinesMany');
 }
 
-function formatLibraryReviewSummary(summary: ReviewSummary) {
+function formatLibraryReviewSummary(summary: ReviewSummary, dateLocale?: string, t: Translate = englishTranslate) {
   return [
-    `${summary.accuracy}% accuracy`,
-    typeof summary.averageCentipawnLoss === 'number' ? `Avg loss ${formatAverageCentipawnLoss(summary.averageCentipawnLoss)}` : '',
-    typeof summary.redAccuracy === 'number' ? `Red ${summary.redAccuracy}%` : '',
-    typeof summary.blackAccuracy === 'number' ? `Black ${summary.blackAccuracy}%` : '',
-    formatReviewCount(summary.blunderCount, 'blunder'),
-    formatReviewCount(summary.mistakeCount, 'mistake'),
-    formatReviewCount(summary.inaccuracyCount, 'inaccuracy', 'inaccuracies'),
-    `Engine: ${describeReviewEngineSummary(summary.engine)}`,
-    `reviewed ${formatDate(summary.reviewedAt)}`,
-  ].filter(Boolean).join(', ');
+    t('library.accuracy', { accuracy: summary.accuracy }),
+    typeof summary.averageCentipawnLoss === 'number' ? t('library.avgLoss', { loss: formatAverageCentipawnLoss(summary.averageCentipawnLoss) }) : '',
+    typeof summary.redAccuracy === 'number' ? t('library.redPercent', { value: summary.redAccuracy }) : '',
+    typeof summary.blackAccuracy === 'number' ? t('library.blackPercent', { value: summary.blackAccuracy }) : '',
+    reviewCountText(summary.blunderCount, 'library.blundersOne', 'library.blundersMany', t),
+    reviewCountText(summary.mistakeCount, 'library.mistakesOne', 'library.mistakesMany', t),
+    reviewCountText(summary.inaccuracyCount, 'library.inaccuraciesOne', 'library.inaccuraciesMany', t),
+    t('library.engineSummary', { engine: reviewEngineDetail(summary.engine, t) }),
+    t('library.reviewedOn', { date: formatDate(summary.reviewedAt, dateLocale) }),
+  ].filter(Boolean).join(t('library.listJoin'));
 }
 
-function getSavedGameSearchText(game: SavedGame, line: LibraryPrimaryLine, studyLineLabel: string | null) {
+function getSavedGameSearchText(game: SavedGame, line: LibraryPrimaryLine, studyLineLabel: string | null, dateLocale?: string, t: Translate = englishTranslate) {
   const summary = game.review?.summary;
   const annotations = game.review?.annotations ?? [];
 
@@ -147,21 +148,21 @@ function getSavedGameSearchText(game: SavedGame, line: LibraryPrimaryLine, study
     ...Object.values(game.metadata ?? {}),
     game.opening,
     game.gameMode,
-    resultLabel(line.result ?? 'ongoing'),
-    formatDate(game.savedAt),
-    game.modifiedAt ? formatDate(game.modifiedAt) : undefined,
-    formatSavedGameMoveCount(game, line),
+    resultText(line.result ?? 'ongoing', t),
+    formatDate(game.savedAt, dateLocale),
+    game.modifiedAt ? formatDate(game.modifiedAt, dateLocale) : undefined,
+    formatSavedGameMoveCount(game, line, t),
     studyLineLabel,
-    savedReviewScope(game, line),
+    savedReviewScope(game, line, t),
     game.startFen,
     game.moves.join(' '),
     savedTreeSearchText(game.moveTree),
     typeof game.finalEval === 'number'
       ? `${evaluationSearchText(game.finalEval, game.finalEvalKind)} final saved position`
       : '',
-    summary ? formatLibraryReviewSummary(summary) : '',
+    summary ? formatLibraryReviewSummary(summary, dateLocale, t) : '',
     summary?.lineSignature,
-    summary ? formatReviewEngineSummary(summary.engine) : '',
+    summary ? reviewEngineText(summary.engine, t) : '',
     ...(summary?.keyMoments ?? []).flatMap((moment) => [
       moment.side,
       moment.quality,
@@ -234,6 +235,8 @@ export function LibraryPanel({
   loadedStudy,
   onLoadHistorical,
 }: LibraryPanelProps) {
+  const { t, locale } = useI18n();
+  const dateLocale = dateLocaleFor(locale);
   const [search, setSearch] = useState(initialViewState?.search ?? '');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editLabel, setEditLabel] = useState('');
@@ -316,19 +319,19 @@ export function LibraryPanel({
     );
   }), [searchTerms, resultFilter, reviewFilter]);
 
-  // Search follows the displayed (host default) date format.
-  const dateFormatKey = JSON.stringify(getDateFormatter().resolvedOptions());
+  // Search follows the displayed date format (the host default in English) and language.
+  const dateFormatKey = JSON.stringify(getDateFormatter(dateLocale).resolvedOptions());
   const savedSearchText = useMemo(() => {
-    // Keyed by format so a locale, calendar or time-zone change invalidates search text.
-    return { dateFormatKey, entries: new WeakMap<SavedGame, string>() };
-  }, [dateFormatKey]);
-  // Shared by cards and search; record replacement invalidates it.
-  const savedStudyLineLabels = useMemo(() => new WeakMap<SavedGame, string | null>(), []);
+    // Keyed by format and language so a locale, calendar or time-zone change invalidates search text.
+    return { dateFormatKey, t, entries: new WeakMap<SavedGame, string>() };
+  }, [dateFormatKey, t]);
+  // Shared by cards and search; record replacement or a new language invalidates it.
+  const savedStudyLineLabels = useMemo(() => ({ t, labels: new WeakMap<SavedGame, string | null>() }), [t]);
   const getSavedStudyLineLabel = useCallback((game: SavedGame) => {
-    let label = savedStudyLineLabels.get(game);
+    let label = savedStudyLineLabels.labels.get(game);
     if (label === undefined) {
-      label = formatSavedStudyLines(game);
-      savedStudyLineLabels.set(game, label);
+      label = formatSavedStudyLines(game, savedStudyLineLabels.t);
+      savedStudyLineLabels.labels.set(game, label);
     }
     return label;
   }, [savedStudyLineLabels]);
@@ -356,14 +359,14 @@ export function LibraryPanel({
       const started = performance.now();
       do {
         const game = pending[cursor++];
-        savedSearchText.entries.set(game, getSavedGameSearchText(game, getSavedPrimaryLine(game), getSavedStudyLineLabel(game)));
+        savedSearchText.entries.set(game, getSavedGameSearchText(game, getSavedPrimaryLine(game), getSavedStudyLineLabel(game), dateLocale, savedSearchText.t));
       } while (cursor < pending.length && performance.now() - started < 4);
       if (cursor < pending.length) timer = setTimeout(prepare, 0);
       else setPreparedSearch({ entries: savedSearchText.entries });
     };
     timer = setTimeout(prepare, 0);
     return () => clearTimeout(timer);
-  }, [savedGames, savedSearchText, getSavedPrimaryLine, getSavedStudyLineLabel]);
+  }, [savedGames, savedSearchText, getSavedPrimaryLine, getSavedStudyLineLabel, dateLocale]);
   const preparingSearch = searchTerms.length > 0 && savedGames.some(game => !savedSearchText.entries.has(game));
   const filteredSaved = useMemo(() => savedGames
     .filter((g) => {
@@ -446,20 +449,22 @@ export function LibraryPanel({
     });
     setRovingSavedIndex(next);
   }, [visibleSaved.length]);
-  const savedGameSummaryLabel = filteredSaved.length === 1 ? 'saved game' : 'saved games';
-  const classicGameSummaryLabel = filteredHistorical.length === 1 ? 'classic opening' : 'classic openings';
+  const savedGameSummaryLabel = countText(t, filteredSaved.length, 'library.savedGamesOne', 'library.savedGamesMany');
+  const classicGameSummaryLabel = countText(t, filteredHistorical.length, 'library.classicOpeningsOne', 'library.classicOpeningsMany');
   // The bundled set may be empty (see historicalGames.ts); then the section is not drawn.
   const hasBundledClassics = HISTORICAL_GAMES.length > 0;
-  const reviewedGameSummaryLabel = reviewInsight?.reviewedCount === 1 ? 'reviewed game' : 'reviewed games';
-  const savedSortLabel = SAVED_SORT_LABELS[savedSort];
+  const reviewedGameSummaryLabel = reviewInsight
+    ? countText(t, reviewInsight.reviewedCount, 'library.reviewedGamesOne', 'library.reviewedGamesMany') : '';
+  const savedSortLabel = t(SAVED_SORT_LABELS[savedSort]);
+  const sentence = (text: string) => t('library.sentence', { text });
   const reviewInsightLabel = reviewInsight
     ? [
-      `${reviewInsight.reviewedCount} ${reviewedGameSummaryLabel}`,
-      `average accuracy ${reviewInsight.accuracy}%`,
+      reviewedGameSummaryLabel,
+      t('library.averageAccuracy', { accuracy: reviewInsight.accuracy }),
       typeof reviewInsight.averageCentipawnLoss === 'number'
-        ? `average centipawn loss ${formatAverageCentipawnLoss(reviewInsight.averageCentipawnLoss)}`
+        ? t('library.averageLoss', { loss: formatAverageCentipawnLoss(reviewInsight.averageCentipawnLoss) })
         : '',
-    ].filter(Boolean).join(', ')
+    ].filter(Boolean).join(t('library.listJoin'))
     : '';
 
   const startEdit = (game: SavedGame) => {
@@ -477,7 +482,7 @@ export function LibraryPanel({
     const ok = await onRenameSavedGame(id, editLabel.trim());
     mutationPendingRef.current = false;
     if (!ok) {
-      setActionError('Could not rename this game. Browser storage may be full or blocked.');
+      setActionError(t('library.renameFailed'));
       return;
     }
     setActionError(null);
@@ -499,7 +504,7 @@ export function LibraryPanel({
     const ok = await onDeleteSavedGame(id);
     mutationPendingRef.current = false;
     if (!ok) {
-      setActionError('Could not delete this game. Browser storage may be full or blocked.');
+      setActionError(t('library.deleteFailed'));
       return;
     }
     setActionError(null);
@@ -514,14 +519,14 @@ export function LibraryPanel({
     const pgn = buildSavedGamePgn(game);
     if (pgn === null) {
       setFailedActionId(`copy-${game.id}`);
-      setActionError(SAVED_PGN_PATH_ERROR);
+      setActionError(t('library.pgnPathError'));
       return;
     }
     const ok = await copyToClipboard(pgn);
     if (request !== actionFeedbackVersion.current) return;
     if (!ok) {
       setFailedActionId(`copy-${game.id}`);
-      setActionError('Could not copy this PGN. Check clipboard permissions and try again.');
+      setActionError(t('library.copyFailed'));
       return;
     }
 
@@ -543,7 +548,7 @@ export function LibraryPanel({
     const pgn = buildSavedGamePgn(game);
     if (pgn === null) {
       setFailedActionId(`download-${game.id}`);
-      setActionError(SAVED_PGN_PATH_ERROR);
+      setActionError(t('library.pgnPathError'));
       return;
     }
     const ok = downloadTextFile(
@@ -553,7 +558,7 @@ export function LibraryPanel({
     );
     if (!ok) {
       setFailedActionId(`download-${game.id}`);
-      setActionError('Could not download this PGN. Browser downloads may be blocked.');
+      setActionError(t('library.downloadPgnFailed'));
       return;
     }
 
@@ -573,7 +578,7 @@ export function LibraryPanel({
     const ok = onLoadSavedGame(game, moves, path);
     if (!ok) {
       setFailedActionId(`load-${game.id}`);
-      setActionError('Could not load this game. Its saved move data is invalid.');
+      setActionError(t('library.loadFailed'));
       return;
     }
 
@@ -591,22 +596,22 @@ export function LibraryPanel({
           className="lib-search"
           ref={searchRef}
           type="search"
-          placeholder="Search players, moves, notes, analysis…"
+          placeholder={t('library.searchPlaceholder')}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           onKeyDown={event => {
             if (event.key !== 'Escape' || !search || isComposingKey(event.nativeEvent)) return;
             event.preventDefault(); event.stopPropagation(); setSearch('');
           }}
-          aria-label="Search library"
+          aria-label={t('library.searchLabel')}
           aria-keyshortcuts="Escape"
-          title="Press Esc to clear this search"
+          title={t('library.escClearsSearch')}
           // Matching truncates past this anyway; stopping it at the input
           // keeps a pasted record out of React state as well.
           maxLength={MAX_SEARCH_QUERY_LENGTH}
         />
         {search && <button type="button" className="chip-btn lib-search-clear"
-          aria-label="Clear library search" title="Clear search"
+          aria-label={t('library.clearSearchLabel')} title={t('library.clearSearch')}
           onClick={() => { setSearch(''); searchRef.current?.focus(); }}>
           <IconX width="1rem" height="1rem" />
         </button>}
@@ -616,76 +621,76 @@ export function LibraryPanel({
           className="lib-filter-select app-select"
           value={reviewFilter}
           onChange={(e) => setReviewFilter(e.target.value as typeof reviewFilter)}
-          aria-label="Filter by review status"
+          aria-label={t('library.filterReview')}
         >
-          <option value="all">All reviews</option>
-          <option value="reviewed">Reviewed</option>
-          <option value="unreviewed">Unreviewed</option>
+          <option value="all">{t('library.allReviews')}</option>
+          <option value="reviewed">{t('library.reviewed')}</option>
+          <option value="unreviewed">{t('library.unreviewed')}</option>
         </select>
         <select
           className="lib-filter-select app-select"
           value={resultFilter}
           onChange={(e) => setResultFilter(e.target.value as typeof resultFilter)}
-          aria-label="Filter by result"
+          aria-label={t('library.filterResult')}
         >
-          <option value="all">All results</option>
-          <option value="red">Red wins</option>
-          <option value="black">Black wins</option>
-          <option value="draw">Draw</option>
-          <option value="ongoing">Ongoing</option>
+          <option value="all">{t('library.allResults')}</option>
+          <option value="red">{t('library.resultRed')}</option>
+          <option value="black">{t('library.resultBlack')}</option>
+          <option value="draw">{t('library.resultDraw')}</option>
+          <option value="ongoing">{t('library.resultOngoing')}</option>
         </select>
         <select
           className="lib-filter-select app-select"
           value={savedSort}
           onChange={(e) => setSavedSort(e.target.value as SavedSort)}
-          aria-label="Sort saved games"
+          aria-label={t('library.sortLabel')}
         >
-          <option value="recent">{SAVED_SORT_LABELS.recent}</option>
-          <option value="oldest">{SAVED_SORT_LABELS.oldest}</option>
-          <option value="accuracy-high">{SAVED_SORT_LABELS['accuracy-high']}</option>
-          <option value="accuracy-low">{SAVED_SORT_LABELS['accuracy-low']}</option>
-          <option value="average-loss-low">{SAVED_SORT_LABELS['average-loss-low']}</option>
-          <option value="red-accuracy-high">{SAVED_SORT_LABELS['red-accuracy-high']}</option>
-          <option value="black-accuracy-high">{SAVED_SORT_LABELS['black-accuracy-high']}</option>
+          <option value="recent">{t(SAVED_SORT_LABELS.recent)}</option>
+          <option value="oldest">{t(SAVED_SORT_LABELS.oldest)}</option>
+          <option value="accuracy-high">{t(SAVED_SORT_LABELS['accuracy-high'])}</option>
+          <option value="accuracy-low">{t(SAVED_SORT_LABELS['accuracy-low'])}</option>
+          <option value="average-loss-low">{t(SAVED_SORT_LABELS['average-loss-low'])}</option>
+          <option value="red-accuracy-high">{t(SAVED_SORT_LABELS['red-accuracy-high'])}</option>
+          <option value="black-accuracy-high">{t(SAVED_SORT_LABELS['black-accuracy-high'])}</option>
         </select>
       </div>
       <div
         className="lib-summary-row"
         aria-label={[
-          `${filteredSaved.length} ${savedGameSummaryLabel}.`,
-          hasBundledClassics ? `${filteredHistorical.length} ${classicGameSummaryLabel}.` : '',
-          reviewInsightLabel ? `${reviewInsightLabel}.` : '',
-          `Sorted by ${savedSortLabel}.`,
+          sentence(savedGameSummaryLabel),
+          hasBundledClassics ? sentence(classicGameSummaryLabel) : '',
+          reviewInsightLabel ? sentence(reviewInsightLabel) : '',
+          t('library.sortedBy', { sort: savedSortLabel }),
         ].filter(Boolean).join(' ')}
       >
         <span className="lib-summary-pill">
-          <strong>{filteredSaved.length}</strong> saved
+          <strong>{filteredSaved.length}</strong> {t('library.pillSaved')}
         </span>
         {hasBundledClassics ? (
           <span className="lib-summary-pill" data-testid="library-classics-count">
-            <strong>{filteredHistorical.length}</strong> classics
+            <strong>{filteredHistorical.length}</strong> {t('library.pillClassics')}
           </span>
         ) : null}
         {reviewInsight ? (
           <>
             <span
               className="lib-summary-pill"
-              aria-label={`${reviewInsight.reviewedCount} ${reviewedGameSummaryLabel}`}
+              aria-label={reviewedGameSummaryLabel}
             >
-              <strong>{reviewInsight.reviewedCount}</strong> reviewed
+              <strong>{reviewInsight.reviewedCount}</strong> {t('library.pillReviewed')}
             </span>
             <span
               className="lib-summary-pill"
-              aria-label={`Average reviewed-game accuracy ${reviewInsight.accuracy}%`}
+              aria-label={t('library.averageAccuracyLabel', { accuracy: reviewInsight.accuracy })}
             >
-              <strong>{reviewInsight.accuracy}%</strong> avg
+              <strong>{reviewInsight.accuracy}%</strong> {t('library.pillAverage')}
             </span>
             {typeof reviewInsight.averageCentipawnLoss === 'number' ? (
               <span
                 className="lib-summary-pill"
-                aria-label={`Average reviewed-game centipawn loss ${formatAverageCentipawnLoss(reviewInsight.averageCentipawnLoss)}`}
+                aria-label={t('library.averageLossLabel', { loss: formatAverageCentipawnLoss(reviewInsight.averageCentipawnLoss) })}
               >
-                <strong>{formatAverageCentipawnLoss(reviewInsight.averageCentipawnLoss)}</strong> loss
+                <strong>{formatAverageCentipawnLoss(reviewInsight.averageCentipawnLoss)}</strong> {t('library.pillLoss')}
               </span>
             ) : null}
           </>
@@ -695,7 +700,7 @@ export function LibraryPanel({
             type="button"
             className="lib-clear-filters"
             /* No aria-label, so the accessible name keeps the visible text (WCAG 2.5.3). */
-            title="Clear the search and filters"
+            title={t('library.resetTitle')}
             onClick={() => {
               setSearch('');
               setReviewFilter('all');
@@ -704,14 +709,15 @@ export function LibraryPanel({
               searchRef.current?.focus();
             }}
           >
-            Reset
+            {t('library.reset')}
           </button>
         ) : null}
       </div>
       <p className="sr-only" role="status" aria-atomic="true" data-testid="library-search-status">
-        {preparingSearch ? 'Preparing library search…' : [
-          `${filteredSaved.length} ${savedGameSummaryLabel}.${filteredSaved.length > visibleSaved.length ? ` Showing the first ${visibleSaved.length}.` : ''}`,
-          hasBundledClassics ? `${filteredHistorical.length} ${classicGameSummaryLabel}.` : '',
+        {preparingSearch ? t('library.preparingSearch') : [
+          sentence(savedGameSummaryLabel),
+          filteredSaved.length > visibleSaved.length ? t('library.showingFirst', { count: visibleSaved.length }) : '',
+          hasBundledClassics ? sentence(classicGameSummaryLabel) : '',
         ].filter(Boolean).join(' ')}
       </p>
       {savedGames.length > 0 && <LibraryPgnExport games={filteredSaved} preparing={preparingSearch} />}
@@ -722,15 +728,15 @@ export function LibraryPanel({
       ) : null}
 
       {/* My Games */}
-      <div className="lib-section-header">My Games</div>
-      {preparingSearch && <p>Preparing library search…</p>}
+      <div className="lib-section-header">{t('library.myGames')}</div>
+      {preparingSearch && <p>{t('library.preparingSearch')}</p>}
       <div className="lib-list" data-testid="saved-game-list" ref={savedListRef} onKeyDown={handleSavedListKeyDown}>
         {filteredSaved.length === 0 && !preparingSearch ? (
           <p className="lib-empty">
             {/* Phones have no Save button, so name where games come from. */}
             {savedGames.length === 0
-              ? 'No saved games yet. Games you save from the board appear here.'
-              : 'No games match your search.'}
+              ? t('library.emptyLibrary')
+              : t('library.noMatches')}
           </p>
         ) : (
           visibleSaved.map((game, cardIndex) => {
@@ -738,22 +744,22 @@ export function LibraryPanel({
             const studyLineLabel = getSavedStudyLineLabel(game);
             const primaryLine = getSavedPrimaryLine(game);
             const primaryResult = primaryLine.result ?? 'ongoing';
-            const savedGameLabel = game.label || `Game — ${formatDate(game.savedAt)}`;
-            const reviewScope = savedReviewScope(game, primaryLine);
+            const savedGameLabel = game.label || t('library.untitledSavedGame', { date: formatDate(game.savedAt, dateLocale) });
+            const reviewScope = savedReviewScope(game, primaryLine, t);
             const reviewSummaryLabel = game.review
-              ? [reviewScope, formatLibraryReviewSummary(game.review.summary)].filter(Boolean).join(', ') : '';
-            const blunderLabel = game.review ? formatReviewCount(game.review.summary.blunderCount, 'blunder') : '';
-            const mistakeLabel = game.review ? formatReviewCount(game.review.summary.mistakeCount, 'mistake') : '';
-            const inaccuracyLabel = game.review ? formatReviewCount(game.review.summary.inaccuracyCount, 'inaccuracy', 'inaccuracies') : '';
+              ? [reviewScope, formatLibraryReviewSummary(game.review.summary, dateLocale, t)].filter(Boolean).join(t('library.listJoin')) : '';
+            const blunderLabel = game.review ? reviewCountText(game.review.summary.blunderCount, 'library.blundersOne', 'library.blundersMany', t) : '';
+            const mistakeLabel = game.review ? reviewCountText(game.review.summary.mistakeCount, 'library.mistakesOne', 'library.mistakesMany', t) : '';
+            const inaccuracyLabel = game.review ? reviewCountText(game.review.summary.inaccuracyCount, 'library.inaccuraciesOne', 'library.inaccuraciesMany', t) : '';
             const averageLossLabel = typeof game.review?.summary.averageCentipawnLoss === 'number'
-              ? `Average centipawn loss ${formatAverageCentipawnLoss(game.review.summary.averageCentipawnLoss)}`
+              ? t('library.averageLossCard', { loss: formatAverageCentipawnLoss(game.review.summary.averageCentipawnLoss) })
               : '';
-            const reviewEngineLabel = game.review ? formatReviewEngineSummary(game.review.summary.engine) : '';
-            const reviewEngineDetail = game.review ? describeReviewEngineSummary(game.review.summary.engine) : '';
+            const reviewEngineLabel = game.review ? reviewEngineText(game.review.summary.engine, t) : '';
+            const reviewEngineDescription = game.review ? reviewEngineDetail(game.review.summary.engine, t) : '';
             const reviewSideAccuracy = game.review ? [
-              { key: 'red', label: 'Red', value: game.review.summary.redAccuracy },
-              { key: 'black', label: 'Black', value: game.review.summary.blackAccuracy },
-            ].filter((item): item is { key: 'red' | 'black'; label: string; value: number } => typeof item.value === 'number') : [];
+              { key: 'red', value: game.review.summary.redAccuracy, label: 'library.redReviewAccuracy', short: 'library.redPercent' },
+              { key: 'black', value: game.review.summary.blackAccuracy, label: 'library.blackReviewAccuracy', short: 'library.blackPercent' },
+            ].filter((item): item is { key: 'red' | 'black'; value: number; label: MessageKey; short: MessageKey } => typeof item.value === 'number') : [];
             return (
               <div
                 key={game.id}
@@ -771,38 +777,38 @@ export function LibraryPanel({
                       if (!isComposingKey(event.nativeEvent) && event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cancelEdit(game.id); }
                     }}
                     data-testid={`rename-form-saved-${game.id}`}
-                    aria-label={`Rename ${savedGameLabel}`}
+                    aria-label={t('library.rename', { name: savedGameLabel })}
                   >
                     <input
                       autoFocus
                       className="lib-rename-input"
                       value={editLabel}
                       onChange={(e) => setEditLabel(e.target.value)}
-                      placeholder="Game name…"
-                      aria-label={`Rename ${savedGameLabel}`}
+                      placeholder={t('library.renamePlaceholder')}
+                      aria-label={t('library.rename', { name: savedGameLabel })}
                     />
                     <button
                       tabIndex={savedTabIndex}
                       type="submit"
                       className="chip-btn"
-                      aria-label={`Save rename for ${savedGameLabel}`}
-                      title={`Save rename for ${savedGameLabel}`}
+                      aria-label={t('library.saveRenameLabel', { name: savedGameLabel })}
+                      title={t('library.saveRenameLabel', { name: savedGameLabel })}
                       data-testid={`save-rename-saved-${game.id}`}
                       data-library-action="save-rename"
                     >
-                      Save
+                      {t('library.save')}
                     </button>
                     <button
                       tabIndex={savedTabIndex}
                       type="button"
                       className="chip-btn"
                       onClick={() => cancelEdit(game.id)}
-                      aria-label={`Cancel rename for ${savedGameLabel}`}
-                      title={`Cancel rename for ${savedGameLabel}`}
+                      aria-label={t('library.cancelRenameLabel', { name: savedGameLabel })}
+                      title={t('library.cancelRenameLabel', { name: savedGameLabel })}
                       data-testid={`cancel-rename-saved-${game.id}`}
                       data-library-action="cancel-rename"
                     >
-                      Cancel
+                      {t('library.cancel')}
                     </button>
                   </form>
                 ) : (
@@ -812,7 +818,7 @@ export function LibraryPanel({
                     className="lib-game-name-button"
                     data-library-action="rename"
                     onClick={() => startEdit(game)}
-                    title={`Rename ${savedGameLabel}`}
+                    title={t('library.rename', { name: savedGameLabel })}
                   >
                     <SearchText text={savedGameLabel} terms={searchTerms} maxMatchesPerTerm={8} />
                   </button>
@@ -823,45 +829,45 @@ export function LibraryPanel({
                     type="button"
                     className={`chip-btn ${copiedId === game.id ? 'chip-btn-primary' : ''} ${failedActionId === `copy-${game.id}` ? 'chip-btn-warning' : ''}`}
                     onClick={() => copySavedGamePgn(game)}
-                    title={`Copy PGN for ${savedGameLabel}`}
-                    aria-label={copiedId === game.id ? `Copied PGN for ${savedGameLabel}` : `Copy PGN for ${savedGameLabel}`}
+                    title={t('library.copyPgnLabel', { name: savedGameLabel })}
+                    aria-label={t(copiedId === game.id ? 'library.copiedPgnLabel' : 'library.copyPgnLabel', { name: savedGameLabel })}
                     data-testid={`copy-pgn-saved-${game.id}`}
                     data-library-action="copy-pgn"
                   >
-                    {copiedId === game.id ? <><IconCheck /> Copied</> : <><IconCopy /> PGN</>}
+                    {copiedId === game.id ? <><IconCheck /> {t('library.copied')}</> : <><IconCopy /> PGN</>}
                   </button>
                   <button
                     tabIndex={savedTabIndex}
                     type="button"
                     className={`chip-btn ${downloadedId === game.id ? 'chip-btn-primary' : ''} ${failedActionId === `download-${game.id}` ? 'chip-btn-warning' : ''}`}
                     onClick={() => downloadSavedGamePgn(game)}
-                    title={`Download PGN for ${savedGameLabel}`}
-                    aria-label={downloadedId === game.id ? `Saved PGN file for ${savedGameLabel}` : `Download PGN file for ${savedGameLabel}`}
+                    title={t('library.downloadPgnTitle', { name: savedGameLabel })}
+                    aria-label={t(downloadedId === game.id ? 'library.savedPgnLabel' : 'library.downloadPgnLabel', { name: savedGameLabel })}
                     data-testid={`download-pgn-saved-${game.id}`}
                     data-library-action="download-pgn"
                   >
-                    {downloadedId === game.id ? <><IconCheck /> Saved</> : <><IconDownload /> File</>}
+                    {downloadedId === game.id ? <><IconCheck /> {t('library.savedFile')}</> : <><IconDownload /> {t('library.file')}</>}
                   </button>
                   <button
                     tabIndex={savedTabIndex}
                     type="button"
                     className={`chip-btn chip-btn-primary ${failedActionId === `load-${game.id}` ? 'chip-btn-warning' : ''}`}
                     onClick={() => loadSavedGame(game)}
-                    aria-label={`Load ${savedGameLabel}`}
+                    aria-label={t('library.loadLabel', { name: savedGameLabel })}
                     data-testid={`load-saved-${game.id}`}
                     data-library-action="load"
                   >
-                    <IconRefresh /> Load
+                    <IconRefresh /> {t('library.load')}
                   </button>
                   {(game.moves.length > 0 || Boolean(game.moveTree?.length)) && <button
                     tabIndex={savedTabIndex}
                     type="button"
                     className="chip-btn"
                     onClick={() => onPracticeSavedGame(game)}
-                    aria-label={`Practice ${savedGameLabel}`}
+                    aria-label={t('library.practiceLabel', { name: savedGameLabel })}
                     data-testid={`practice-saved-${game.id}`}
                     data-library-action="practice"
-                  >Practice</button>}
+                  >{t('library.practice')}</button>}
                   {pendingDeleteId === game.id ? (
                     <>
                       <button
@@ -871,10 +877,10 @@ export function LibraryPanel({
                         onClick={() => confirmDelete(game.id)}
                         data-testid={`confirm-delete-saved-${game.id}`}
                         data-library-action="confirm-delete"
-                        aria-label={`Confirm delete ${savedGameLabel}`}
-                        title={`Confirm delete ${savedGameLabel}`}
+                        aria-label={t('library.confirmDeleteLabel', { name: savedGameLabel })}
+                        title={t('library.confirmDeleteLabel', { name: savedGameLabel })}
                       >
-                        Delete
+                        {t('library.delete')}
                       </button>
                       <button
                         tabIndex={savedTabIndex}
@@ -885,12 +891,12 @@ export function LibraryPanel({
                           restoreActionFocus(game.id, '[data-testid^="delete-saved-"]');
                           setPendingDeleteId(null);
                         }}
-                        aria-label={`Cancel delete ${savedGameLabel}`}
-                        title={`Cancel delete ${savedGameLabel}`}
+                        aria-label={t('library.cancelDeleteLabel', { name: savedGameLabel })}
+                        title={t('library.cancelDeleteLabel', { name: savedGameLabel })}
                         data-testid={`cancel-delete-saved-${game.id}`}
                         data-library-action="cancel-delete"
                       >
-                        Cancel
+                        {t('library.cancel')}
                       </button>
                     </>
                   ) : (
@@ -905,8 +911,8 @@ export function LibraryPanel({
                         restoreActionFocus(game.id, '[data-testid^="confirm-delete-saved-"]');
                         setPendingDeleteId(game.id);
                       }}
-                      title={`Delete ${savedGameLabel}`}
-                      aria-label={`Delete ${savedGameLabel}`}
+                      title={t('library.deleteLabel', { name: savedGameLabel })}
+                      aria-label={t('library.deleteLabel', { name: savedGameLabel })}
                       data-testid={`delete-saved-${game.id}`}
                       data-library-action="delete"
                     >
@@ -916,25 +922,25 @@ export function LibraryPanel({
                 </div>
               </div>
               {loadedStudy?.id === game.id && <div className="lib-open-study">
-                <span>Open study · Save creates a new copy.</span>
-                {loadedStudy.dropsReview && <span>The review covers another line and will not be included.</span>}
+                <span>{t('library.openStudy')}</span>
+                {loadedStudy.dropsReview && <span>{t('library.reviewDropped')}</span>}
                 <button type="button" className="chip-btn" tabIndex={savedTabIndex}
                   disabled={!loadedStudy.canUpdate || libraryState.mutationBlocked}
                   onClick={loadedStudy.update} data-testid={`update-saved-${game.id}`}
                   data-library-action="update"
-                  aria-label={`Update ${savedGameLabel} from board`}
-                  title="Replace this saved version with the current board and all its variations">
-                  {loadedStudy.updated ? 'Updated' : 'Update from board'}
+                  aria-label={t('library.updateLabel', { name: savedGameLabel })}
+                  title={t('library.updateTitle')}>
+                  {loadedStudy.updated ? t('library.updated') : t('library.updateFromBoard')}
                 </button>
               </div>}
               {game.metadata && <LibraryGameMetadata metadata={game.metadata} gameId={game.id}
                 label={savedGameLabel} tabIndex={savedTabIndex} terms={searchTerms} />}
               <div className="lib-card-meta">
                 <span>{game.gameMode}</span>
-                <span className={`lib-result lib-result--${primaryResult}`} title="Primary line result">
-                  {resultLabel(primaryResult)}
+                <span className={`lib-result lib-result--${primaryResult}`} title={t('library.primaryResult')}>
+                  {resultText(primaryResult, t)}
                 </span>
-                <span>{formatSavedGameMoveCount(game, primaryLine)}</span>
+                <span>{formatSavedGameMoveCount(game, primaryLine, t)}</span>
                 {studyLineLabel ? (
                   <>
                     <span>{studyLineLabel}</span>
@@ -948,14 +954,15 @@ export function LibraryPanel({
                 {typeof game.finalEval === 'number' && (
                   <>
                     <span className={`lib-eval ${game.finalEval > 0 ? 'lib-eval--pos' : 'lib-eval--neg'}`}>
-                      {primaryLine.savedPath !== 'complete' ? 'Saved position: ' : ''}
-                      {formatEvaluationText(game.finalEval, 2, game.finalEvalKind) ?? 'n/a'}
+                      {primaryLine.savedPath !== 'complete'
+                        ? t('library.savedPositionEval', { eval: formatEvaluationText(game.finalEval, 2, game.finalEvalKind) ?? t('library.notAvailable') })
+                        : formatEvaluationText(game.finalEval, 2, game.finalEvalKind) ?? t('library.notAvailable')}
                     </span>
                   </>
                 )}
                 {/* Untitled games are titled by date; renamed ones still need it. */}
-                {game.modifiedAt ? <span className="lib-date" title={`Created ${formatDate(game.savedAt)}`}>Updated {formatDate(game.modifiedAt)}</span>
-                  : game.label ? <span className="lib-date">{formatDate(game.savedAt)}</span> : null}
+                {game.modifiedAt ? <span className="lib-date" title={t('library.created', { date: formatDate(game.savedAt, dateLocale) })}>{t('library.updatedOn', { date: formatDate(game.modifiedAt, dateLocale) })}</span>
+                  : game.label ? <span className="lib-date">{formatDate(game.savedAt, dateLocale)}</span> : null}
               </div>
               {searchTerms.length > 0 && Boolean(game.moveTree?.length || game.rootComment) && <LibraryStudyMatches
                 game={game} terms={searchTerms} formatKey={dateFormatKey} tabIndex={savedTabIndex}
@@ -963,13 +970,13 @@ export function LibraryPanel({
               {game.review ? (
                 <div
                   className="lib-review-meta"
-                  aria-label={`Review summary for ${savedGameLabel}: ${reviewSummaryLabel}`}
+                  aria-label={t('library.reviewSummaryLabel', { name: savedGameLabel, summary: reviewSummaryLabel })}
                   title={reviewSummaryLabel}
                   data-testid={`review-meta-saved-${game.id}`}
                 >
                   {reviewScope && <span className="lib-review-scope" data-testid={`review-scope-saved-${game.id}`}>{reviewScope}</span>}
-                  <span className="lib-review-pill" aria-label={`${game.review.summary.accuracy}% review accuracy`}>
-                    {game.review.summary.accuracy}% accuracy
+                  <span className="lib-review-pill" aria-label={t('library.reviewAccuracyLabel', { accuracy: game.review.summary.accuracy })}>
+                    {t('library.accuracy', { accuracy: game.review.summary.accuracy })}
                   </span>
                   {typeof game.review.summary.averageCentipawnLoss === 'number' ? (
                     <span
@@ -978,18 +985,18 @@ export function LibraryPanel({
                       title={averageLossLabel}
                       data-testid={`review-average-loss-saved-${game.id}`}
                     >
-                      Avg loss {formatAverageCentipawnLoss(game.review.summary.averageCentipawnLoss)}
+                      {t('library.avgLoss', { loss: formatAverageCentipawnLoss(game.review.summary.averageCentipawnLoss) })}
                     </span>
                   ) : null}
                   {reviewSideAccuracy.map((item) => (
                     <span
                       key={item.key}
                       className={`lib-review-pill lib-review-pill-${item.key}-accuracy`}
-                      aria-label={`${item.label} review accuracy ${item.value}%`}
-                      title={`${item.label} review accuracy ${item.value}%`}
+                      aria-label={t(item.label, { value: item.value })}
+                      title={t(item.label, { value: item.value })}
                       data-testid={`review-${item.key}-accuracy-saved-${game.id}`}
                     >
-                      {item.label} {item.value}%
+                      {t(item.short, { value: item.value })}
                     </span>
                   ))}
                   <span
@@ -1018,14 +1025,14 @@ export function LibraryPanel({
                   </span>
                   <span
                     className="lib-review-pill lib-review-pill-engine"
-                    aria-label={`Review engine: ${reviewEngineDetail}`}
-                    title={`Review engine: ${reviewEngineDetail}`}
+                    aria-label={t('library.reviewEngineLabel', { engine: reviewEngineDescription })}
+                    title={t('library.reviewEngineLabel', { engine: reviewEngineDescription })}
                     data-testid={`review-engine-saved-${game.id}`}
                   >
-                    Engine {reviewEngineLabel}
+                    {t('library.enginePill', { engine: reviewEngineLabel })}
                   </span>
                   <span className="lib-review-date">
-                    Reviewed {formatDate(game.review.summary.reviewedAt)}
+                    {t('library.reviewedDate', { date: formatDate(game.review.summary.reviewedAt, dateLocale) })}
                   </span>
                 </div>
               ) : null}
@@ -1046,40 +1053,39 @@ export function LibraryPanel({
           }}
           data-testid="library-show-more-saved"
         >
-          Show {Math.min(SAVED_PAGE_SIZE, filteredSaved.length - visibleSaved.length)} more saved games
+          {t('library.showMoreSaved', { count: Math.min(SAVED_PAGE_SIZE, filteredSaved.length - visibleSaved.length) })}
         </button>
       ) : null}
 
       {hasBundledClassics ? (
         <>
           {/* Classic Openings: excerpts, not whole games, so results describe the full game. */}
-          <div className="lib-section-header">Classic Openings</div>
+          <div className="lib-section-header">{t('library.classicOpenings')}</div>
           <p className="lib-section-note">
-            Opening excerpts from famous games. The result shown is how the full
-            game finished, not the position these moves reach.
+            {t('library.classicNote')}
           </p>
           <div className="lib-list" data-testid="historical-game-list">
             {filteredHistorical.length === 0 ? (
               // Only a search can empty it.
-              <p className="lib-empty">No games match your search.</p>
+              <p className="lib-empty">{t('library.noMatches')}</p>
             ) : (
               filteredHistorical.map((game) => (
                 <div key={game.id} className="lib-card lib-card-aside-action">
                   <div className="lib-card-title">
                     <span className="lib-matchup">
-                      {game.redPlayer} <span className="lib-vs">vs</span> {game.blackPlayer}
+                      {game.redPlayer} <span className="lib-vs">{t('library.vs')}</span> {game.blackPlayer}
                     </span>
                     <span
                       className={`lib-result lib-result--${game.result}`}
-                      title={`${resultLabel(game.result)} — the full game's result. These moves are the opening only.`}
+                      title={t('library.classicResultTitle', { result: resultText(game.result, t) })}
                     >
-                      {resultLabel(game.result)}
+                      {resultText(game.result, t)}
                     </span>
                   </div>
                   <div className="lib-card-meta">
                     <span>{game.event}</span>
                     <span>{game.date}</span>
-                    <span>opening · {game.moves.length} plies</span>
+                    <span>{t('library.openingPlies', { count: game.moves.length })}</span>
                     {game.opening && (
                       <>
                         <span className="lib-opening">{game.opening}</span>
@@ -1092,9 +1098,9 @@ export function LibraryPanel({
                       className="chip-btn chip-btn-primary"
                       onClick={() => onLoadHistorical(game)}
                       data-testid={`load-historical-${game.id}`}
-                      aria-label={`Load the opening of ${game.redPlayer} versus ${game.blackPlayer}, ${game.moves.length} plies`}
+                      aria-label={t('library.loadOpeningLabel', { red: game.redPlayer, black: game.blackPlayer, count: game.moves.length })}
                     >
-                      <IconRefresh /> Load
+                      <IconRefresh /> {t('library.load')}
                     </button>
                   </div>
                 </div>
