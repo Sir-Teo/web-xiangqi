@@ -74,3 +74,26 @@ describe('detectLocale', () => {
         expect(isLocale('fr')).toBe(false);
     });
 });
+
+describe('area catalogues', () => {
+    it('never reuse a key, so a spread cannot silently replace text', async () => {
+        const modules = import.meta.glob<Record<string, Record<string, string>>>('./messages/en/*.ts', { eager: true });
+        const seen = new Map<string, string>();
+        const enSource = await import('./en?raw').catch(() => null);
+        const frameKeys = new Set(KEYS);
+        for (const [file, module] of Object.entries(modules)) {
+            for (const area of Object.values(module)) {
+                for (const key of Object.keys(area)) {
+                    expect(seen.get(key), `${key} in ${file} and ${seen.get(key)}`).toBeUndefined();
+                    seen.set(key, file);
+                    frameKeys.delete(key as MessageKey);
+                }
+            }
+        }
+        if (enSource) {
+            for (const key of frameKeys) {
+                expect(enSource.default.split(`'${key}':`).length - 1, `${key} defined once in en.ts`).toBeLessThanOrEqual(1);
+            }
+        }
+    });
+});

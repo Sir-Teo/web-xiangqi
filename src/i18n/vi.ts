@@ -1,4 +1,12 @@
 import type { Catalogue } from './core';
+import { library } from './messages/vi/library';
+import { panels } from './messages/vi/panels';
+import { study } from './messages/vi/study';
+import { dialogs } from './messages/vi/dialogs';
+import { utilsText } from './messages/vi/utilsText';
+import { review } from './messages/vi/review';
+import { train } from './messages/vi/train';
+import { shell } from './messages/vi/shell';
 
 export const catalogue: Catalogue = {
     messages: {
@@ -241,6 +249,15 @@ export const catalogue: Catalogue = {
         'settings.notation': 'Ký hiệu nước đi',
         'settings.pieces': 'Quân cờ',
         'settings.gameMode': 'Chế độ ván',
+
+        ...library,
+        ...panels,
+        ...study,
+        ...dialogs,
+        ...utilsText,
+        ...review,
+        ...train,
+        ...shell,
     },
     endgames: {
         'pawn-vs-general': { name: 'Một Tốt đấu Tướng trơ', lesson: 'Tướng của bạn chiếm cột giữa; Tốt làm nốt phần còn lại.' },

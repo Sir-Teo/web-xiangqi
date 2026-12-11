@@ -1,4 +1,12 @@
 import type { Catalogue } from './core';
+import { library } from './messages/zh-Hant/library';
+import { panels } from './messages/zh-Hant/panels';
+import { study } from './messages/zh-Hant/study';
+import { dialogs } from './messages/zh-Hant/dialogs';
+import { utilsText } from './messages/zh-Hant/utilsText';
+import { review } from './messages/zh-Hant/review';
+import { train } from './messages/zh-Hant/train';
+import { shell } from './messages/zh-Hant/shell';
 
 export const catalogue: Catalogue = {
     messages: {
@@ -241,6 +249,15 @@ export const catalogue: Catalogue = {
         'settings.notation': '記譜法',
         'settings.pieces': '棋子',
         'settings.gameMode': '對局模式',
+
+        ...library,
+        ...panels,
+        ...study,
+        ...dialogs,
+        ...utilsText,
+        ...review,
+        ...train,
+        ...shell,
     },
     endgames: {
         'pawn-vs-general': { name: '單兵勝單將', lesson: '帥佔中路，兵來完成其餘。' },

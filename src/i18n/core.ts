@@ -46,6 +46,9 @@ export interface Catalogue {
     endgames: Record<string, EndgameText>;
 }
 
+/** A language's text for one area catalogue in `messages/en`: every key, as a string. */
+export type AreaTranslation<T> = { readonly [K in keyof T]: string };
+
 export type MessageParams = Record<string, string | number>;
 export type Translate = (key: MessageKey, params?: MessageParams) => string;
 
