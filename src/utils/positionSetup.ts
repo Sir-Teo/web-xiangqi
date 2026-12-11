@@ -52,6 +52,8 @@ function soldierPointOk(side: Side, file: number, rank: number) {
 /** The first reason a set-up position is impossible, as one sentence, or null. */
 export function describeSetupProblem(board: BoardState, sideToMove: Side): string | null {
     const counts: Record<string, number> = {};
+    // A soldier cannot leave its file before it crosses, so each file holds one uncrossed soldier a side.
+    const uncrossedSoldierFiles = new Set<string>();
     for (let rank = 0; rank < 10; rank += 1) {
         for (let file = 0; file < 9; file += 1) {
             const piece = board[rank]?.[file];
@@ -69,6 +71,11 @@ export function describeSetupProblem(board: BoardState, sideToMove: Side): strin
                 return ownRank(side, rank) < 3
                     ? `A ${word} cannot be behind its own starting rank.`
                     : `A ${word} that has not crossed the river must be on its starting file.`;
+            }
+            if (type === 'P' && ownRank(side, rank) <= 4) {
+                const key = `${side}${file}`;
+                if (uncrossedSoldierFiles.has(key)) return `Two ${sideName(side)} soldiers stand on one file before the river, but only one starts on each file.`;
+                uncrossedSoldierFiles.add(key);
             }
         }
     }
