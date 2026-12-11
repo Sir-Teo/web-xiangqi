@@ -74,8 +74,9 @@ batched to React on an interval, not per line.
 
 `useGameReview` searches every ply, converts scores to win percentages and
 grades each move (`utils/review.ts`); a side's accuracy is the
-volatility-weighted mean of its moves (`utils/accuracyAggregate.ts`). Mate
-scores are excluded from centipawn averages. Mistakes and blunders become
+volatility-weighted mean of its moves (`utils/accuracyAggregate.ts`). A move's
+centipawn loss is capped at 1,000 before it is averaged, so a swing to a mate
+score counts as 1,000; the annotation keeps the raw swing. Mistakes and blunders become
 cards in `utils/mistakeQueue.ts` (five-box Leitner schedule);
 `utils/classicEndgames.ts` holds eleven positions whose results
 `npm run check:endgames` reproduces with the shipped engine.
