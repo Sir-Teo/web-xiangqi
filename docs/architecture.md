@@ -99,8 +99,15 @@ unversioned keys are migrated on first read (`utils/storageKeys.ts`).
 - **PGN** (`gameExport.ts`, `moveImport.ts`, `pgnCollection.ts`): review
   quality as NAGs (`$2`/`$4`/`$6`) and `[%eval]` in comments, read back only
   when they match the imported line. Mates are written as `#n`.
-- **XQF** (`xqf.ts`): 象棋桥 / XQStudio binary, versions 10–18 including keyed
-  files.
+- **XQF** (`xqf.ts`): XQStudio binary, versions 10–18 including keyed files.
+- **CBR / CBL** (`cbr.ts`, `cbrCollection.ts`): 象棋桥 (CCBridge) games and
+  libraries, import only. There is no published spec; the layout in `cbr.ts`
+  follows open readers (walker8088/cchess and others) and matches 1,241
+  records in seven real files. A `.cbr` opens on the board like an XQF; a
+  `.cbl` goes through Library → Import PGN collection, which lists at most 500
+  games and leaves out pages that hold only a title or note. Damaged or
+  cut-short records are refused with the game's number; a move the rules
+  refuse ends its branch, as in XQF. Only record layout 2 (CCBridge 3) is read.
 - **DhtmlXQ** (`dhtmlxq.ts`): the 东萍 page block.
 - **FEN**, WXF and Chinese notation (`xiangqiNotation.ts`), and share links
   (`shareUrl.ts`, `shareTree.ts`).
