@@ -1,4 +1,5 @@
 import type { WdlStats } from '../../hooks/useEngine';
+import { useI18n } from '../../i18n/react';
 import './WdlBar.css';
 
 interface WdlBarProps {
@@ -22,19 +23,20 @@ function isUsableWdl(wdl: WdlStats | null): wdl is WdlStats {
 }
 
 export function WdlBar({ wdl, isSearching = false }: WdlBarProps) {
+    const { t } = useI18n();
     if (!isUsableWdl(wdl)) {
         return (
             <div className="wdl-bar-wrap">
                 <div
                     className="wdl-bar wdl-bar-empty"
                     role="img"
-                    aria-label="Win/draw/loss estimate unavailable"
-                    title="Win/draw/loss estimate unavailable"
+                    aria-label={t('panels.wdl.unavailable')}
+                    title={t('panels.wdl.unavailable')}
                 />
                 <div className="wdl-labels">
-                    <span className="wdl-label wdl-win">Red —</span>
-                    <span className="wdl-label wdl-draw">Draw —</span>
-                    <span className="wdl-label wdl-loss">Black —</span>
+                    <span className="wdl-label wdl-win">{t('panels.wdl.red', { percent: '—' })}</span>
+                    <span className="wdl-label wdl-draw">{t('panels.wdl.draw', { percent: '—' })}</span>
+                    <span className="wdl-label wdl-loss">{t('panels.wdl.black', { percent: '—' })}</span>
                 </div>
             </div>
         );
@@ -47,7 +49,7 @@ export function WdlBar({ wdl, isSearching = false }: WdlBarProps) {
     const redPercent = formatPercent(wdl.win, total);
     const drawPercent = formatPercent(wdl.draw, total);
     const blackPercent = formatPercent(wdl.loss, total);
-    const summary = `Win/draw/loss estimate: Red ${redPercent}, Draw ${drawPercent}, Black ${blackPercent}`;
+    const summary = t('panels.wdl.summary', { red: redPercent, draw: drawPercent, black: blackPercent });
 
     return (
         <div className={`wdl-bar-wrap ${isSearching ? 'wdl-bar-live' : ''}`}>
@@ -57,9 +59,9 @@ export function WdlBar({ wdl, isSearching = false }: WdlBarProps) {
                 <div className="wdl-segment wdl-segment-loss" style={{ width: `${lossPct}%` }} />
             </div>
             <div className="wdl-labels">
-                <span className="wdl-label wdl-win">Red {redPercent}</span>
-                <span className="wdl-label wdl-draw">Draw {drawPercent}</span>
-                <span className="wdl-label wdl-loss">Black {blackPercent}</span>
+                <span className="wdl-label wdl-win">{t('panels.wdl.red', { percent: redPercent })}</span>
+                <span className="wdl-label wdl-draw">{t('panels.wdl.draw', { percent: drawPercent })}</span>
+                <span className="wdl-label wdl-loss">{t('panels.wdl.black', { percent: blackPercent })}</span>
             </div>
         </div>
     );

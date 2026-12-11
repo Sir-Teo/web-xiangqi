@@ -3,14 +3,16 @@ import { describeAdvantage } from '../../utils/plainEval';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MoveRecord } from '../../hooks/useXiangqi';
 import {
-    formatReviewQuality,
+    clampWinPercentLoss,
     formatReviewNoteForDisplay,
     formatWinPercentLoss,
-    formatWinPercentLossLabel,
     getMoveQualityClassName,
     isCriticalReviewQuality,
-
-    isFiniteNumber,} from '../../utils/review';
+    isFiniteNumber,
+    type ReviewMoveQuality,
+} from '../../utils/review';
+import { useI18n } from '../../i18n/react';
+import type { Translate } from '../../i18n/core';
 import { compareEvaluationScores, formatEvaluationText, type EvaluationScoreKind } from '../../utils/engineEvalReading';
 import { formatUciMove } from '../../utils/moveNotation';
 import { boardBeforeRecord, formatMoveInStyle, type XiangqiNotationStyle } from '../../utils/xiangqiNotation';
@@ -109,6 +111,7 @@ export const EvalGraph = React.memo(function EvalGraph({
     onNavigate,
     plain = false,
 }: EvalGraphProps) {
+    const { t } = useI18n();
     const [hoverPointIndex, setHoverPointIndex] = useState<number | null>(null);
     const [viewportWidth, setViewportWidth] = useState(420);
     const [shortViewport, setShortViewport] = useState(false);
@@ -227,15 +230,17 @@ export const EvalGraph = React.memo(function EvalGraph({
     const pointIndexForMove = (moveIndex: number) => Math.max(0, Math.min(points.length - 1, moveIndex + 1));
     const currentPointIndex = pointIndexForMove(currentMoveIndex);
     const currentPoint = points[currentPointIndex];
-    const currentPerspectiveDisplay = formatRedPovEval(currentPoint?.eval ?? null, currentPoint?.evalKind)
-        + (currentPoint?.boundText ? ' · Bound' : '');
+    const currentRedPovEval = formatRedPovEval(currentPoint?.eval ?? null, currentPoint?.evalKind, t);
+    const currentPerspectiveDisplay = currentPoint?.boundText
+        ? t('panels.graph.withBound', { eval: currentRedPovEval })
+        : currentRedPovEval;
     // Coach mode: the sentence first, then the number; a bound says it is approximate.
-    const currentAdvantage = describeAdvantage(currentPoint?.eval ?? null, currentPoint?.evalKind);
-    const currentPlainNumber = currentPoint?.eval == null ? null : formatEval(currentPoint.eval, currentPoint.evalKind);
+    const currentAdvantage = describeAdvantage(currentPoint?.eval ?? null, currentPoint?.evalKind, t);
+    const currentPlainNumber = currentPoint?.eval == null ? null : formatEval(currentPoint.eval, t, currentPoint.evalKind);
     const currentPlainDisplay = currentAdvantage
-        ? `${currentAdvantage}${currentPoint?.boundText ? ' (approximate)' : ''}`
-        : 'Not evaluated yet';
-    const currentValueText = currentPoint ? formatGraphValueText(currentPoint) : 'No moves';
+        ? currentPoint?.boundText ? t('panels.graph.approximate', { advantage: currentAdvantage }) : currentAdvantage
+        : t('panels.graph.notEvaluatedYet');
+    const currentValueText = currentPoint ? formatGraphValueText(currentPoint, t) : t('panels.graph.noMoves');
     const hoveredPoint = hoverPointIndex == null ? null : points[hoverPointIndex];
     const pointRenderStep = pixelsPerPoint >= MIN_POINT_MARKER_GAP_PX
         ? 1
@@ -420,16 +425,16 @@ export const EvalGraph = React.memo(function EvalGraph({
     };
 
     const onTouchStart = (event: React.TouchEvent<SVGSVGElement>) => {
-        const t = event.touches[0];
-        touchStartRef.current = { x: t.clientX, y: t.clientY };
-        setHoverPointIndex(nearestPointForClientX(t.clientX, event.currentTarget));
+        const touch = event.touches[0];
+        touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+        setHoverPointIndex(nearestPointForClientX(touch.clientX, event.currentTarget));
     };
 
     const onTouchEnd = (event: React.TouchEvent<SVGSVGElement>) => {
         if (!onNavigate || !touchStartRef.current) return;
-        const t = event.changedTouches[0];
-        const dx = t.clientX - touchStartRef.current.x;
-        const dy = Math.abs(t.clientY - touchStartRef.current.y);
+        const touch = event.changedTouches[0];
+        const dx = touch.clientX - touchStartRef.current.x;
+        const dy = Math.abs(touch.clientY - touchStartRef.current.y);
         touchStartRef.current = null;
         if (Math.abs(dx) < 30 || dy > 60) return;
         setHoverPointIndex(null);
@@ -495,34 +500,34 @@ export const EvalGraph = React.memo(function EvalGraph({
                 {/* A backgrounded tab pauses search; say so, since nothing else on screen shows it. */}
                 <div
                     className={`graph-summary-card${isAnalysisActivityStalled(activity) ? ' graph-summary-card-stalled' : ''}`}
-                    title={describeAnalysisActivity(activity)}
+                    title={describeAnalysisActivity(activity, t)}
                 >
-                    <span>State</span>
-                    <strong>{formatAnalysisActivity(activity)}</strong>
+                    <span>{t('panels.graph.state')}</span>
+                    <strong>{formatAnalysisActivity(activity, t)}</strong>
                     {isAnalysisActivityStalled(activity) ? (
-                        <em className="graph-summary-hint">Tab in background</em>
+                        <em className="graph-summary-hint">{t('panels.graph.tabInBackground')}</em>
                     ) : null}
                 </div>
                 {plain ? (
                     <div className="graph-summary-card" data-testid="graph-plain-position">
-                        <span>Position</span>
+                        <span>{t('panels.graph.position')}</span>
                         <strong title={currentPoint?.boundText ?? currentPerspectiveDisplay}>{currentPlainDisplay}</strong>
                         {currentPlainNumber && currentAdvantage ? <em className="graph-summary-number">{currentPlainNumber}</em> : null}
                     </div>
                 ) : null}
                 {plain ? null : <>
                 <div className="graph-summary-card">
-                    <span>Current</span>
+                    <span>{t('panels.graph.current')}</span>
                     <strong title={currentPoint?.boundText}>{currentPerspectiveDisplay}</strong>
                 </div>
                 <div className="graph-summary-card">
-                    <span>Swing</span>
-                    <strong>{formatEval(swing, 'cp')}</strong>
+                    <span>{t('panels.graph.swing')}</span>
+                    <strong>{formatEval(swing, t, 'cp')}</strong>
                 </div>
                 <div className="graph-summary-card">
-                    <span>Branches</span>
+                    <span>{t('panels.graph.branches')}</span>
                     {/* Continuations leaving the current move, not whether it is the main line. */}
-                    <strong>{currentBranchCount > 1 ? `${currentBranchCount} lines` : 'None'}</strong>
+                    <strong>{currentBranchCount > 1 ? t('panels.graph.branchLines', { count: currentBranchCount }) : t('panels.graph.none')}</strong>
                 </div>
                 </>}
             </div>
@@ -530,7 +535,7 @@ export const EvalGraph = React.memo(function EvalGraph({
                 <div className="graph-scroll-inner">
                     <div className={`graph-svg-stage ${isSweepingLoad ? 'graph-svg-stage-sweeping' : ''}`}>
                         <p id="evaluation-graph-instructions" className="sr-only">
-                            Use Right or Up to advance one move, Left or Down to go back. Press Home or End to jump to the edge of the line.
+                            {t('panels.graph.instructions')}
                         </p>
                         <svg
                             className="winrate-graph"
@@ -547,7 +552,7 @@ export const EvalGraph = React.memo(function EvalGraph({
                             onTouchEnd={onTouchEnd}
                             onTouchCancel={() => setHoverPointIndex(null)}
                             style={{ cursor: onNavigate ? 'pointer' : 'default' }}
-                            aria-label="Evaluation graph move navigator"
+                            aria-label={t('panels.graph.navigatorLabel')}
                             aria-describedby="evaluation-graph-instructions"
                             role="slider"
                             aria-orientation="horizontal"
@@ -593,7 +598,7 @@ export const EvalGraph = React.memo(function EvalGraph({
                                                 y2={y}
                                             />
                                             <text className="graph-grid-text" x={PADDING.left - 8} y={y + 4} textAnchor="end">
-                                                {score === 0 ? '=' : score > 0 ? `R+${score / 100}` : `B+${Math.abs(score) / 100}`}
+                                                {score === 0 ? '=' : score > 0 ? t('panels.graph.axisRed', { n: score / 100 }) : t('panels.graph.axisBlack', { n: Math.abs(score) / 100 })}
                                             </text>
                                         </g>
                                     );
@@ -610,7 +615,7 @@ export const EvalGraph = React.memo(function EvalGraph({
                                                 y2={chartHeight - PADDING.bottom + 6}
                                             />
                                             <text className="graph-axis-text" x={pt.x} y={chartHeight - PADDING.bottom + 18} textAnchor="middle">
-                                                {pt.moveIndex === -1 ? 'Start' : pt.ply}
+                                                {pt.moveIndex === -1 ? t('panels.graph.start') : pt.ply}
                                             </text>
                                         </g>
                                     );
@@ -699,79 +704,93 @@ export const EvalGraph = React.memo(function EvalGraph({
                                 top: `${tooltipY}px`,
                             }}
                         >
-                            <strong>{formatPointLabel(tooltipPoint)}</strong>
-                            <span>{formatRedPovEval(tooltipPoint.eval, tooltipPoint.evalKind)}</span>
+                            <strong>{formatPointLabel(tooltipPoint, t)}</strong>
+                            <span>{formatRedPovEval(tooltipPoint.eval, tooltipPoint.evalKind, t)}</span>
                             {tooltipPoint.boundText && <em>{tooltipPoint.boundText}</em>}
                             {tooltipPoint?.quality ? (
                                 <em className={`graph-tooltip-quality ${tooltipQualityClass}`}>
-                                    {formatReviewQuality(tooltipPoint.quality)}
+                                    {formatQuality(tooltipPoint.quality, t)}
                                     {typeof tooltipPoint.swing === 'number' ? ` · ${Math.round(tooltipPoint.swing)}cp` : ''}
                                 </em>
                             ) : null}
                             {typeof tooltipPoint?.winPercentLoss === 'number' && tooltipPoint.mover !== 'start' ? (
                                 <em
                                     className="graph-tooltip-chance"
-                                    aria-label={formatWinPercentLossLabel(tooltipPoint.winPercentLoss, tooltipPoint.mover)}
+                                    aria-label={formatChanceDrop(tooltipPoint.winPercentLoss, tooltipPoint.mover, t)}
                                 >
-                                    Chance {formatWinPercentLoss(tooltipPoint.winPercentLoss)}
+                                    {t('panels.graph.chance', { loss: formatWinPercentLoss(tooltipPoint.winPercentLoss) })}
                                 </em>
                             ) : null}
                             {tooltipPoint?.reviewNote ? (
                                 <span>{formatReviewNoteForDisplay(tooltipPoint.reviewNote, tooltipPoint.bestMove)}</span>
                             ) : null}
                             {tooltipPoint?.bestMove && tooltipPoint.bestMove !== tooltipPoint.uci ? (
-                                <em>Engine: {tooltipPoint.bestMoveNotation ?? formatUciMove(tooltipPoint.bestMove)}</em>
+                                <em>{t('panels.graph.engineMove', { move: tooltipPoint.bestMoveNotation ?? formatUciMove(tooltipPoint.bestMove) })}</em>
                             ) : null}
-                            {tooltipBranchCount > 1 ? <em>{tooltipBranchCount} branches</em> : null}
+                            {tooltipBranchCount > 1 ? <em>{t('panels.graph.branchCount', { count: tooltipBranchCount })}</em> : null}
                         </div>
                     ) : null}
                 </div>
             </div>
             <div className="graph-legend">
-                <span data-testid="graph-current-point">{currentPoint?.moveIndex === -1 ? 'Start Position' : `${formatPointLabel(currentPoint)} · Ply ${currentPoint?.ply ?? 0}`}</span>
-                <strong title={currentPoint?.boundText}>{plain ? currentPlainNumber ?? 'Not evaluated' : currentPerspectiveDisplay}</strong>
+                <span data-testid="graph-current-point">{currentPoint?.moveIndex === -1 ? t('panels.graph.startPosition') : t('panels.graph.pointPly', { point: formatPointLabel(currentPoint, t), ply: currentPoint?.ply ?? 0 })}</span>
+                <strong title={currentPoint?.boundText}>{plain ? currentPlainNumber ?? t('panels.graph.notEvaluated') : currentPerspectiveDisplay}</strong>
             </div>
             {plain ? null : (
                 <div className="graph-extrema">
-                    <span>Peak Red {formatEval(highestEval, highestKind)}</span>
-                    <span>Peak Black {formatEval(lowestEval === null ? null : -lowestEval, lowestKind)}</span>
+                    <span>{t('panels.graph.peakRed', { eval: formatEval(highestEval, t, highestKind) })}</span>
+                    <span>{t('panels.graph.peakBlack', { eval: formatEval(lowestEval === null ? null : -lowestEval, t, lowestKind) })}</span>
                 </div>
             )}
-            {currentPoint?.boundText && !plain && <p className="graph-bound-note" data-testid="graph-bound-note">Peaks and swing use exact scores.</p>}
+            {currentPoint?.boundText && !plain && <p className="graph-bound-note" data-testid="graph-bound-note">{t('panels.graph.boundNote')}</p>}
         </div>
     );
 });
 
 EvalGraph.displayName = 'EvalGraph';
 
-function formatEval(score: number | null, kind?: EvaluationScoreKind): string {
-    return score === null ? 'n/a' : formatEvaluationText(score, 2, kind) ?? 'n/a';
+function formatEval(score: number | null, t: Translate, kind?: EvaluationScoreKind): string {
+    return score === null ? t('panels.graph.na') : formatEvaluationText(score, 2, kind) ?? t('panels.graph.na');
 }
 
-function formatRedPovEval(score: number | null, kind?: EvaluationScoreKind): string {
-    return score === null ? 'Not evaluated' : `Red POV ${formatEval(score, kind)}`;
+function formatRedPovEval(score: number | null, kind: EvaluationScoreKind | undefined, t: Translate): string {
+    return score === null ? t('panels.graph.notEvaluated') : t('panels.graph.redPov', { eval: formatEval(score, t, kind) });
 }
 
-function formatPointLabel(point: EvalPoint): string {
-    if (point.moveIndex === -1) return 'Start';
-    const side = point.mover === 'red' ? 'Red' : 'Black';
+function formatQuality(quality: ReviewMoveQuality, t: Translate): string {
+    return t(`quality.${quality}`);
+}
+
+/** The mover's lost share of the advantage indicator, in percentage points. */
+function formatChanceDrop(loss: number, mover: 'red' | 'black', t: Translate): string {
+    const normalized = clampWinPercentLoss(loss);
+    const precision = normalized < 10 ? 1 : 0;
+    return t('panels.graph.chanceDrop', {
+        side: t(mover === 'red' ? 'side.red' : 'side.black'),
+        points: Number(normalized.toFixed(precision)),
+    });
+}
+
+function formatPointLabel(point: EvalPoint, t: Translate): string {
+    if (point.moveIndex === -1) return t('panels.graph.start');
+    const side = t(point.mover === 'red' ? 'side.red' : 'side.black');
     const move = point.notation ?? (point.uci ? formatUciMove(point.uci) : '');
-    return `${side} ${move}`.trim();
+    return t('panels.graph.pointLabel', { side, move }).trim();
 }
 
-function formatGraphValueText(point: EvalPoint): string {
+function formatGraphValueText(point: EvalPoint, t: Translate): string {
     const parts = [
-        point.moveIndex === -1 ? 'Start position' : `${formatPointLabel(point)}, ply ${point.ply}`,
-        point.eval === null ? 'Not evaluated' : `Red POV evaluation ${formatEval(point.eval, point.evalKind)}`,
+        point.moveIndex === -1 ? t('panels.graph.startPositionLower') : t('panels.graph.pointPlyValue', { point: formatPointLabel(point, t), ply: point.ply }),
+        point.eval === null ? t('panels.graph.notEvaluated') : t('panels.graph.redPovEvaluation', { eval: formatEval(point.eval, t, point.evalKind) }),
         point.boundText ?? '',
-        point.quality ? formatReviewQuality(point.quality) : '',
+        point.quality ? formatQuality(point.quality, t) : '',
         typeof point.winPercentLoss === 'number' && point.mover !== 'start'
-            ? formatWinPercentLossLabel(point.winPercentLoss, point.mover)
+            ? formatChanceDrop(point.winPercentLoss, point.mover, t)
             : '',
         point.bestMove && point.bestMove !== point.uci
-            ? `engine suggests ${point.bestMoveNotation ?? formatUciMove(point.bestMove)}`
+            ? t('panels.graph.engineSuggests', { move: point.bestMoveNotation ?? formatUciMove(point.bestMove) })
             : '',
-        point.branchCount > 1 ? `${point.branchCount} branches` : '',
+        point.branchCount > 1 ? t('panels.graph.branchCount', { count: point.branchCount }) : '',
     ].filter(Boolean);
-    return parts.join(', ');
+    return parts.join(t('panels.graph.valueSeparator'));
 }
