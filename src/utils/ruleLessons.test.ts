@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RULE_LESSONS, attemptRuleLesson, completeRuleLesson, readRuleLessonProgress, saveRuleLessonProgress } from './ruleLessons';
+import { RULE_LESSONS, attemptRuleLesson, completeRuleLesson, readRuleLessonProgress, ruleLessonText, saveRuleLessonProgress } from './ruleLessons';
 import { describeSetupProblem } from './positionSetup';
 import { hasAnyLegalMove, isInCheck, parseFenBoard, validateMoveStr } from './xiangqi';
 import { RULE_LESSONS_STORAGE_KEY } from './storageKeys';
@@ -17,7 +17,7 @@ describe('guided rule lessons', () => {
         expect(validateMoveStr(lesson.solution, board, 'w').ok).toBe(true);
         const attempt = attemptRuleLesson(lesson, lesson.solution);
         expect(attempt.solved).toBe(true);
-        expect(attempt.message).toBe(lesson.success);
+        expect(attempt.message).toBe(ruleLessonText(lesson).success);
         expect(attempt.board).not.toEqual(board);
         expect(parseFenBoard(lesson.fen)).toEqual(board);
     });
