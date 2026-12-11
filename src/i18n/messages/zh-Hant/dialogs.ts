@@ -205,6 +205,10 @@ export const dialogs: AreaTranslation<typeof source> = {
     'dlg.boardMenu.label': '更多棋盤操作',
     'dlg.boardContext.return': '返回棋盤',
 
+    'dlg.error.title': '棋盤意外中斷了',
+    'dlg.error.message': '重新載入應用程式即可恢復分析棋盤。',
+    'dlg.error.reload': '重新載入',
+
     'dlg.editor.title': '擺放局面',
     'dlg.editor.redGeneral': '紅帥',
     'dlg.editor.redAdvisor': '紅仕',

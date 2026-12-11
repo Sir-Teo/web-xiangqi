@@ -203,6 +203,10 @@ export const dialogs = {
     'dlg.boardMenu.label': 'More board actions',
     'dlg.boardContext.return': 'Return to board',
 
+    'dlg.error.title': 'Something interrupted the board',
+    'dlg.error.message': 'Reload the app to recover the analysis board.',
+    'dlg.error.reload': 'Reload App',
+
     'dlg.editor.title': 'Set up a position',
     'dlg.editor.redGeneral': 'Red general',
     'dlg.editor.redAdvisor': 'Red advisor',
