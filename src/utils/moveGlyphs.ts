@@ -1,15 +1,13 @@
+import { createTranslator, type MessageKey, type Translate } from '../i18n/core';
+
 /** Supplied PGN annotations, independent of the engine's current move grade. */
 export type MoveGlyphs = { nags?: number[] };
 
 const suffixes: Record<string, number> = { '!': 1, '?': 2, '!!': 3, '??': 4, '!?': 5, '?!': 6 };
 const symbols: Record<number, string> = { 1: '!', 2: '?', 3: '!!', 4: '??', 5: '!?', 6: '?!', 10: '=', 13: '∞', 14: '+=', 15: '=+', 16: '±', 17: '∓', 18: '+−', 19: '−+' };
-const descriptions: Record<number, string> = {
-    0: 'Null annotation', 1: 'Good move', 2: 'Poor move', 3: 'Very good move', 4: 'Very poor move',
-    5: 'Speculative move', 6: 'Questionable move', 7: 'Forced move', 8: 'Only reasonable move', 9: 'Worst move',
-    10: 'Drawish position', 11: 'Equal chances, quiet position', 12: 'Equal chances, active position', 13: 'Unclear position',
-    14: 'Red has a slight advantage', 15: 'Black has a slight advantage', 16: 'Red has a moderate advantage',
-    17: 'Black has a moderate advantage', 18: 'Red has a decisive advantage', 19: 'Black has a decisive advantage',
-};
+/** Codes 0–19 have names (`studyUi.glyph.<code>`); the rest are shown by number. */
+const NAMED_GLYPHS = 20;
+const englishTranslate: Translate = /* @__PURE__ */ createTranslator({});
 
 /** PGN defines the complete code space as integers 0–255; keep unknown codes. */
 export function normalizeMoveGlyphs(value: unknown): number[] | undefined {
@@ -39,9 +37,14 @@ export function appendPgnGlyph(target: MoveGlyphs, token: string): boolean {
 }
 
 export function glyphSymbol(code: number): string { return symbols[code] ?? `$${code}`; }
-export function describeGlyph(code: number): string { return descriptions[code] ?? `PGN annotation $${code}`; }
-export function describeMoveGlyphs(nags: number[] | undefined): string {
-    return nags?.length ? `Study annotations: ${nags.map(code => `${glyphSymbol(code)} (${describeGlyph(code)})`).join(', ')}` : '';
+export function describeGlyph(code: number, t: Translate = englishTranslate): string {
+    return Number.isInteger(code) && code >= 0 && code < NAMED_GLYPHS
+        ? t(`studyUi.glyph.${code}` as MessageKey) : t('studyUi.glyph.unknown', { code });
+}
+export function describeMoveGlyphs(nags: number[] | undefined, t: Translate = englishTranslate): string {
+    return nags?.length ? t('studyUi.glyphs.list', {
+        list: nags.map(code => `${glyphSymbol(code)} (${describeGlyph(code, t)})`).join(t('studyUi.listSeparator')),
+    }) : '';
 }
 
 /** Choosing a named judgement replaces its group, preserving unfamiliar codes. */

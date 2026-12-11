@@ -1,10 +1,12 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { chooseMoveGlyph, describeGlyph, glyphSymbol } from '../utils/moveGlyphs';
+import { useI18n } from '../i18n/react';
 import './ImportedGlyphs.css';
 
 export function ImportedGlyphs({ nags, onChange, disabled, gameIdentity, nodeId }: {
     nags: number[] | undefined; onChange: (nags: number[] | undefined) => void; disabled: boolean; gameIdentity: unknown; nodeId: string;
 }) {
+    const { t } = useI18n();
     const [code, setCode] = useState('');
     const [choice, setChoice] = useState('');
     const [error, setError] = useState('');
@@ -14,33 +16,33 @@ export function ImportedGlyphs({ nags, onChange, disabled, gameIdentity, nodeId 
     useLayoutEffect(() => { setCode(''); setChoice(''); setError(''); setAnnouncement(''); }, [gameIdentity, nodeId]);
     const apply = (value: number) => {
         onChange(chooseMoveGlyph(nags, value));
-        setAnnouncement(`Study annotation applied: ${describeGlyph(value)}.`);
+        setAnnouncement(t('studyUi.glyphs.applied', { glyph: describeGlyph(value, t) }));
     };
     return <details className="imported-glyphs" data-testid="imported-glyphs">
-        <summary>Move annotations{nags?.length ? ` (${nags.length})` : ''}</summary>
-        <p>Import or add study symbols here. Engine review keeps them. Without a study move judgement, PGN export can use the review’s grade.</p>
-        {disabled && <p>Pause play to edit study annotations.</p>}
+        <summary>{t('studyUi.glyphs.summary')}{nags?.length ? ` (${nags.length})` : ''}</summary>
+        <p>{t('studyUi.glyphs.intro')}</p>
+        {disabled && <p>{t('studyUi.glyphs.paused')}</p>}
         <form onSubmit={event => { event.preventDefault(); if (choice) apply(Number(choice)); }}>
-        <label>Add or replace a judgement
-            <select className="app-select app-select-roomy" ref={addSelect} aria-label="Add study annotation" aria-describedby={choice ? 'glyph-choice-description' : undefined} value={choice} disabled={disabled}
+        <label>{t('studyUi.glyphs.addLabel')}
+            <select className="app-select app-select-roomy" ref={addSelect} aria-label={t('studyUi.glyphs.addAria')} aria-describedby={choice ? 'glyph-choice-description' : undefined} value={choice} disabled={disabled}
                 onChange={event => setChoice(event.target.value)}>
-                <option value="" disabled>Choose a symbol…</option>
-                {[['Move judgement', 1, 9], ['Position', 10, 19]].map(([label, first, last]) => <optgroup key={label} label={String(label)}>
+                <option value="" disabled>{t('studyUi.glyphs.choose')}</option>
+                {([['studyUi.glyphs.groupMove', 1, 9], ['studyUi.glyphs.groupPosition', 10, 19]] as const).map(([label, first, last]) => <optgroup key={label} label={t(label)}>
                     {Array.from({ length: Number(last) - Number(first) + 1 }, (_, index) => Number(first) + index).map(value =>
-                        <option key={value} value={value}>{glyphSymbol(value)} — {describeGlyph(value)}</option>)}
+                        <option key={value} value={value}>{glyphSymbol(value)} — {describeGlyph(value, t)}</option>)}
                 </optgroup>)}
             </select>
-            {choice && <span id="glyph-choice-description">{describeGlyph(Number(choice))}</span>}
+            {choice && <span id="glyph-choice-description">{describeGlyph(Number(choice), t)}</span>}
         </label>
-        <button type="submit" disabled={disabled || !choice}>Apply symbol</button>
+        <button type="submit" disabled={disabled || !choice}>{t('studyUi.glyphs.apply')}</button>
         </form>
         <ul>{nags?.map(value => <li key={value}>
-            <span><strong>{glyphSymbol(value)}</strong> {describeGlyph(value)} <small>${value}</small></span>
-            <button type="button" disabled={disabled} aria-label={`Remove ${describeGlyph(value)} ($${value})`}
-                onClick={() => { onChange(nags.filter(code => code !== value)); setAnnouncement(`Study annotation removed: ${describeGlyph(value)}.`); addSelect.current?.focus(); }}>Remove</button>
+            <span><strong>{glyphSymbol(value)}</strong> {describeGlyph(value, t)} <small>${value}</small></span>
+            <button type="button" disabled={disabled} aria-label={t('studyUi.glyphs.removeLabel', { glyph: describeGlyph(value, t), code: value })}
+                onClick={() => { onChange(nags.filter(code => code !== value)); setAnnouncement(t('studyUi.glyphs.removed', { glyph: describeGlyph(value, t) })); addSelect.current?.focus(); }}>{t('studyUi.glyphs.remove')}</button>
         </li>)}</ul>
         <details className="glyph-code-editor">
-            <summary>Numeric PGN code</summary>
+            <summary>{t('studyUi.glyphs.numeric')}</summary>
             <form onSubmit={event => {
                 event.preventDefault();
                 const input = numericInput.current;
@@ -50,13 +52,13 @@ export function ImportedGlyphs({ nags, onChange, disabled, gameIdentity, nodeId 
                 requestAnimationFrame(() => {
                     if (input === document.activeElement) input?.scrollIntoView({ block: 'nearest' });
                 });
-                if (!/^\d{1,3}$/.test(code) || Number(code) > 255) { setError('Enter a whole number from 0 to 255.'); return; }
+                if (!/^\d{1,3}$/.test(code) || Number(code) > 255) { setError(t('studyUi.glyphs.codeError')); return; }
                 apply(Number(code)); setCode(''); setError('');
             }}>
-                <label>Code (0–255)<input ref={numericInput} aria-label="Numeric PGN annotation" inputMode="numeric" maxLength={3} value={code}
+                <label>{t('studyUi.glyphs.codeLabel')}<input ref={numericInput} aria-label={t('studyUi.glyphs.codeAria')} inputMode="numeric" maxLength={3} value={code}
                     aria-invalid={Boolean(error)} aria-describedby={error ? 'glyph-code-error' : undefined}
                     disabled={disabled} onChange={event => { setCode(event.target.value); setError(''); }} /></label>
-                <button type="submit" disabled={disabled || !code}>Add code</button>
+                <button type="submit" disabled={disabled || !code}>{t('studyUi.glyphs.addCode')}</button>
                 {error && <p id="glyph-code-error" role="alert">{error}</p>}
             </form>
         </details>
