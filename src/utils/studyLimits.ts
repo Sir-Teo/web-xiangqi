@@ -1,5 +1,5 @@
 import type { Translate } from '../i18n/core';
-import { englishTranslate } from '../i18n/english';
+import { utilsEnglishTranslate } from '../i18n/utilsEnglish';
 
 /** Bound history depth separately from the number of alternatives in a study. */
 export const MAX_STUDY_LINE_MOVES = 1024;
@@ -13,7 +13,7 @@ export function studyCapacityError(nodeCount: number, nextPly: number): StudyCap
     return undefined;
 }
 
-export function studyCapacityMessage(error: StudyCapacityError, t: Translate = englishTranslate): string {
+export function studyCapacityMessage(error: StudyCapacityError, t: Translate = utilsEnglishTranslate): string {
     return error === 'line-full'
         ? t('ut.study.lineFull', { limit: MAX_STUDY_LINE_MOVES })
         : t('ut.study.full', { limit: MAX_STUDY_TREE_NODES });

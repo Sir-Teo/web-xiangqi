@@ -1,3 +1,6 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { aiStrengthLabel, AI_STRENGTH_LABELS, describeAiStrength } from '../utils/aiOpponent';
 import { describeAnalysisActivity, formatAnalysisActivity } from '../utils/analysisActivity';
@@ -119,5 +122,34 @@ describe('text built in utils', () => {
         expect(formatCapturedTrayLabel('Black', [], viT)).toBe('Quân bị Đen ăn: không có');
         expect(resultLabel(undefined, viT)).toBe('Chưa có kết quả');
         expect(describeAdvantage(20, undefined, viT)).toBe('Cân bằng');
+    });
+});
+
+/** Every module a file loads at run time, following relative imports (type-only ones carry no code). */
+function runtimeImports(entry: string): Set<string> {
+    const seen = new Set<string>();
+    const visit = (file: string) => {
+        if (seen.has(file)) return;
+        seen.add(file);
+        const source = readFileSync(file, 'utf8');
+        for (const match of source.matchAll(/(?:^|\n)\s*(?:import|export)\s+(?!type\s)[^;]*?from\s*['"](\.[^'"]+)['"]/g)) {
+            const target = resolve(dirname(file), match[1]);
+            const found = [`${target}.ts`, `${target}.tsx`, join(target, 'index.ts')].find(existsSync);
+            if (found) visit(found);
+        }
+    };
+    visit(entry);
+    return seen;
+}
+
+describe('web workers', () => {
+    it('never load the full English catalogue, which a bundle keeps whole once imported', () => {
+        const src = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+        const workers = readdirSync(join(src, 'workers')).filter((name) => /\.worker\.ts$/.test(name));
+        expect(workers.length).toBeGreaterThan(0);
+        for (const worker of workers) {
+            const loaded = [...runtimeImports(join(src, 'workers', worker))].map((file) => relative(src, file));
+            expect(loaded.filter((file) => /^i18n[\\/](en|core|english)\.ts$/.test(file)), worker).toEqual([]);
+        }
     });
 });

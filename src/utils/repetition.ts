@@ -1,5 +1,5 @@
 import type { Translate } from '../i18n/core';
-import { englishTranslate } from '../i18n/english';
+import { utilsEnglishTranslate } from '../i18n/utilsEnglish';
 import { boardToFen, type BoardState, type Side } from './xiangqi';
 
 /**
@@ -127,7 +127,7 @@ export function shouldReportRepetition(report: RepetitionReport): boolean {
     return report.occurrences >= REPETITION_REPORT_THRESHOLD;
 }
 
-export function formatRepetitionHeadline(report: RepetitionReport, t: Translate = englishTranslate): string {
+export function formatRepetitionHeadline(report: RepetitionReport, t: Translate = utilsEnglishTranslate): string {
     switch (report.verdict) {
         case 'red-perpetual-check':
             return t('ut.repetition.redHeadline');
@@ -140,7 +140,7 @@ export function formatRepetitionHeadline(report: RepetitionReport, t: Translate 
     }
 }
 
-export function formatRepetitionRule(report: RepetitionReport, t: Translate = englishTranslate): string {
+export function formatRepetitionRule(report: RepetitionReport, t: Translate = utilsEnglishTranslate): string {
     switch (report.verdict) {
         case 'red-perpetual-check':
             return t('ut.repetition.redRule');

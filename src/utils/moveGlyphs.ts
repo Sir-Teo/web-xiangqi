@@ -1,5 +1,5 @@
 import type { Translate } from '../i18n/core';
-import { englishTranslate } from '../i18n/english';
+import { utilsEnglishTranslate } from '../i18n/utilsEnglish';
 
 /** Supplied PGN annotations, independent of the engine's current move grade. */
 export type MoveGlyphs = { nags?: number[] };
@@ -38,10 +38,10 @@ export function appendPgnGlyph(target: MoveGlyphs, token: string): boolean {
 }
 
 export function glyphSymbol(code: number): string { return symbols[code] ?? `$${code}`; }
-export function describeGlyph(code: number, t: Translate = englishTranslate): string {
+export function describeGlyph(code: number, t: Translate = utilsEnglishTranslate): string {
     return isDescribedGlyph(code) ? t(`ut.glyph.${code}`) : t('ut.glyph.other', { code });
 }
-export function describeMoveGlyphs(nags: number[] | undefined, t: Translate = englishTranslate): string {
+export function describeMoveGlyphs(nags: number[] | undefined, t: Translate = utilsEnglishTranslate): string {
     if (!nags?.length) return '';
     const glyphs = nags.map(code => `${glyphSymbol(code)} (${describeGlyph(code, t)})`).join(t('ut.list.separator'));
     return t('ut.glyph.summary', { glyphs });
