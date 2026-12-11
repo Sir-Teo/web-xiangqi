@@ -96,10 +96,12 @@ export const ReviewPanel = memo(function ReviewPanel({
 }: Props) {
     const reviewActionRef = useRef<HTMLButtonElement>(null);
     const reviewTitleRef = useRef<HTMLHeadingElement>(null);
+    const reviewActionText = status === 'running' ? 'Cancel' : status === 'done' ? 'Re-run' : startLabel ?? (canStart ? 'Run Review' : 'Engine Loading');
+    // Each name starts with the visible text, so voice control can say what it sees (WCAG 2.5.3).
     const reviewActionAriaLabel = status === 'running' ? 'Cancel running game review'
         : status === 'done'
             ? (canStart ? 'Re-run game review' : `Re-run game review unavailable: ${startTitle ?? 'not ready'}`)
-            : (canStart ? undefined : `Game review unavailable: ${startTitle ?? 'not ready'}`);
+            : (canStart ? undefined : `${reviewActionText}, game review unavailable: ${startTitle ?? 'not ready'}`);
     useEffect(() => {
         const target = document.activeElement;
         if (target !== reviewActionRef.current && target !== reviewTitleRef.current) return;
@@ -209,7 +211,7 @@ export const ReviewPanel = memo(function ReviewPanel({
                         aria-label={reviewActionAriaLabel}
                         data-testid={status === 'running' ? 'cancel-review-btn' : status === 'done' ? 'rerun-review-btn' : 'start-review-btn'}
                     >
-                        {status === 'running' ? 'Cancel' : status === 'done' ? 'Re-run' : startLabel ?? (canStart ? 'Run Review' : 'Engine Loading')}
+                        {reviewActionText}
                     </button>
                     {status === 'done' ? (
                         <button
