@@ -2,15 +2,40 @@
  * Adds COOP/COEP headers for hosts (GitHub Pages) that cannot send them, so the page is
  * cross-origin isolated and can run the threaded engine. Network first; a cached copy is
  * served only when the network is unreachable. If this worker is absent, the app runs single-threaded.
+ *
+ * Offline, it serves the whole build, stored when the worker installs, so a panel or dialog never
+ * opened online still opens offline.
  */
 
-self.addEventListener('install', () => {
+/**
+ * This build's files, filled in by vite.config.ts: `{ build, files }`, where `build` hashes their
+ * contents, so every deploy changes this script and the browser installs it again. The engine is
+ * not listed: it downloads only when analysis is asked for (the 53MB weights must never download
+ * on install), and is cached then. null when served unbuilt (dev server, tests): nothing is precached.
+ */
+const BUILD = null;
+const BUILD_CACHE_PREFIX = 'web-xiangqi-build-';
+const BUILD_CACHE = BUILD ? BUILD_CACHE_PREFIX + BUILD.build : null;
+const BUILD_FILES = new Set(BUILD ? BUILD.files : []);
+const PRECACHE_PARALLEL = 4;
+/** Content-hashed names: the same name always holds the same bytes. */
+const HASHED = /^assets\//;
+/** vite preview sends `Vary: Origin`; entries are stored by URL alone, so ignore it. */
+const MATCH = { ignoreVary: true };
+
+self.addEventListener('install', (event) => {
     // The page reloads once to become isolated.
     self.skipWaiting();
+    // An update stores the new build before taking over; the old worker serves meanwhile. A first
+    // install does not wait, or the isolation reload would wait behind the downloads: it stores
+    // the build once active. Storing never fails the install, so isolation never depends on it.
+    if (self.registration.active) event.waitUntil(precacheBuild());
 });
 
 self.addEventListener('activate', (event) => {
-    event.waitUntil(self.clients.claim());
+    // Only the claim is waited for: requests wait until activation ends, and the reloaded page
+    // must not wait behind the downloads. Fetch events keep the worker alive while it stores.
+    event.waitUntil(self.clients.claim().then(() => { precacheBuild(); }));
 });
 
 /**
@@ -21,28 +46,138 @@ self.addEventListener('activate', (event) => {
 const WEIGHTS_CACHE = 'pikafish-weights-v1';
 
 /**
- * Last loaded build, read only when fetch() itself fails (offline). Engine files with
- * `pikafish-sha256` and the bare weights are cached elsewhere, so nothing is stored twice.
+ * What the page loaded, read only when fetch() itself fails (offline) and the build's own copy
+ * is missing. Engine files with `pikafish-sha256` and the bare weights are cached elsewhere, so
+ * nothing is stored twice.
  */
 const OFFLINE_CACHE = 'web-xiangqi-offline-v1';
 const OFFLINE_LIMIT = 80;
 
+function scopeUrl(path) {
+    return new URL(path, self.registration.scope).href;
+}
+
 function offlineKey(request) {
     const url = new URL(request.url);
     // One copy of the page, whatever a share link put after it.
-    if (request.mode === 'navigate') return new URL('./', self.registration.scope).href;
+    if (request.mode === 'navigate') return scopeUrl('./');
     return url.href;
+}
+
+/** Where a listed file is stored: the page under the scope root, as navigations look it up. */
+function buildKey(file) {
+    return file === 'index.html' ? scopeUrl('./') : scopeUrl(file);
+}
+
+let precaching = null;
+let precached = false;
+
+/**
+ * Stores every listed file the build's cache lacks. Runs once at a time; again after each
+ * navigation to the app until one pass completes. Never rejects.
+ */
+function precacheBuild() {
+    if (!BUILD_CACHE || precached) return Promise.resolve();
+    if (!precaching) {
+        precaching = storeBuild()
+            .then((complete) => { precached = complete; }, () => {})
+            .finally(() => { precaching = null; });
+    }
+    return precaching;
+}
+
+async function storeBuild() {
+    const cache = await caches.open(BUILD_CACHE);
+    const pending = BUILD.files.slice();
+    let complete = true;
+    const next = async () => {
+        for (let file = pending.shift(); file !== undefined; file = pending.shift()) {
+            if (!(await storeFile(cache, file))) complete = false;
+        }
+    };
+    await Promise.all(Array.from({ length: PRECACHE_PARALLEL }, next));
+    if (complete) await dropOldBuilds();
+    return complete;
+}
+
+async function storeFile(cache, file) {
+    const key = buildKey(file);
+    try {
+        if (await cache.match(key, MATCH)) return true;
+        // An earlier build's copy of a hashed file is the same file: no need to download it again.
+        const earlier = HASHED.test(file) ? await matchOtherBuilds(key) : null;
+        if (earlier) {
+            await cache.put(key, earlier);
+            return true;
+        }
+        const response = await fetch(scopeUrl(file), {
+            cache: HASHED.test(file) ? 'default' : 'no-cache',
+            credentials: 'same-origin',
+        });
+        if (response.status !== 200 || response.type !== 'basic') return false;
+        // A page from a newer deploy would point at chunks this build does not have.
+        if (file === 'index.html' && !belongsToBuild(await response.clone().text())) return false;
+        await cache.put(key, response);
+        return true;
+    } catch (_) {
+        // Offline, gone or over quota; the next navigation tries again.
+        return false;
+    }
+}
+
+function belongsToBuild(html) {
+    for (const match of html.matchAll(/(?:src|href)="[^"]*?\/(assets\/[^"?#]+)"/g)) {
+        if (!BUILD_FILES.has(match[1])) return false;
+    }
+    return true;
+}
+
+async function buildCacheNames() {
+    return (await caches.keys()).filter((name) => name.startsWith(BUILD_CACHE_PREFIX) && name !== BUILD_CACHE);
+}
+
+async function matchOtherBuilds(key) {
+    for (const name of (await buildCacheNames()).reverse()) {
+        const hit = await caches.match(key, { ...MATCH, cacheName: name });
+        if (hit) return hit;
+    }
+    return null;
+}
+
+/** Keeps this build and the one before it, which a tab opened before the update may still load from. */
+async function dropOldBuilds() {
+    const older = await buildCacheNames();
+    for (const name of older.slice(0, -1)) await caches.delete(name);
 }
 
 async function remember(request, response) {
     try {
-        const cache = await caches.open(OFFLINE_CACHE);
         const key = offlineKey(request);
+        // Already in the build's own cache: one copy is enough.
+        if (BUILD_CACHE && isListed(key) && await caches.match(key, { ...MATCH, cacheName: BUILD_CACHE })) return;
+        const cache = await caches.open(OFFLINE_CACHE);
         await cache.delete(key);
         await cache.put(key, response);
         const keys = await cache.keys();
         for (const stale of keys.slice(0, Math.max(0, keys.length - OFFLINE_LIMIT))) await cache.delete(stale);
     } catch (_) { /* best effort */ }
+}
+
+function isListed(key) {
+    if (key === scopeUrl('./')) return BUILD_FILES.has('index.html');
+    const scope = self.registration.scope;
+    return key.startsWith(scope) && BUILD_FILES.has(key.slice(scope.length));
+}
+
+/** The build's copy first (complete, so the page and its chunks match), then what the page loaded, then an older build's. */
+async function cachedCopy(request) {
+    const key = offlineKey(request);
+    const names = [BUILD_CACHE, OFFLINE_CACHE, ...(await buildCacheNames()).reverse()].filter(Boolean);
+    for (const cacheName of names) {
+        const hit = await caches.match(key, { ...MATCH, cacheName });
+        if (hit) return hit;
+    }
+    return null;
 }
 
 async function networkFirst(event) {
@@ -56,12 +191,13 @@ async function networkFirst(event) {
         if (keep && response.status === 200 && response.type === 'basic') {
             event.waitUntil(remember(request, response.clone()));
         }
+        // Each visit finishes storing the build if an earlier pass was cut short.
+        if (request.mode === 'navigate') event.waitUntil(precacheBuild());
         return isolated(response);
     } catch (error) {
         let cached = null;
         try {
-            const cache = await caches.open(OFFLINE_CACHE);
-            cached = await cache.match(offlineKey(request));
+            cached = await cachedCopy(request);
         } catch (_) { /* fall through to the original failure */ }
         if (cached) return isolated(cached);
         throw error;
@@ -121,6 +257,9 @@ self.addEventListener('fetch', (event) => {
 
     // `only-if-cached` outside same-origin mode throws if passed to fetch().
     if (request.cache === 'only-if-cached' && request.mode !== 'same-origin') return;
+
+    // Keeps the worker alive while it stores the build.
+    if (precaching) event.waitUntil(precaching);
 
     // Versioned (`pikafish-sha256`) requests are cached by the wrapper; revalidate the rest here.
     if (WEIGHTS_PATTERN.test(new URL(request.url).pathname) && !new URL(request.url).searchParams.has('pikafish-sha256')) {

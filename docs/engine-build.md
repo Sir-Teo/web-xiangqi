@@ -46,7 +46,9 @@ For a clean rebuild, `rm -rf .deps/pikafish` first.
   `public/coi-sw.js` adds them (about 0.5M nodes/s single-threaded vs 3.9M
   threaded on the deployed site).
 - The same worker keeps the 53 MB weights in Cache Storage (revalidated on
-  every load) and a network-first copy of the app for offline use.
+  every load) and stores the rest of the build for offline use. The engine is
+  never precached: it is cached when analysis first starts, the cores and
+  weights by hash.
 
 ## Benchmarks
 

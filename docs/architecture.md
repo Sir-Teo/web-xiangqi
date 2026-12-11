@@ -66,9 +66,16 @@ batched to React on an interval, not per line.
   single-threaded engine working.
 - **Caching and offline.** `engine-assets.json` lists hashes for the JS, WASM
   and NNUE; the wrapper verifies them and reuses Cache Storage copies.
-  `coi-sw.js` keeps a network-first copy of the app shell so the app opens
-  offline after one visit. The weights are prefetched when idle on fast,
-  unmetered links, and `navigator.storage.persist()` is requested once ready.
+  The build writes `build-files.json` (every file but the engine, which loads
+  only on request, plus a hash of their contents) and fills the same list into
+  `dist/coi-sw.js`, so each deploy changes the worker. It stays network-first,
+  but stores the whole build in `web-xiangqi-build-<hash>` once active (an
+  update stores it before taking over), keeps the previous build for tabs
+  still running it, and serves from there when offline. So every lazy panel,
+  dialog and language opens offline after one visit
+  (`npm run test:offline:browser`). Storing never fails the install. The
+  weights are prefetched when idle on fast, unmetered links, and
+  `navigator.storage.persist()` is requested once ready.
 
 ## Review and training
 
