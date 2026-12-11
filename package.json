@@ -38,6 +38,7 @@
     "test:cloud-tablebase:browser": "node scripts/test-cloud-tablebase-browser.cjs",
     "test:offline:browser": "node scripts/test-offline-browser.cjs",
     "check:endgames": "node scripts/check-classic-endgames.cjs",
+    "check:puzzles": "node scripts/check-puzzles.cjs",
     "test:ui:install": "playwright install chromium",
     "test:ui:layout": "node scripts/test-ui-layout.cjs",
     "test:ui:soak": "node scripts/test-ui-soak.cjs",
