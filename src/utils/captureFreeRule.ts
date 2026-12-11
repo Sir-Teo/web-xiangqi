@@ -3,6 +3,8 @@
  * and scales every eval by `v -= v * rule60 / 253`, so a won ending drifts towards level.
  * Report only: the app never adjudicates, since the ruleset is the tournament's call.
  */
+import type { Translate } from '../i18n/core';
+import { englishTranslate } from '../i18n/english';
 
 /** `position.cpp`: `if (st->rule60 >= 120)` is a draw, in plies. */
 export const CAPTURE_FREE_DRAW_PLIES = 120;
@@ -41,17 +43,13 @@ export function describeCaptureFree(plies: number | null): CaptureFreeReport | n
     };
 }
 
-export function formatCaptureFreeHeadline(report: CaptureFreeReport): string {
-    return `${report.moves} counted moves without a capture`;
+export function formatCaptureFreeHeadline(report: CaptureFreeReport, t: Translate = englishTranslate): string {
+    return t('ut.captureFree.headline', { moves: report.moves });
 }
 
-export function formatCaptureFreeRule(report: CaptureFreeReport): string {
-    if (report.reached) {
-        return 'The 60-move counter has reached its limit. The engine can score a draw here; ' +
-            'mate and repetition rulings take precedence. ' +
-            'Play is not stopped here: which ruleset applies is the tournament\'s to decide.';
-    }
-    const remaining = report.movesLeft === 1 ? '1 move left' : `${report.movesLeft} moves left`;
-    return `The engine can draw at 60 counted moves and shades its evaluation towards level ` +
-        `as the counter rises. ${remaining}. Extended checking sequences can delay the limit.`;
+export function formatCaptureFreeRule(report: CaptureFreeReport, t: Translate = englishTranslate): string {
+    if (report.reached) return t('ut.captureFree.reached');
+    return report.movesLeft === 1
+        ? t('ut.captureFree.oneLeft')
+        : t('ut.captureFree.movesLeft', { count: report.movesLeft });
 }

@@ -1,3 +1,6 @@
+import type { MessageKey, Translate } from '../i18n/core';
+import { englishTranslate } from '../i18n/english';
+
 /**
  * What the analysis engine is doing right now, shared by the graph State card, the
  * engine Search card and the status line so they never disagree.
@@ -41,33 +44,24 @@ export function resolveAnalysisActivity(input: AnalysisActivityInput): AnalysisA
     return 'idle';
 }
 
-const ACTIVITY_LABELS: Record<AnalysisActivity, string> = {
+const ACTIVITY_KEYS: Record<AnalysisActivity, { label: MessageKey; hint: MessageKey }> = {
     // "Analysis off", not "Engine off": in Play mode the engine is still running.
-    'analysis-off': 'Analysis off',
-    loading: 'Loading engine',
-    background: 'Paused',
-    queued: 'Queued',
-    searching: 'Analyzing',
-    idle: 'Idle',
+    'analysis-off': { label: 'ut.activity.off', hint: 'ut.activity.offHint' },
+    loading: { label: 'ut.activity.loading', hint: 'ut.activity.loadingHint' },
+    background: { label: 'ut.activity.background', hint: 'ut.activity.backgroundHint' },
+    queued: { label: 'ut.activity.queued', hint: 'ut.activity.queuedHint' },
+    searching: { label: 'ut.activity.searching', hint: 'ut.activity.searchingHint' },
+    idle: { label: 'ut.activity.idle', hint: 'ut.activity.idleHint' },
 };
 
 /** The short word that goes in a stat card. */
-export function formatAnalysisActivity(activity: AnalysisActivity): string {
-    return ACTIVITY_LABELS[activity];
+export function formatAnalysisActivity(activity: AnalysisActivity, t: Translate = englishTranslate): string {
+    return t(ACTIVITY_KEYS[activity].label);
 }
 
-const ACTIVITY_HINTS: Record<AnalysisActivity, string> = {
-    'analysis-off': 'Switch to Analysis to evaluate this position.',
-    loading: 'The engine is still starting up.',
-    background: 'Analysis pauses while this tab is in the background, and resumes when you come back.',
-    queued: 'A search is waiting for the engine.',
-    searching: 'The engine is searching this position.',
-    idle: 'The engine has finished this position.',
-};
-
 /** The sentence behind the word. */
-export function describeAnalysisActivity(activity: AnalysisActivity): string {
-    return ACTIVITY_HINTS[activity];
+export function describeAnalysisActivity(activity: AnalysisActivity, t: Translate = englishTranslate): string {
+    return t(ACTIVITY_KEYS[activity].hint);
 }
 
 /** Whether the state is one the user should be told about rather than left to infer. */

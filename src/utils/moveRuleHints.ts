@@ -1,61 +1,46 @@
+import type { MessageKey, Translate } from '../i18n/core';
+import { englishTranslate } from '../i18n/english';
+
 /**
  * Player-facing sentences for `validatePieceMove` reasons. A record, not a switch, so the test can
  * assert every reason the rules engine produces has a key.
  */
-export const MOVE_RULE_HINTS: Record<string, string> = {
-    'horse leg blocked':
-        'Horse leg is blocked.',
-    'elephant eye blocked':
-        'Elephant eye is blocked.',
-    'cannon capture needs one screen':
-        'Cannon captures need exactly one screen.',
-    'cannon moves orthogonally':
-        'Cannon moves in straight lines.',
-    'cannon path blocked':
-        'Cannon path is blocked.',
-    'rook moves orthogonally':
-        'Chariot moves in straight lines.',
-    'rook path blocked':
-        'Chariot path is blocked.',
-    'horse moves in an L':
-        'Horse moves one point straight, then one point diagonal.',
-    'advisor moves 1 diagonally':
-        'Advisor moves one point diagonally inside the palace.',
-    'advisor must stay in palace':
-        'Advisor must stay inside the palace.',
-    'general moves 1 orthogonally':
-        'General moves one point orthogonally inside the palace.',
-    'general must stay in palace':
-        'General must stay inside the palace.',
-    'generals cannot face each other':
-        'Generals cannot face each other.',
-    'move must change square':
-        'Choose a different destination square.',
-    'move leaves general in check':
-        'That leaves your general in check.',
-    'elephant moves 2 diagonally':
-        'Elephant moves two points diagonally.',
-    'elephant cannot cross river':
-        'Elephant cannot cross the river.',
-    'pawn move is illegal':
-        'Soldiers move forward, then sideways after crossing the river.',
-    'not your piece':
-        'Move the side whose turn it is.',
-    'cannot capture your own piece':
-        'Choose an empty square or an opposing piece.',
-    'out of bounds':
-        'That square is off the board.',
-    'no piece on source square':
-        'There is no piece on that square.',
-    'invalid move format':
-        'That move could not be read.',
+const MOVE_RULE_HINT_KEYS: Record<string, MessageKey> = {
+    'horse leg blocked': 'ut.rule.horseLegBlocked',
+    'elephant eye blocked': 'ut.rule.elephantEyeBlocked',
+    'cannon capture needs one screen': 'ut.rule.cannonScreen',
+    'cannon moves orthogonally': 'ut.rule.cannonStraight',
+    'cannon path blocked': 'ut.rule.cannonBlocked',
+    'rook moves orthogonally': 'ut.rule.chariotStraight',
+    'rook path blocked': 'ut.rule.chariotBlocked',
+    'horse moves in an L': 'ut.rule.horseShape',
+    'advisor moves 1 diagonally': 'ut.rule.advisorStep',
+    'advisor must stay in palace': 'ut.rule.advisorPalace',
+    'general moves 1 orthogonally': 'ut.rule.generalStep',
+    'general must stay in palace': 'ut.rule.generalPalace',
+    'generals cannot face each other': 'ut.rule.generalsFacing',
+    'move must change square': 'ut.rule.sameSquare',
+    'move leaves general in check': 'ut.rule.leavesCheck',
+    'elephant moves 2 diagonally': 'ut.rule.elephantStep',
+    'elephant cannot cross river': 'ut.rule.elephantRiver',
+    'pawn move is illegal': 'ut.rule.soldier',
+    'not your piece': 'ut.rule.notYourPiece',
+    'cannot capture your own piece': 'ut.rule.ownPiece',
+    'out of bounds': 'ut.rule.offBoard',
+    'no piece on source square': 'ut.rule.noPiece',
+    'invalid move format': 'ut.rule.unreadable',
 };
 
-export const UNKNOWN_MOVE_RULE_HINT = 'That move is not legal in this position.';
+/** The English sentences, by reason. */
+export const MOVE_RULE_HINTS: Record<string, string> = Object.fromEntries(
+    Object.entries(MOVE_RULE_HINT_KEYS).map(([reason, key]) => [reason, englishTranslate(key)]),
+);
 
-export function formatMoveRuleHint(reason?: string): string {
-    if (!reason) return UNKNOWN_MOVE_RULE_HINT;
-    const hint = MOVE_RULE_HINTS[reason];
-    if (hint) return hint;
+export const UNKNOWN_MOVE_RULE_HINT = englishTranslate('ut.rule.unknown');
+
+export function formatMoveRuleHint(reason?: string, t: Translate = englishTranslate): string {
+    if (!reason) return t('ut.rule.unknown');
+    const key = Object.prototype.hasOwnProperty.call(MOVE_RULE_HINT_KEYS, reason) ? MOVE_RULE_HINT_KEYS[reason] : undefined;
+    if (key) return t(key);
     return `${reason.charAt(0).toUpperCase()}${reason.slice(1)}.`;
 }
