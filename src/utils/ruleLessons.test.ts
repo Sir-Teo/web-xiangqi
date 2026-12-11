@@ -4,6 +4,8 @@ import { describeSetupProblem } from './positionSetup';
 import { hasAnyLegalMove, isInCheck, parseFenBoard, validateMoveStr } from './xiangqi';
 import { RULE_LESSONS_STORAGE_KEY } from './storageKeys';
 import type { KeyValueStorage } from './storage';
+import { createTranslator } from '../i18n/core';
+import { catalogue as zhHans } from '../i18n/zh-Hans';
 
 function memoryStorage(initial: string | null = null): KeyValueStorage {
     const values = new Map(initial === null ? [] : [[RULE_LESSONS_STORAGE_KEY, initial]]);
@@ -38,6 +40,13 @@ describe('guided rule lessons', () => {
         expect(attempt.solved).toBe(false);
         expect(attempt.message).toMatch(/That move is legal/);
         expect(attempt.board).toEqual(parseFenBoard(lesson.fen));
+    });
+    it('teaches in the reader\'s language', () => {
+        const t = createTranslator(zhHans.messages);
+        const lesson = RULE_LESSONS[0];
+        expect(ruleLessonText(lesson, t).title).toBe('车：直线畅通');
+        expect(attemptRuleLesson(lesson, lesson.solution, t).message).toBe(ruleLessonText(lesson, t).success);
+        expect(attemptRuleLesson(lesson, 'a4a5', t).message).toBe(`这步棋合法。但本练习要求：${ruleLessonText(lesson, t).task}`);
     });
     it('requires the cannon screen', () => {
         const lesson = RULE_LESSONS[2];
