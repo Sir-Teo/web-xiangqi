@@ -635,11 +635,14 @@ export function renameGame(id: string, label: string): boolean {
     return writeAll(renamed);
 }
 
+/** Room in a backup for fields beside `games` (the Train tab's records: utils/trainingBackup). */
+export const MAX_BACKUP_EXTRAS_LENGTH = 500_000;
+
 /** Versioned, portable backup. Recovery downloads use LibraryState.raw instead. */
-export function exportLibraryBackup(): string | null {
+export function exportLibraryBackup(extras: Record<string, unknown> = {}): string | null {
     const state = loadLibraryState();
     if (state.mutationBlocked) return null;
-    return JSON.stringify({ format: 'web-xiangqi-library', version: 1, games: state.games });
+    return JSON.stringify({ format: 'web-xiangqi-library', version: 1, games: state.games, ...extras });
 }
 
 export type LibraryRestoreChoices = Record<string, { choice: 'keep' | 'replace' | 'copy'; expected: string }>;
@@ -656,7 +659,7 @@ export type LibraryRestorePreview = {
 function prepareLibraryRestore(text: string, choices: LibraryRestoreChoices = {}, committing = false): LibraryRestorePreview & { games: SavedGame[] } {
     const failure = (error: string) => ({ games: [], added: 0, duplicates: 0, error });
     // Leave room for the versioned envelope around a maximum-size library.
-    if (text.length > MAX_LIBRARY_JSON_LENGTH + 1024) return failure('This backup is too large.');
+    if (text.length > MAX_LIBRARY_JSON_LENGTH + 1024 + MAX_BACKUP_EXTRAS_LENGTH) return failure('This backup is too large.');
     let parsed: unknown;
     try { parsed = JSON.parse(text); } catch { return failure('This file is not valid JSON.'); }
     if (!isRecord(parsed) || parsed.format !== 'web-xiangqi-library' || parsed.version !== 1 || !Array.isArray(parsed.games)) {

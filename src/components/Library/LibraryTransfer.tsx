@@ -1,12 +1,27 @@
 import { withLibraryMutation, LIBRARY_LOCK_ERROR } from '../../utils/libraryMutation';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  exportLibraryBackup, loadLibraryState, MAX_LIBRARY_JSON_LENGTH,
+  exportLibraryBackup, loadLibraryState, MAX_BACKUP_EXTRAS_LENGTH, MAX_LIBRARY_JSON_LENGTH,
   previewLibrarySalvage, salvageLibrary, latestLibraryRecovery,
   previewLibraryRestore, restoreLibraryBackup,
   type LibraryRestorePreview, type LibraryRestoreChoices, type LibraryState,
 } from '../../utils/gameLibrary';
 import { downloadTextFile } from '../../utils/gameExport';
+import { previewTrainingRestore, readTrainingBackup, restoreTrainingBackup, type TrainingRestoreCounts } from '../../utils/trainingBackup';
+
+function parseBackup(text: string): unknown {
+  try { return JSON.parse(text); } catch { return null; }
+}
+
+/** The Train tab's records a restore adds, in words; empty when there are none. */
+function describeTraining(counts: TrainingRestoreCounts | undefined, added: boolean): string {
+  if (!counts) return '';
+  const parts = [
+    counts.mistakes ? `${counts.mistakes} saved ${counts.mistakes === 1 ? 'mistake' : 'mistakes'}` : '',
+    counts.puzzles ? `${counts.puzzles} puzzle ${counts.puzzles === 1 ? 'record' : 'records'}` : '',
+  ].filter(Boolean);
+  return parts.length ? ` ${added ? 'Added' : 'Also adds'} ${parts.join(' and ')}.` : '';
+}
 
 const RESOLUTION_DETAILS = {
   keep: 'Keep the current study. Skip this version from the backup.',
@@ -17,7 +32,7 @@ const RESOLUTION_DETAILS = {
 export function LibraryTransfer({ state, onChange }: { state: LibraryState; onChange: () => void }) {
   const salvage = useMemo(() => state.mutationBlocked ? previewLibrarySalvage(state.raw) : null, [state]);
   const originalRecovery = latestLibraryRecovery();
-  const [pending, setPending] = useState<{ text: string; preview: LibraryRestorePreview; choices: LibraryRestoreChoices } | null>(null);
+  const [pending, setPending] = useState<{ text: string; preview: LibraryRestorePreview; choices: LibraryRestoreChoices; training: TrainingRestoreCounts } | null>(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const generation = useRef(0);
@@ -43,7 +58,7 @@ export function LibraryTransfer({ state, onChange }: { state: LibraryState; onCh
   function download(kind: 'backup' | 'recovery' | 'archived') {
     setError('');
     setMessage('');
-    const text = kind === 'archived' ? latestLibraryRecovery() : kind === 'recovery' ? loadLibraryState().raw : exportLibraryBackup();
+    const text = kind === 'archived' ? latestLibraryRecovery() : kind === 'recovery' ? loadLibraryState().raw : exportLibraryBackup({ ...readTrainingBackup() });
     if (text === null) {
       setError('The library could not be read. No download was created.');
       onChange();
@@ -64,7 +79,7 @@ export function LibraryTransfer({ state, onChange }: { state: LibraryState; onCh
     setError('');
     if (!file) return;
     // UTF-8 can use three bytes per UTF-16 code unit. Bound allocation before reading.
-    if (file.size > (MAX_LIBRARY_JSON_LENGTH + 1024) * 3) {
+    if (file.size > (MAX_LIBRARY_JSON_LENGTH + 1024 + MAX_BACKUP_EXTRAS_LENGTH) * 3) {
       setError('This backup is too large.');
       return;
     }
@@ -73,7 +88,7 @@ export function LibraryTransfer({ state, onChange }: { state: LibraryState; onCh
       if (current !== generation.current) return;
       const preview = previewLibraryRestore(text);
       if (preview.error) setError(preview.error);
-      else setPending({ text, preview, choices: Object.fromEntries((preview.conflicts ?? []).map(conflict => [conflict.id, { choice: 'keep', expected: JSON.stringify(conflict.current) }])) });
+      else setPending({ text, preview, training: previewTrainingRestore(parseBackup(text)), choices: Object.fromEntries((preview.conflicts ?? []).map(conflict => [conflict.id, { choice: 'keep', expected: JSON.stringify(conflict.current) }])) });
     } catch {
       if (current === generation.current) setError('This file could not be read. Please try again.');
     }
@@ -93,16 +108,22 @@ export function LibraryTransfer({ state, onChange }: { state: LibraryState; onCh
     const request = generation.current;
     // Another tab may hold the lock. Canceling or replacing this file must
     // invalidate the action before it writes, as well as its eventual UI result.
-    const result: LibraryRestorePreview = await withLibraryMutation(() => request === generation.current
-      ? restoreLibraryBackup(pending.text, pending.choices)
-      : { added: 0, duplicates: 0, error: null }, { added: 0, duplicates: 0, error: LIBRARY_LOCK_ERROR });
+    let training: (TrainingRestoreCounts & { error: string | null }) | undefined;
+    const result: LibraryRestorePreview = await withLibraryMutation(() => {
+      if (request !== generation.current) return { added: 0, duplicates: 0, error: null };
+      const restored = restoreLibraryBackup(pending.text, pending.choices);
+      // The Train tab's records follow the games, and only once they are safe.
+      if (!restored.error) training = restoreTrainingBackup(parseBackup(pending.text));
+      return restored;
+    }, { added: 0, duplicates: 0, error: LIBRARY_LOCK_ERROR });
     restoringRef.current = false; setRestoring(false);
     onChange();
     if (request !== generation.current) return;
     if (result.error) setError(result.error);
     else {
       closePreview(restoreLostFocus);
-      setMessage(`Restored ${result.added} ${result.added === 1 ? 'game' : 'games'}. Skipped ${result.duplicates} identical ${result.duplicates === 1 ? 'game' : 'games'}.${result.conflicts?.length ? ` Replaced ${result.replaced ?? 0}; kept ${result.kept ?? 0} current studies.` : ''}`);
+      setMessage(`Restored ${result.added} ${result.added === 1 ? 'game' : 'games'}. Skipped ${result.duplicates} identical ${result.duplicates === 1 ? 'game' : 'games'}.${result.conflicts?.length ? ` Replaced ${result.replaced ?? 0}; kept ${result.kept ?? 0} current studies.` : ''}${describeTraining(training, true)}`);
+      if (training?.error) setError(training.error);
     }
   }
 
@@ -136,7 +157,7 @@ export function LibraryTransfer({ state, onChange }: { state: LibraryState; onCh
       <details>
         <summary ref={backupSummary}>Backup and restore</summary>
         {originalRecovery && <button type="button" onClick={() => download('archived')}>Download archived original</button>}
-        <p>Keep a copy of all saved games, variations, notes, and reviews, or move them to another browser.</p>
+        <p>Keep a copy of all saved games, variations, notes, and reviews, with your saved mistakes and puzzle progress, or move them to another browser.</p>
         <button type="button" disabled={state.mutationBlocked} onClick={() => download('backup')}>Download library backup</button>
         <label className="lib-backup-file">
           Restore library backup
@@ -148,7 +169,7 @@ export function LibraryTransfer({ state, onChange }: { state: LibraryState; onCh
         </label>
         {pending && (
           <div className="lib-restore-preview" ref={restorePreview}>
-            <p role="status">Ready to add {pending.preview.added} {pending.preview.added === 1 ? 'game' : 'games'} and skip {pending.preview.duplicates} identical {pending.preview.duplicates === 1 ? 'game' : 'games'}. Replacements: {pending.preview.replaced ?? 0}. Current versions kept: {pending.preview.kept ?? 0}.</p>
+            <p role="status">Ready to add {pending.preview.added} {pending.preview.added === 1 ? 'game' : 'games'} and skip {pending.preview.duplicates} identical {pending.preview.duplicates === 1 ? 'game' : 'games'}. Replacements: {pending.preview.replaced ?? 0}. Current versions kept: {pending.preview.kept ?? 0}.{describeTraining(pending.training, false)}</p>
             {pending.preview.conflicts?.map((conflict, index) => <fieldset key={conflict.id} className="lib-restore-conflict">
               <legend>{conflict.current.label || conflict.incoming.label || "Conflicting study"}</legend>
               <p>Current: {conflict.current.moves.length} {conflict.current.moves.length === 1 ? 'ply' : 'plies'}, {new Date(conflict.current.modifiedAt ?? conflict.current.savedAt).toLocaleString()}. Backup: {conflict.incoming.moves.length} {conflict.incoming.moves.length === 1 ? 'ply' : 'plies'}, {new Date(conflict.incoming.modifiedAt ?? conflict.incoming.savedAt).toLocaleString()}.</p>
@@ -169,7 +190,9 @@ export function LibraryTransfer({ state, onChange }: { state: LibraryState; onCh
             </fieldset>)}
             {pending.preview.error && <p role="alert">{pending.preview.error}</p>}
             <div className="lib-transfer-actions">
-              <button type="button" disabled={restoring || state.mutationBlocked || (pending.preview.added === 0 && !pending.preview.conflicts?.length) || Boolean(pending.preview.error)} onClick={restore}>Restore {pending.preview.added} {pending.preview.added === 1 ? 'game' : 'games'}</button>
+              <button type="button" disabled={restoring || state.mutationBlocked || (pending.preview.added === 0 && !pending.preview.conflicts?.length && !pending.training.mistakes && !pending.training.puzzles) || Boolean(pending.preview.error)} onClick={restore}>
+                {pending.preview.added === 0 && !pending.preview.conflicts?.length && (pending.training.mistakes || pending.training.puzzles) ? 'Restore training records' : `Restore ${pending.preview.added} ${pending.preview.added === 1 ? 'game' : 'games'}`}
+              </button>
               <button type="button" onClick={() => { generation.current += 1; closePreview(); setError(''); }}>Cancel</button>
             </div>
           </div>
