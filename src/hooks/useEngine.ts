@@ -178,6 +178,9 @@ export function useEngine(options: EngineInitOptions = {}) {
     const clearWdl = useCallback(() => sessionRef.current?.clearWdl(), []);
     const setOption = useCallback((name: string, value?: string | number | boolean) => sessionRef.current?.setOption(name, value), []);
     const getLatestPvLines = useCallback(() => sessionRef.current?.getLatestPvLines() ?? NO_LINES, []);
+    /** The engine's ruling on a position (`EngineSession.requestRuleJudge`); null with no engine. */
+    const requestRuleJudge = useCallback(
+        (positionCmd: string) => sessionRef.current?.requestRuleJudge(positionCmd) ?? Promise.resolve(null), []);
 
     return {
         isReady,
@@ -197,6 +200,7 @@ export function useEngine(options: EngineInitOptions = {}) {
         telemetry: telemetryRef.current,
         recommendations,
         getLatestPvLines,
+        requestRuleJudge,
         assetProgress,
     };
 }

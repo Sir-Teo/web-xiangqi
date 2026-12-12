@@ -99,3 +99,61 @@ it('runs a search again when it is asked for after being stopped', async () => {
     expect(bestMoves.at(-1)).toEqual({ uci: 'b2e2', tag: 'analysis' });
     expect(engine.count(GO)).toBe(2);
 });
+
+const CHASE = 'position fen 4k4/9/R8/9/1c7/9/9/9/9/3K5 w - - 0 1 moves a7a5 b5b7 a5a7 b7b5 a7a5 b5b7 a5a7 b7b5';
+const CHASE_RULING = 'rulejudge claim outcome loss value -32000 reason perpetual-chase';
+
+it('asks an idle engine for a ruling at once', async () => {
+    const { api, engine } = await bootEngine();
+    const ruling = api.requestRuleJudge(CHASE);
+    expect(engine.sent.slice(-2)).toEqual([CHASE, 'rulejudge']);
+    engine.say(CHASE_RULING);
+    await expect(ruling).resolves.toBe(CHASE_RULING);
+});
+
+it('holds a ruling until a search ends, then sets the search position again', async () => {
+    const { api, engine, bestMoves } = await bootEngine();
+    api.queueSearch(POSITION, GO, 0, 'ai');
+    const ruling = api.requestRuleJudge(CHASE);
+    // The engine rules only when idle; a fixed search is left to finish.
+    expect(engine.count('rulejudge')).toBe(0);
+    expect(engine.count('stop')).toBe(0);
+
+    engine.say('bestmove h2e2');
+    const sent = engine.sent.slice(engine.sent.indexOf(GO) + 1);
+    expect(sent).toEqual([CHASE, 'rulejudge', POSITION]);
+    expect(bestMoves.at(-1)).toEqual({ uci: 'h2e2', tag: 'ai' });
+    engine.say(CHASE_RULING);
+    await expect(ruling).resolves.toBe(CHASE_RULING);
+});
+
+it('pauses endless analysis for a ruling and runs it again after', async () => {
+    const { api, engine, bestMoves } = await bootEngine();
+    api.queueSearch(POSITION, 'go infinite', 0, 'analysis');
+    const ruling = api.requestRuleJudge(CHASE);
+    expect(engine.count('stop')).toBe(1);
+
+    engine.say('bestmove h2e2');
+    // The paused search's move is not a result.
+    expect(bestMoves).toEqual([]);
+    expect(engine.sent.indexOf('rulejudge')).toBeLessThan(engine.sent.lastIndexOf('go infinite'));
+    expect(engine.count('go infinite')).toBe(2);
+    engine.say(CHASE_RULING);
+    await expect(ruling).resolves.toBe(CHASE_RULING);
+});
+
+it('gives up on a ruling in time and never takes its late reply for the next', async () => {
+    const { api, engine } = await bootEngine();
+    vi.useFakeTimers();
+    try {
+        const late = api.requestRuleJudge(CHASE);
+        vi.advanceTimersByTime(8000);
+        await expect(late).resolves.toBeNull();
+    } finally {
+        vi.useRealTimers();
+    }
+    const next = api.requestRuleJudge(POSITION);
+    engine.say(CHASE_RULING);
+    engine.say('rulejudge none');
+    await expect(next).resolves.toBe('rulejudge none');
+});

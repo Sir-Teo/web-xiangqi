@@ -15,12 +15,18 @@ import { emptyEvalReading, takeEvalReading } from './evalReadingCompare';
 import { type EngineAssetProgress } from './engineAssetProgress';
 import { shouldPublishAssetProgress } from './engineAssetPublish';
 import { requestPersistentStorage } from './persistentStorage';
+import { ENGINE_RULE_JUDGE_COMMAND, isEngineRuleJudgeLine } from './engineRuleJudge';
 import type { EngineInitOptions, EngineSearchStats, PvLine, WdlStats } from '../hooks/useEngine';
 
 const OUTPUT_LINE_LIMIT = 100;
 const INFO_FLUSH_MS = 200;
 const ENGINE_SCRIPT_LOAD_TIMEOUT_MS = 12000;
 const ENGINE_READY_TIMEOUT_MS = 90000;
+/**
+ * A ruling waits for the running search to end, so allow for a move's think time; past this
+ * the reader keeps the local verdict alone.
+ */
+const RULE_JUDGE_TIMEOUT_MS = 8000;
 
 export type EngineSearchEffort = Pick<EngineSearchStats, 'nodes' | 'timeMs' | 'seldepth'>;
 
@@ -219,9 +225,37 @@ export function createEngineSession(host: EngineSessionHost) {
     const navigationCacheRef = { current: createNavigationAnalysisCache() };
     const activeNavigationCacheKeyRef = { current: null as string | null };
     const handleUciOutRef = { current: ((_rawMsg: string) => {}) as (rawMsg: string) => void };
+    type RuleWaiter = { instance: object; settle: ((line: string | null) => void) | null; timer: number };
+    /**
+     * Rulings sent to each instance (`rulejudge`, utils/engineRuleJudge.ts), in the order the
+     * engine answers them. One that timed out keeps its place with no one to tell, so a late
+     * reply is never taken for the next ruling's.
+     */
+    const ruleWaitersRef = { current: [] as RuleWaiter[] };
+    /**
+     * Rulings asked while a search runs, sent when it ends. The engine rules only when idle:
+     * during a search the threaded core answers `none` whatever the moves, and the
+     * single-threaded one reads nothing until the search is over.
+     */
+    const queuedRulingsRef = { current: [] as { positionCmd: string; waiter: RuleWaiter }[] };
+    /** The last `position` sent for a search, set again after a ruling's own `position`. */
+    const lastPositionRef = { current: '' };
+    const settleRuleWaiters = (instance: object | null) => {
+        const ended = (waiter: RuleWaiter) => {
+            if (instance && waiter.instance !== instance) return false;
+            window.clearTimeout(waiter.timer);
+            waiter.settle?.(null);
+            return true;
+        };
+        ruleWaitersRef.current = ruleWaitersRef.current.filter((waiter) => !ended(waiter));
+        queuedRulingsRef.current = queuedRulingsRef.current.filter(({ waiter }) => !ended(waiter));
+    };
 
     const terminateEngineInstance = ((engineInstance: any) => {
         if (!engineInstance || typeof engineInstance.terminate !== 'function') return;
+        // A stopped engine answers nothing more.
+        settleRuleWaiters(engineInstance);
+        if (engineInstance === engineRef.current) lastPositionRef.current = '';
         const listener = instanceListeners.current.get(engineInstance);
         if (listener) engineInstance.removeMessageListener?.(listener);
         instanceListeners.current.delete(engineInstance);
@@ -347,6 +381,7 @@ export function createEngineSession(host: EngineSessionHost) {
 
     const sendCommand = ((cmd: string) => {
         if (engineRef.current) {
+            if (cmd.startsWith('position ')) lastPositionRef.current = cmd;
             engineRef.current.postMessage(cmd);
             appendOutputLine(`> ${cmd}`);
         } else {
@@ -844,6 +879,15 @@ export function createEngineSession(host: EngineSessionHost) {
     const handleUciOut = (rawMsg: string) => {
         const msg = rawMsg.trim();
         if (!msg) return;
+        if (isEngineRuleJudgeLine(msg)) {
+            const waiter = ruleWaitersRef.current.findIndex((candidate) => candidate.instance === engineRef.current);
+            if (waiter >= 0) {
+                const [answered] = ruleWaitersRef.current.splice(waiter, 1);
+                window.clearTimeout(answered.timer);
+                answered.settle?.(msg);
+            }
+            return;
+        }
         if (msg.startsWith('id name ')) setEngineName(msg.slice(8).trim().slice(0, 120) || null);
 
         if (msg === 'uciok') {
@@ -902,6 +946,9 @@ export function createEngineSession(host: EngineSessionHost) {
             }
             const pausedSearch = discardBestMoveRef.current;
             discardBestMoveRef.current = false;
+            // Idle until the next search is sent, which the bestmove handler may do at once:
+            // the engine reads commands in order, so the rulings go first.
+            flushQueuedRulings();
             if (!pausedSearch) {
                 onBestMoveRef.current?.(uciMove, latestEvalRef.current, completedSearchTag, pvLinesRef.current.slice(), pendingEvalRef.current.score !== null, pendingEvalRef.current.exact, pendingEvalRef.current.kind);
             }
@@ -1077,9 +1124,58 @@ export function createEngineSession(host: EngineSessionHost) {
         clearEngineReadyTimer();
     };
 
+    /**
+     * Sends one ruling to an idle engine: the position to rule on, `rulejudge`, then the last
+     * search's position again, so a `go` sent on its own still searches what it was meant to.
+     */
+    const sendRuling = (positionCmd: string, waiter: RuleWaiter) => {
+        if (!waiter.settle || waiter.instance !== engineRef.current) return;
+        ruleWaitersRef.current.push(waiter);
+        engineRef.current.postMessage(positionCmd);
+        engineRef.current.postMessage(ENGINE_RULE_JUDGE_COMMAND);
+        if (lastPositionRef.current) engineRef.current.postMessage(lastPositionRef.current);
+    };
+    /** Sends the rulings asked during a search; call once the engine is idle. */
+    const flushQueuedRulings = () => {
+        for (const { positionCmd, waiter } of queuedRulingsRef.current.splice(0)) sendRuling(positionCmd, waiter);
+    };
+    /**
+     * The engine's ruling on a position (`position ... moves ...`): its `rulejudge` line, or
+     * null when no engine is ready or it does not answer in time.
+     */
+    const requestRuleJudge = (positionCmd: string, timeoutMs = RULE_JUDGE_TIMEOUT_MS) => new Promise<string | null>((resolve) => {
+        const instance = engineRef.current;
+        if (!instance || !healthyInstances.current.has(instance) || !positionCmd.startsWith('position ')) {
+            resolve(null);
+            return;
+        }
+        const waiter: RuleWaiter = { instance, settle: resolve, timer: 0 };
+        waiter.timer = window.setTimeout(() => {
+            waiter.settle = null;
+            resolve(null);
+        }, timeoutMs);
+        if (!isSearchingRef.current) {
+            sendRuling(positionCmd, waiter);
+            return;
+        }
+        queuedRulingsRef.current.push({ positionCmd, waiter });
+        // Analysis never ends by itself: pause it for the ruling and run it again, as the
+        // hidden-page pause does. Its bestmove is not a result.
+        const signature = activeSearchSignatureRef.current;
+        if (stopRequestedRef.current || !signature || !/\binfinite\b/.test(signature.split('\n')[1] ?? '')) return;
+        if (!pendingSearchRef.current) {
+            const [searchPosition, goCmd, tag] = signature.split('\n');
+            pendingSearchRef.current = { positionCmd: searchPosition, goCmd, signature, tag: tag || undefined };
+            setIsSearchQueued(true);
+        }
+        discardBestMoveRef.current = true;
+        stopSearch();
+    });
+
     return {
         start,
         disable,
+        requestRuleJudge,
         dispose,
         stopSearch,
         getActiveSearchTag,
