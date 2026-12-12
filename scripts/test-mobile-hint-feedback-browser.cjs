@@ -58,7 +58,12 @@ const settle = page => page.evaluate(() => new Promise(resolve => requestAnimati
               if (size === 16) {
                 const dock = await page.locator('.position-dock').boundingBox();
                 const material = await page.locator('.position-stat-material').boundingBox();
-                assert.ok(Math.abs(material.x + material.width - dock.x - dock.width) < 1, 'A spanning hint must not create empty columns after the three status cards: ' + JSON.stringify({ width, dock, material, columns: await page.locator('.position-dock').evaluate(node => getComputedStyle(node).gridTemplateColumns) }));
+                // Coach phones drop the status cards (App.css), so the hint spans the dock alone.
+                if (material) assert.ok(Math.abs(material.x + material.width - dock.x - dock.width) < 1, 'A spanning hint must not create empty columns after the three status cards: ' + JSON.stringify({ width, dock, material, columns: await page.locator('.position-dock').evaluate(node => getComputedStyle(node).gridTemplateColumns) }));
+                else {
+                  const hint = await feedback.boundingBox();
+                  assert.ok(Math.abs(hint.x - dock.x) < 1 && Math.abs(hint.width - dock.width) < 1, 'Without the cards the hint spans the dock: ' + JSON.stringify({ width, dock, hint }));
+                }
               }
             }
             assert.equal(await feedback.evaluate(node => node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1), false, 'Hint feedback must not clip');
