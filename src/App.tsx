@@ -26,7 +26,6 @@ import './i18n/messages/en/controlsStartup';
 import './i18n/messages/en/studyStartup';
 import './i18n/messages/en/shell';
 import { I18nContext } from './i18n/react';
-import type { AiSpeed } from './components/Controls/WatchControls';
 import { getStudyMainLine } from './utils/studyMainLine';
 import { IconRefresh} from './components/icons';
 import { useEngine } from './hooks/useEngine';
@@ -47,7 +46,7 @@ import { useLibraryExplorer } from './hooks/useLibraryExplorer';
 import { useGameLibrary } from './hooks/useGameLibrary';
 import type { SavedGame } from './utils/savedGameFormat';
 import { MAX_STUDY_TREE_NODES } from './utils/studyLimits';
-import { makeAiTag, makeAnalysisTag, makeEnginePositionCommand, makeReviewTag, parseAnalysisTag } from './utils/engineTags';
+import { makeEnginePositionCommand, makeReviewTag } from './utils/engineTags';
 import { moveTreeContainsLine, readShareParams } from './utils/shareUrl';
 import { isSavedTreePath } from './utils/savedTreePath';
 
@@ -94,7 +93,7 @@ import { detectDeviceProfile, detectSimdSupport, detectThreadSupport, hashChoice
 import { classifyMoveQualityForEval, summarizeAccuracyByPhase, formatAverageCentipawnLoss, getEvalLossForMove, getReviewSideForRecord, makeReviewLineSignature, makeReviewLineSignatureFromMoves, remapReviewSummaryToLine, type ReviewMoveQuality, rebuildSummaryFromAnnotations, reviewSideFromStartFen } from './utils/review';
 import { createReviewController, reviewEngineSummaryForPolicy, startReviewController, type ReviewController } from './utils/reviewController';
 import { useReviewEngineRegime } from './hooks/useReviewEngineRegime';
-import { WORKER_SAFE_MAX_DEPTH, buildAiGoCommand, getAiSearchConfig } from './utils/aiOpponent';
+import { WORKER_SAFE_MAX_DEPTH, getAiSearchConfig } from './utils/aiOpponent';
 import { TopBar } from './components/shell/TopBar';
 import { MobileTabBar } from './components/shell/MobileTabBar';
 import { BottomBar } from './components/shell/BottomBar';
@@ -118,16 +117,13 @@ import { useStudyStorage } from './hooks/useStudyStorage';
 import { useAutoSaveRecovery } from './hooks/useAutoSaveRecovery';
 import { useLazyActions } from './hooks/useLazyActions';
 import type { EngineOutputContext } from './hooks/engineOutputActions';
+import { useEngineSearches } from './hooks/useEngineSearches';
+import { useAppShortcuts } from './hooks/useAppShortcuts';
 
 const NO_OPENING_CANDIDATES: readonly { move: string }[] = [];
 
 
 
-const AI_SPEED_MS: Record<Exclude<AiSpeed, 'step'>, number> = {
-  slow: 1500,
-  normal: 800,
-  fast: 150,
-};
 /** index.html's own title, which the tab returns to between prompts. */
 const FILE_LABELS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'] as const;
 /**
@@ -915,220 +911,17 @@ function App() {
     }
   }, [currentMoveIndex, currentNodeId, treeNodes, soundEnabledRef]);
 
-  useEffect(() => {
-    if (!isReady) {
-      currentMultiPvRef.current = 1;
-      currentShowWdlRef.current = false;
-      return;
-    }
-    if (!engineRequired) return;
-
-    const targetMultiPv = reviewStatus === 'running'
-      ? 1
-      : isAiTurn
-        ? aiSearchConfig.multiPv
-        : candidateActive ? candidateSearch!.moves.length : analysisMultiPv;
-    const showWdl = engineDetailEnabled && analysisWdlEnabled && !candidateActive;
-
-    if (currentMultiPvRef.current !== targetMultiPv) {
-      currentMultiPvRef.current = targetMultiPv;
-      setOption('MultiPV', targetMultiPv);
-      if (targetMultiPv === 1) {
-        trimPvLines(1);
-      } else {
-        clearPvLines();
-      }
-    }
-
-    if (currentShowWdlRef.current !== showWdl) {
-      currentShowWdlRef.current = showWdl;
-      setOption('UCI_ShowWDL', showWdl);
-      if (!showWdl) {
-        clearWdl();
-      }
-    }
-  }, [aiSearchConfig.multiPv, analysisMultiPv, analysisWdlEnabled, candidateActive, candidateSearch, clearPvLines, clearWdl, engineDetailEnabled, engineRequired, isAiTurn, isReady, readySessionId, reviewStatus, setOption, trimPvLines]);
-
-  useEffect(() => {
-    // Runs before the teardown so hiding the tab does not stop a deep search, and a
-    // completed manual analysis survives until invalidated.
-    const retainDeepResult = engineEnabled && isReady && !isAiTurn
-      && !reviewControllerRef.current.active && hasCurrentDeepResult();
-    if (!isPageVisible && (deepDiveActiveRef.current || retainCandidateInBackground || retainDeepResult)) return;
-    if (!engineEnabled || !isReady || isAiTurn || reviewControllerRef.current.active || !isPageVisible) {
-      activeAnalysisRequestRef.current = '';
-      analysisStageRef.current = 'idle';
-      setDeepDiveActive(false);
-      clearAnalysisDeepenTimer();
-      clearQueuedSearch();
-      clearPvLines();
-      clearWdl();
-      // Stop only searches this effect started; review and hint searches are not ours.
-      if (isSearching && parseAnalysisTag(getActiveSearchTag())) {
-        stopSearch();
-      }
-      return;
-    }
-
-    // Do not overwrite a threat or candidate search the reader asked for.
-    if (threatActive || candidateActive) return;
-
-    if (activeAnalysisRequestRef.current !== analysisRequestKey) {
-      activeAnalysisRequestRef.current = analysisRequestKey;
-      analysisStageRef.current = 'idle';
-      // The deep search belonged to the position that just went away.
-      setDeepDiveActive(false);
-      clearAnalysisDeepenTimer();
-      clearPvLines();
-      clearWdl();
-      applyBestMoveRef.current = false;
-    }
-
-    if (analysisStageRef.current !== 'idle') {
-      return;
-    }
-
-    analysisStageRef.current = 'primary-pending';
-    queueSearch(
-      currentPositionCommand,
-      liveAnalysisPolicy.primary.goCmd,
-      liveAnalysisPolicy.debounceMs,
-      makeAnalysisTag('primary', analysisRequestKey),
-    );
-  }, [
-    analysisRequestKey,
-    clearAnalysisDeepenTimer,
-    clearQueuedSearch,
-    clearPvLines,
-    clearWdl,
-    currentPositionCommand,
-    engineEnabled,
-    getActiveSearchTag,
-    isPageVisible,
-    isAiTurn,
-    isReady,
-    isSearching,
-    liveAnalysisPolicy.debounceMs,
-    liveAnalysisPolicy.primary.goCmd,
-    queueSearch,
-    setDeepDiveActive,
-    stopSearch,
-    threatActive,
-    candidateActive,
-    retainCandidateInBackground,
-    hasCurrentDeepResult,
-    readySessionId,
-  ]);
-
-  useEffect(() => {
-    if (analysisStageRef.current !== 'primary-complete') return;
-    const deepenPolicy = liveAnalysisPolicy.deepen;
-    if (
-      !deepenPolicy ||
-      !engineEnabled ||
-      !isReady ||
-      isAiTurn ||
-      // A deepen search would replace the threat or candidate result on screen.
-      threatActive || candidateActive ||
-      reviewControllerRef.current.active ||
-      !isPageVisible ||
-      !engineDetailEnabled
-    ) {
-      analysisStageRef.current = 'settled';
-      return;
-    }
-
-    clearAnalysisDeepenTimer();
-    const requestKey = analysisRequestKey;
-    analysisDeepenTimerRef.current = window.setTimeout(() => {
-      analysisDeepenTimerRef.current = null;
-      if (
-        activeAnalysisRequestRef.current !== requestKey ||
-        currentAnalysisRequestKeyRef.current !== requestKey ||
-        analysisStageRef.current !== 'primary-complete' ||
-        document.hidden ||
-        !engineEnabled ||
-        isAiTurn ||
-        reviewControllerRef.current.active ||
-        !engineDetailEnabled
-      ) {
-        return;
-      }
-
-      analysisStageRef.current = 'deepen-pending';
-      queueSearch(
-        currentPositionCommand,
-        deepenPolicy.goCmd,
-        0,
-        makeAnalysisTag('deepen', requestKey),
-      );
-    }, deepenPolicy.delayMs);
-
-    return clearAnalysisDeepenTimer;
-  }, [
-    analysisRequestKey,
-    clearAnalysisDeepenTimer,
-    currentPositionCommand,
-    engineDetailEnabled,
-    engineEnabled,
-    isPageVisible,
-    isAiTurn,
-    isReady,
-    liveAnalysisPolicy.deepen,
-    queueSearch,
-    threatActive,
-    candidateActive,
-  ]);
-
-  useEffect(() => {
-    if (!isReady) return;
-    if (!isPageVisible) {
-      applyBestMoveRef.current = false;
-      return undefined;
-    }
-    if (gameResult || reviewControllerRef.current.active || reviewStatus === 'running') {
-      applyBestMoveRef.current = false;
-      return undefined;
-    }
-
-    if (!isAiTurn) {
-      applyBestMoveRef.current = false;
-      return undefined;
-    }
-
-    if (isSearching || isSearchQueued) {
-      return undefined;
-    }
-
-    if (pausedRef.current && !stepPendingRef.current) {
-      return undefined;
-    }
-
-    // On a clock the pause before thinking is the computer's own time, so it is kept short.
-    const delayMs = fitClockAiDelay(aiSpeedRef.current === 'step'
-      ? 0
-      : (AI_SPEED_MS[aiSpeedRef.current as Exclude<AiSpeed, 'step'>] ?? 800));
-    const aiSearchDepth = aiSearchConfig.depth;
-
-    const timer = setTimeout(() => {
-      if (!isPageVisible) {
-        applyBestMoveRef.current = false;
-        return;
-      }
-      if (pausedRef.current && !stepPendingRef.current) {
-        return;
-      }
-      applyBestMoveRef.current = true;
-      queueSearch(
-        currentPositionCommand,
-        buildAiGoCommand(fitClockAiSearch(aiSearchConfig)),
-        0,
-        makeAiTag(currentPositionCommand, aiSearchDepth, aiStrength),
-      );
-    }, delayMs);
-
-    return () => clearTimeout(timer);
-  }, [aiSearchConfig, aiSpeed, aiStrength, currentPositionCommand, fitClockAiDelay, fitClockAiSearch, gameResult, isAiTurn, isPageVisible, isReady, readySessionId, isSearchQueued, isSearching, paused, queueSearch, reviewStatus, aiSpeedRef]);
+  // Engine options for the view, live analysis and its deepening, and the computer's move.
+  useEngineSearches({
+    aiStrength, aiSpeedRef, aiSpeed, isPageVisible, deepDiveActiveRef, setDeepDiveActive, threatActive,
+    candidateSearch, paused, pausedRef, stepPendingRef, gameResult, currentPositionCommand, engineEnabled, isAiTurn,
+    engineRequired, fitClockAiDelay, fitClockAiSearch, reviewStatus, applyBestMoveRef, analysisStageRef,
+    analysisDeepenTimerRef, activeAnalysisRequestRef, currentAnalysisRequestKeyRef, hasCurrentDeepResult,
+    currentMultiPvRef, currentShowWdlRef, reviewControllerRef, engineDetailEnabled, analysisMultiPv,
+    analysisWdlEnabled, liveAnalysisPolicy, analysisRequestKey, candidateActive, retainCandidateInBackground,
+    clearAnalysisDeepenTimer, isReady, readySessionId, isSearching, isSearchQueued, stopSearch, getActiveSearchTag,
+    queueSearch, clearQueuedSearch, clearPvLines, trimPvLines, clearWdl, setOption, aiSearchConfig
+  });
 
   // One thread and a fixed table while a review runs (docs/grading.md); must run before the queue below.
   useReviewEngineRegime({ isReady, readySessionId, running: reviewStatus === 'running', setOption,
@@ -2273,123 +2066,12 @@ function App() {
     notice: showImportNotice,
   }, autoSaveChecked && !autoSaveRecovery);
 
-  useEffect(() => {
-    const onSaveShortcut = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || isComposingKey(event) || aDialogIsOpen
-        || event.key.toLowerCase() !== 's' || (!event.metaKey && !event.ctrlKey) || event.altKey || event.shiftKey) return;
-      event.preventDefault();
-      if (event.repeat || !canSaveCurrentPosition) return;
-      void (loadedSavedStudy ? handleUpdateSavedStudy() : handleSaveGame());
-    };
-    window.addEventListener('keydown', onSaveShortcut);
-    return () => window.removeEventListener('keydown', onSaveShortcut);
-  }, [aDialogIsOpen, canSaveCurrentPosition, handleSaveGame, handleUpdateSavedStudy, loadedSavedStudy]);
-
-  /**
-   * Single-key shortcuts (lichess-style), ignored in text fields, dialogs and with
-   * modifiers. X and D open the Engine panel first, which changes the request key, so the
-   * request waits in a ref until the panel is up.
-   */
-  const pendingShortcutRef = useRef<'threat' | 'deep' | null>(null);
-  // Layout effect so the shortcut always reads the engine line currently shown.
-  useLayoutEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (isComposingKey(event)) return;
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-      if (aDialogIsOpen || showMobileBoardActionMenu) return;
-      const target = event.target instanceof HTMLElement ? event.target : null;
-      const tag = target?.tagName;
-      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || target?.isContentEditable || target?.closest('[role="dialog"]')) {
-        return;
-      }
-      // Space on a focused button already activates it.
-      if (event.key === ' ' && (tag === 'BUTTON' || tag === 'A' || target?.closest('[role="button"]'))) {
-        return;
-      }
-      if (event.repeat && ['f', 'd', 'x', 'h', ' ', 'e', 't', 'r'].includes(event.key.toLowerCase())) {
-        event.preventDefault();
-        return;
-      }
-      const openEnginePanel = () => {
-        openAnalysisPanel('engine');
-      };
-      switch (event.key.toLowerCase()) {
-        case 'f':
-          setOrientation((side) => (side === 'red' ? 'black' : 'red'));
-          break;
-        case 'x':
-          if (threatActive) {
-            stopThreat();
-          } else if (!canShowThreat) {
-            return;
-          } else if (analysisTab === 'engine') {
-            runThreatSearch();
-          } else {
-            pendingShortcutRef.current = 'threat';
-            openEnginePanel();
-          }
-          break;
-        case 'd':
-          if (deepDiveActive) {
-            stopDeepDive();
-          } else if (!canDeepDive) {
-            return;
-          } else if (analysisTab === 'engine') {
-            runDeepDive();
-          } else {
-            pendingShortcutRef.current = 'deep';
-            openEnginePanel();
-          }
-          break;
-        case 'h':
-          if (!canHint) return;
-          runHint();
-          break;
-        case ' ': {
-          // Play the engine's first choice; the panel stays so the next press walks the line.
-          const top = peekLiveAnalysis(liveAnalysisRef.current).top;
-          if (!canPlayEngineMove || !top?.moves[0]) return;
-          handlePlayPvLine(top.moves, 1);
-          break;
-        }
-        case 'e':
-          startEngineAnalysis();
-          openEnginePanel();
-          break;
-        case 't':
-          openAnalysisPanel('tree');
-          break;
-        case 'r':
-          openAnalysisPanel('review');
-          break;
-        default:
-          return;
-      }
-      event.preventDefault();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [
-    startEngineAnalysis, openAnalysisPanel, aDialogIsOpen, showMobileBoardActionMenu, analysisTab, canDeepDive, canHint, canPlayEngineMove, canShowThreat, deepDiveActive,
-    handlePlayPvLine, runDeepDive, runHint, runThreatSearch, stopDeepDive,
-    stopThreat, threatActive, setOrientation,
-  ]);
-
-  useEffect(() => {
-    const pending = pendingShortcutRef.current;
-    if (!pending || analysisTab !== 'engine') return;
-    if (pending === 'threat' && canShowThreat) {
-      pendingShortcutRef.current = null;
-      runThreatSearch();
-    } else if (pending === 'deep' && canDeepDive) {
-      pendingShortcutRef.current = null;
-      runDeepDive();
-    } else if (!isReady) {
-      return;
-    } else {
-      pendingShortcutRef.current = null;
-    }
-  }, [analysisTab, canDeepDive, canShowThreat, isReady, readySessionId, runDeepDive, runThreatSearch]);
+  useAppShortcuts({
+    setOrientation, startEngineAnalysis, analysisTab, showMobileBoardActionMenu, openAnalysisPanel, loadedSavedStudy,
+    deepDiveActive, threatActive, isReady, readySessionId, liveAnalysisRef, canPlayEngineMove,
+    canSaveCurrentPosition, stopThreat, canShowThreat, runThreatSearch, canDeepDive, stopDeepDive, runDeepDive,
+    canHint, runHint, handlePlayPvLine, handleSaveGame, handleUpdateSavedStudy, aDialogIsOpen
+  });
 
   // The review panel reads its story tags from these; the reading loads with the panel.
   const reviewNarrativeSource = useMemo(
