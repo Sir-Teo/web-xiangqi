@@ -90,18 +90,6 @@ export function formatReviewLabel(label: ReviewMoveLabel): string {
     }
 }
 
-export function describeReviewLabel(label: ReviewMoveLabel): string {
-    switch (label) {
-        case 'only-move':
-            return 'Only move: every other move would have lost a whole standing and more than '
-                + `${REVIEW_LABEL_THRESHOLDS.onlyMoveGap} points of winning chances`;
-        case 'missed-win':
-            return `Missed win: a winning position (a forced mate or at least ${REVIEW_LABEL_THRESHOLDS.winning}% winning chances) let go`;
-        case 'slower-mate':
-            return 'Slower mate: the mate is still forced, only longer. Not an error';
-    }
-}
-
 export function isReviewMoveLabel(value: unknown): value is ReviewMoveLabel {
     return typeof value === 'string' && (REVIEW_MOVE_LABELS as readonly string[]).includes(value);
 }

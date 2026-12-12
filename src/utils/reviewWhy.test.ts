@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { MoverReading } from './reviewLabels';
+import { REVIEW_WHY_TEMPLATES, renderReviewWhy } from './reviewText';
 import {
     LOSES_PIECE_HORIZON_PLIES,
     REVIEW_WHY_IDS,
-    REVIEW_WHY_TEMPLATES,
     buildReviewWhy,
     pieceLostAlongLine,
-    renderReviewWhy,
     type ReviewWhy,
     type ReviewWhyFacts,
 } from './reviewWhy';

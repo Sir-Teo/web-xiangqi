@@ -3,7 +3,6 @@ import { computeReviewArtifacts, type ReviewTreeNodeLike } from './review';
 import {
     REVIEW_LABEL_THRESHOLDS,
     classifyReviewLabel,
-    describeReviewLabel,
     formatReviewLabel,
     isReviewMoveLabel,
     qualityWithLabel,
@@ -11,6 +10,7 @@ import {
     standingDrop,
     type MoverReading,
 } from './reviewLabels';
+import { describeReviewLabel } from './reviewText';
 
 const reading = (winPercent: number): MoverReading => ({ winPercent });
 const mateFor = (winner: 'mover' | 'opponent', moves: number): MoverReading => ({

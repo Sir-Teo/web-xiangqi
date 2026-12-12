@@ -13,7 +13,7 @@ import {
     type ReviewMoveQuality,
 } from '../../utils/review';
 import { getMoveListQuality } from '../../utils/moveListQuality';
-import { describeReviewLabel, formatReviewLabel } from '../../utils/reviewLabels';
+import { formatReviewLabel } from '../../utils/reviewLabels';
 import { verticalRovingIndexForKey } from '../../utils/rovingFocus';
 import { describeMoveWithCheck, formatMoveRecordLabel, formatUciMove } from '../../utils/moveNotation';
 import { summarizeMoveComment } from '../../utils/moveComment';
@@ -350,8 +350,7 @@ const MoveChip = memo(function MoveChip({ nodeId, record, quality, compact, isCu
                 {qualityClass !== 'quality-pending' ? <span className="mtree-quality-dot" /> : null}
             </button>
             {record.reviewLabel ? (
-                <span className="mtree-review-note" title={describeReviewLabel(record.reviewLabel)}
-                    data-testid="move-review-label">
+                <span className="mtree-review-note" data-testid="move-review-label">
                     {formatReviewLabel(record.reviewLabel)}
                 </span>
             ) : null}

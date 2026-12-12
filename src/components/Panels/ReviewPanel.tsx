@@ -23,8 +23,8 @@ import {
 import { formatEvaluationText, type EvaluationScoreKind } from '../../utils/engineEvalReading';
 import { isBestLineWorthShowing } from '../../utils/engineBestLine';
 import { formatUciMove } from '../../utils/moveNotation';
-import { REVIEW_MOVE_LABELS, describeReviewLabel, formatReviewLabel, type ReviewMoveLabel } from '../../utils/reviewLabels';
-import { renderReviewWhy } from '../../utils/reviewWhy';
+import { REVIEW_MOVE_LABELS, formatReviewLabel, type ReviewMoveLabel } from '../../utils/reviewLabels';
+import { describeReviewLabel, renderReviewWhy } from '../../utils/reviewText';
 
 /** The published method: budgets, thresholds, labels and the accuracy formula. */
 export const GRADING_DOC_URL = 'https://github.com/Sir-Teo/web-xiangqi/blob/main/docs/grading.md';

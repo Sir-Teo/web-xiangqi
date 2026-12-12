@@ -103,8 +103,9 @@ played. The first rule that holds is used:
 | `drops-standing` | Goes from {from} to {to}; {best} was the move. | the standing fell |
 | `gives-up-chances` | Gives up {points} points of winning chances; {best} was the move. | otherwise |
 
-Templates, ids and piece values are in `src/utils/reviewWhy.ts`; moves are
-stored as UCI and shown in the reader's notation.
+The rules and piece values are in `src/utils/reviewWhy.ts`, the templates in
+`src/utils/reviewText.ts`; a saved reason keeps its id and parameters, with
+moves as UCI, and is shown in the reader's notation.
 
 ## Accuracy
 

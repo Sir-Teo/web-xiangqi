@@ -3,9 +3,10 @@ import { reviewStanding, standingDrop, type MoverReading, type ReviewStanding } 
 
 /**
  * One sentence on why a mistake was one, built from the review's engine facts only: the
- * readings before and after the move, the engine's better move and its reply line. Each
- * sentence is a template with a stable id and `{param}` placeholders, so it can be
- * translated; moves are kept as UCI and written in the reader's notation when shown.
+ * readings before and after the move, the engine's better move and its reply line. A
+ * reason is a stable id with parameters; its wording is a `{param}` template in
+ * `reviewText.ts`, so it can be translated. Moves are kept as UCI and written in the
+ * reader's notation when shown.
  */
 export type ReviewWhyId = 'misses-mate' | 'allows-mate' | 'loses-piece' | 'drops-standing' | 'gives-up-chances';
 export const REVIEW_WHY_IDS: readonly ReviewWhyId[] = ['misses-mate', 'allows-mate', 'loses-piece', 'drops-standing', 'gives-up-chances'];
@@ -28,31 +29,6 @@ export interface ReviewWhy {
     id: ReviewWhyId;
     params: ReviewWhyParams;
 }
-
-export const REVIEW_WHY_TEMPLATES: Record<ReviewWhyId, string> = {
-    'misses-mate': 'Misses mate in {mate}: {best} forces it.',
-    'allows-mate': 'Allows mate in {mate}; {best} was the move.',
-    'loses-piece': 'Loses {piece}; {best} was the move.',
-    'drops-standing': 'Goes from {from} to {to}; {best} was the move.',
-    'gives-up-chances': 'Gives up {points} points of winning chances; {best} was the move.',
-};
-
-export const REVIEW_WHY_PIECE_WORDS: Record<ReviewWhyPiece, string> = {
-    r: 'a chariot',
-    n: 'a horse',
-    c: 'a cannon',
-    a: 'an advisor',
-    b: 'an elephant',
-    p: 'a soldier',
-};
-
-export const REVIEW_WHY_STANDING_WORDS: Record<ReviewStanding, string> = {
-    winning: 'winning',
-    better: 'better',
-    level: 'level',
-    worse: 'worse',
-    losing: 'lost',
-};
 
 /** Material the reply line must win, net, before a piece is named: more than an advisor. */
 export const LOSES_PIECE_MIN_TENTHS = 30;
@@ -127,18 +103,4 @@ export function pieceLostAlongLine(board: BoardState, opponent: Side, line: read
         side = side === 'w' ? 'b' : 'w';
     }
     return net >= LOSES_PIECE_MIN_TENTHS ? biggest : null;
-}
-
-/** The sentence, with moves written by `formatMove` (the engine's move from the position before). */
-export function renderReviewWhy(why: ReviewWhy, formatMove: (uci: string) => string = (uci) => uci): string {
-    const { params } = why;
-    const values: Record<string, string> = {
-        best: formatMove(params.best),
-        ...(typeof params.mate === 'number' ? { mate: String(params.mate) } : {}),
-        ...(params.piece ? { piece: REVIEW_WHY_PIECE_WORDS[params.piece] } : {}),
-        ...(params.from ? { from: REVIEW_WHY_STANDING_WORDS[params.from] } : {}),
-        ...(params.to ? { to: REVIEW_WHY_STANDING_WORDS[params.to] } : {}),
-        ...(typeof params.points === 'number' ? { points: String(params.points) } : {}),
-    };
-    return REVIEW_WHY_TEMPLATES[why.id].replace(/\{(\w+)\}/g, (match, name: string) => values[name] ?? match);
 }
