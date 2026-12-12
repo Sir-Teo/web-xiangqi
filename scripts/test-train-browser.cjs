@@ -71,6 +71,9 @@ const stored = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(
     {
       const page = await openWithQueue(browser, [card({ box: 3, reps: 2 })], { width: 390, height: 844 });
       await page.getByTestId('mobile-view-analysis').click();
+      // The phone's Train tab counts due cards too, and says so to a screen reader.
+      assert.match(await page.getByTestId('mobile-analysis-tab-train').innerText(), /Train\s*1/);
+      await page.getByRole('tab', { name: /^Train\s*, 1 due$/ }).waitFor();
       await page.getByTestId('mobile-analysis-tab-train').click();
       await page.getByTestId('train-practise-btn').click();
       await page.locator('.drill-banner').waitFor();
@@ -84,6 +87,22 @@ const stored = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(
       assert.equal(graded.box, 1);
       assert.equal(graded.lapses, 1);
       assert.ok(graded.dueAt - Date.now() <= 10 * 60_000 + 1000, 'A missed card comes back in ten minutes');
+      await page.close();
+    }
+
+    // Two columns: the side column's Train tab counts due cards, whole even in the narrowest column.
+    for (const width of [1024, 901]) {
+      const due = Array.from({ length: 12 }, (_, i) => card({ bestMove: `${'abcdefghi'[i % 9]}0${'abcdefghi'[i % 9]}${1 + Math.floor(i / 9)}` }));
+      const page = await openWithQueue(browser, due, { width, height: 768 });
+      const tab = page.getByTestId('mobile-analysis-tab-train');
+      assert.match(await tab.innerText(), /Train\s*12/, `The side column's Train tab counts due cards at ${width}px`);
+      await page.getByRole('tab', { name: /^Train\s*, 12 due$/ }).waitFor();
+      const fit = await tab.evaluate((button) => {
+        const box = button.getBoundingClientRect();
+        const count = button.querySelector('.tab-count').getBoundingClientRect();
+        return count.left >= box.left && count.right <= box.right - parseFloat(getComputedStyle(button).borderRightWidth);
+      });
+      assert.equal(fit, true, `The due count is clipped in the side column at ${width}px`);
       await page.close();
     }
 

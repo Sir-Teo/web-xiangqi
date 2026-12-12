@@ -88,6 +88,8 @@ async function evalGraphAxisLabels(browser, width) {
   const page = await browser.newPage({ viewport: { width, height: 1000 } });
   try {
     await page.goto(base + '?moves=h2e2');
+    // Below 1,200px the graph waits behind its tab in the one side column.
+    if (width < 1200) await page.getByTestId('mobile-analysis-tab-graph').click();
     await page.waitForSelector('text.graph-grid-text');
     const labels = await page.evaluate(() => {
       const svg = document.querySelector('text.graph-grid-text').ownerSVGElement;
@@ -168,30 +170,34 @@ async function actionMenuClearsHeader(browser, width, height) {
   }
 }
 
-// The opening name is a flex item, so check the drawn name stays inside the badge.
+// The opening name is a flex item, so check the drawn name stays inside its card. On desktop it is
+// in the status line under the board; the bottom bar's badge is hidden there (App.css).
 async function openingBadgeTruncation(browser, width) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
   try {
     await page.goto(base + '?moves=h2e2%20h9g7%20b0c2%20b9c7%20b2b6%20a9b9');
-    await page.waitForSelector('.opening-badge-name');
-    const box = await page.evaluate(() => {
-      const badge = document.querySelector('.opening-badge');
-      const name = document.querySelector('.opening-badge-name');
-      const chinese = document.querySelector('.opening-badge-chinese');
-      const b = badge.getBoundingClientRect();
+    const card = page.locator('.position-dock > .position-stat-opening');
+    await card.waitFor();
+    const box = await card.evaluate(card => {
+      const name = card.querySelector('strong');
+      const chinese = name.querySelector('[lang="zh-Hant"]');
+      const b = card.getBoundingClientRect();
+      const n = name.getBoundingClientRect();
+      const c = chinese.getBoundingClientRect();
       return {
-        overhang: name.getBoundingClientRect().right - b.right,
-        chineseOverhang: chinese.getBoundingClientRect().right - b.right,
-        chineseWhole: chinese.scrollWidth <= chinese.clientWidth + 1,
+        overhang: n.right - b.right,
+        chineseOverhang: c.right - b.right,
+        // The Chinese name leads, so the ellipsis must take the translation, not it.
+        chineseWhole: c.left >= n.left - 0.5 && c.right <= n.right + 0.5,
         ellipsis: getComputedStyle(name).textOverflow,
-        title: badge.getAttribute('title'),
+        title: card.getAttribute('title'),
       };
     });
-    assert.ok(box.overhang <= 0, `The opening name is cut ${box.overhang.toFixed(1)}px past the badge`);
-    assert.ok(box.chineseOverhang <= 0, `The Chinese opening name is cut past the badge`);
+    assert.ok(box.overhang <= 0, `The opening name is cut ${box.overhang.toFixed(1)}px past its card`);
+    assert.ok(box.chineseOverhang <= 0, `The Chinese opening name is cut past its card`);
     assert.equal(box.chineseWhole, true, 'The Chinese opening name gave way instead of holding its width');
     assert.equal(box.ellipsis, 'ellipsis', 'The opening name truncates without an ellipsis');
-    assert.match(box.title || '', /Screen Horse/, 'The badge does not carry the full name for a reader');
+    assert.match(box.title || '', /Screen Horse/, 'The card does not carry the full name for a reader');
   } finally { await page.close(); }
 }
 
@@ -522,7 +528,9 @@ async function evalBarFitsBesideTheBoard(browser, width, height) {
   } finally { await page.close(); }
 }
 
-// Panels don't animate their width on load, but a deliberate collapse still does.
+// Panels don't animate their width on load, but a deliberate collapse still does. Below 1,200px
+// both panels share one column, sized by the right panel's grip (the left grip is hidden); the
+// column snaps shut, as there is no panel width to animate, and its grip must still be findable.
 async function panelsDoNotAnimateOnLoad(browser, width, height) {
   const page = await browser.newPage({ viewport: { width, height } });
   try {
@@ -549,39 +557,49 @@ async function panelsDoNotAnimateOnLoad(browser, width, height) {
     assert.deepEqual(onLoad, [],
       `A panel animated on load at ${width}x${height}: ${onLoad.join(', ')}`);
 
+    const layout = await page.locator('.app-shell').getAttribute('data-layout');
+    assert.equal(layout, width < 1200 ? 'two-column' : 'three-column', `Unexpected layout at ${width}x${height}`);
+    const side = layout === 'two-column' ? 'right' : 'left';
+    const handleId = `${side}-panel-resize-handle`;
     await page.evaluate(() => { window.__panelTransitions.length = 0; });
-    await page.getByTestId('left-panel-resize-handle').focus();
+    await page.getByTestId(handleId).focus();
     await page.keyboard.press('Home');
-    // Wait for the event, not a delay; the React update is not instant.
-    await page.waitForFunction(
-      () => window.__panelTransitions.some(entry => entry.endsWith('width')),
-      null,
-      { timeout: 5000 },
-    ).catch(() => {
-      throw new assert.AssertionError({
-        message: `Collapsing a panel by hand no longer animates at ${width}x${height}`,
-        actual: 'no width transition within 5s', expected: 'a width transition', operator: '===',
+    if (layout === 'two-column') {
+      await page.waitForFunction(() => document.querySelector('.panel.right').getBoundingClientRect().width === 0
+        && document.querySelector('.panel.left').getBoundingClientRect().width === 0, null, { timeout: 5000 });
+    } else {
+      // Wait for the event, not a delay; the React update is not instant.
+      await page.waitForFunction(
+        () => window.__panelTransitions.some(entry => entry.endsWith('width')),
+        null,
+        { timeout: 5000 },
+      ).catch(() => {
+        throw new assert.AssertionError({
+          message: `Collapsing a panel by hand no longer animates at ${width}x${height}`,
+          actual: 'no width transition within 5s', expected: 'a width transition', operator: '===',
+        });
       });
-    });
+    }
 
     // The collapsed panel's grip is large and visible; wait for its 200ms transition.
-    await page.waitForFunction(() => {
-      const pill = document.querySelector('[data-testid="left-panel-resize-handle"] .resize-pill');
+    await page.waitForFunction(id => {
+      const pill = document.querySelector(`[data-testid="${id}"] .resize-pill`);
       return pill && pill.getBoundingClientRect().height >= 46;
-    });
-    const grip = await page.evaluate(() => {
-      const handle = document.querySelector('[data-testid="left-panel-resize-handle"]');
+    }, handleId);
+    const grip = await page.evaluate(id => {
+      const handle = document.querySelector(`[data-testid="${id}"]`);
       const pill = handle.querySelector('.resize-pill').getBoundingClientRect();
       const box = handle.getBoundingClientRect();
+      // A collapsed grip straddles the window's edge; aim at the part on screen.
       const at = document.elementFromPoint(
-        Math.round(box.x + box.width / 2), Math.round(box.y + box.height / 2));
+        Math.round((Math.max(box.left, 0) + Math.min(box.right, innerWidth)) / 2), Math.round(box.y + box.height / 2));
       return {
         collapsed: handle.getAttribute('data-collapsed'),
         area: Math.round(pill.width * pill.height),
         reachable: at === handle || handle.contains(at),
         name: handle.getAttribute('aria-label'),
       };
-    });
+    }, handleId);
     assert.equal(grip.collapsed, 'true', `The grip does not report its state at ${width}x${height}`);
     assert.ok(grip.area >= 180, `The collapsed grip is too faint to find: ${grip.area}px2`);
     assert.equal(grip.reachable, true, `Something covers the collapsed grip at ${width}x${height}`);
@@ -769,8 +787,9 @@ async function landscapeNavRidesHeader(browser, width, height) {
 (async () => {
   const browser = await chromium.launch({ headless: true });
   try {
-    // The narrow-and-tall desktop band, plus one width past it.
+    // Two columns on a narrow-and-tall desktop, the narrowest three columns, and a wider window.
     await panelsDoNotAnimateOnLoad(browser, 1024, 768);
+    await panelsDoNotAnimateOnLoad(browser, 1200, 800);
     await panelsDoNotAnimateOnLoad(browser, 1440, 900);
     await panelsCannotEraseTheBoard(browser, 1440, 900);
     await panelsCannotEraseTheBoard(browser, 1280, 800);
@@ -827,6 +846,6 @@ async function landscapeNavRidesHeader(browser, width, height) {
     await actionMenuClearsHeader(browser, 390, 844);
     await actionMenuClearsHeader(browser, 320, 568);
     await cloudRuleFreshness(browser);
-    console.log('PASS: the panels do not animate to their opening width on load and a collapsed grip is findable, dragging both panels out cannot erase the board, the eval bar stays inside the stage beside the board, the board fits its column on a narrow tall desktop and a tall landscape phone, nothing sits under a display cutout on a phone, a landscape phone puts the move nav on the header row and the board takes the height, every board intersection is reachable at seven viewports, current cloud verdicts and failures, FEN validity, full-library save preserves all games, eval-graph axis labels are drawn whole, the phone header keeps its buttons on the turn row and its action menu clears it, the opening badge truncates inside itself, analysis buttons are 44px to a finger and dense to a mouse, a long-metadata library card stays comparable to an ordinary one, palette rows are one height, review grades survive forced colours, every AI strength rung is legible, the undo toast clears the bottom chrome, a short desktop window docks beside the board; desktop/mobile feedback and library action');
+    console.log('PASS: the panels do not animate to their opening width on load and a collapsed grip is findable, dragging both panels out cannot erase the board, the eval bar stays inside the stage beside the board, the board fits its column on a narrow tall desktop and a tall landscape phone, nothing sits under a display cutout on a phone, a landscape phone puts the move nav on the header row and the board takes the height, every board intersection is reachable at seven viewports, current cloud verdicts and failures, FEN validity, full-library save preserves all games, eval-graph axis labels are drawn whole, the phone header keeps its buttons on the turn row and its action menu clears it, the opening name truncates inside its card, analysis buttons are 44px to a finger and dense to a mouse, a long-metadata library card stays comparable to an ordinary one, palette rows are one height, review grades survive forced colours, every AI strength rung is legible, the undo toast clears the bottom chrome, a short desktop window docks beside the board; desktop/mobile feedback and library action');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

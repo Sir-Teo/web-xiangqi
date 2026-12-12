@@ -101,6 +101,19 @@ function buildFakePikafishScript({ variant, setupSource = "", goSource = "" }) {
 `;
 }
 
+/**
+ * The graph loads on demand and can follow the board a render later. Wait up to 5s for its current
+ * point to show `expected`, then return what it shows, so a miss still fails on the caller's check.
+ */
+async function graphCurrentPoint(page, expected) {
+  await page.waitForFunction(
+    (text) => document.querySelector('[data-testid="graph-current-point"]')?.textContent?.includes(text),
+    expected,
+    { timeout: 5000 }
+  ).catch(() => {});
+  return String((await page.getByTestId("graph-current-point").textContent()) || "");
+}
+
 async function installFakePikafish(page, fakeConfig) {
   const source = buildFakePikafishScript(fakeConfig);
   await page.addInitScript((config) => {
@@ -273,7 +286,8 @@ async function installFakePikafish(page, fakeConfig) {
                   return;
                 }
                 if (isRoot) {
-                  emit("info depth 9 multipv 1 score cp 0 pv h2e2");
+                  // Multi-move PV on purpose: the review keeps the whole line.
+                  emit("info depth 9 multipv 1 score cp 0 pv h2e2 h9g7 h0g2");
                   emit("bestmove h2e2");
                   return;
                 }
@@ -2334,9 +2348,10 @@ async function assertOpeningBookArrowsGuideBoard(page) {
     timeout: 60000,
   });
   await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
-  await page.getByRole("button", { name: "Play", exact: true }).click();
+  // The book guides Analysis (the default, with the engine not yet started); Play hides it while a
+  // person plays, which the end of this check covers.
   await page.waitForFunction(
-    () => document.querySelector(".top-mode-pills button[aria-pressed='true']")?.textContent?.trim() === "Play",
+    () => document.querySelector(".top-mode-pills button[aria-pressed='true']")?.textContent?.trim() === "Analysis",
     null,
     { timeout: 5000 }
   );
@@ -2381,6 +2396,17 @@ async function assertOpeningBookArrowsGuideBoard(page) {
   }));
   if (!reply.lastMoveArrow || reply.bookReplyCount < 2 || !reply.screenHorseReply || !reply.variationRows.includes("h2e2") || reply.overflowX > 2) {
     throw new Error(`Opening book arrows did not update after playing a candidate: ${JSON.stringify(reply)}`);
+  }
+
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  // Play may switch the one side column to another tab, so the note need only be in place.
+  await page.getByTestId("book-help-hidden").waitFor({ state: "attached", timeout: 5000 });
+  const inPlay = await page.evaluate(() => ({
+    bookArrowCount: document.querySelectorAll(".board-arrow-book").length,
+    candidates: document.querySelectorAll('[data-testid^="book-candidate-"]').length,
+  }));
+  if (inPlay.bookArrowCount !== 0 || inPlay.candidates !== 0) {
+    throw new Error(`Play still shows the opening book while a person plays: ${JSON.stringify(inPlay)}`);
   }
 }
 
@@ -5334,14 +5360,16 @@ async function assertPreferencePersistence(page) {
       name: "Stable analysis engine profile, safer boot and conservative resources",
       exact: true,
     }).click();
-    await settings.getByRole("button", { name: "Off", exact: true }).click();
+    // Move animation has its own Off; this one is the sound's.
+    await settings.getByRole("group", { name: "Sound Effects", exact: true }).getByRole("button", { name: "Off", exact: true }).click();
     const settingsA11y = await settings.evaluate((root) => {
       const byId = (id) => root.querySelector(`#${id}`);
       const labelTextFor = (id) => byId(id)?.labels?.[0]?.textContent?.replace(/\s+/g, " ").trim() || "";
       const groupLabel = (id) => root.querySelector(`[aria-labelledby="${id}"]`)?.textContent?.replace(/\s+/g, " ").trim() || "";
-      const pressed = (name) => [...root.querySelectorAll("button")]
+      const pressed = (name, within = root) => [...within.querySelectorAll("button")]
         .find((button) => button.textContent?.trim() === name)
         ?.getAttribute("aria-pressed") || "";
+      const sound = root.querySelector('[aria-labelledby="settings-sound-label"]');
       const buttonMeta = (name) => {
         const button = [...root.querySelectorAll("button")]
           .find((candidate) => candidate.textContent?.trim() === name);
@@ -5372,8 +5400,8 @@ async function assertPreferencePersistence(page) {
         blackPressed: pressed("Black at bottom"),
         graphPressed: pressed("Graph Panel"),
         treePressed: pressed("Tree Panel"),
-        onPressed: pressed("On"),
-        offPressed: pressed("Off"),
+        onPressed: sound ? pressed("On", sound) : "",
+        offPressed: sound ? pressed("Off", sound) : "",
         coachLabel: coachMeta.label,
         coachTitle: coachMeta.title,
         proLabel: proMeta.label,
@@ -5448,6 +5476,8 @@ async function assertPreferencePersistence(page) {
     }
 
     await page.getByTestId("analysis-tab-engine").click();
+    // The engine panel loads on demand; read it once it has replaced its loading notice.
+    await page.getByTestId("engine-pv-lines-5").waitFor({ timeout: 10000 });
     const restored = await page.evaluate(() => ({
       pv5Active: document.querySelector('[data-testid="engine-pv-lines-5"]')?.getAttribute("aria-pressed") || "",
       detail: [...document.querySelectorAll(".engine-stat")]
@@ -6125,8 +6155,7 @@ async function assertBlackToMoveTreeNumbering(page) {
   await page.locator('.hitbox[data-file="0"][data-rank="6"]').click();
   await page.locator('.hitbox[data-file="0"][data-rank="5"]').click();
   await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
-  await page.getByTestId("graph-current-point").waitFor({ timeout: 5000 });
-  const blackGraphPoint = await page.getByTestId("graph-current-point").textContent();
+  const blackGraphPoint = await graphCurrentPoint(page, "Black P1+1");
   if (!String(blackGraphPoint || "").includes("Black P1+1")) {
     throw new Error(`Custom black-to-move graph label used the wrong side: ${String(blackGraphPoint || "").trim()}`);
   }
@@ -6164,7 +6193,7 @@ async function assertMoveLineImport(page) {
   await page.getByTestId("import-uci-line-btn").click();
   await page.getByTestId("move-tree-row-label-1").waitFor({ timeout: 5000 });
 
-  const activePoint = await page.getByTestId("graph-current-point").textContent();
+  const activePoint = await graphCurrentPoint(page, "Red H8+7");
   if (!String(activePoint || "").includes("Red H8+7")) {
     throw new Error(`Imported line did not land on the final move: ${String(activePoint || "").trim()}`);
   }
@@ -6405,7 +6434,7 @@ async function assertMoveLineImportPreservesVariations(page) {
     throw new Error(`PGN variation branch was not visible after import: ${variationText.join(" ")}`);
   }
 
-  const activePoint = await page.getByTestId("graph-current-point").textContent();
+  const activePoint = await graphCurrentPoint(page, "Black H8+7");
   if (!String(activePoint || "").includes("Black H8+7")) {
     throw new Error(`Variation import did not land on the mainline final move: ${String(activePoint || "").trim()}`);
   }
@@ -6435,7 +6464,7 @@ async function assertMoveLineImportRecoversUnclosedVariation(page) {
     throw new Error(`Unclosed PGN variation was not visible after import: ${variationText.join(" ")}`);
   }
 
-  const activePoint = await page.getByTestId("graph-current-point").textContent();
+  const activePoint = await graphCurrentPoint(page, "Black H8+7");
   if (!String(activePoint || "").includes("Black H8+7")) {
     throw new Error(`Unclosed variation import did not recover the mainline final move: ${String(activePoint || "").trim()}`);
   }
@@ -7970,7 +7999,11 @@ async function assertReviewMomentFiltersResetOnLoad(browser) {
   }
 }
 
-async function assertReviewRevisitRefreshesDecisionBestMove(browser) {
+// A review searches each position once, to the same depth on every device (docs/grading.md), so
+// even an eight-core machine no longer revisits a decision point to replace its best move (the
+// fake engine would answer a second root search with H8+7). The suggestion is the one search's
+// best move, and its line is written in the reader's notation.
+async function assertReviewSuggestsTheBestMoveOfItsOneSearch(browser) {
   const { context, page } = await newIsolatedPage(browser);
   try {
     await installFakePikafish(page, { variant: "fake-review-revisit" });
@@ -8006,21 +8039,21 @@ async function assertReviewRevisitRefreshesDecisionBestMove(browser) {
     });
 
     if (
-      !state.tryBestText.includes("H8+7") ||
-      state.tryBestText.includes("C2=5") ||
-      !state.tryBestLabel.includes("H8+7") ||
-      !state.focusText.includes("H8+7") ||
-      state.rootSearches < 2 ||
+      !state.tryBestText.includes("C2=5") ||
+      state.tryBestText.includes("H8+7") ||
+      !state.tryBestLabel.includes("C2=5") ||
+      !state.focusText.includes("C2=5") ||
+      state.rootSearches !== 1 ||
       state.overflowX > 2
     ) {
-      throw new Error(`Review revisit did not refresh the decision-point best move: ${JSON.stringify(state)}`);
+      throw new Error(`The review did not suggest the best move of its one search at the decision point: ${JSON.stringify(state)}`);
     }
 
     // The recommendation's follow-up line, in the user's notation (each move read in sequence).
     const line = await page.evaluate(
       () => document.querySelector('[data-testid="review-focus-best-line"]')?.textContent?.replace(/\s+/g, " ").trim() || ""
     );
-    if (!line.startsWith("H8+7") || line.split(" ").length < 3 || /[a-i][0-9][a-i][0-9]/.test(line)) {
+    if (!line.startsWith("C2=5") || line.split(" ").length < 3 || /[a-i][0-9][a-i][0-9]/.test(line)) {
       throw new Error(
         `The review did not show the engine's line in the reader's notation: ${JSON.stringify({ line })}`
       );
@@ -8383,11 +8416,15 @@ async function assertMoveTreeRespectsReducedMotion(page) {
 
   try {
     await page.setViewportSize({ width: 1280, height: 820 });
-    await page.goto("http://127.0.0.1:8192/web-xiangqi/", {
+    // The tree reveals moves by writing scrollTop or with scrollIntoView's default behaviour, so
+    // the scroller's CSS decides: it must not glide, and no call may ask for a smooth scroll.
+    // A long line, walked from its first move to its last, shows the scroll is instant.
+    const cycle = ["a0a1", "a9a8", "a1a0", "a8a9"];
+    await page.goto("http://127.0.0.1:8192/web-xiangqi/?moves=" + Array.from({ length: 80 }, (_, i) => cycle[i % 4]).join("+"), {
       waitUntil: "domcontentloaded",
       timeout: 60000,
     });
-    await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
+    await page.waitForSelector(".mtree-scroll .mtree-chip", { timeout: 30000 });
     await page.evaluate(() => {
       window.__moveTreeScrollCalls = [];
       window.__originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
@@ -8395,20 +8432,35 @@ async function assertMoveTreeRespectsReducedMotion(page) {
         configurable: true,
         value(options) {
           window.__moveTreeScrollCalls.push(options || null);
-          if (typeof window.__originalScrollIntoView === "function") {
-            window.__originalScrollIntoView.call(this, options);
-          }
+          return window.__originalScrollIntoView.call(this, options);
         },
       });
     });
-
-    await page.locator('.hitbox[data-file="1"][data-rank="2"]').click();
-    await page.locator('.hitbox[data-file="4"][data-rank="2"]').click();
-    await page.getByTestId("move-tree-active").waitFor({ timeout: 5000 });
-
-    const calls = await page.evaluate(() => window.__moveTreeScrollCalls || []);
-    if (!calls.some((call) => call && call.behavior === "auto" && call.block === "nearest")) {
-      throw new Error(`Move tree did not disable smooth scroll for reduced motion: ${JSON.stringify(calls)}`);
+    await page.locator(".mtree-scroll .mtree-chip").first().click();
+    await page.waitForFunction(() => document.querySelector(".mtree-scroll").scrollTop === 0, null, { timeout: 5000 });
+    await page.keyboard.press("End");
+    const motion = await page.evaluate(async () => {
+      const scroller = document.querySelector(".mtree-scroll");
+      // Two frames: an instant scroll has landed; a smooth one is still under way.
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const focused = document.activeElement;
+      const box = focused.getBoundingClientRect(), view = scroller.getBoundingClientRect();
+      return {
+        scrollBehavior: getComputedStyle(scroller).scrollBehavior,
+        overflows: scroller.scrollHeight > scroller.clientHeight + 1,
+        focusedLastChip: focused === [...scroller.querySelectorAll(".mtree-chip")].at(-1),
+        inView: box.top >= view.top - 1 && box.bottom <= view.bottom + 1,
+        smoothCalls: (window.__moveTreeScrollCalls || []).filter((call) => call && call.behavior === "smooth").length,
+      };
+    });
+    if (
+      motion.scrollBehavior !== "auto" ||
+      !motion.overflows ||
+      !motion.focusedLastChip ||
+      !motion.inView ||
+      motion.smoothCalls !== 0
+    ) {
+      throw new Error(`Move tree did not disable smooth scroll for reduced motion: ${JSON.stringify(motion)}`);
     }
 
     const arrowMotionState = await page.evaluate(() => {
@@ -8649,7 +8701,7 @@ async function assertShareLinkRoundTrip(page) {
 
   await page.goto(copiedUrl, { waitUntil: "domcontentloaded", timeout: 60000 });
   await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
-  const activePoint = await page.getByTestId("graph-current-point").textContent();
+  const activePoint = await graphCurrentPoint(page, "Black H8+7");
   if (!String(activePoint || "").includes("Black H8+7")) {
     throw new Error(`Share link did not restore the final move: ${String(activePoint || "").trim()}`);
   }
@@ -8838,6 +8890,8 @@ async function assertRootStudyTreeShareExportSave(page) {
 
   await page.goto(exported.copiedUrl, { waitUntil: "domcontentloaded", timeout: 60000 });
   await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
+  // The graph loads on demand after a fresh page load; read it once it is there.
+  await page.getByTestId("graph-current-point").waitFor({ state: "attached", timeout: 10000 });
   const loadedShare = await page.evaluate(() => ({
     activeMove: Boolean(document.querySelector('[data-testid="move-tree-active"]')),
     currentPoint: document.querySelector('[data-testid="graph-current-point"]')?.textContent?.replace(/\s+/g, " ").trim() || "",
@@ -9014,6 +9068,8 @@ async function assertInvalidShareTreeFallsBackToMainline(page) {
   });
   await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
   await page.getByTestId("share-link-warning").waitFor({ timeout: 5000 });
+  // The graph loads on demand after a fresh page load; read it once it is there.
+  await page.getByTestId("graph-current-point").waitFor({ state: "attached", timeout: 10000 });
   const loaded = await page.evaluate(() => ({
     warning: document.querySelector('[data-testid="share-link-warning"]')?.textContent?.trim() || "",
     rows: [...document.querySelectorAll(".mtree-row")].map((el) => el.textContent?.trim() || "").join(" "),
@@ -9045,6 +9101,8 @@ async function assertMismatchedShareTreeFallsBackToMainline(page) {
   });
   await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
   await page.getByTestId("share-link-warning").waitFor({ timeout: 5000 });
+  // The graph loads on demand after a fresh page load; read it once it is there.
+  await page.getByTestId("graph-current-point").waitFor({ state: "attached", timeout: 10000 });
   const loaded = await page.evaluate(() => ({
     warning: document.querySelector('[data-testid="share-link-warning"]')?.textContent?.trim() || "",
     rows: [...document.querySelectorAll(".mtree-row")].map((el) => el.textContent?.trim() || "").join(" "),
@@ -9072,6 +9130,8 @@ async function assertInvalidShareLinkFeedback(page) {
   });
   await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
   await page.getByTestId("share-link-warning").waitFor({ timeout: 5000 });
+  // The graph loads on demand; read its current point once it is there.
+  await page.getByTestId("graph-current-point").waitFor({ state: "attached", timeout: 10000 });
 
   const state = await page.evaluate(() => ({
     warning: document.querySelector('[data-testid="share-link-warning"]')?.textContent?.trim() || "",
@@ -9096,6 +9156,8 @@ async function assertInvalidShareLinkFeedback(page) {
   });
   await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
   await page.getByTestId("share-link-warning").waitFor({ timeout: 5000 });
+  // The graph loads on demand; read its current point once it is there.
+  await page.getByTestId("graph-current-point").waitFor({ state: "attached", timeout: 10000 });
 
   const malformedState = await page.evaluate(() => ({
     warning: document.querySelector('[data-testid="share-link-warning"]')?.textContent?.trim() || "",
@@ -9119,6 +9181,8 @@ async function assertInvalidShareLinkFeedback(page) {
   });
   await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
   await page.getByTestId("share-link-warning").waitFor({ timeout: 5000 });
+  // The graph loads on demand; read its current point once it is there.
+  await page.getByTestId("graph-current-point").waitFor({ state: "attached", timeout: 10000 });
 
   const impossibleFenState = await page.evaluate(() => ({
     warning: document.querySelector('[data-testid="share-link-warning"]')?.textContent?.trim() || "",
@@ -9169,7 +9233,7 @@ async function assertMoveLineFileImport(page) {
 
     await page.getByTestId("import-uci-line-btn").click();
     await page.getByTestId("move-tree-row-label-1").waitFor({ timeout: 5000 });
-    const activePoint = await page.getByTestId("graph-current-point").textContent();
+    const activePoint = await graphCurrentPoint(page, "Red H8+7");
     if (!String(activePoint || "").includes("Red H8+7")) {
       throw new Error(`File-imported line did not land on the final move: ${String(activePoint || "").trim()}`);
     }
@@ -10584,7 +10648,7 @@ async function assertPaletteImportsAGameRecord(page) {
   await page.keyboard.type("1. b2e2 h9g7 2. b0c2");
   await page.getByTestId("import-uci-line-btn").click();
   await page.getByTestId("move-tree-row-label-1").waitFor({ timeout: 5000 });
-  const landed = await page.getByTestId("graph-current-point").textContent();
+  const landed = await graphCurrentPoint(page, "Red H8+7");
   if (!String(landed || "").includes("Red H8+7")) {
     throw new Error(`Palette-imported line did not land on its final move: ${String(landed || "").trim()}`);
   }
@@ -10714,7 +10778,7 @@ async function assertDialogsBlockMoveShortcuts(page) {
   await page.getByTestId("uci-line-input").fill('[Variant "Xiangqi"]\n1. B2E2 h9g7 2. b0c2');
   await page.getByTestId("import-uci-line-btn").click();
   await page.getByTestId("move-tree-row-label-1").waitFor({ timeout: 5000 });
-  const beforePoint = String(await page.getByTestId("graph-current-point").textContent() || "").trim();
+  const beforePoint = (await graphCurrentPoint(page, "Ply 3")).trim();
   if (!beforePoint.includes("Ply 3")) {
     throw new Error(`Shortcut guard setup did not land on ply 3: ${beforePoint}`);
   }
@@ -10749,7 +10813,7 @@ async function assertAnOpenDialogHoldsTheMoveShortcuts(page) {
   const point = async () =>
     String((await page.getByTestId("graph-current-point").textContent()) || "").trim();
 
-  const atLatest = await point();
+  const atLatest = (await graphCurrentPoint(page, "Ply 4")).trim();
   if (!/Ply 4/.test(atLatest)) throw new Error(`Setup did not land on ply 4: ${atLatest}`);
 
   // With nothing open the shortcut must work, or the rest of this proves nothing.
@@ -12670,6 +12734,8 @@ async function assertMobileSaveLibraryActions(page) {
   await libraryButton.waitFor({ timeout: 10000 });
   await moreButton.waitFor({ timeout: 10000 });
   await moreButton.click();
+  // The menu's items load on demand; read them once they are in.
+  await page.locator('.mobile-board-action-menu [aria-label="Open settings"]').waitFor({ timeout: 10000 });
 
   const mobileTriggerA11y = await page.evaluate(() => {
     const actions = document.querySelector(".mobile-board-actions");
@@ -12923,6 +12989,8 @@ async function assertSimpleRepetitionDoesNotAutoDraw(page) {
   await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
   await page.waitForFunction(() => document.querySelectorAll(".mtree-chip").length >= 8, null, { timeout: 5000 });
 
+  // The graph loads on demand after a fresh page load; read it once it is there.
+  await page.getByTestId("graph-current-point").waitFor({ state: "attached", timeout: 10000 });
   const repetitionState = await page.evaluate(() => ({
     modalTitle: document.querySelector(".game-over-title")?.textContent?.trim() || "",
     modalSubtitle: document.querySelector(".game-over-subtitle")?.textContent?.trim() || "",
@@ -13540,7 +13608,7 @@ function layoutChecks(page, browser) {
     { name: "assertRunningReviewCancelsOnLineChange", run: () => assertRunningReviewCancelsOnLineChange(browser) },
     { name: "assertARunningReviewSurvivesAHiddenTab", run: () => assertARunningReviewSurvivesAHiddenTab(browser) },
     { name: "assertReviewMomentFiltersResetOnLoad", run: () => assertReviewMomentFiltersResetOnLoad(browser) },
-    { name: "assertReviewRevisitRefreshesDecisionBestMove", run: () => assertReviewRevisitRefreshesDecisionBestMove(browser) },
+    { name: "assertReviewSuggestsTheBestMoveOfItsOneSearch", run: () => assertReviewSuggestsTheBestMoveOfItsOneSearch(browser) },
     { name: "assertReviewRevisitIgnoresGoodScoreSwings", run: () => assertReviewRevisitIgnoresGoodScoreSwings(browser) },
     { name: "assertCompletedReviewRerunRespectsEngineState", run: () => assertCompletedReviewRerunRespectsEngineState(page) },
     { name: "assertMoveLineImportErrorAccessibility", run: () => assertMoveLineImportErrorAccessibility(page) },

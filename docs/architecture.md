@@ -197,6 +197,8 @@ scores (30000 − plies) are shown as forced results, not centipawns.
   While a person plays, Play hides book moves, the cloud book and the library
   explorer, and until the game ends the notes, game details and result editor. The side panel switches
   between graph, library and Train; phones split the same content into tabs.
+  Every Train tab (the left panel's, the two-column side column's and the
+  phone's) counts the saved mistakes due now.
   Coach shows plain-language readouts; Pro adds engine diagnostics.
 - Themes: dark is the reference; `theme-light.css` restates the tokens under
   `:root[data-theme="light"]`. `utils/theme.ts` applies the choice before the

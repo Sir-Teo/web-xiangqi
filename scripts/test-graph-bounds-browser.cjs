@@ -14,6 +14,8 @@ async function command(page, label) {
       const page = await browser.newPage({ viewport: { width, height }, hasTouch: width < 900, reducedMotion: 'reduce' });
       const errors = []; page.on('pageerror', error => errors.push(error.message));
       try {
+        // Bounds, peaks and swing are Pro diagnostics; Coach, the default, shows the position in words.
+        await page.addInitScript(() => localStorage.setItem('xiangqi:preferences:v1', JSON.stringify({ assistMode: 'pro' })));
         await page.route('**/pikafish.js', route => route.fulfill({ contentType: 'application/javascript', body: `
           window.__wire = 'cp 150 lowerbound';
           window.Pikafish = function() {};
