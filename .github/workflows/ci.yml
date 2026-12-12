@@ -1,7 +1,7 @@
 name: Verify
 
-# Browser-free gate (`npm run verify`), the same one the deploy runs. Browser suites stay local
-# (`npm run verify:local`, `test:ui:*`) so a flaky browser test can't block a merge.
+# Browser-free gate (`npm run verify`), the same one the deploy runs. The browser smoke suites run
+# in browser.yml, a separate workflow, so a flaky browser test can't block the deploy.
 on:
   pull_request:
   workflow_dispatch:
