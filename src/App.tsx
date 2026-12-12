@@ -1,6 +1,5 @@
 import { prepareAutoSaveInWorker, shouldPrepareAutoSaveInWorker } from './utils/autoSaveWorker';
-import type { EngineNotice, EngineNoticeKind, EngineNoticeState, MistakeDrillState, ShareLinkNotice, WorkspaceMode } from './utils/appUiTypes';
-import type { PuzzleStart } from './components/Puzzles/puzzleStore';
+import type { EngineNotice, EngineNoticeKind, EngineNoticeState, ShareLinkNotice, WorkspaceMode } from './utils/appUiTypes';
 import { createNewGameForm } from './utils/newGameForm';
 import type { GameMode } from './utils/gameModes';
 import { isComposingKey } from './utils/keyboard';
@@ -29,9 +28,6 @@ import './i18n/messages/en/controlsStartup';
 import './i18n/messages/en/studyStartup';
 import './i18n/messages/en/shell';
 import { I18nContext } from './i18n/react';
-import { useMistakeQueue } from './hooks/useMistakeQueue';
-import { addMistakes, dueMistakes, gradeMistake, nextDueAt, replaceCard, type MistakeCard, type NewMistake } from './utils/mistakeQueue';
-import type { ClassicEndgame } from './utils/classicEndgames';
 import type { BoardOrientation } from './components/Board/Board';
 import type { AiSpeed } from './components/Controls/WatchControls';
 import { getStudyMainLine } from './utils/studyMainLine';
@@ -79,7 +75,6 @@ import type * as ReviewArtifacts from './utils/reviewArtifacts';
 import type * as SharedLinkPlan from './utils/sharedLinkPlan';
 import { formatMoveRecordTitle, formatUciMove } from './utils/moveNotation';
 import { normalizeMoveComment } from './utils/moveComment';
-import { isDrillSuccess, judgeCompletedDrillAttempt, judgeDrillAttempt, orderDrillMoments } from './utils/mistakeDrill';
 import type { XqfRecord } from './utils/xqf';
 import { BoardLookContext } from './components/Board/boardLookContext';
 import { useGameClock } from './hooks/useGameClock';
@@ -117,21 +112,7 @@ import {
   MAX_MOVE_IMPORT_TEXT_LENGTH
   } from './utils/moveImport';
 import { detectDeviceProfile, detectSimdSupport, detectThreadSupport, hashChoicesForProfile, resolveDeepDiveBudget, resolveEngineBootConfig, resolveLiveAnalysisPolicy, resolveReviewPolicy, threadChoicesForProfile } from './utils/analysisProfile';
-import {
-  classifyMoveQualityForEval,
-  summarizeAccuracyByPhase,
-  formatAverageCentipawnLoss,
-  formatWinPercentLoss,
-  getEvalLossForMove,
-  getReviewSideForRecord,
-  type ReviewKeyMoment,
-  makeReviewLineSignature,
-  makeReviewLineSignatureFromMoves,
-  remapReviewSummaryToLine,
-  type ReviewMoveQuality,
-  rebuildSummaryFromAnnotations,
-  reviewSideFromStartFen,
-} from './utils/review';
+import { classifyMoveQualityForEval, summarizeAccuracyByPhase, formatAverageCentipawnLoss, getEvalLossForMove, getReviewSideForRecord, makeReviewLineSignature, makeReviewLineSignatureFromMoves, remapReviewSummaryToLine, type ReviewMoveQuality, rebuildSummaryFromAnnotations, reviewSideFromStartFen } from './utils/review';
 import { createReviewController, reviewEngineSummaryForPolicy, startReviewController, type ReviewController } from './utils/reviewController';
 import { useReviewEngineRegime } from './hooks/useReviewEngineRegime';
 import { WORKER_SAFE_MAX_DEPTH, buildAiGoCommand, chooseAiMoveFromPv, getAiSearchConfig } from './utils/aiOpponent';
@@ -151,6 +132,8 @@ import { DEFAULT_LEFT_PANEL_WIDTH, DEFAULT_RIGHT_PANEL_WIDTH, usePanelLayout } f
 import { useExportActions } from './hooks/useExportActions';
 import { useMoveCommentDraft } from './hooks/useMoveCommentDraft';
 import { useEngineTools } from './hooks/useEngineTools';
+import { useMistakeDrill } from './hooks/useMistakeDrill';
+import { useTrainingQueue } from './hooks/useTrainingQueue';
 
 const NO_OPENING_CANDIDATES: readonly { move: string }[] = [];
 
@@ -163,8 +146,6 @@ const AI_SPEED_MS: Record<Exclude<AiSpeed, 'step'>, number> = {
 };
 /** index.html's own title, which the tab returns to between prompts. */
 const FILE_LABELS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'] as const;
-/** Saved mistakes asked in one sitting, at most. */
-const PUZZLE_SESSION_SIZE = 10;
 /**
  * One line about the picked-up piece in coach mode, naming the restrictions the
  * rules engine enforces on it.
@@ -2330,148 +2311,13 @@ function App() {
     setGraphLoadSweepToken((token) => token + 1);
     setMobileView('board');
   }, [gameMetadata, setGameMetadata, getNodeFen, getNodeMoves, handleCancelReview, loadMoves, resetReview, rootFen, rootNodeId, setGameResult, stopAnalysis, treeNodes, setOrientation, setAnalysisTab, setMobileAnalysisTab, setMobileView]);
-
-  /**
-   * Learn from mistakes: walk the key moments, put the position before each on the board
-   * with engine arrows hidden, and grade the reader's move on the review's scale.
-   * Attempts stay in the tree as variations.
-   */
-  const [drill, setDrill] = useState<MistakeDrillState | null>(null);
-  const drillMoments = useMemo(
-    () => (reviewStatus === 'done' && reviewSummary ? orderDrillMoments(reviewSummary.keyMoments) : []),
-    [reviewStatus, reviewSummary]
-  );
-  const canStartDrill = engineEnabled && drillMoments.length > 0;
-  const drillMoment = drill && !drill.finished ? drill.moments[drill.index] ?? null : null;
-  const drillParentNodeId = !drillMoment ? null
-    : drill?.source === 'queue' ? rootNodeId
-    : treeNodes[drillMoment.nodeId]?.parentId ?? null;
-  const [puzzleSession, setPuzzleSession] = useState<{ cardIds: string[]; index: number; found: number } | null>(null);
-  const drillAsking = Boolean(drillMoment && !drill?.verdict);
-
-  const askDrillMoment = useCallback((moment: ReviewKeyMoment) => {
-    jumpToNode(treeNodes[moment.nodeId]?.parentId ?? rootNodeId);
-  }, [jumpToNode, rootNodeId, treeNodes]);
-
-  const startMistakeDrill = useCallback(() => {
-    if (drillMoments.length === 0) return;
-    setDrill({ moments: drillMoments, index: 0, attempt: null, verdict: null, found: 0, finished: false });
-    askDrillMoment(drillMoments[0]);
-    setMobileView('board');
-  }, [askDrillMoment, drillMoments, setMobileView]);
-
-  const nextDrillMoment = useCallback(() => {
-    if (!drill) return;
-    const found = drill.found + (isDrillSuccess(drill.verdict) ? 1 : 0);
-    const index = drill.index + 1;
-    if (index >= drill.moments.length) {
-      setDrill({ ...drill, found, index, attempt: null, verdict: null, finished: true });
-      return;
-    }
-    setDrill({ ...drill, found, index, attempt: null, verdict: null });
-    askDrillMoment(drill.moments[index]);
-  }, [askDrillMoment, drill]);
-
-  // The engine's and the game's moves grade immediately; others wait for the evaluation
-  // via drillJudgeRef.
-  useEffect(() => {
-    if (!drill || drill.finished || drill.verdict || drill.attempt || !drillMoment || !drillParentNodeId) return;
-    if (currentNodeId === drillParentNodeId) return;
-    const node = treeNodes[currentNodeId];
-    if (!node?.record || node.parentId !== drillParentNodeId) return;
-    const uci = node.record.uci;
-    setDrill({ ...drill, attempt: { nodeId: currentNodeId, uci }, verdict: judgeDrillAttempt(drillMoment, uci, null) });
-  }, [currentNodeId, drill, drillMoment, drillParentNodeId, treeNodes]);
-
-  drillJudgeRef.current = (evalScore, hasExactEvaluation) => {
-    if (!drill || drill.finished || (drill.verdict && drill.verdict.kind !== 'unavailable') || !drill.attempt || !drillMoment) return;
-    if (currentNodeId !== drill.attempt.nodeId) return;
-    const verdict = judgeCompletedDrillAttempt(drillMoment, drill.attempt.uci, evalScore, hasExactEvaluation);
-    setDrill({ ...drill, verdict });
-  };
-
-  const canRetryDrillAnalysis = canDeepDive && !candidatePickerOpen && currentNodeId === drill?.attempt?.nodeId;
-  const retryDrillAnalysis = useCallback(() => {
-    if (!drill || !canRetryDrillAnalysis) return;
-    setDrill({ ...drill, verdict: null });
-    runDeepDive();
-  }, [canRetryDrillAnalysis, drill, runDeepDive]);
-
-  // Review drills end with the review; queue drills load their own position.
-  useEffect(() => {
-    if (drill && drill.source !== 'queue' && reviewStatus !== 'done') setDrill(null);
-  }, [drill, reviewStatus]);
-
-  const drillCopy = useMemo(() => {
-    if (!drill) return null;
-    const fromQueue = drill.source === 'queue';
-    if (drill.finished) {
-      return fromQueue && puzzleSession
-        ? {
-            headline: t('drill.done', { found: puzzleSession.found, total: puzzleSession.cardIds.length }),
-            detail: t('drill.doneQueue'),
-          }
-        : {
-            headline: t('drill.done', { found: drill.found, total: drill.moments.length }),
-            detail: t('drill.doneReview'),
-          };
-    }
-    if (!drillMoment) return null;
-    const side = drillMoment.side === 'red' ? t('side.red') : t('side.black');
-    // Queue drills are asked from the root, so format from that board.
-    const formatDrillMove = (uci: string) => fromQueue
-      ? notationStyle === 'uci' ? formatUciMove(uci) : formatMoveInStyle(rootBoardSnapshot, uci, notationStyle)
-      : formatReviewMoveText(drillMoment.nodeId, uci);
-    const bestText = drillMoment.bestMove ? formatDrillMove(drillMoment.bestMove) : '';
-    const attemptText = drill.attempt ? formatDrillMove(drill.attempt.uci) : '';
-    const verdict = drill.verdict;
-    if (!verdict) {
-      return drill.attempt
-        ? { headline: t('drill.checking'), detail: t('drill.played', { side, move: attemptText }) }
-        : fromQueue
-          ? {
-              headline: t('drill.askQueue', { side }),
-              detail: t('drill.askQueueDetail', {
-                source: drillMoment.note,
-                move: formatDrillMove(drillMoment.playedMove),
-                quality: t(`qualityArticle.${drillMoment.quality}`),
-              }),
-            }
-          : {
-              headline: t('drill.askGame', { side }),
-              detail: t('drill.askGameDetail', { ply: drillMoment.ply, quality: t(`qualityArticle.${drillMoment.quality}`) }),
-            };
-    }
-    switch (verdict.kind) {
-      case 'unavailable':
-        return {
-          headline: t('drill.notGraded'),
-          detail: verdict.reason === 'bound' ? t('drill.notGradedBound') : t('drill.notGradedMissing'),
-        };
-      case 'best':
-        return { headline: t('drill.best', { move: attemptText }), detail: '' };
-      case 'good':
-        return {
-          headline: t('drill.good', { move: attemptText }),
-          detail: t('drill.goodDetail', { loss: formatWinPercentLoss(verdict.winPercentLoss), move: bestText }),
-        };
-      case 'wrong':
-        return {
-          headline: t('drill.wrong', { move: attemptText }),
-          detail: t('drill.wrongDetail', { quality: t(`quality.${verdict.quality}`), loss: formatWinPercentLoss(verdict.winPercentLoss) }),
-        };
-      case 'repeat':
-        return { headline: t(fromQueue ? 'drill.repeatQueue' : 'drill.repeatGame', { move: attemptText }), detail: t('drill.repeatDetail') };
-      case 'shown':
-        return { headline: t('drill.shown', { move: bestText }), detail: '' };
-    }
-  }, [drill, drillMoment, formatReviewMoveText, notationStyle, puzzleSession, rootBoardSnapshot, t]);
-  const drillVerdictKind = drill
-    ? drill.finished ? 'finished' : drill.verdict?.kind ?? (drill.attempt ? 'pending' : 'asking')
-    : null;
-  const drillIsLast = drill?.source === 'queue'
-    ? Boolean(puzzleSession && puzzleSession.index >= puzzleSession.cardIds.length - 1)
-    : Boolean(drill && drill.index >= drill.moments.length - 1);
+  const { setDrill, drill, drillMoments, canStartDrill, drillMoment, drillParentNodeId, setPuzzleSession,
+    puzzleSession, drillAsking, askDrillMoment, startMistakeDrill, nextDrillMoment, canRetryDrillAnalysis,
+    retryDrillAnalysis, drillCopy, drillVerdictKind, drillIsLast } = useMistakeDrill({
+    t, notationStyle, setMobileView, candidatePickerOpen, currentNodeId, rootNodeId, treeNodes, jumpToNode,
+    engineEnabled, reviewStatus, reviewSummary, drillJudgeRef, rootBoardSnapshot, formatReviewMoveText, canDeepDive,
+    runDeepDive
+  });
 
   const handleApplyEditedPosition = useCallback((fen: string) => {
     setShowBoardEditor(false);
@@ -2515,136 +2361,13 @@ function App() {
 
   const handleLoadFenRef = useRef<typeof handleLoadFen | null>(null);
   handleLoadFenRef.current = handleLoadFen;
-
-  /**
-   * Saved mistakes (utils/mistakeQueue): fed by finished reviews, drawn by the Train tab,
-   * asked through the drill banner from the root.
-   */
-  const { cards: mistakeCards, saveFailed: mistakeSaveFailed, update: updateMistakeQueue } = useMistakeQueue();
-  const trainVisible = leftPanelTab === 'train' && isSideTabShown('train', sideTabState);
+  const { mistakeCards, mistakeSaveFailed, queueClock, dueMistakeCount, nextMistakeDueAt, startPuzzleSession,
+    nextPuzzleCard, puzzle, setPuzzle, startPuzzle, playClassicEndgame } = useTrainingQueue({
+    i18n, t, setOrientation, gameMode, setEngineRequested, startEngineAnalysis, setMobileView, leftPanelTab,
+    setLeftPanelTab, treeNodes, rootFen, getNodeFen, reviewStatus, reviewSummary, sideTabState, setDrill,
+    setPuzzleSession, drill, puzzleSession, handleLoadFen
+  });
   useSideColumnReveal(isTwoColumn, mobileAnalysisTab, leftPanelTab, setRightWidth, DEFAULT_RIGHT_PANEL_WIDTH);
-  const [queueClock, setQueueClock] = useState(() => Date.now());
-  useEffect(() => {
-    if (!trainVisible) return;
-    setQueueClock(Date.now());
-    const timer = window.setInterval(() => setQueueClock(Date.now()), 60_000);
-    return () => window.clearInterval(timer);
-  }, [trainVisible]);
-  const dueMistakeCount = useMemo(() => dueMistakes(mistakeCards, queueClock).length, [mistakeCards, queueClock]);
-  const nextMistakeDueAt = useMemo(() => nextDueAt(mistakeCards), [mistakeCards]);
-
-  const previousReviewStatusRef = useRef(reviewStatus);
-  useEffect(() => {
-    const previous = previousReviewStatusRef.current;
-    previousReviewStatusRef.current = reviewStatus;
-    // Only a review that just ran adds cards; reopening a saved one does not.
-    if (previous !== 'running' || reviewStatus !== 'done' || !reviewSummary || gameMode === 'AIvAI') return;
-    const humanSide = gameMode === 'PvAI-Black' ? 'red' : gameMode === 'PvAI-Red' ? 'black' : null;
-    const reviewedOn = new Date(reviewSummary.reviewedAt).toLocaleDateString(i18n.locale === 'en' ? undefined : i18n.locale, { day: 'numeric', month: 'short' });
-    const mistakes: NewMistake[] = [];
-    for (const moment of reviewSummary.keyMoments) {
-      if (moment.quality === 'inaccuracy' || !moment.bestMove) continue;
-      if (humanSide && moment.side !== humanSide) continue;
-      const parentId = treeNodes[moment.nodeId]?.parentId;
-      if (!parentId) continue;
-      mistakes.push({
-        fen: getNodeFen(parentId),
-        side: moment.side,
-        bestMove: moment.bestMove,
-        playedMove: moment.playedMove,
-        quality: moment.quality,
-        evalBefore: moment.evalBefore,
-        source: t('train.source', { date: reviewedOn, move: Math.ceil(moment.ply / 2) }),
-      });
-    }
-    if (mistakes.length > 0) updateMistakeQueue((cards) => addMistakes(cards, mistakes, Date.now()));
-  }, [gameMode, getNodeFen, i18n.locale, reviewStatus, reviewSummary, t, treeNodes, updateMistakeQueue]);
-
-  const askPuzzleCard = useCallback((card: MistakeCard, first: boolean) => {
-    if (!handleLoadFen(card.fen, 'PvP', undefined, { skipCheckpoint: !first })) return false;
-    startEngineAnalysis();
-    const moment: ReviewKeyMoment = {
-      nodeId: '',
-      moveIndex: 0,
-      jumpTarget: 0,
-      ply: 0,
-      side: card.side,
-      quality: card.quality === 'blunder' ? 'blunder' : card.quality === 'inaccuracy' ? 'inaccuracy' : 'mistake',
-      swing: 0,
-      evalBefore: card.evalBefore,
-      evalAfter: card.evalBefore,
-      bestMove: card.bestMove,
-      playedMove: card.playedMove,
-      note: card.source || 'A saved mistake',
-    };
-    setDrill({ moments: [moment], index: 0, attempt: null, verdict: null, found: 0, finished: false, source: 'queue' });
-    setMobileView('board');
-    return true;
-  }, [handleLoadFen, startEngineAnalysis, setMobileView]);
-
-  const startPuzzleSession = useCallback(() => {
-    const cards = dueMistakes(mistakeCards, Date.now(), PUZZLE_SESSION_SIZE);
-    if (cards.length === 0) return;
-    if (!askPuzzleCard(cards[0], true)) return;
-    setPuzzleSession({ cardIds: cards.map((card) => card.id), index: 0, found: 0 });
-  }, [askPuzzleCard, mistakeCards]);
-
-  const nextPuzzleCard = useCallback(() => {
-    if (!drill || drill.source !== 'queue' || !puzzleSession) return;
-    const verdict = drill.verdict;
-    const found = isDrillSuccess(verdict);
-    const cardId = puzzleSession.cardIds[puzzleSession.index];
-    // A skip, or an ungradable move, leaves the card in place.
-    const graded = verdict !== null && verdict.kind !== 'unavailable';
-    if (graded) {
-      const now = Date.now();
-      updateMistakeQueue((cards) => {
-        const card = cards.find((entry) => entry.id === cardId);
-        return card ? replaceCard(cards, gradeMistake(card, found, now)) : cards;
-      });
-    }
-    const session = { ...puzzleSession, found: puzzleSession.found + (found ? 1 : 0) };
-    let index = session.index + 1;
-    while (index < session.cardIds.length) {
-      const card = mistakeCards.find((entry) => entry.id === session.cardIds[index]);
-      if (card && askPuzzleCard(card, false)) {
-        setPuzzleSession({ ...session, index });
-        return;
-      }
-      index += 1;
-    }
-    setPuzzleSession({ ...session, index: session.cardIds.length });
-    setDrill({ ...drill, attempt: null, verdict: null, found: session.found, finished: true });
-  }, [askPuzzleCard, drill, mistakeCards, puzzleSession, updateMistakeQueue]);
-
-  // A queue drill ends when another position is loaded.
-  useEffect(() => {
-    if (drill?.source !== 'queue' || drill.finished || !puzzleSession) return;
-    const cardId = puzzleSession.cardIds[puzzleSession.index];
-    const card = mistakeCards.find((entry) => entry.id === cardId);
-    if (!card || card.fen.split(' ').slice(0, 2).join(' ') !== rootFen.split(' ').slice(0, 2).join(' ')) {
-      setDrill(null);
-      setPuzzleSession(null);
-    }
-  }, [drill, mistakeCards, puzzleSession, rootFen]);
-
-  // --- Puzzles (components/Puzzles): the Train tab opens one; PuzzleRunner drives the board. ---
-  const [puzzle, setPuzzle] = useState<PuzzleStart | null>(null);
-  const startPuzzle = useCallback((next: PuzzleStart) => {
-    if (!handleLoadFen(next.fen, 'PvP', undefined, { skipCheckpoint: puzzle !== null })) return;
-    // Loading the position ends any drill; the engine would give the answer away.
-    setEngineRequested(false);
-    setOrientation(next.side);
-    setPuzzle(next);
-    setMobileView('board');
-  }, [handleLoadFen, puzzle, setEngineRequested, setOrientation, setMobileView]);
-  // --- end puzzles ---
-
-  const playClassicEndgame = useCallback((endgame: ClassicEndgame) => {
-    if (!handleLoadFen(endgame.fen, 'PvAI-Black', `${endgame.chinese} ${endgame.name}: ${endgame.lesson}`)) return;
-    setLeftPanelTab('graph');
-    setMobileView('board');
-  }, [handleLoadFen, setLeftPanelTab, setMobileView]);
 
   const handleImportMoveLine = useCallback(async (text: string, nextGameMode: GameMode = newGameForm.getSnapshot().pendingGameMode) => {
     cancelDirectImport();
@@ -3167,7 +2890,7 @@ function App() {
     setDrill(null);
     setPuzzleSession(null);
     focusBoard();
-  }, [focusBoard]);
+  }, [focusBoard, setDrill, setPuzzleSession]);
   const advanceDrill = drill?.source === 'queue' ? nextPuzzleCard : nextDrillMoment;
 
   const retryDrillMoment = useCallback(() => {
@@ -3175,7 +2898,7 @@ function App() {
     setDrill({ ...drill, attempt: null, verdict: null });
     askDrillMoment(drillMoment);
     focusBoard();
-  }, [askDrillMoment, drill, drillMoment, focusBoard]);
+  }, [askDrillMoment, drill, drillMoment, focusBoard, setDrill]);
 
   const showDrillAnswer = useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
     if (!drill || !drillMoment?.bestMove || !drillParentNodeId) return;
@@ -3191,7 +2914,7 @@ function App() {
     setDrill({ ...drill, verdict: { kind: 'shown' } });
     clearBoardMarkers();
     focusBoard();
-  }, [applyUciMoveAtNode, clearBoardMarkers, drill, drillMoment, drillParentNodeId, focusBoard, showImportNotice, t]);
+  }, [applyUciMoveAtNode, clearBoardMarkers, drill, drillMoment, drillParentNodeId, focusBoard, showImportNotice, t, setDrill]);
 
   const incomingLink = useMemo(() => {
     if (typeof window === 'undefined') return null;
