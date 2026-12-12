@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-    CloudBookCache,
-    describeCloudForcedResult,
-    formatCloudBookScore,
-    readCloudForcedResult,
-} from './cloudBook';
+import { CloudBookCache } from './cloudBook';
+import { describeCloudForcedResult, formatCloudBookScore, readCloudForcedResult } from './cloudBookText';
 import { buildCloudBookUrl, parseCloudBookResponse } from './cloudReads';
 
 const START = 'rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1';

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PvLine } from '../hooks/useEngine';
-import { makeAnalysisTag, makeThreatTag } from './engineTags';
+import { makeAnalysisTag } from './engineTags';
+import { makeThreatTag } from './engineTagParsers';
 import { ENGINE_STRIP_MAX_LINES, readEngineStripLines, sameEngineStripLines } from './engineLineStrip';
 
 const KEY = 'position startpos::mode:stable';

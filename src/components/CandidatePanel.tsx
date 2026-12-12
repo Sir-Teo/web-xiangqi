@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useEffect, useLayoutEffect, useState } from 'react';
 import type { PvLine } from '../hooks/useEngine';
-import { legalCandidateMoves, MAX_CANDIDATE_MOVES } from '../utils/candidateSearch';
+import { legalCandidateMoves, MAX_CANDIDATE_MOVES } from '../utils/candidateCommands';
 import { formatRedPovEngineScore } from '../utils/engineScore';
 import { copyToClipboard } from '../utils/gameExport';
 import { isPieceCode, type PieceCode } from '../utils/material';

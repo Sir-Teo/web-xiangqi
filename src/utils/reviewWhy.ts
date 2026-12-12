@@ -1,5 +1,6 @@
 import { validateMoveStr, type BoardState, type Side } from './xiangqi';
-import { reviewStanding, standingDrop, type MoverReading } from './reviewLabels';
+import { type MoverReading } from './reviewLabels';
+import { reviewStanding, standingDrop } from './reviewLabelRules';
 
 /**
  * One sentence on why a mistake was one, built from the review's engine facts only: the

@@ -30,30 +30,12 @@ const TIER_KEYS: Record<string, MessageKey> = {
     high: 'review.engine.tierHigh',
 };
 
-function engineTime(ms: number, t: Translate): string {
+export function engineTime(ms: number, t: Translate): string {
     return Number.isFinite(ms) && ms > 0 ? formatReviewEngineMoveTime(ms) : t('review.engine.unknownTime');
 }
 
-function engineTier(engine: ReviewEngineSummary, t: Translate): string {
+export function engineTier(engine: ReviewEngineSummary, t: Translate): string {
     return Object.hasOwn(TIER_KEYS, engine.tier) ? t(TIER_KEYS[engine.tier]) : String(engine.tier);
-}
-
-/** `formatReviewEngineSummary` in the reader's language. */
-export function reviewEngineSummaryText(engine: ReviewEngineSummary | undefined, t: Translate = englishTranslate): string {
-    if (!engine) return t('review.engine.previous');
-    if (engine.reproducible) {
-        const threads = engine.threads ?? 1;
-        return [
-            t(threads === 1 ? 'review.engine.depthThreadOne' : 'review.engine.depthThreadMany', { depth: engine.baseDepth, threads }),
-            ...(engine.cappedPositions ? [t('review.engine.capped', { count: engine.cappedPositions })] : []),
-        ].join(' · ');
-    }
-    return [
-        t('review.engine.tierShort', { tier: engineTier(engine, t), depth: engine.baseDepth, time: engineTime(engine.baseMoveTimeMs, t) }),
-        ...(typeof engine.revisitDepth === 'number'
-            ? [t('review.engine.revisitShort', { depth: engine.revisitDepth, time: engineTime(engine.revisitMoveTimeMs ?? 0, t) })]
-            : []),
-    ].join(' · ');
 }
 
 /** `describeReviewEngineSummary` in the reader's language. */

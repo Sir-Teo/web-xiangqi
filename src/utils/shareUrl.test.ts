@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildShareUrl, moveTreeContainsLine, readShareParams, MAX_SHARE_URL_LENGTH } from './shareUrl';
+import { moveTreeContainsLine, readShareParams, MAX_SHARE_URL_LENGTH } from './shareUrl';
+import { buildShareUrl } from './shareLink';
 import { START_POSITION_FEN } from './xiangqi';
 import type { SavedMoveTreeNode } from './gameLibrary';
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { captureStudyAnalysis, normalizeStudyAnalysis, sameStudyAnalysis, studyAnalysisScore, studyAnalysisEffort, studyAnalysisPgn, readStudyAnalysisPgn } from './studyAnalysis';
+import { captureStudyAnalysis, normalizeStudyAnalysis, sameStudyAnalysis } from './studyAnalysis';
+import { studyAnalysisScore, studyAnalysisEffort, studyAnalysisPgn, readStudyAnalysisPgn } from './studyAnalysisText';
 import { exportPgnFromMoveTree } from './gameExport';
 import { extractUciMoveTree } from './moveImport';
 import { parsePgnCollection } from './pgnCollection';

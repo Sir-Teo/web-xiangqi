@@ -1,7 +1,8 @@
 import type React from 'react';
 import { IconX, IconUpload } from './icons';
 import { GAME_MODES, type GameMode } from '../utils/gameModes';
-import { type AiStrength, describeAiStrength } from '../utils/aiOpponent';
+import { type AiStrength } from '../utils/aiOpponent';
+import { describeAiStrength } from '../utils/aiMoveChoice';
 import { isComposingKey } from '../utils/keyboard';
 import { isMoveImportTextTooLarge, MAX_MOVE_IMPORT_UCI_MOVES } from '../utils/moveImport';
 import { type BoardState, type Side } from '../utils/xiangqi';

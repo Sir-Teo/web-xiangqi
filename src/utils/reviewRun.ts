@@ -4,7 +4,7 @@ import { mateDistanceFromScore, type EvaluationScoreKind } from './engineEvalRea
 import { normalizeEvalForFen } from './engineScore';
 import type { ReviewPhase } from './engineTags';
 import { getWinningChancePercent } from './review';
-import { REVIEW_LABEL_THRESHOLDS } from './reviewLabels';
+import { REVIEW_LABEL_THRESHOLDS } from './reviewLabelRules';
 import { legalMovesFrom, parseFenBoard, pieceSide, squareToUci, type Side } from './xiangqi';
 
 /** The controller itself stays in startup; this module, the searching, loads when a review starts. */

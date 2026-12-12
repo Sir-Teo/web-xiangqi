@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MATE_SCORE_BASE, compareEvaluationScores, formatEvaluationText, mateDistanceFromScore, takeEvalReading, emptyEvalReading, type EvaluationScoreKind } from './engineEvalReading';
+import { MATE_SCORE_BASE, formatEvaluationText, mateDistanceFromScore, type EvaluationScoreKind } from './engineEvalReading';
+import { compareEvaluationScores, takeEvalReading, emptyEvalReading } from './evalReadingCompare';
 
 it('orders finite cp and mate readings, including overlapping numbers and mate zero', () => {
     const ordered: [number, EvaluationScoreKind?][] = [

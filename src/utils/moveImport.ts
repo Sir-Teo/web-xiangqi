@@ -1,12 +1,12 @@
 import { firstPgnGame as firstGameOnly, pgnMetadataSpans } from './pgnText';
 import { MAX_MOVE_IMPORT_UCI_MOVES, stripParentheticalVariations, stripPgnMetadata, UCI_MOVE_PATTERN, UCI_SQUARE_PATTERN } from './uciMoveLine';
 import { MAX_STUDY_TREE_NODES } from './studyLimits';
-import { extractPgnHeaders } from './gameMetadata';
+import { extractPgnHeaders } from './pgnMetadata';
 import { readRecordedResultPgn, type RecordedResult } from './recordedResult';
 import { stripDelimited } from './stripDelimited';
 import { parseEvalCommand, parsePgnMoveQuality } from './pgnEvaluation';
 import { appendPgnGlyph } from './moveGlyphs';
-import { readStudyAnalysisPgn } from './studyAnalysis';
+import { readStudyAnalysisPgn } from './studyAnalysisText';
 import type { SavedMoveTreeNode } from './savedGameFormat';
 import { MAX_MOVE_COMMENT_LENGTH, normalizeMoveComment } from './moveComment';
 

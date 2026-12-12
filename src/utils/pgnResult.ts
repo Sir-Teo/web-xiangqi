@@ -1,5 +1,5 @@
 import { firstPgnGame } from './pgnText';
-import { extractPgnHeaders } from './gameMetadata';
+import { extractPgnHeaders } from './pgnMetadata';
 import { parseResultTag, type RecordedResult } from './recordedResult';
 
 /** Read only the first game's top-level result, excluding notes and variations. */

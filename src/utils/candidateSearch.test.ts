@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { candidateGoCommand, legalCandidateMoves, makeCandidateTag, parseCandidateTag } from './candidateSearch';
+import { parseCandidateTag } from './candidateSearch';
+import { candidateGoCommand, legalCandidateMoves, makeCandidateTag } from './candidateCommands';
 import { parseFenBoard, START_FEN, validateMoveStr } from './xiangqi';
-import { parseAnalysisTag, parseReviewTag, parseThreatTag } from './engineTags';
+import { parseAnalysisTag, parseThreatTag } from './engineTags';
+import { parseReviewTag } from './engineTagParsers';
 
 describe('candidate search', () => {
   const board = parseFenBoard(START_FEN);

@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { exportPgnFromMoveTree } from './gameExport';
 import { normalizeSavedGame } from './gameLibrary';
 import { parsePgnCollection } from './pgnCollection';
-import { extractPgnHeaders } from './gameMetadata';
+import { extractPgnHeaders } from './pgnMetadata';
 import { planMoveLineImport } from './moveLineImportPlan';
-import { buildShareUrl } from './shareUrl';
+import { buildShareUrl } from './shareLink';
 import { START_POSITION_FEN } from './xiangqi';
 import { readAutoSavedGame, writeAutoSavedGame } from './autoSave';
 

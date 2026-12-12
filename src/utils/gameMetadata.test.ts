@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { extractPgnMetadata, normalizeGameMetadata } from './gameMetadata';
+import { normalizeGameMetadata } from './gameMetadata';
+import { extractPgnMetadata } from './pgnMetadata';
 import { exportPgn, exportPgnFromMoveTree, exportPgnFromUci } from './gameExport';
 import { normalizeSavedGame } from './gameLibrary';
 

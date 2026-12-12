@@ -1,6 +1,7 @@
 import { isComposingKey } from '../utils/keyboard';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { type Command, rankCommands, readRecentCommandIds, rememberCommandId } from '../utils/commandPalette';
+import { type Command } from '../utils/commandPalette';
+import { rankCommands, readRecentCommandIds, rememberCommandId } from '../utils/commandRanking';
 import { MAX_SEARCH_QUERY_LENGTH } from '../utils/searchTerms';
 import { keepTabWithin } from '../utils/focusTrap';
 import { useI18n } from '../i18n/react';

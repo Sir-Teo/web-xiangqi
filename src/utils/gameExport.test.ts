@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { exportPgn, exportPgnFromMoveTree, exportPgnFromUci, formatPgnDate } from './gameExport';
 import { extractFenTag, extractUciMoveLine, extractUciMoveTree, stripRecordMetadata } from './moveImport';
 import type { SavedMoveTreeNode } from './gameLibrary';
-import { extractPgnHeaders } from './gameMetadata';
+import { extractPgnHeaders } from './pgnMetadata';
 import type { MoveRecord } from '../hooks/useXiangqi';
 
 const OPTIONS = { date: '2026.08.28' };

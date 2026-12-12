@@ -4,7 +4,7 @@ import { planMoveLineImport } from './moveLineImportPlan';
 import { exportPgn, exportPgnFromMoveTree, exportPgnFromUci, exportPgnTree } from './gameExport';
 import { normalizeSavedGame } from './gameLibrary';
 import { parsePgnCollection } from './pgnCollection';
-import { buildShareUrl } from './shareUrl';
+import { buildShareUrl } from './shareLink';
 import { readAutoSavedGame, writeAutoSavedGame } from './autoSave';
 import { START_POSITION_FEN } from './xiangqi';
 import { DHTMLXQ_START_BINIT } from './dhtmlxq';

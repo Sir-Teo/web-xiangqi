@@ -12,7 +12,8 @@ import {
 } from '../../utils/review';
 import { useI18n } from '../../i18n/react';
 import type { Translate } from '../../i18n/core';
-import { compareEvaluationScores, formatEvaluationText, type EvaluationScoreKind } from '../../utils/engineEvalReading';
+import { formatEvaluationText, type EvaluationScoreKind } from '../../utils/engineEvalReading';
+import { compareEvaluationScores } from '../../utils/evalReadingCompare';
 import { formatUciMove } from '../../utils/moveNotation';
 import { boardBeforeRecord, formatMoveInStyle, type XiangqiNotationStyle } from '../../utils/xiangqiNotation';
 import {

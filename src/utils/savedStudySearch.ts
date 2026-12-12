@@ -1,6 +1,7 @@
 import { formatEvaluationText, mateDistanceFromScore, type EvaluationScoreKind } from './engineEvalReading';
 import type { SavedGame, SavedMoveTreeNode } from './savedGameFormat';
-import { studyAnalysisEffort, type StudyAnalysis } from './studyAnalysis';
+import { type StudyAnalysis } from './studyAnalysis';
+import { studyAnalysisEffort } from './studyAnalysisText';
 import { describeMoveGlyphs } from './moveGlyphs';
 
 /** Search the displayed score, with a raw cp alias only for centipawn scores. */

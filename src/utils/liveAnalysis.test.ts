@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { PvLine } from '../hooks/useEngine';
 import { createTranslator } from '../i18n/core';
-import { makeCandidateTag } from './candidateSearch';
-import { makeAnalysisTag, makeThreatTag } from './engineTags';
+import { makeCandidateTag } from './candidateCommands';
+import { makeAnalysisTag } from './engineTags';
+import { makeThreatTag } from './engineTagParsers';
 import { readEvalDisplay, readLiveAnalysis, readSnapshotEval, sameEvalDisplay, type EvalDisplayContext, type LiveAnalysisInputs } from './liveAnalysis';
 
 const t = createTranslator({});

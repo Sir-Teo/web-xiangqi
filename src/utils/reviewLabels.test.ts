@@ -1,16 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { type ReviewTreeNodeLike } from './review';
 import { computeReviewArtifacts } from './reviewArtifacts';
+import { formatReviewLabel, isReviewMoveLabel, type MoverReading } from './reviewLabels';
 import {
     REVIEW_LABEL_THRESHOLDS,
     classifyReviewLabel,
-    formatReviewLabel,
-    isReviewMoveLabel,
     qualityWithLabel,
     reviewStanding,
     standingDrop,
-    type MoverReading,
-} from './reviewLabels';
+} from './reviewLabelRules';
 import { describeReviewLabel } from './reviewText';
 
 const reading = (winPercent: number): MoverReading => ({ winPercent });

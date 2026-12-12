@@ -3,7 +3,7 @@ import { normalizeSavedGame, type SavedGame, type SavedMoveTreeNode } from './ga
 import { decodeSavedTreePathParam, findSavedTreePath, isSavedTreePath, normalizeSavedTreePath, savedNodeAtPath } from './savedTreePath';
 import { buildSavedGamePgn, savedGamePgnInput } from './savedGamePgn';
 import { savedGameLine, savedGamePositionResult } from './savedGameLine';
-import { buildShareUrl } from './shareUrl';
+import { buildShareUrl } from './shareLink';
 import { START_POSITION_FEN } from './xiangqi';
 import { studyContentParts } from './studyContent';
 

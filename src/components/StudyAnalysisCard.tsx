@@ -1,5 +1,5 @@
 import type { StudyAnalysis } from '../utils/studyAnalysis';
-import { studyAnalysisEffort, studyAnalysisScore } from '../utils/studyAnalysis';
+import { studyAnalysisEffort, studyAnalysisScore } from '../utils/studyAnalysisText';
 import { useI18n } from '../i18n/react';
 import './StudyAnalysisCard.css';
 import '../i18n/messages/en/studyStartup';

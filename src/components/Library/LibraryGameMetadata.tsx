@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { useI18n } from '../../i18n/react';
-import { formatRatedPlayer, type GameMetadata } from '../../utils/gameMetadata';
+import { type GameMetadata } from '../../utils/gameMetadata';
+import { formatRatedPlayer } from '../../utils/pgnMetadata';
 import { toSearchText } from '../../utils/searchTerms';
 import { SearchText } from '../SearchText';
 import '../../i18n/messages/en/library';

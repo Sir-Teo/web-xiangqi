@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractPgnHeaders, extractPgnMetadata } from './gameMetadata';
+import { extractPgnHeaders, extractPgnMetadata } from './pgnMetadata';
 import { extractFenTag, extractUciMoveLine, extractUciMoveTree } from './moveImport';
 import { planMoveLineImport } from './moveLineImportPlan';
 import { extractPgnResult } from './pgnResult';

@@ -4,7 +4,7 @@ import { validateMoveSequence, validateMoveTree } from '../utils/moveValidation'
 import { isXqfFile, parseXqf } from '../utils/xqf';
 import { isCcBridgeFile, readCcBridgeGame } from '../utils/cbr';
 import { MAX_MOVE_IMPORT_TREE_NODES, MAX_MOVE_IMPORT_UCI_MOVES } from '../utils/moveImport';
-import { extractPgnMetadata } from '../utils/gameMetadata';
+import { extractPgnMetadata } from '../utils/pgnMetadata';
 import { packCollectionGames } from '../utils/moveTreeTransfer';
 import { importError } from '../utils/importProblem';
 import { fileProblemOf } from '../utils/fileProblem';

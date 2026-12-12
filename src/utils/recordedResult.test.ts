@@ -5,7 +5,7 @@ import { planMoveLineImport } from './moveLineImportPlan';
 import { parsePgnCollection } from './pgnCollection';
 import { exportPgnFromMoveTree, exportPgnFromUci } from './gameExport';
 import { normalizeSavedGame } from './gameLibrary';
-import { buildShareUrl } from './shareUrl';
+import { buildShareUrl } from './shareLink';
 import { decodeSavedMoveTreeParam } from './shareTree';
 import { readAutoSavedGame, writeAutoSavedGame } from './autoSave';
 import { START_POSITION_FEN } from './xiangqi';

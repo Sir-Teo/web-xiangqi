@@ -6,10 +6,8 @@ import {
     commandMatches,
     commandPaletteShortcutLabel,
     isApplePlatform,
-    rankCommands,
-    readRecentCommandIds,
-    rememberCommandId,
 } from './commandPalette';
+import { rankCommands, readRecentCommandIds, rememberCommandId } from './commandRanking';
 import { MAX_SEARCH_QUERY_LENGTH } from './searchTerms';
 
 const noop = () => {};

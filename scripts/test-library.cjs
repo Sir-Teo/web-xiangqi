@@ -63,7 +63,7 @@ try {
   compileTsModule("src/utils/shareTree.ts");
   compileTsModule("src/utils/gameExport.ts");
   compileTsModule("src/utils/moveImport.ts");
-  compileTsModule("src/utils/aiOpponent.ts");
+  compileTsModule("src/utils/aiMoveChoice.ts");
   compileTsModule("src/utils/analysisProfile.ts");
   compileTsModule("src/utils/storageKeys.ts");
 
@@ -73,7 +73,7 @@ try {
   const moveImport = require(path.join(tempDir, "src", "utils", "moveImport.js"));
   const moveNotation = require(path.join(tempDir, "src", "utils", "moveNotation.js"));
   const xiangqi = require(path.join(tempDir, "src", "utils", "xiangqi.js"));
-  const aiOpponent = require(path.join(tempDir, "src", "utils", "aiOpponent.js"));
+  const aiMoveChoice = require(path.join(tempDir, "src", "utils", "aiMoveChoice.js"));
   const analysisProfile = require(path.join(tempDir, "src", "utils", "analysisProfile.js"));
   const storageKeys = require(path.join(tempDir, "src", "utils", "storageKeys.js"));
   const customFen = "4k4/9/9/9/4p4/9/9/9/9/4K4 w - - 0 1";
@@ -714,7 +714,7 @@ try {
     "Move line formatter should mark hidden continuation moves."
   );
 
-  const beginnerChoice = aiOpponent.chooseAiMoveFromPv({
+  const beginnerChoice = aiMoveChoice.chooseAiMoveFromPv({
     fallbackMove: "h0g2",
     fallbackScore: 50,
     pvLines: [
@@ -727,7 +727,7 @@ try {
   });
   assert(beginnerChoice.move === "b0c2", "Beginner AI should still be able to choose a legal lower-ranked PV candidate.");
 
-  const suffixedCandidateChoice = aiOpponent.chooseAiMoveFromPv({
+  const suffixedCandidateChoice = aiMoveChoice.chooseAiMoveFromPv({
     fallbackMove: "h0g2",
     fallbackScore: 50,
     pvLines: [
@@ -740,7 +740,7 @@ try {
   });
   assert(suffixedCandidateChoice.move === "h0g2", "AI candidate selection should ignore suffixed non-Xiangqi moves.");
 
-  const pvOnlyChoice = aiOpponent.chooseAiMoveFromPv({
+  const pvOnlyChoice = aiMoveChoice.chooseAiMoveFromPv({
     fallbackMove: "",
     fallbackScore: 0,
     pvLines: [

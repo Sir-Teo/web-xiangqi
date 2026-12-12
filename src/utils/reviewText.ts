@@ -1,6 +1,7 @@
 import type { MessageKey, Translate } from '../i18n/core';
 import { englishTranslate } from '../i18n/english';
-import { REVIEW_LABEL_THRESHOLDS, type ReviewMoveLabel, type ReviewStanding } from './reviewLabels';
+import { type ReviewMoveLabel, type ReviewStanding } from './reviewLabels';
+import { REVIEW_LABEL_THRESHOLDS } from './reviewLabelRules';
 import type { ReviewWhy, ReviewWhyId, ReviewWhyPiece } from './reviewWhy';
 import {
     clampWinPercentLoss,
@@ -8,7 +9,8 @@ import {
 } from './review';
 import '../i18n/messages/en/review';
 
-export { REVIEW_NOTE_KEYS, reviewEngineDetailText, reviewEngineSummaryText, reviewNoteText, reviewQualityCountText } from './reviewSummaryText';
+export { REVIEW_NOTE_KEYS, reviewEngineDetailText, reviewNoteText, reviewQualityCountText } from './reviewSummaryText';
+export { reviewEngineSummaryText } from './reviewEngineText';
 
 /**
  * The words for review labels, reasons, notes and figures, in the reader's language. Only

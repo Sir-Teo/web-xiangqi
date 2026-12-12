@@ -4,7 +4,7 @@ import type { ExportFailureKey } from '../utils/appUiTypes';
 import { START_POSITION_FEN } from '../utils/xiangqi';
 import { serializeSavedMoveTree } from '../utils/savedMoveTree';
 import { pgnDownloadFilename } from '../utils/pgnFilename';
-import { buildShareUrl } from '../utils/shareUrl';
+import { buildShareUrl } from '../utils/shareLink';
 import { distinctMoveTreePath } from '../utils/moveTreePath';
 import { copyToClipboard, downloadTextFile } from '../utils/fileOutput';
 import { gameExportModule } from '../utils/lazyModules';

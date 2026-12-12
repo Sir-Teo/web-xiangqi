@@ -8,7 +8,7 @@ import {
     isMoveImportTextTooLarge,
     stripRecordMetadata,
 } from './moveImport';
-import { extractPgnHeaders, extractPgnMetadata } from './gameMetadata';
+import { extractPgnHeaders, extractPgnMetadata } from './pgnMetadata';
 import { normalizeMoveComment } from './moveComment';
 import { START_POSITION_FEN } from './xiangqi';
 import { findFenProblem } from './positionSetup';

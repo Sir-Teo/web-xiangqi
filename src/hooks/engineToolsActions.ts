@@ -1,7 +1,8 @@
 /** The engine panel's commands (threat, candidates, deep dive, hint, hash, restart); bound by `useEngineTools`. */
 import '../i18n/messages/en/appStartup';
-import { candidateGoCommand, makeCandidateTag } from '../utils/candidateSearch';
-import { makeAnalysisTag, makeHintTag, makeThreatTag } from '../utils/engineTags';
+import { candidateGoCommand, makeCandidateTag } from '../utils/candidateCommands';
+import { makeAnalysisTag } from '../utils/engineTags';
+import { makeHintTag, makeThreatTag } from '../utils/engineTagParsers';
 import type { EngineToolsContext } from './useEngineTools';
 
 const HINT_GO_CMD = 'go depth 14 movetime 900';

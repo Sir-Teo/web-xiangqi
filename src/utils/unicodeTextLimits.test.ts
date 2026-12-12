@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { normalizeMoveComment, summarizeMoveComment } from './moveComment';
 import { normalizeGameMetadata } from './gameMetadata';
 import { normalizeSavedGame } from './gameLibrary';
-import { buildShareUrl } from './shareUrl';
+import { buildShareUrl } from './shareLink';
 import { extractUciMoveTree } from './moveImport';
 import { exportPgnFromMoveTree } from './gameExport';
 import { START_POSITION_FEN } from './xiangqi';

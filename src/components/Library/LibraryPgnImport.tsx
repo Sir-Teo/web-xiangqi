@@ -3,7 +3,8 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'rea
 import { COLLECTION_TOO_LARGE, MAX_COLLECTION_TEXT_LENGTH, type CollectionGame } from '../../utils/pgnCollection';
 import { collectionNoticeText, fileProblemOf, fileProblemText, type CollectionNotice, type FileProblem } from '../../utils/fileProblem';
 import { isSavedGameMode, previewGameCollection, saveGameCollection, type LibraryState } from '../../utils/gameLibrary';
-import { formatRatedPlayer, type GameMetadata } from '../../utils/gameMetadata';
+import { type GameMetadata } from '../../utils/gameMetadata';
+import { formatRatedPlayer } from '../../utils/pgnMetadata';
 import { matchesSearchTerms, MAX_SEARCH_QUERY_LENGTH, toSearchTerms, toSearchText } from '../../utils/searchTerms';
 import { unpackCollectionGames, type PackedGame } from '../../utils/moveTreeTransfer';
 import { isComposingKey } from '../../utils/keyboard';

@@ -3,7 +3,7 @@ import { useI18n } from '../../i18n/react';
 import type { SavedGame } from '../../utils/savedGameFormat';
 import { matchesSearchTerms } from '../../utils/searchTerms';
 import { savedStudyMatchMoves, savedStudyMatchPath, savedStudySearchEntries, type SavedStudySearchEntry } from '../../utils/savedStudySearch';
-import { studyAnalysisScore } from '../../utils/studyAnalysis';
+import { studyAnalysisScore } from '../../utils/studyAnalysisText';
 import { SearchText } from '../SearchText';
 import '../../i18n/messages/en/library';
 

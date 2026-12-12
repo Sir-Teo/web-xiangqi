@@ -6,14 +6,13 @@ import {
     type AiCandidateLine,
     type AiStrength,
     WORKER_SAFE_MAX_DEPTH,
-    chooseAiMoveFromPv,
     FULL_STRENGTH_DEPTH,
     FULL_STRENGTH_MOVE_TIME_MS,
     buildAiGoCommand,
-    describeAiStrength,
     getAiSearchConfig,
     isAiStrength,
 } from './aiOpponent';
+import { chooseAiMoveFromPv, describeAiStrength } from './aiMoveChoice';
 
 const STRENGTHS: AiStrength[] = [1, 2, 3, 4, 5, 6];
 /** The rungs held under the worker-safe depth; Full strength is budgeted by time instead. */

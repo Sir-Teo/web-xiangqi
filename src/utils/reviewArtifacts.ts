@@ -7,7 +7,8 @@ import { mateDistanceFromScore, type EvaluationScoreKind } from './engineEvalRea
 import type { GamePhase } from './gamePhase';
 import { MIN_WEIGHT, aggregateAccuracy, volatilityWeights } from './accuracyAggregate';
 import { bestLineForMove } from './engineBestLine';
-import { classifyReviewLabel, qualityWithLabel, type MoverReading, type ReviewMoveLabel } from './reviewLabels';
+import { type MoverReading, type ReviewMoveLabel } from './reviewLabels';
+import { classifyReviewLabel, qualityWithLabel } from './reviewLabelRules';
 import { buildReviewWhy } from './reviewWhy';
 import type { MessageKey } from '../i18n/core';
 import { englishTranslate } from '../i18n/english';
