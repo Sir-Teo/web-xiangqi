@@ -48,17 +48,19 @@ export function TimeControlPicker({ choice, onChange, onValidityChange }: {
     if (control) onChange(formatPgnTimeControl(control));
   };
 
-  const pills: Array<{ key: string; label: string; aria: string; pressed: boolean; onClick: () => void }> = [
-    { key: 'none', label: t('dlg.newGame.noClock'), aria: t('dlg.newGame.noClock'), pressed: !custom && choice === 'none', onClick: () => pick('none') },
+  // A preset reads "10+5" on screen; its spelled-out form follows as hidden text, so the
+  // accessible name starts with what is shown.
+  const pills: Array<{ key: string; label: string; spelled?: string; pressed: boolean; onClick: () => void }> = [
+    { key: 'none', label: t('dlg.newGame.noClock'), pressed: !custom && choice === 'none', onClick: () => pick('none') },
     ...TIME_CONTROL_PRESETS.map((control, index) => ({
       key: PRESET_CHOICES[index],
       label: timeControlLabel(control),
-      aria: t('dlg.newGame.clockPreset', { minutes: control.initialMs / MINUTE, seconds: control.incrementMs / SECOND }),
+      spelled: t('dlg.newGame.clockPreset', { minutes: control.initialMs / MINUTE, seconds: control.incrementMs / SECOND }),
       pressed: !custom && choice === PRESET_CHOICES[index],
       onClick: () => pick(PRESET_CHOICES[index]),
     })),
     {
-      key: 'custom', label: t('dlg.newGame.customClock'), aria: t('dlg.newGame.customClock'), pressed: custom,
+      key: 'custom', label: t('dlg.newGame.customClock'), pressed: custom,
       onClick: () => { setCustom(true); applyCustom(minutes, increment); },
     },
   ];
@@ -66,19 +68,18 @@ export function TimeControlPicker({ choice, onChange, onValidityChange }: {
   return (
     <div className="new-game-strength-section new-game-clock-section" data-testid="new-game-clock">
       <p className="new-game-strength-label" id={`${id}-label`}>{t('dlg.newGame.timeControl')}</p>
-      <div className="new-game-strength-pills" role="group" aria-labelledby={`${id}-label`} aria-describedby={`${id}-hint`}>
+      <div className="new-game-clock-pills" role="group" aria-labelledby={`${id}-label`} aria-describedby={`${id}-hint`}>
         {pills.map((pill) => (
           <button
             key={pill.key}
             type="button"
-            className={`new-game-strength-btn ${pill.pressed ? 'new-game-strength-btn-active' : ''}`}
+            className={`new-game-strength-btn new-game-clock-btn ${pill.pressed ? 'new-game-strength-btn-active' : ''}`}
             aria-pressed={pill.pressed}
-            aria-label={pill.aria === pill.label ? undefined : pill.aria}
-            title={pill.aria === pill.label ? undefined : pill.aria}
             onClick={pill.onClick}
             data-testid={`new-game-clock-${pill.key}`}
           >
             {pill.label}
+            {pill.spelled ? <span className="sr-only"> {pill.spelled}</span> : null}
           </button>
         ))}
       </div>

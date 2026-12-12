@@ -1,3 +1,15 @@
+/* Laid out like the strength row, under its own name so the two rows stay apart. */
+.new-game-clock-pills {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.new-game-clock-pills .new-game-clock-btn {
+  flex: 1 0 auto;
+  min-width: auto;
+}
+
 .new-game-clock-custom {
   display: flex;
   flex-wrap: wrap;
