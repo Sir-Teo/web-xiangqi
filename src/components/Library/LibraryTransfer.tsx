@@ -1,16 +1,33 @@
 import { withLibraryMutation, LIBRARY_LOCK_ERROR } from '../../utils/libraryMutation';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  exportLibraryBackup, loadLibraryState, MAX_LIBRARY_JSON_LENGTH,
+  exportLibraryBackup, loadLibraryState, MAX_BACKUP_EXTRAS_LENGTH, MAX_LIBRARY_JSON_LENGTH,
   previewLibrarySalvage, salvageLibrary, latestLibraryRecovery,
   previewLibraryRestore, restoreLibraryBackup,
   type LibraryRestorePreview, type LibraryRestoreChoices, type LibraryState,
 } from '../../utils/gameLibrary';
 import { downloadTextFile } from '../../utils/gameExport';
 import { useI18n } from '../../i18n/react';
-import type { MessageKey } from '../../i18n/core';
+import type { MessageKey, Translate } from '../../i18n/core';
 import { countText, dateLocaleFor, gameCountText } from './libraryText';
 import '../../i18n/messages/en/library';
+import { previewTrainingRestore, readTrainingBackup, restoreTrainingBackup, type TrainingRestoreCounts } from '../../utils/trainingBackup';
+
+function parseBackup(text: string): unknown {
+  try { return JSON.parse(text); } catch { return null; }
+}
+
+/** The Train tab's records a restore adds, in words; empty when there are none. */
+function describeTraining(counts: TrainingRestoreCounts | undefined, added: boolean, t: Translate): string {
+  if (!counts) return '';
+  const parts = [
+    counts.mistakes ? countText(t, counts.mistakes, 'library.trainingMistakesOne', 'library.trainingMistakesMany') : '',
+    counts.puzzles ? countText(t, counts.puzzles, 'library.trainingPuzzlesOne', 'library.trainingPuzzlesMany') : '',
+  ].filter(Boolean);
+  if (!parts.length) return '';
+  const list = parts.length === 2 ? t('library.trainingBoth', { first: parts[0], second: parts[1] }) : parts[0];
+  return t(added ? 'library.trainingAdded' : 'library.trainingAlsoAdds', { records: list });
+}
 
 const RESOLUTION_DETAILS: Record<'keep' | 'replace' | 'copy', MessageKey> = {
   keep: 'library.resolveKeepDetail',
@@ -23,7 +40,7 @@ export function LibraryTransfer({ state, onChange }: { state: LibraryState; onCh
   const dateLocale = dateLocaleFor(locale);
   const salvage = useMemo(() => state.mutationBlocked ? previewLibrarySalvage(state.raw) : null, [state]);
   const originalRecovery = latestLibraryRecovery();
-  const [pending, setPending] = useState<{ text: string; preview: LibraryRestorePreview; choices: LibraryRestoreChoices } | null>(null);
+  const [pending, setPending] = useState<{ text: string; preview: LibraryRestorePreview; choices: LibraryRestoreChoices; training: TrainingRestoreCounts } | null>(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const generation = useRef(0);
@@ -49,7 +66,7 @@ export function LibraryTransfer({ state, onChange }: { state: LibraryState; onCh
   function download(kind: 'backup' | 'recovery' | 'archived') {
     setError('');
     setMessage('');
-    const text = kind === 'archived' ? latestLibraryRecovery() : kind === 'recovery' ? loadLibraryState().raw : exportLibraryBackup();
+    const text = kind === 'archived' ? latestLibraryRecovery() : kind === 'recovery' ? loadLibraryState().raw : exportLibraryBackup({ ...readTrainingBackup() });
     if (text === null) {
       setError(t('library.readFailed'));
       onChange();
@@ -70,7 +87,7 @@ export function LibraryTransfer({ state, onChange }: { state: LibraryState; onCh
     setError('');
     if (!file) return;
     // UTF-8 can use three bytes per UTF-16 code unit. Bound allocation before reading.
-    if (file.size > (MAX_LIBRARY_JSON_LENGTH + 1024) * 3) {
+    if (file.size > (MAX_LIBRARY_JSON_LENGTH + 1024 + MAX_BACKUP_EXTRAS_LENGTH) * 3) {
       setError(t('library.backupTooLarge'));
       return;
     }
@@ -79,7 +96,7 @@ export function LibraryTransfer({ state, onChange }: { state: LibraryState; onCh
       if (current !== generation.current) return;
       const preview = previewLibraryRestore(text);
       if (preview.error) setError(preview.error);
-      else setPending({ text, preview, choices: Object.fromEntries((preview.conflicts ?? []).map(conflict => [conflict.id, { choice: 'keep', expected: JSON.stringify(conflict.current) }])) });
+      else setPending({ text, preview, training: previewTrainingRestore(parseBackup(text)), choices: Object.fromEntries((preview.conflicts ?? []).map(conflict => [conflict.id, { choice: 'keep', expected: JSON.stringify(conflict.current) }])) });
     } catch {
       if (current === generation.current) setError(t('library.backupUnreadable'));
     }
@@ -99,9 +116,14 @@ export function LibraryTransfer({ state, onChange }: { state: LibraryState; onCh
     const request = generation.current;
     // Another tab may hold the lock. Canceling or replacing this file must
     // invalidate the action before it writes, as well as its eventual UI result.
-    const result: LibraryRestorePreview = await withLibraryMutation(() => request === generation.current
-      ? restoreLibraryBackup(pending.text, pending.choices)
-      : { added: 0, duplicates: 0, error: null }, { added: 0, duplicates: 0, error: LIBRARY_LOCK_ERROR });
+    let training: (TrainingRestoreCounts & { error: string | null }) | undefined;
+    const result: LibraryRestorePreview = await withLibraryMutation(() => {
+      if (request !== generation.current) return { added: 0, duplicates: 0, error: null };
+      const restored = restoreLibraryBackup(pending.text, pending.choices);
+      // The Train tab's records follow the games, and only once they are safe.
+      if (!restored.error) training = restoreTrainingBackup(parseBackup(pending.text));
+      return restored;
+    }, { added: 0, duplicates: 0, error: LIBRARY_LOCK_ERROR });
     restoringRef.current = false; setRestoring(false);
     onChange();
     if (request !== generation.current) return;
@@ -111,7 +133,9 @@ export function LibraryTransfer({ state, onChange }: { state: LibraryState; onCh
       setMessage([
         t('library.restoreDone', { games: gameCountText(result.added, t), identical: countText(t, result.duplicates, 'library.identicalGamesOne', 'library.identicalGamesMany') }),
         result.conflicts?.length ? t('library.restoreConflicts', { replaced: result.replaced ?? 0, kept: result.kept ?? 0 }) : '',
+        describeTraining(training, true, t),
       ].filter(Boolean).join(' '));
+      if (training?.error) setError(training.error);
     }
   }
 
@@ -168,7 +192,7 @@ export function LibraryTransfer({ state, onChange }: { state: LibraryState; onCh
               games: gameCountText(pending.preview.added, t),
               identical: countText(t, pending.preview.duplicates, 'library.identicalGamesOne', 'library.identicalGamesMany'),
               replaced: pending.preview.replaced ?? 0, kept: pending.preview.kept ?? 0,
-            })}</p>
+            })}{describeTraining(pending.training, false, t) ? ` ${describeTraining(pending.training, false, t)}` : ''}</p>
             {pending.preview.conflicts?.map((conflict, index) => <fieldset key={conflict.id} className="lib-restore-conflict">
               <legend>{conflict.current.label || conflict.incoming.label || t('library.conflictingStudy')}</legend>
               <p>{t('library.conflictVersions', {
@@ -194,7 +218,11 @@ export function LibraryTransfer({ state, onChange }: { state: LibraryState; onCh
             </fieldset>)}
             {pending.preview.error && <p role="alert">{pending.preview.error}</p>}
             <div className="lib-transfer-actions">
-              <button type="button" disabled={restoring || state.mutationBlocked || (pending.preview.added === 0 && !pending.preview.conflicts?.length) || Boolean(pending.preview.error)} onClick={restore}>{t('library.restoreButton', { games: gameCountText(pending.preview.added, t) })}</button>
+              <button type="button" disabled={restoring || state.mutationBlocked || (pending.preview.added === 0 && !pending.preview.conflicts?.length && !pending.training.mistakes && !pending.training.puzzles) || Boolean(pending.preview.error)} onClick={restore}>
+                {pending.preview.added === 0 && !pending.preview.conflicts?.length && (pending.training.mistakes || pending.training.puzzles)
+                  ? t('library.restoreTraining')
+                  : t('library.restoreButton', { games: gameCountText(pending.preview.added, t) })}
+              </button>
               <button type="button" onClick={() => { generation.current += 1; closePreview(); setError(''); }}>{t('library.cancel')}</button>
             </div>
           </div>

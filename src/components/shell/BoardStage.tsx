@@ -9,13 +9,14 @@ import type { BoardState } from '../../utils/xiangqi';
 import type { BoardOrientation } from '../Board/Board';
 import type { Side } from '../../utils/xiangqi';
 import { pieceLabel } from '../../utils/pieceStyle';
-import type { Dispatch, MouseEvent, MutableRefObject, ReactNode, RefObject, SetStateAction } from 'react';
+import type { ComponentProps, Dispatch, MouseEvent, MutableRefObject, ReactNode, RefObject, SetStateAction } from 'react';
 import { IconRefresh, IconLibrary, IconPlay, IconPause, IconMore, IconNote, IconSkipBack, IconSpark, IconX, IconCheck, IconCopy, IconSave, IconDownload, IconLink, IconArrow, IconFlip, IconSearch, IconSettings, IconBot, IconChevronLeft, IconChevronRight, IconSkipForward } from '../icons';
 import { isComposingKey } from '../../utils/keyboard';
 import { LazyBoardActionMenu as BoardActionMenu } from '../LazyComponents';
 import { EvalBar } from '../Board/EvalBar';
 import { Board } from '../Board/Board';
-import { DeferredPhoneEngineStrip } from '../DeferredAnalysisPanels';
+import { DeferredPhoneEngineStrip, DeferredPuzzleRunner } from '../DeferredAnalysisPanels';
+import type { PuzzleStart } from '../Puzzles/puzzleStore';
 import { formatMaterialValue, formatCapturedTrayLabel, PIECE_NAMES } from '../../utils/material';
 import { formatRepetitionHeadline, formatRepetitionRule } from '../../utils/repetition';
 import { CLOUD_BOOK_SITE_NAME } from '../../utils/cloudBook';
@@ -128,6 +129,8 @@ export interface BoardStageProps {
   drillIsLast: boolean;
   showPhoneEngineStrip: boolean;
   drillAsking: boolean;
+  /** The puzzle being solved, from the Train tab; its runner drives the board. */
+  puzzleRunner: { puzzle: PuzzleStart; props: Omit<ComponentProps<typeof DeferredPuzzleRunner>, 'puzzle'> } | null;
   phoneStripPv: string[] | null;
   cloudStandIn: CloudPvReading | null;
   handlePlayPvLine: (moves: string[], count: number) => void;
@@ -257,6 +260,7 @@ export function BoardStage({
   drillIsLast,
   showPhoneEngineStrip,
   drillAsking,
+  puzzleRunner,
   phoneStripPv,
   cloudStandIn,
   handlePlayPvLine,
@@ -606,7 +610,7 @@ export function BoardStage({
         ) : null}
         {isMobile && beginnerGuide}
         <div className="mobile-board-center">
-          <div className={`board-workspace${drill ? ' board-workspace-drill' : ''}${isMobile && aiPlayActive && hintText ? ' board-workspace-hint' : ''}`}>
+          <div className={`board-workspace${drill || puzzleRunner ? ' board-workspace-drill' : ''}${isMobile && aiPlayActive && hintText ? ' board-workspace-hint' : ''}`}>
             <div className="board-wrap">
               {/* Positioned against .board-wrap, which stays board-shaped, so the bar is board-height. */}
               {showEvalBar ? (
@@ -703,6 +707,8 @@ export function BoardStage({
                 </div>
               </div>
             ) : null}
+
+            {puzzleRunner ? <DeferredPuzzleRunner puzzle={puzzleRunner.puzzle} {...puzzleRunner.props} /> : null}
 
             {/* The best line is the answer while a mistake is being asked. */}
             {showPhoneEngineStrip && !drillAsking ? (

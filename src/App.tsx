@@ -1,5 +1,6 @@
 import { prepareAutoSaveInWorker, shouldPrepareAutoSaveInWorker } from './utils/autoSaveWorker';
 import type { EngineNotice, EngineHashFeedback, ExportFailureKey, MistakeDrillState, ShareLinkNotice, WorkspaceMode } from './utils/appUiTypes';
+import type { PuzzleStart } from './components/Puzzles/puzzleStore';
 import { createNewGameForm } from './utils/newGameForm';
 import type { GameMode } from './utils/gameModes';
 import { useStoreSelector } from './hooks/useStoreSelector';
@@ -3586,6 +3587,18 @@ function App() {
     }
   }, [drill, mistakeCards, puzzleSession, rootFen]);
 
+  // --- Puzzles (components/Puzzles): the Train tab opens one; PuzzleRunner drives the board. ---
+  const [puzzle, setPuzzle] = useState<PuzzleStart | null>(null);
+  const startPuzzle = useCallback((next: PuzzleStart) => {
+    if (!handleLoadFen(next.fen, 'PvP', undefined, { skipCheckpoint: puzzle !== null })) return;
+    // Loading the position ends any drill; the engine would give the answer away.
+    setEngineRequested(false);
+    setOrientation(next.side);
+    setPuzzle(next);
+    setMobileView('board');
+  }, [handleLoadFen, puzzle, setEngineRequested]);
+  // --- end puzzles ---
+
   const playClassicEndgame = useCallback((endgame: ClassicEndgame) => {
     if (!handleLoadFen(endgame.fen, 'PvAI-Black', `${endgame.chinese} ${endgame.name}: ${endgame.lesson}`)) return;
     setLeftPanelTab('graph');
@@ -4608,7 +4621,7 @@ function App() {
     lastMove: lastMoveFrom && lastMoveTo ? { from: lastMoveFrom, to: lastMoveTo, color: lastMoveArrowColor } : null,
     threatMove,
     hintMove,
-    drillAsking,
+    drillAsking: drillAsking || puzzle !== null,
     engineEnabled,
     analysisPvLines: candidateActive ? candidatePvLines : currentAnalysisPvLines,
     spotlightPvIndex,
@@ -4617,7 +4630,7 @@ function App() {
     openingCandidates: aiPlayActive ? NO_OPENING_CANDIDATES : openingCandidates,
     assistMode,
     userArrows,
-  }), [selectBoardArrows, candidateActive, candidatePvLines, assistMode, drillAsking, hintMove, lastMoveFrom, lastMoveTo, lastMoveArrowColor, currentAnalysisPvLines, engineEnabled, openingCandidates, aiPlayActive, showArrows, spotlightPvIndex, spotlightPvLine, threatMove, userArrows]);
+  }), [selectBoardArrows, candidateActive, candidatePvLines, assistMode, drillAsking, puzzle, hintMove, lastMoveFrom, lastMoveTo, lastMoveArrowColor, currentAnalysisPvLines, engineEnabled, openingCandidates, aiPlayActive, showArrows, spotlightPvIndex, spotlightPvLine, threatMove, userArrows]);
   const boardArrows = useMemo(() => selected
     ? allBoardArrows?.filter((arrow) => arrow.kind === 'last' || arrow.kind === 'user')
     : allBoardArrows, [allBoardArrows, selected]);
@@ -4820,6 +4833,7 @@ function App() {
           queueClock={queueClock}
           startPuzzleSession={startPuzzleSession}
           playClassicEndgame={playClassicEndgame}
+          startPuzzle={startPuzzle}
           playerSide={playerSide}
           aiStrength={aiStrength}
           isAiTurn={isAiTurn}
@@ -4995,6 +5009,13 @@ function App() {
           drillIsLast={drillIsLast}
           showPhoneEngineStrip={showPhoneEngineStrip}
           drillAsking={drillAsking}
+          puzzleRunner={puzzle ? {
+            puzzle,
+            props: {
+              rootFen, currentNodeId, treeNodes, onPlay: applyUciMoveAtNode, onJump: jumpToNode, onStart: startPuzzle,
+              onClose: () => { setPuzzle(null); setDismissedGameOverKey(gameOverKey); },
+            },
+          } : null}
           phoneStripPv={phoneStripPv}
           cloudStandIn={cloudStandIn}
           handlePlayPvLine={handlePlayPvLine}
@@ -5311,7 +5332,7 @@ function App() {
         onClose={() => setShowCommandPalette(false)}
       />
 
-      {visibleGameResult && (
+      {visibleGameResult && !puzzle && (
         <GameOverModal
           result={visibleGameResult}
           reason={visibleGameOverReason}

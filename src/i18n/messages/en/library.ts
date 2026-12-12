@@ -245,7 +245,7 @@ export const library = {
     'library.salvageMoreMany': 'And {count} more readable studies.',
     'library.backupSummary': 'Backup and restore',
     'library.downloadArchived': 'Download archived original',
-    'library.backupIntro': 'Keep a copy of all saved games, variations, notes, and reviews, or move them to another browser.',
+    'library.backupIntro': 'Keep a copy of all saved games, variations, notes, and reviews, with your saved mistakes and puzzle progress, or move them to another browser.',
     'library.downloadBackup': 'Download library backup',
     'library.restoreBackup': 'Restore library backup',
     'library.identicalGamesOne': '{count} identical game',
@@ -292,6 +292,14 @@ export const library = {
     'library.explorerEndsMany': '{count} saved games end here.',
     'library.loadingLibrary': 'Loading library…',
     'library.loadingSavedGames': 'Loading saved games…',
+    'library.trainingMistakesOne': '{count} saved mistake',
+    'library.trainingMistakesMany': '{count} saved mistakes',
+    'library.trainingPuzzlesOne': '{count} puzzle record',
+    'library.trainingPuzzlesMany': '{count} puzzle records',
+    'library.trainingBoth': '{first} and {second}',
+    'library.trainingAdded': 'Added {records}.',
+    'library.trainingAlsoAdds': 'Also adds {records}.',
+    'library.restoreTraining': 'Restore training records',
 } as const;
 
 registerEnglish(library);

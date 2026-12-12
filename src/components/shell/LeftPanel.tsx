@@ -14,6 +14,7 @@ import type { MistakeCard } from '../../utils/mistakeQueue';
 import type { Dispatch, KeyboardEvent, MutableRefObject, PointerEvent, SetStateAction } from 'react';
 import { initialPanelWidth, PANEL_MAX_WIDTH } from '../../utils/panelWidth';
 import { IconBarChart, IconLibrary, IconTarget, IconSkipBack, IconChevronLeft, IconChevronRight, IconSkipForward } from '../icons';
+import type { PuzzleStart } from '../Puzzles/puzzleStore';
 import { DeferredTrainPanel, DeferredPlayOpponentCard, DeferredEvalGraph as EvalGraph } from '../DeferredAnalysisPanels';
 import { WdlBar } from '../Panels/WdlBar';
 import { formatLineInStyle } from '../../utils/xiangqiNotation';
@@ -64,6 +65,7 @@ export interface LeftPanelProps {
   queueClock: number;
   startPuzzleSession: () => void;
   playClassicEndgame: (endgame: ClassicEndgame) => void;
+  startPuzzle: (puzzle: PuzzleStart) => void;
   playerSide: "red" | "black";
   aiStrength: AiStrength;
   isAiTurn: boolean;
@@ -157,6 +159,7 @@ export function LeftPanel({
   queueClock,
   startPuzzleSession,
   playClassicEndgame,
+  startPuzzle,
   playerSide,
   aiStrength,
   isAiTurn,
@@ -315,6 +318,7 @@ export function LeftPanel({
                 now={queueClock}
                 onPractise={startPuzzleSession}
                 onPlayEndgame={playClassicEndgame}
+                onStartPuzzle={startPuzzle}
               />
             ) : leftPanelTab === 'graph' && focusedPlay ? (
               <DeferredPlayOpponentCard

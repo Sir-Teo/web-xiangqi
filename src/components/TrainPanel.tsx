@@ -1,6 +1,8 @@
 import { CLASSIC_ENDGAMES, type ClassicEndgame } from '../utils/classicEndgames';
 import type { Translate } from '../i18n/core';
 import { useI18n } from '../i18n/react';
+import { PuzzleSection } from './Puzzles/PuzzleSection';
+import type { PuzzleStart } from './Puzzles/puzzleStore';
 
 export interface TrainPanelProps {
     dueCount: number;
@@ -10,6 +12,8 @@ export interface TrainPanelProps {
     now: number;
     onPractise: () => void;
     onPlayEndgame: (endgame: ClassicEndgame) => void;
+    /** Opens a puzzle on the board (components/Puzzles/PuzzleRunner). */
+    onStartPuzzle?: (puzzle: PuzzleStart) => void;
 }
 
 function formatWait(ms: number, t: Translate): string {
@@ -21,14 +25,15 @@ function formatWait(ms: number, t: Translate): string {
 }
 
 /**
- * Practice tab: reviewed mistakes on a spaced schedule (utils/mistakeQueue) and classic
- * endgames against the engine (utils/classicEndgames).
+ * Practice tab: puzzles and the daily puzzle (utils/puzzles), reviewed mistakes on a spaced
+ * schedule (utils/mistakeQueue) and classic endgames against the engine (utils/classicEndgames).
  */
-export function TrainPanel({ dueCount, totalCount, nextDueAt, now, onPractise, onPlayEndgame }: TrainPanelProps) {
+export function TrainPanel({ dueCount, totalCount, nextDueAt, now, onPractise, onPlayEndgame, onStartPuzzle }: TrainPanelProps) {
     const { t, locale, endgame: endgameText } = useI18n();
     const chinese = locale === 'zh-Hans' || locale === 'zh-Hant';
     return (
         <div className="train-panel" data-testid="train-panel">
+            {onStartPuzzle ? <PuzzleSection now={now} onStart={onStartPuzzle} /> : null}
             <section className="train-section" aria-labelledby="train-mistakes-heading">
                 <h3 id="train-mistakes-heading">{t('train.mistakes')}</h3>
                 {totalCount === 0 ? (
