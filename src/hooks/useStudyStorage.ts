@@ -4,6 +4,8 @@ import type { GameMode } from '../utils/gameModes';
 import { studyContentParts, studyDetailsContent, studyMoveContent } from '../utils/studyContent';
 import { librarySource } from '../utils/librarySource';
 import { useUndoTimeout } from './useUndoTimeout';
+import { useLazyActions } from './useLazyActions';
+import { studyStorageActionsModule } from '../utils/lazyModules';
 import type { MoveRecord, MoveTreeSnapshot } from './useXiangqi';
 import { START_POSITION_FEN, type Side } from '../utils/xiangqi';
 import { createSavedMoveTreeSerializer, serializeSavedMoveTree } from '../utils/savedMoveTree';
@@ -80,21 +82,45 @@ export interface StudyStorageDeps {
   canSaveCurrentPosition: boolean;
 }
 
+/** A game as the library stores it, before it gets an id and a save time. */
+type StoredGame = Omit<SavedGame, 'id' | 'savedAt'>;
+
+/** What the save and delete commands in `studyStorageActions` read: the deps plus this hook's own state. */
+export interface StudyStorageContext extends StudyStorageDeps {
+  /** The current game as a library save stores it, pending note included. */
+  storedSnapshot: () => StoredGame;
+  reportSaveResult: (saved: SavedGame | null) => void;
+  currentSaveIdentityRef: React.MutableRefObject<RootPosition>;
+  deleteUndo: DeleteUndo | null;
+  setDeleteUndo: React.Dispatch<React.SetStateAction<DeleteUndo | null>>;
+  deleteUndoTimeout: ReturnType<typeof useUndoTimeout>;
+  dismissDeleteUndo: () => void;
+  libraryUndo: LibraryUndo | null;
+  setLibraryUndo: React.Dispatch<React.SetStateAction<LibraryUndo | null>>;
+  libraryUndoTimeout: ReturnType<typeof useUndoTimeout>;
+  libraryUndoVersionRef: React.MutableRefObject<number>;
+  libraryUndoButtonRef: React.RefObject<HTMLButtonElement>;
+  focusUndoRetryRef: React.MutableRefObject<boolean>;
+  dismissLibraryUndo: () => void;
+}
+
+/** A deleted move and what it took with it, while its undo toast is up. */
+type DeleteUndo = { snapshot: MoveTreeSnapshot; removed: number; nodeId: string };
+/** A deleted saved study, while its undo toast is up. */
+type LibraryUndo = { game: SavedGame; failed?: boolean; pending?: boolean; downloadFailed?: boolean };
+
 /**
  * The current game as stored: the snapshot that library saves and recovery copies are made
  * from, the saved-study indicator, saving and updating a study, and the undoable deletes
  * of a move or a saved game.
  */
 export function useStudyStorage(deps: StudyStorageDeps) {
-  const { t, gameMode, libraryWritePending, setLibraryWritePending, libraryWritePendingRef, loadedSavedStudy,
-    setLoadedSavedStudy, setLastSaveWasUpdate, currentMoveIndex, currentNodeId, rootNodeId, gameIdentity,
-    gameMetadata, treeNodes, moveStructure, activeLineNodeIds, rootFen, gameResult, sideToMove, deleteNode,
-    captureTreeSnapshot, restoreDeletedSubtree, hasMoveTreeMoves, hasStudyBranches, hasAnnotatedStudyMoves,
-    saveGameClock, reviewStatus, reviewSummary, handleCancelReview, reviewMatchesActiveLine, reviewedHistory,
-    clearBoardMarkers, liveAnalysisRef, rootComment, rootResult, selectedRecordedResult, mainLinePinned,
-    exportOpeningName, updateGameInLibrary, saveGameToLibrary, savedGames, deleteGameFromLibrary,
-    restoreGameToLibrary, setSavedToast, setSaveFailedToast, savedToastTimerRef, moveCommentDraft,
-    moveCommentEditRef, treeNodesRef, commitMoveComment, setMoveCommentRestoreVersion, canSaveCurrentPosition } = deps;
+  const { t, gameMode, libraryWritePending, loadedSavedStudy, setLoadedSavedStudy, currentMoveIndex, currentNodeId,
+    rootNodeId, gameIdentity, gameMetadata, treeNodes, moveStructure, activeLineNodeIds, rootFen, gameResult,
+    sideToMove, hasMoveTreeMoves, hasStudyBranches, hasAnnotatedStudyMoves, saveGameClock, reviewSummary,
+    reviewMatchesActiveLine, reviewedHistory, liveAnalysisRef, rootComment, rootResult, selectedRecordedResult,
+    mainLinePinned, exportOpeningName, setSavedToast, setSaveFailedToast, savedToastTimerRef, moveCommentDraft,
+    moveCommentEditRef, treeNodesRef, canSaveCurrentPosition } = deps;
   const savedReviewSnapshot = useMemo(() => {
     if (!reviewSummary) return undefined;
     return {
@@ -225,29 +251,16 @@ export function useStudyStorage(deps: StudyStorageDeps) {
   }, [savedToastTimerRef, setLoadedSavedStudy, setSaveFailedToast, setSavedToast]);
   const currentSaveIdentityRef = useRef(gameIdentity);
   useLayoutEffect(() => { currentSaveIdentityRef.current = gameIdentity; }, [gameIdentity]);
-  const saveCurrentStudy = useCallback(async (update: boolean) => {
-    if (libraryWritePendingRef.current || (update && !loadedSavedStudy)) return;
-    libraryWritePendingRef.current = true;
-    setLibraryWritePending(true);
-    commitMoveComment();
-    const snapshot = snapshotForStorage(currentGameSnapshot);
-    setLastSaveWasUpdate(update);
-    try {
-      const { gameMode: mode, moves, ...rest } = snapshot;
-      const saved = update && loadedSavedStudy
-        ? await updateGameInLibrary(loadedSavedStudy, snapshot)
-        : await saveGameToLibrary(mode, moves, rest);
-      // A queued save belongs to the study that requested it.
-      if (currentSaveIdentityRef.current === gameIdentity) reportSaveResult(saved);
-    } finally {
-      libraryWritePendingRef.current = false;
-      setLibraryWritePending(false);
-    }
-  }, [commitMoveComment, currentGameSnapshot, gameIdentity, loadedSavedStudy, reportSaveResult, saveGameToLibrary, snapshotForStorage, updateGameInLibrary, libraryWritePendingRef, setLastSaveWasUpdate, setLibraryWritePending]);
+  const { saveCurrentStudy, handleDeleteNode, handleDeleteSavedGame, handleUndoLibraryDelete, handleUndoDelete }
+    = useLazyActions(studyStorageActionsModule, (): StudyStorageContext => ({
+      ...deps, storedSnapshot: () => snapshotForStorage(currentGameSnapshot), reportSaveResult, currentSaveIdentityRef, deleteUndo,
+      setDeleteUndo, deleteUndoTimeout, dismissDeleteUndo, libraryUndo, setLibraryUndo, libraryUndoTimeout,
+      libraryUndoVersionRef, libraryUndoButtonRef, focusUndoRetryRef, dismissLibraryUndo,
+    }));
   const handleSaveGame = useCallback(() => saveCurrentStudy(false), [saveCurrentStudy]);
   const handleUpdateSavedStudy = useCallback(() => saveCurrentStudy(true), [saveCurrentStudy]);
   /** Deletions are undoable for a few seconds instead of confirmed up front. */
-  const [deleteUndo, setDeleteUndo] = useState<{ snapshot: MoveTreeSnapshot; removed: number; nodeId: string } | null>(null);
+  const [deleteUndo, setDeleteUndo] = useState<DeleteUndo | null>(null);
   const deleteUndoTimeout = useUndoTimeout(10000, () => setDeleteUndo(null));
   const dismissDeleteUndo = useCallback(() => {
     deleteUndoTimeout.cancel();
@@ -255,29 +268,11 @@ export function useStudyStorage(deps: StudyStorageDeps) {
   }, [deleteUndoTimeout]);
   // A new game may share the root FEN; identity changes on reset, import and load.
   useEffect(() => { dismissDeleteUndo(); }, [dismissDeleteUndo, gameIdentity]);
-  const handleDeleteNode = useCallback((nodeId: string) => {
-    if (nodeId === rootNodeId) return;
-    if (reviewStatus === 'running') handleCancelReview();
-    clearBoardMarkers();
-    const snapshot = captureTreeSnapshot();
-    let removed = 0;
-    const stack = [nodeId];
-    while (stack.length > 0) {
-      const id = stack.pop()!;
-      removed += 1;
-      stack.push(...(treeNodes[id]?.childrenIds ?? []));
-    }
-    if (!deleteNode(nodeId)) return;
-    setDeleteUndo({ snapshot, removed, nodeId });
-    deleteUndoTimeout.start();
-  }, [captureTreeSnapshot, clearBoardMarkers, deleteNode, deleteUndoTimeout, handleCancelReview, reviewStatus, rootNodeId, treeNodes]);
   /**
    * Deleting a saved study gets the same undo toast as deleting a move. The record is
    * captured first and restored under its own id, so references to it stay valid.
    */
-  const [libraryUndo, setLibraryUndo] = useState<{
-    game: SavedGame; failed?: boolean; pending?: boolean; downloadFailed?: boolean;
-  } | null>(null);
+  const [libraryUndo, setLibraryUndo] = useState<LibraryUndo | null>(null);
   const libraryUndoTimeout = useUndoTimeout(10000, () => setLibraryUndo(null));
   const libraryUndoVersionRef = useRef(0);
   const libraryUndoButtonRef = useRef<HTMLButtonElement>(null);
@@ -296,41 +291,6 @@ export function useStudyStorage(deps: StudyStorageDeps) {
     libraryUndoTimeout.cancel();
     setLibraryUndo(null);
   }, [libraryUndoTimeout]);
-  const handleDeleteSavedGame = useCallback(async (id: string): Promise<boolean> => {
-    const removed = savedGames.find((game) => game.id === id);
-    if (!await deleteGameFromLibrary(id)) return false;
-    if (!removed) return true;
-    libraryUndoVersionRef.current += 1;
-    setLibraryUndo({ game: removed });
-    libraryUndoTimeout.start();
-    return true;
-  }, [deleteGameFromLibrary, libraryUndoTimeout, savedGames]);
-  const handleUndoLibraryDelete = useCallback(async () => {
-    if (!libraryUndo || libraryUndo.pending) return;
-    // Undo outlives its expiry while another tab holds the library lock.
-    const version = libraryUndoVersionRef.current;
-    const hadFocus = document.activeElement === libraryUndoButtonRef.current;
-    libraryUndoTimeout.cancel();
-    setLibraryUndo({ ...libraryUndo, pending: true });
-    const restored = await restoreGameToLibrary(libraryUndo.game);
-    if (version !== libraryUndoVersionRef.current) return;
-    if (restored) {
-      dismissLibraryUndo();
-      return;
-    }
-    // Storage can refuse; keep the toast up and say so.
-    focusUndoRetryRef.current = hadFocus;
-    setLibraryUndo({ game: libraryUndo.game, failed: true });
-  }, [dismissLibraryUndo, libraryUndo, libraryUndoTimeout, restoreGameToLibrary]);
-  const handleUndoDelete = useCallback(() => {
-    if (!deleteUndo) return;
-    if (reviewStatus === 'running') handleCancelReview();
-    clearBoardMarkers();
-    if (restoreDeletedSubtree(deleteUndo.snapshot, deleteUndo.nodeId)) {
-      setMoveCommentRestoreVersion(version => version + 1);
-    }
-    dismissDeleteUndo();
-  }, [clearBoardMarkers, deleteUndo, dismissDeleteUndo, handleCancelReview, restoreDeletedSubtree, reviewStatus, setMoveCommentRestoreVersion]);
   return { currentGameSnapshot, emptySavedStudy, studySaveLabel, mobileStudySaveLabel, recoveryCopy, handleSaveGame,
     handleUpdateSavedStudy, deleteUndo, deleteUndoTimeout, dismissDeleteUndo, handleDeleteNode, libraryUndo,
     setLibraryUndo, libraryUndoTimeout, libraryUndoButtonRef, dismissLibraryUndo, handleDeleteSavedGame,

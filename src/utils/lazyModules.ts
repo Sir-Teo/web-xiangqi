@@ -44,4 +44,7 @@ export const cloudReadsModule = deferredModule(() => import('./cloudReads'));
 /** App's board, line and panel commands (`appActions`, fetched after first paint). */
 export const appActionsModule = deferredModule(() => import('../hooks/appActions'));
 
-export const deferredUtilityModules = [appActionsModule, engineOutputActionsModule, gameImportActionsModule, cloudReadsModule, autoSaveWorkerModule, trainingActionsModule, exportActionsModule, engineToolsActionsModule, gameExportModule, libraryActionsModule, reviewArtifactsModule, reviewRunModule, directImportModule, engineSessionModule];
+/** Saving the study and deleting moves or saved studies (`useStudyStorage`, fetched after first paint). */
+export const studyStorageActionsModule = deferredModule(() => import('../hooks/studyStorageActions'));
+
+export const deferredUtilityModules = [studyStorageActionsModule, appActionsModule, engineOutputActionsModule, gameImportActionsModule, cloudReadsModule, autoSaveWorkerModule, trainingActionsModule, exportActionsModule, engineToolsActionsModule, gameExportModule, libraryActionsModule, reviewArtifactsModule, reviewRunModule, directImportModule, engineSessionModule];
