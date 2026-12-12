@@ -9,7 +9,8 @@ import '../i18n/messages/en/dialogsStartup';
 
 interface GameOverModalProps {
   result: GameResult;
-  reason?: 'checkmate' | 'stalemate' | 'result';
+  /** `timeout`: the loser's flag fell. */
+  reason?: 'checkmate' | 'stalemate' | 'timeout' | 'result';
   onNewGame: () => void;
   onReview: () => void;
 }
@@ -25,6 +26,7 @@ function resultSubtitle(result: NonNullable<GameResult>, reason: GameOverModalPr
   if (result === 'draw') return t('dlg.gameOver.drawn');
   if (reason === 'checkmate') return t('dlg.gameOver.checkmate');
   if (reason === 'stalemate') return t('dlg.gameOver.stalemate');
+  if (reason === 'timeout') return t('dlg.gameOver.timeout');
   return t('dlg.gameOver.result');
 }
 

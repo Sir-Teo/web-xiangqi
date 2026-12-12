@@ -8,6 +8,7 @@ import { isAiStrength, type AiStrength } from './aiOpponent';
 import { isNotationStyle, type XiangqiNotationStyle } from './xiangqiNotation';
 import { isPieceStyle, type PieceStyle } from './pieceStyle';
 import { isBoardTheme, isMoveAnimation, isPieceSet, type BoardTheme, type MoveAnimation, type PieceSet } from './boardLook';
+import { formatPgnTimeControl, parseTimeControl } from './timeControl';
 import { PREFERENCES_STORAGE_KEY, readVersionedStorage } from './storageKeys';
 import { isLocale, type Locale } from '../i18n/core';
 
@@ -44,6 +45,8 @@ export type StoredPreferences = {
   boardTheme?: BoardTheme;
   pieceSet?: PieceSet;
   moveAnimation?: MoveAnimation;
+  /** The New Game dialog's last time control, in PGN form ("600+5"), or 'none'. */
+  timeControl?: string;
 };
 
 export type ThemeChoice = 'dark' | 'light' | 'system';
@@ -70,6 +73,13 @@ export function isAiSpeed(value: unknown): value is AiSpeed {
 
 export function isDeepSearchMode(value: unknown): value is DeepSearchMode {
   return value === 'bounded' || value === 'infinite';
+}
+
+/** 'none' or a time control the New Game dialog offers, in PGN form. */
+export function normalizeTimeControlChoice(value: unknown): string | undefined {
+  if (value === 'none') return value;
+  const control = parseTimeControl(value);
+  return control ? formatPgnTimeControl(control) : undefined;
 }
 
 export function isPvLineCount(value: unknown): value is PvLineCount {
@@ -120,6 +130,7 @@ export function normalizeStoredPreferencesValue(raw: string | null): StoredPrefe
       boardTheme: isBoardTheme(record.boardTheme) ? record.boardTheme : undefined,
       pieceSet: isPieceSet(record.pieceSet) ? record.pieceSet : undefined,
       moveAnimation: isMoveAnimation(record.moveAnimation) ? record.moveAnimation : undefined,
+      timeControl: normalizeTimeControlChoice(record.timeControl),
     };
   } catch {
     return {};

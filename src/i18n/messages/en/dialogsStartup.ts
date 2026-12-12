@@ -13,6 +13,7 @@ export const dialogsStartup = {
     'dlg.gameOver.checkmate': 'Checkmate',
     'dlg.gameOver.stalemate': 'No legal moves - Xiangqi counts this as a loss',
     'dlg.gameOver.result': 'Game result',
+    'dlg.gameOver.timeout': 'Won on time',
     'dlg.recovery.recently': 'recently',
     'dlg.recovery.momentsAgo': 'moments ago',
     'dlg.recovery.minuteAgo': '{n} minute ago',

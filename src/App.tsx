@@ -105,6 +105,8 @@ import type { XqfRecord } from './utils/xqf';
 import { PIECE_STYLE_DESCRIPTIONS, type PieceStyle } from './utils/pieceStyle';
 import { BoardLookContext } from './components/Board/boardLookContext';
 import { boardLookFrom, type BoardLook } from './utils/boardLook';
+import { useGameClock } from './hooks/useGameClock';
+import { formatPgnTimeControl, parseTimeControl } from './utils/timeControl';
 import { formatRecordText } from './utils/recordText';
 import { useCloudBook } from './hooks/useCloudBook';
 import { useCloudRule } from './hooks/useCloudRule';
@@ -462,6 +464,8 @@ function App() {
   const [pieceStyle, setPieceStyle] = useState<PieceStyle>(storedPreferences.pieceStyle ?? 'traditional');
   const [boardLook, setBoardLookState] = useState<BoardLook>(() => boardLookFrom(storedPreferences));
   const setBoardLook = useCallback((change: Partial<BoardLook>) => setBoardLookState((look) => ({ ...look, ...change })), []);
+  /** The New Game dialog's clock: 'none' or PGN form. */
+  const [timeControlChoice, setTimeControlChoice] = useState(storedPreferences.timeControl ?? 'none');
   const [viewportSize, setViewportSize] = useState(() => ({
     width: typeof window === 'undefined' ? 1280 : window.innerWidth,
     height: typeof window === 'undefined' ? 800 : window.innerHeight,
@@ -565,6 +569,7 @@ function App() {
     setNotationStyle(preferences.notationStyle ?? (detectLocale(navigator.languages).startsWith('zh') ? 'chinese' : 'wxf'));
     setPieceStyle(preferences.pieceStyle ?? 'traditional');
     setBoardLookState(boardLookFrom({ boardTheme: preferences.boardTheme, pieceSet: preferences.pieceSet, moveAnimation: preferences.moveAnimation }));
+    setTimeControlChoice(preferences.timeControl ?? 'none');
     setDeepSearchMode(preferences.deepSearchMode ?? 'bounded');
     setCloudBookEnabled(preferences.cloudBookEnabled ?? false);
     handleSpeedChange(preferences.aiSpeed ?? 'normal');
@@ -600,9 +605,11 @@ function App() {
       boardTheme: boardLook.boardTheme,
       pieceSet: boardLook.pieceSet,
       moveAnimation: boardLook.moveAnimation,
+      timeControl: timeControlChoice,
     });
   }, [
     boardLook,
+    timeControlChoice,
     localeChoice,
     themeChoice,
     uiDensity,
@@ -787,6 +794,29 @@ function App() {
   const focusedPlay = aiPlayActive && gameMode !== 'AIvAI';
   const playerSide: 'red' | 'black' = gameMode === 'PvAI-Red' ? 'black' : 'red';
   const studyControlsDisabled = isAiTurn && !paused;
+
+  // Clocks for a game started with a time control (New Game dialog); see useGameClock.
+  const gameClock = useGameClock({
+    gameIdentity,
+    currentNodeId,
+    moveStructure,
+    sideToMove,
+    playing: workspaceMode === 'play' && isPageVisible && !paused,
+    gameOver: Boolean(gameResult),
+    // Both are read through refs, so they need not be stable.
+    onStart: (control) => {
+      // A clocked game is played, even two people on one board, so it opens in Play.
+      setWorkspaceMode('play');
+      setGameMetadata((metadata) => ({ ...metadata, timeControl: formatPgnTimeControl(control) }));
+    },
+    onFlag: (loser, nodeId) => {
+      const winner = loser === 'w' ? 'black-wins' : 'red-wins';
+      setGameResult(winner);
+      setNodeRecordedResult(nodeId, winner);
+      setGameMetadata((metadata) => ({ ...metadata, termination: 'time forfeit' }));
+    },
+  });
+  const { armForNewGame, fitAiDelay: fitClockAiDelay, fitAiSearch: fitClockAiSearch } = gameClock;
 
   const {
     status: reviewStatus,
@@ -1327,8 +1357,9 @@ function App() {
 
   const checkpointBeforeReplaceRef = useRef<() => boolean>(() => true);
 
-  const resetGame = useCallback(() => {
-    if (!checkpointBeforeReplaceRef.current()) return;
+  /** False when the current game could not be kept first, so nothing was replaced. */
+  const resetGame = useCallback((): boolean => {
+    if (!checkpointBeforeReplaceRef.current()) return false;
     setLoadedSavedStudy(null);
     stopAnalysis();
     handleCancelReview();
@@ -1337,6 +1368,7 @@ function App() {
     setAiMoveError(null);
     resetReview();
     resetBoard();
+    return true;
   }, [handleCancelReview, resetBoard, resetReview, stopAnalysis]);
 
   useEffect(() => {
@@ -1690,9 +1722,10 @@ function App() {
       return undefined;
     }
 
-    const delayMs = aiSpeedRef.current === 'step'
+    // On a clock the pause before thinking is the computer's own time, so it is kept short.
+    const delayMs = fitClockAiDelay(aiSpeedRef.current === 'step'
       ? 0
-      : (AI_SPEED_MS[aiSpeedRef.current as Exclude<AiSpeed, 'step'>] ?? 800);
+      : (AI_SPEED_MS[aiSpeedRef.current as Exclude<AiSpeed, 'step'>] ?? 800));
     const aiSearchDepth = aiSearchConfig.depth;
 
     const timer = setTimeout(() => {
@@ -1706,14 +1739,14 @@ function App() {
       applyBestMoveRef.current = true;
       queueSearch(
         currentPositionCommand,
-        buildAiGoCommand(aiSearchConfig),
+        buildAiGoCommand(fitClockAiSearch(aiSearchConfig)),
         0,
         makeAiTag(currentPositionCommand, aiSearchDepth, aiStrength),
       );
     }, delayMs);
 
     return () => clearTimeout(timer);
-  }, [aiSearchConfig, aiSpeed, aiStrength, currentPositionCommand, gameResult, isAiTurn, isPageVisible, isReady, readySessionId, isSearchQueued, isSearching, paused, queueSearch, reviewStatus]);
+  }, [aiSearchConfig, aiSpeed, aiStrength, currentPositionCommand, fitClockAiDelay, fitClockAiSearch, gameResult, isAiTurn, isPageVisible, isReady, readySessionId, isSearchQueued, isSearching, paused, queueSearch, reviewStatus]);
 
   // Completed steps also drive this effect: an instant bestmove can batch
   // searching -> idle into one render, leaving both engine flags unchanged.
@@ -1913,7 +1946,7 @@ function App() {
     setGameMode(mode);
     const facing = orientationForHuman(mode);
     if (facing) setOrientation(facing);
-    resetGame();
+    return resetGame();
   }, [gameMode, resetGame]);
 
   /**
@@ -2284,9 +2317,10 @@ function App() {
   }, [aiPlayActive, gameMode, gameResult, isAiTurn]);
   const visibleGameOverReason = useMemo(() => {
     if (!visibleGameResult || visibleGameResult === 'draw') return undefined;
+    if (gameClock.flagged && visibleGameResult === (gameClock.flagged === 'w' ? 'black-wins' : 'red-wins')) return 'timeout';
     if (hasAnyLegalMove(board, sideToMove)) return 'result';
     return inCheck ? 'checkmate' : 'stalemate';
-  }, [board, inCheck, sideToMove, visibleGameResult]);
+  }, [board, gameClock.flagged, inCheck, sideToMove, visibleGameResult]);
   const aiMoveSearchActive = isAiTurn && (isSearching || isSearchQueued);
   const boardAiStatusText = aiMoveError
     ?? (paused
@@ -2675,9 +2709,10 @@ function App() {
   }, [closeNewGameMenu, openNewGameMenu, showNewGameMenu]);
 
   const startNewGameFromMenu = useCallback(() => {
-    applyMode(newGameForm.getSnapshot().pendingGameMode);
+    const mode = newGameForm.getSnapshot().pendingGameMode;
+    if (applyMode(mode)) armForNewGame(mode === 'AIvAI' ? null : parseTimeControl(timeControlChoice));
     closeNewGameMenu();
-  }, [applyMode, closeNewGameMenu, newGameForm]);
+  }, [applyMode, armForNewGame, closeNewGameMenu, newGameForm, timeControlChoice]);
 
   const buildCurrentPgn = useCallback(() => {
     if (hasMoveTreeMoves && (mainLinePinned || hasStudyBranches || currentMoveIndex < 0)) {
@@ -5216,6 +5251,8 @@ function App() {
         startNewGameFromMenu={startNewGameFromMenu}
         form={newGameForm}
         initialFocus={newGameInitialFocus.current}
+        timeControlChoice={timeControlChoice}
+        setTimeControlChoice={setTimeControlChoice}
       />}
 
       <div className="main-container" data-mobile-tab={isMobile ? mobileAnalysisTab : undefined}>
@@ -5418,6 +5455,7 @@ function App() {
           handlePlayPvLine={handlePlayPvLine}
           openPhoneEngineLines={openPhoneEngineLines}
           gameMode={gameMode}
+          gameClock={workspaceMode === 'play' ? gameClock.view : null}
           selectedPiece={selectedPiece}
           selectedSquareText={selectedSquareText}
           selectedPieceText={selectedPieceText}
@@ -5737,7 +5775,7 @@ function App() {
         <GameOverModal
           result={visibleGameResult}
           reason={visibleGameOverReason}
-          onNewGame={() => { resetGame(); }}
+          onNewGame={() => { if (resetGame()) armForNewGame(gameClock.view?.control ?? null); }}
           onReview={dismissGameOverForReview}
         />
       )}

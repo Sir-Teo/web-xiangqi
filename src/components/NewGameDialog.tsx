@@ -5,7 +5,8 @@ import { type AiStrength, describeAiStrength } from '../utils/aiOpponent';
 import { isComposingKey } from '../utils/keyboard';
 import { isMoveImportTextTooLarge, MAX_MOVE_IMPORT_UCI_MOVES } from '../utils/moveImport';
 import { type BoardState, type Side } from '../utils/xiangqi';
-import { useEffect, useLayoutEffect, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { TimeControlPicker } from './TimeControlPicker';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { useStoreSelector } from '../hooks/useStoreSelector';
 import type { NewGameFormStore } from '../utils/newGameForm';
@@ -38,6 +39,9 @@ export interface NewGameDialogProps {
   startNewGameFromMenu: () => void;
   form: NewGameFormStore;
   initialFocus: 'default' | 'import';
+  /** The clock for a game started here: 'none' or PGN form ("600+5"). */
+  timeControlChoice: string;
+  setTimeControlChoice: (choice: string) => void;
 }
 
 export function NewGameDialog({
@@ -62,7 +66,9 @@ export function NewGameDialog({
   handleMoveLineFileChange,
   startNewGameFromMenu,
   form,
-  initialFocus
+  initialFocus,
+  timeControlChoice,
+  setTimeControlChoice
 }: NewGameDialogProps) {
   const { pendingGameMode, fenInput, fenError, directImportBusy, moveLineFileDragActive, moveLineInput, moveLineFileName, moveLineFileUndo, moveLineError } = useStoreSelector(form, value => value);
   const { pendingGameMode: setPendingGameMode, fenInput: setFenInput, moveLineFileDragActive: setMoveLineFileDragActive, moveLineInput: setMoveLineInput, moveLineFileName: setMoveLineFileName, moveLineFileUndo: setMoveLineFileUndo, moveLineError: setMoveLineError } = form.setters;
@@ -70,6 +76,9 @@ export function NewGameDialog({
   const pendingModeMeta = GAME_MODES.find(candidate => candidate.mode === pendingGameMode) ?? GAME_MODES[0];
   const pendingModeLabel = t(`gameModeLong.${pendingModeMeta.mode}`);
   const pendingModeIsAi = pendingGameMode !== 'PvP';
+  // Watching two engines has no one to time.
+  const pendingModeTimed = pendingGameMode !== 'AIvAI';
+  const [clockValid, setClockValid] = useState(true);
   const refusedPosition = useMemo(() => fenError ? readFenBoard(fenInput) : null, [fenError, fenInput]);
   useDialogFocus(newGameDialogRef);
   useEffect(() => { if (initialFocus === 'import') { const input = document.getElementById('new-game-line-input'); input?.focus(); input?.scrollIntoView({ block: 'nearest' }); } }, [initialFocus]);
@@ -141,6 +150,9 @@ export function NewGameDialog({
                   ))}
                 </div>
               </div>
+            )}
+            {pendingModeTimed && (
+              <TimeControlPicker choice={timeControlChoice} onChange={setTimeControlChoice} onValidityChange={setClockValid} />
             )}
             <div className="new-game-fen-section">
               <p className="new-game-strength-label">{t('dlg.newGame.loadFen')}</p>
@@ -294,6 +306,8 @@ export function NewGameDialog({
                 type="button"
                 className="new-game-start-btn"
                 onClick={startNewGameFromMenu}
+                disabled={pendingModeTimed && !clockValid}
+                data-testid="new-game-start-btn"
               >
                 {t('dlg.newGame.start')}
               </button>

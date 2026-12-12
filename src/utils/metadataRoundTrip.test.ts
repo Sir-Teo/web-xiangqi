@@ -22,7 +22,7 @@ describe('tournament details survive export and re-import', () => {
             redRating: '2650', blackRating: '2600',
             event: 'National Championship', site: 'Guangzhou',
             date: '1977.10.02', round: '7',
-            timeControl: '90+30', annotator: 'Qa',
+            timeControl: '90+30', annotator: 'Qa', termination: 'time forfeit',
         };
         const read = roundTrip(metadata);
         for (const [field, value] of Object.entries(normalizeGameMetadata(metadata)!)) {

@@ -15,7 +15,8 @@ import { isComposingKey } from '../../utils/keyboard';
 import { BoardActionMenu } from '../BoardActionMenu';
 import { EvalBar } from '../Board/EvalBar';
 import { Board } from '../Board/Board';
-import { DeferredPhoneEngineStrip } from '../DeferredAnalysisPanels';
+import { DeferredBoardClock, DeferredPhoneEngineStrip } from '../DeferredAnalysisPanels';
+import type { GameClockView } from '../../hooks/useGameClock';
 import { formatMaterialValue, formatCapturedTrayLabel, PIECE_NAMES } from '../../utils/material';
 import { formatRepetitionHeadline, formatRepetitionRule } from '../../utils/repetition';
 import { CLOUD_BOOK_SITE_NAME } from '../../utils/cloudBook';
@@ -133,6 +134,8 @@ export interface BoardStageProps {
   handlePlayPvLine: (moves: string[], count: number) => void;
   openPhoneEngineLines: () => void;
   gameMode: GameMode;
+  /** A timed game's clocks, shown above and below the board; null without a clock. */
+  gameClock?: GameClockView | null;
   selectedPiece: PieceCode | null;
   selectedSquareText: string;
   selectedPieceText: string;
@@ -262,6 +265,7 @@ export function BoardStage({
   handlePlayPvLine,
   openPhoneEngineLines,
   gameMode,
+  gameClock = null,
   selectedPiece,
   selectedSquareText,
   selectedPieceText,
@@ -287,6 +291,8 @@ export function BoardStage({
   goToLatestMove,
 }: BoardStageProps) {
   const { t } = useI18n();
+  const clockAtTop = orientation === 'black' ? 'w' : 'b';
+  const yourClockSide = gameMode === 'PvAI-Black' ? 'w' : gameMode === 'PvAI-Red' ? 'b' : null;
   return (
     <>
       {/* Board stage */}
@@ -607,7 +613,7 @@ export function BoardStage({
         {isMobile && beginnerGuide}
         <div className="mobile-board-center">
           <div className={`board-workspace${drill ? ' board-workspace-drill' : ''}${isMobile && aiPlayActive && hintText ? ' board-workspace-hint' : ''}`}>
-            <div className="board-wrap">
+            <div className="board-wrap" data-clocked={gameClock ? 'true' : undefined}>
               {/* Positioned against .board-wrap, which stays board-shaped, so the bar is board-height. */}
               {showEvalBar ? (
                 <EvalBar
@@ -643,6 +649,14 @@ export function BoardStage({
                   ) : null}
                 </div>
               )}
+              {gameClock ? (
+                <DeferredBoardClock
+                  clock={gameClock}
+                  side={clockAtTop}
+                  placement="top"
+                  player={yourClockSide === clockAtTop ? t('play.you') : undefined}
+                />
+              ) : null}
               <Board
                 board={board}
                 selected={selected}
@@ -660,6 +674,14 @@ export function BoardStage({
                 arrows={boardArrows}
                 inCheck={inCheck}
               />
+              {gameClock ? (
+                <DeferredBoardClock
+                  clock={gameClock}
+                  side={clockAtTop === 'w' ? 'b' : 'w'}
+                  placement="bottom"
+                  player={yourClockSide && yourClockSide !== clockAtTop ? t('play.you') : undefined}
+                />
+              ) : null}
             </div>
 
             {drill && drillCopy && drillVerdictKind ? (
