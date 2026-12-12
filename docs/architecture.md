@@ -27,9 +27,21 @@ flowchart LR
 The engine artifacts in `public/` are checked in; `build:react` never deletes
 them. See [engine-build.md](engine-build.md).
 
-- `src/App.tsx` — the shell: board, panels, dialogs and their wiring.
+- `src/App.tsx` — the shell: board, panels, dialogs and their wiring. Keep it
+  under 3,000 lines; state and commands with one concern live in hooks.
 - `src/hooks/` — `useXiangqi` (rules, move tree), `useEngine` (worker and UCI),
   `useGameReview`, `useGameLibrary`, the cloud hooks, and smaller helpers.
+  App's own concerns are hooks too: `usePreferences`, `usePanelLayout`,
+  `useStudyStorage` (snapshot, save, delete and undo), `useAutoSaveRecovery`
+  (autosave, checkpoints, the recovery prompt), `useGameImports`,
+  `useExportActions`, `useEngineTools` (threat, deep search, candidates, hint),
+  `useEngineSearches` (engine options, live analysis and the computer's move),
+  `useAppShortcuts`, `useMoveCommentDraft`, `useMistakeDrill` and
+  `useTrainingQueue`. Commands that run only on a click or an engine answer are
+  plain functions in `*Actions.ts` modules (`appActions`, `engineOutputActions`,
+  `engineToolsActions`, `exportActions`, `gameImportActions`,
+  `studyStorageActions`, `trainingActions`), bound with `useLazyActions` (see
+  Startup budget).
 - `src/utils/` — pure logic with colocated `*.test.ts`. **New logic goes here**,
   not into `App.tsx`.
 - `src/components/` — board, panels, dialogs. Anything not on screen at first
@@ -232,9 +244,10 @@ scores (30000 − plies) are shown as forced results, not centipawns.
 - Text areas: English text is split by area under `i18n/messages/en/<area>.ts`
   and registers itself when imported, so the English for a lazy panel loads
   with that panel. An area whose name ends in `Startup` (`appStartup`,
-  `reviewStartup`, `controlsStartup` and the like) is on screen at first paint;
-  the rest load with their components (`book` with the book cards, `dialogs`
-  with the dialogs). A module that uses a key imports its area
+  `reviewStartup`, `controlsStartup` and the like), and `shell`, are on screen
+  at first paint; the rest load with their components (`book` with the book
+  cards, `dialogs` with the dialogs; `appDeferred` and `shellDeferred` hold the
+  app and shell text only lazy code shows). A module that uses a key imports its area
   (`src/i18n/englishAreas.test.ts` checks), and a new area is added to
   `en.ts` and spread into each other catalogue. Chinese text uses Chinese
   punctuation next to Chinese characters. `scripts/test-no-english-browser.cjs`
@@ -265,6 +278,19 @@ scores (30000 − plies) are shown as forced results, not centipawns.
   A shared link's reader (`utils/sharedLinkPlan.ts`) loads before the first
   render only when the address holds a game (`mayHoldSharedGame`). The book and
   explorer cards and the phone's board menu are lazy as well.
+- Action modules: `hooks/useLazyActions.ts` binds a `*Actions.ts` module's
+  functions, each taking a context first, to stable handlers. The hook keeps
+  the state, refs and effects and passes a context getter, read when a handler
+  runs; the module starts loading in a mount effect, so it is there by the
+  first click, and a handler called earlier waits for it. Use it only for
+  handlers whose return value no caller reads and that no effect lists as a
+  dependency; the autosave recovery buttons stay synchronous since that dialog
+  is what a returning reader sees first.
+- The bundler keeps a module whole in the startup chunk if first paint imports
+  any of it, so a helper only lazy code calls lives in its own module (for
+  example `uciMoveLine.ts` beside `moveImport.ts`, `shareLink.ts` beside
+  `shareUrl.ts`, `cloudReads.ts` beside the cloud hooks), and text only lazy
+  code shows lives in a lazy area (below).
 
 ## Clocks
 
