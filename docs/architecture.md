@@ -50,8 +50,25 @@ them. See [engine-build.md](engine-build.md).
 ## Engine
 
 `useEngine` loads the small `templates/pikafish.js` wrapper, then the chosen
-core and the NNUE, so the board paints before the engine arrives. Output is
-batched to React on an interval, not per line.
+core and the NNUE, so the board paints before the engine arrives. The hook is
+a thin React adapter: the worker, the UCI protocol and the search queue live in
+`utils/engineSession.ts`, which loads with the engine (`engineSessionModule`
+in `utils/lazyModules.ts`), not at first paint. Output is batched on an
+interval, not per line.
+
+- **Output store.** The engine's lines are an external store
+  (`recommendations`, a `utils/selectorStore.ts` store) and its search figures
+  another (`telemetry`); only readiness and search status are React state.
+  App never subscribes to the lines: it hands the views a `LiveAnalysisSource`
+  (the store plus the search on screen) and an `EvalDisplayContext`, and each
+  view reads what it shows with `useLiveAnalysis` / `useEvalDisplay`
+  (`hooks/useLiveAnalysis.ts`, wording in `utils/liveAnalysis.ts`). The eval
+  bar, phone chip and strip, arrows and the selection card's arrow hint
+  (`components/shell/LiveAnalysisViews.tsx`), the WDL bar and graph point
+  (`LeftPanel`), the engine panel and the command palette each re-render only
+  when their own reading changes. Handlers and saves read the moment's value
+  with `peekLiveAnalysis`. A batch of engine output therefore renders none of
+  App, TopBar, the panels' shells or BottomBar.
 
 - **Variants.** Threaded or single-threaded, each scalar, SIMD or relaxed SIMD.
   `utils/analysisProfile.ts` grades the device `low`/`mid`/`high` and picks the

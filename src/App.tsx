@@ -3,8 +3,6 @@ import type { EngineNotice, EngineNoticeKind, EngineNoticeState, EngineHashFeedb
 import type { PuzzleStart } from './components/Puzzles/puzzleStore';
 import { createNewGameForm } from './utils/newGameForm';
 import type { GameMode } from './utils/gameModes';
-import { useStoreSelector } from './hooks/useStoreSelector';
-import { sameBoardPvReading } from './utils/samePvReading';
 import { isComposingKey } from './utils/keyboard';
 import { useAnalysisActivation } from './hooks/useAnalysisActivation';
 import { studyContentParts, studyDetailsContent, studyMoveContent } from './utils/studyContent';
@@ -12,7 +10,6 @@ import { librarySource, resolveLibrarySource } from './utils/librarySource';
 import { isWorthAutoSaving } from './utils/autoSave';
 import { commitPreparedAutoSaveDraft, currentDraftId, readAutoSaveDraftRaw, readRecoveryState, clearAutoSaveDraft, readAutoSaveDrafts, writeAutoSaveDraft, type RecoveryDraft } from './utils/autoSaveDrafts';
 import { normalizeRecordedResult, recordedResultFromSavedResult } from './utils/recordedResult';
-import { evaluationKindOverride, formatEvaluationText } from './utils/engineEvalReading';
 import { captureStudyAnalysis, sameStudyAnalysis } from './utils/studyAnalysis';
 import type { StudyNotesViewState } from './components/StudyNotes';
 import { collectStudyNotes } from './utils/studyNotes';
@@ -84,17 +81,11 @@ import {
   parseAnalysisTag,
   parseHintTag,
   parseReviewTag,
-  parseThreatTag,
 } from './utils/engineTags';
 import { buildShareUrl, mayHoldSharedGame, moveTreeContainsLine, readShareParams } from './utils/shareUrl';
 import { distinctMoveTreePath } from './utils/moveTreePath';
 import { isSavedTreePath } from './utils/savedTreePath';
-import {
-  formatRedPovEngineScore,
-  normalizeEvalForSide,
-  normalizeScoreBoundForSide,
-  normalizeWdlForSide
-} from './utils/engineScore';
+import { normalizeEvalForSide } from './utils/engineScore';
 
 import type { HistoricalGame } from './utils/historicalGames';
 import { useGameReview } from './hooks/useGameReview';
@@ -144,7 +135,10 @@ import {
   type ThemeChoice
 } from './utils/preferences';
 import { applyTheme } from './utils/theme';
-import { createBoardArrowSelector, type BoardArrow, type BoardSquare } from './utils/boardArrows';
+import type { BoardArrow, BoardSquare } from './utils/boardArrows';
+import type { BoardArrowContext } from './components/shell/LiveAnalysisViews';
+import { peekLiveAnalysis, type LiveAnalysisSource } from './hooks/useLiveAnalysis';
+import { readSnapshotEval, type EvalDisplayContext } from './utils/liveAnalysis';
 import type { DirectImportRequest, DirectImportResponse } from './utils/directImport';
 import {
   createRepetitionAnalyzer,
@@ -160,7 +154,7 @@ import {
   resolveAnalysisActivity
 } from './utils/analysisActivity';
 import { DeferredCommandPalette as CommandPaletteModal } from './components/DeferredDialogs';
-import type { PaletteContext } from './components/paletteCommands';
+import type { PaletteHostContext } from './components/paletteCommands';
 import { SAVE_STUDY_ARIA_KEYSHORTCUTS, saveStudyShortcutLabel } from './utils/commandPalette';
 import {
   extractUciMoveLine,
@@ -2020,33 +2014,23 @@ function App() {
     document.addEventListener('pointercancel', onUp);
   }, [rightWidth]);
 
-  const pvLines = useStoreSelector(recommendations, value => value, sameBoardPvReading);
-  const currentAnalysisPvLines = useMemo(() => {
-    if (!engineEnabled) return [];
-    return pvLines.filter((pv) => parseAnalysisTag(pv.searchTag)?.requestKey === analysisRequestKey);
-  }, [analysisRequestKey, engineEnabled, pvLines]);
-  const candidatePvLines = useMemo(() => {
-    if (!engineEnabled || !candidateActive || !candidateSearch) return [];
-    return pvLines.filter(pv => parseCandidateTag(pv.searchTag) === candidateSearch.key && candidateSearch.moves.includes(pv.moves[0]));
-  }, [candidateActive, candidateSearch, engineEnabled, pvLines]);
   /**
-   * The threat search result, kept apart from the on-screen position's analysis: they
-   * evaluate different positions.
+   * The search the board shows. The engine's lines stay in their store: the views that show
+   * them read it through `useLiveAnalysis`, so a batch of engine output does not render App.
    */
-  const threatPvLines = useMemo(() => {
-    if (!engineEnabled || !threatActive) return [];
-    return pvLines.filter((pv) => parseThreatTag(pv.searchTag)?.requestKey === analysisRequestKey);
-  }, [analysisRequestKey, engineEnabled, pvLines, threatActive]);
-  const threatPv = threatPvLines[0] ?? null;
-  const threatMove = threatPv?.moves[0] ?? null;
-  const spotlightPvLine = spotlightPvIndex == null ? null : currentAnalysisPvLines[spotlightPvIndex] ?? null;
+  const liveAnalysis: LiveAnalysisSource = useMemo(() => ({
+    lines: recommendations, engineEnabled, analysisRequestKey, threatActive, spotlightPvIndex,
+    candidate: candidateActive && candidateSearch ? { key: candidateSearch.key, moves: candidateSearch.moves } : null,
+  }), [recommendations, engineEnabled, analysisRequestKey, threatActive, spotlightPvIndex, candidateActive, candidateSearch]);
+  const liveAnalysisRef = useRef(liveAnalysis);
+  liveAnalysisRef.current = liveAnalysis;
   useEffect(() => {
     setSpotlightPvIndex(null);
   }, [analysisRequestKey]);
-  const topAnalysisPv = currentAnalysisPvLines[0] ?? null;
-  const canPlayBestMove = engineEnabled && !isAiTurn && !gameResult && Boolean(topAnalysisPv?.moves[0]);
+  /** Whether the engine's first choice may be played; whether there is one is read when asked. */
+  const canPlayEngineMove = engineEnabled && !isAiTurn && !gameResult;
   const analysisForLine = useCallback((moves: string[]) => {
-    const lines = candidateActive ? candidatePvLines : currentAnalysisPvLines;
+    const lines = peekLiveAnalysis(liveAnalysisRef.current).analysisLines;
     const rendered = lines.find(line => line.moves.length === moves.length && line.moves.every((move, i) => move === moves[i]));
     if (!rendered) return undefined;
     const pv = getLatestPvLines().find(line => line.searchTag === rendered.searchTag && line.moves.length === moves.length && line.moves.every((move, i) => move === moves[i])) ?? rendered;
@@ -2054,87 +2038,37 @@ function App() {
       name: engineName || 'Pikafish (version not reported)', variant: engineVariant,
       threads: engineVariant.startsWith('single') ? 1 : engineBootConfig.threads, hashMB: engineBootConfig.hashMB,
     }, candidateActive ? candidateSearch!.moves.length : analysisMultiPv, candidateActive ? candidateSearch!.moves : undefined);
-  }, [getLatestPvLines, analysisMultiPv, candidateActive, candidatePvLines, candidateSearch, currentAnalysisPvLines, currentPositionCommand,
+  }, [getLatestPvLines, analysisMultiPv, candidateActive, candidateSearch, currentPositionCommand,
     engineBootConfig.hashMB, engineBootConfig.threads, engineName, engineVariant, sideToMove]);
   const isAnalysisLineKept = useCallback((moves: string[]) => {
     if (!hasMoveTreeLine(treeNodes, currentNodeId, moves)) return false;
     const first = treeNodes[currentNodeId]?.childrenIds.find(id => treeNodes[id]?.record?.uci === moves[0]);
     return sameStudyAnalysis(first ? treeNodes[first]?.record?.analysis : undefined, analysisForLine(moves));
   }, [analysisForLine, currentNodeId, treeNodes]);
-  const canKeepBestLine = isReady && canPlayBestMove && reviewStatus !== 'running' && !isAnalysisLineKept(topAnalysisPv?.moves ?? []);
 
-
-  const liveEvalScore = currentAnalysisPvLines[0]?.score ?? null;
-  const displayEvalScore = useMemo(
-    () => typeof liveEvalScore === 'number' ? normalizeEvalForSide(liveEvalScore, sideToMove) : null,
-    [liveEvalScore, sideToMove]
-  );
-  const displayEvalScoreKind = liveEvalScore === null ? undefined
-    : evaluationKindOverride(liveEvalScore, currentAnalysisPvLines[0]?.scoreStr.includes('M') ? 'mate' : 'cp');
-  // WDL from the same position-tagged PV as the eval, so a stale search cannot paint
-  // the new position's bar.
-  const displayWdl = useMemo(
-    () => (threatActive || candidateActive ? null : normalizeWdlForSide(topAnalysisPv?.wdl ?? null, sideToMove)),
-    [candidateActive, sideToMove, threatActive, topAnalysisPv]
-  );
-  const shouldShowWdlBar = engineEnabled && !candidateActive && (engineDetailEnabled || displayWdl !== null);
-  const currentEvalText = topAnalysisPv
-    ? formatRedPovEngineScore(topAnalysisPv, sideToMove)
-    : null;
-  const redPerspectiveEvalText = currentEvalText ? t('app.eval.redPov', { score: currentEvalText }) : null;
-  const displayEvalBound = normalizeScoreBoundForSide(topAnalysisPv?.bound, sideToMove);
-  const displayEvalBoundText = topAnalysisPv?.bounded
-    ? t(displayEvalBound === 'lower' ? 'app.eval.boundLower' : displayEvalBound === 'upper' ? 'app.eval.boundUpper' : 'app.eval.bound')
-    : undefined;
-  // With no live line (mate, idle after review), fall back to the stored eval; not while
-  // comparing candidates or showing a threat, where "—" is intentional.
   const currentNodeRecord = treeNodes[currentNodeId]?.record;
-  const storedEvalScore = !topAnalysisPv && !candidateActive && !threatActive
-    && typeof currentNodeRecord?.evalScore === 'number'
-    ? currentNodeRecord.evalScore : null;
   // Cloud PV: also requested while the local engine is still downloading (see below).
   const engineStillLoading = engineEnabled && !isReady;
   const cloudPvReading = useCloudPv(currentFen, cloudBookEnabled && !bookHelpHidden && (cloudPanelVisible || (engineStillLoading && isPageVisible)));
-  const cloudPv = cloudPvReading.fen === currentFen || cloudPvReading.status === 'off'
+  const cloudPv = useMemo(() => cloudPvReading.fen === currentFen || cloudPvReading.status === 'off'
     ? cloudPvReading
-    : { status: 'loading' as const, line: null, fen: currentFen };
-  // While the engine downloads, an opted-in cloud line stands in for the eval (marked
-  // as the cloud's) until the engine reports.
-  const cloudStandIn = engineStillLoading && displayEvalScore === null && storedEvalScore === null
-    && cloudPv.status === 'ok' && cloudPv.line ? cloudPv.line : null;
-  const cloudStandInScore = cloudStandIn ? (sideToMove === 'b' ? -cloudStandIn.score : cloudStandIn.score) : null;
-  const evalBarScore = displayEvalScore ?? storedEvalScore ?? cloudStandInScore;
-  const evalBarText = currentEvalText
-    ?? (storedEvalScore !== null ? formatEvaluationText(storedEvalScore, 1, currentNodeRecord?.evalScoreKind)
-      : cloudStandInScore !== null ? formatEvaluationText(cloudStandInScore, 1) : null);
-  const evalBarSource = cloudStandIn ? t('app.eval.cloudSource') : undefined;
-  const liveEvalLabel = currentEvalText
-    ? displayEvalBoundText
-      ? t('app.eval.liveBound', { eval: redPerspectiveEvalText ?? '', bound: displayEvalBoundText })
-      : t('app.eval.live', { eval: redPerspectiveEvalText ?? '' })
-    : cloudStandIn && evalBarText ? t('app.eval.cloud', { site: CLOUD_BOOK_SITE_NAME, eval: evalBarText })
-    : evalBarText ? t('app.eval.stored', { eval: evalBarText }) : undefined;
-  // Only where the board leaves a gutter; phones show the eval elsewhere.
+    : { status: 'loading' as const, line: null, fen: currentFen }, [cloudPvReading, currentFen]);
+  /** How the views word the live evaluation (`readEvalDisplay`). */
+  const evalDisplay: EvalDisplayContext = useMemo(() => ({
+    engineEnabled, isReady, engineRequired, engineDetailEnabled, sideToMove, candidateActive, threatActive,
+    storedScore: currentNodeRecord?.evalScore, storedKind: currentNodeRecord?.evalScoreKind, cloudPv, t,
+  }), [engineEnabled, isReady, engineRequired, engineDetailEnabled, sideToMove, candidateActive, threatActive,
+    currentNodeRecord?.evalScore, currentNodeRecord?.evalScoreKind, cloudPv, t]);
   const engineHashChoices = useMemo(() => hashChoicesForProfile(deviceProfile), [deviceProfile]);
   const deepDiveBudget = useMemo(() => resolveDeepDiveBudget(deviceProfile.tier), [deviceProfile.tier]);
   const engineThreadChoices = useMemo(
     () => threadChoicesForProfile(deviceProfile, engineCapabilities.allowThreads),
     [deviceProfile, engineCapabilities]
   );
+  // Only where the board leaves a gutter; phones show the eval elsewhere.
   const showEvalBar = engineEnabled && !isMobile;
   // Phone equivalent under the board; hidden in AI games, where the best line is a hint.
   const showPhoneEngineStrip = engineEnabled && isMobile && mobileView === 'board' && !aiPlayActive;
-  const phoneStripPv = threatActive || candidateActive ? null : topAnalysisPv?.moves ?? null;
-  // Waiting for the engine (AI play needs the same download).
-  const mobileEngineLoading = engineRequired && !isReady && (!engineEnabled || displayEvalScore === null);
-
-  const displayEvalClass = evalBarScore === null
-    ? ''
-    : evalBarScore > 0
-      ? 'eval-positive'
-      : evalBarScore < 0
-        ? 'eval-negative'
-        : '';
 
   const sideToMoveText = sideToMove === 'w' ? t('side.red') : t('side.black');
   const selectedPieceRaw = selected ? board[selected.rank][selected.file] : '';
@@ -3818,13 +3752,9 @@ function App() {
    * not rebuild the snapshot or keep resetting the auto-save debounce.
    */
   // While a bound is live, keep the position's stored exact reading.
-  const storedCurrentEval = treeNodes[currentNodeId]?.record;
-  const snapshotEval = {
-    score: topAnalysisPv?.bounded ? storedCurrentEval?.evalScore : displayEvalScore ?? undefined,
-    kind: topAnalysisPv?.bounded ? storedCurrentEval?.evalScoreKind : displayEvalScoreKind,
-  };
-  const snapshotEvalRef = useRef(snapshotEval);
-  snapshotEvalRef.current = snapshotEval;
+  const readCurrentSnapshotEval = () => readSnapshotEval(peekLiveAnalysis(liveAnalysisRef.current), sideToMove, treeNodes[currentNodeId]?.record);
+  const snapshotEvalRef = useRef(readCurrentSnapshotEval);
+  snapshotEvalRef.current = readCurrentSnapshotEval;
   // Serialize only when the tree changes or a compact line needs its continuation.
   const savedLineLength = reviewMatchesActiveLine ? activeLineNodeIds.length : currentMoveIndex + 1;
   const needsSnapshotTree = hasMoveTreeMoves && Boolean(mainLinePinned || hasStudyBranches || hasAnnotatedStudyMoves
@@ -3890,10 +3820,11 @@ function App() {
   const mobileStudySaveLabel = libraryWritePending ? t('study.saving') : !loadedSavedStudy ? t('mobile.saveStudy') : studyModified ? t('mobile.saveChanges') : t('study.saved');
 
   const snapshotForStorage = useCallback((snapshot: typeof currentGameSnapshot) => {
+    const finalEval = snapshotEvalRef.current();
     let stored = {
       ...snapshot,
-      finalEval: snapshotEvalRef.current.score,
-      finalEvalKind: snapshotEvalRef.current.kind,
+      finalEval: finalEval.score,
+      finalEvalKind: finalEval.kind,
     };
     const pending = moveCommentEditRef.current;
     if (pending?.gameIdentity !== gameIdentity) return stored;
@@ -4521,11 +4452,13 @@ function App() {
           if (!canHint) return;
           runHint();
           break;
-        case ' ':
+        case ' ': {
           // Play the engine's first choice; the panel stays so the next press walks the line.
-          if (!canPlayBestMove || !topAnalysisPv?.moves[0]) return;
-          handlePlayPvLine(topAnalysisPv.moves, 1);
+          const top = peekLiveAnalysis(liveAnalysisRef.current).top;
+          if (!canPlayEngineMove || !top?.moves[0]) return;
+          handlePlayPvLine(top.moves, 1);
           break;
+        }
         case 'e':
           startEngineAnalysis();
           openEnginePanel();
@@ -4544,9 +4477,9 @@ function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
-    startEngineAnalysis, openAnalysisPanel, aDialogIsOpen, showMobileBoardActionMenu, analysisTab, canDeepDive, canHint, canPlayBestMove, canShowThreat, deepDiveActive,
+    startEngineAnalysis, openAnalysisPanel, aDialogIsOpen, showMobileBoardActionMenu, analysisTab, canDeepDive, canHint, canPlayEngineMove, canShowThreat, deepDiveActive,
     handlePlayPvLine, runDeepDive, runHint, runThreatSearch, stopDeepDive,
-    stopThreat, threatActive, topAnalysisPv,
+    stopThreat, threatActive,
   ]);
 
   useEffect(() => {
@@ -4628,37 +4561,18 @@ function App() {
     startGameReview();
   }, [canStartReview, engineRequested, moveHistory.length, reviewHandoffPending, reviewStatus, startGameReview, workspaceMode]);
 
-  const selectBoardArrows = useMemo(createBoardArrowSelector, []);
-  const allBoardArrows = useMemo(() => !showArrows ? undefined : selectBoardArrows({
+  /** What the board's arrows depend on besides the engine's lines, which the board reads itself. */
+  const boardArrowContext: BoardArrowContext = useMemo(() => ({
     showArrows,
     lastMove: lastMoveFrom && lastMoveTo ? { from: lastMoveFrom, to: lastMoveTo, color: lastMoveArrowColor } : null,
-    threatMove,
     hintMove,
     drillAsking: drillAsking || puzzle !== null,
-    engineEnabled,
-    analysisPvLines: candidateActive ? candidatePvLines : currentAnalysisPvLines,
-    spotlightPvIndex,
-    spotlightPvLine,
     // No book arrows in a game against the engine; hints are opt-in there.
     openingCandidates: aiPlayActive || bookHelpHidden ? NO_OPENING_CANDIDATES : openingCandidates,
     assistMode,
     userArrows,
-  }), [selectBoardArrows, candidateActive, candidatePvLines, assistMode, drillAsking, puzzle, hintMove, lastMoveFrom, lastMoveTo, lastMoveArrowColor, currentAnalysisPvLines, engineEnabled, openingCandidates, aiPlayActive, bookHelpHidden, showArrows, spotlightPvIndex, spotlightPvLine, threatMove, userArrows]);
-  const boardArrows = useMemo(() => selected
-    ? allBoardArrows?.filter((arrow) => arrow.kind === 'last' || arrow.kind === 'user')
-    : allBoardArrows, [allBoardArrows, selected]);
-  const boardArrowHint = hintMove && boardArrows?.some((arrow) => arrow.kind === 'engine-focus')
-    ? t('arrows.hint')
-    : boardArrows?.some((arrow) => arrow.kind === 'engine-focus')
-    ? t('arrows.focus')
-    : boardArrows?.some((arrow) => arrow.kind === 'engine')
-      ? t('arrows.engine')
-      : boardArrows?.some((arrow) => arrow.kind === 'book')
-        ? t('arrows.book')
-        : boardArrows?.some((arrow) => arrow.kind === 'last')
-          ? t('arrows.last')
-          : null;
-  const boardDetailText = moveRuleHint ?? (selectedPiece ? legalMoveText : boardArrowHint ?? legalMoveText);
+    pieceSelected: Boolean(selected),
+  }), [assistMode, drillAsking, puzzle, hintMove, lastMoveFrom, lastMoveTo, lastMoveArrowColor, openingCandidates, aiPlayActive, bookHelpHidden, showArrows, userArrows, selected]);
 
   const recoveryDraftControl = !autoSaveRecovery && recoveryDrafts.length > 0 ? (
     <button type="button" className={isMobile ? 'mobile-action-menu-btn' : 'top-action-btn'}
@@ -4670,15 +4584,15 @@ function App() {
   ) : null;
 
   /** Built only while the palette is open; its commands load with the palette. */
-  const paletteContext: PaletteContext | null = showCommandPalette ? {
+  const paletteContext: PaletteHostContext | null = showCommandPalette ? {
     board, sideToMove, currentNodeId, notationStyle, pieceStyle, showArrows, soundEnabled, cloudBookEnabled,
     engineEnabled, engineRequired, isReady, aiPlayActive, isAiTurn, loadedSavedStudy: !!loadedSavedStudy,
     savingWouldDropTheReview, canSaveCurrentPosition, canShareCurrentPosition, canExportCurrentLine, canCopyRecord,
     canStartReview, reviewStartTitle, reviewStatus, moveCommentTarget, studyNoteCount: studyNotes.length,
-    canKeepBestLine, topAnalysisMoves: topAnalysisPv?.moves ?? null, canPinStudyMainLine, mainLinePinned: !!mainLinePinned,
+    liveAnalysis, isAnalysisLineKept, canPinStudyMainLine, mainLinePinned: !!mainLinePinned,
     studyControlsDisabled, viewingStudyMainLine, deepDiveActive, canDeepDive, deepSearchInfinite: deepSearchMode === 'infinite',
     deepDiveMoveTimeMs: deepDiveBudget.moveTimeMs, canCompareCandidates, threatActive, canShowThreat, hasThreatFen: !!threatFen,
-    canHint, canPlayBestMove, canStartDrill, drillMomentCount: drillMoments.length, canTakeBack, takeBackPlies,
+    canHint, canPlayEngineMove, canStartDrill, drillMomentCount: drillMoments.length, canTakeBack, takeBackPlies,
     canPlayFromHere, hasUserMarkers: userArrows.length > 0 || userHighlights.length > 0, canDeleteCurrentMove,
     dialogLauncherRef, newGameInitialFocus, studyEditorFocusRequestRef,
     startEngineAnalysis, resetGame, openLibraryPanel, setLibrarySearchRequest, handleSaveGame, handleUpdateSavedStudy,
@@ -4862,14 +4776,11 @@ function App() {
           gameResult={gameResult}
           currentMoveIndex={currentMoveIndex}
           dismissGameOverForReview={dismissGameOverForReview}
-          shouldShowWdlBar={shouldShowWdlBar}
-          displayWdl={displayWdl}
+          liveAnalysis={liveAnalysis}
+          evalDisplay={evalDisplay}
           isSearching={isSearching}
           graphVisible={graphVisible}
           moveHistory={moveHistory}
-          displayEvalScore={displayEvalScore}
-          displayEvalScoreKind={displayEvalScoreKind}
-          displayEvalBoundText={displayEvalBoundText}
           analysisActivity={analysisActivity}
           notationStyle={notationStyle}
           graphBranchCounts={graphBranchCounts}
@@ -4939,14 +4850,9 @@ function App() {
           workspaceMode={workspaceMode}
           handleStartBoardAnalysis={handleStartBoardAnalysis}
           engineEnabled={engineEnabled}
-          evalBarScore={evalBarScore}
-          displayEvalClass={displayEvalClass}
-          liveEvalLabel={liveEvalLabel}
-          evalBarText={evalBarText}
-          displayEvalBoundText={displayEvalBoundText}
-          evalBarSource={evalBarSource}
+          liveAnalysis={liveAnalysis}
+          evalDisplay={evalDisplay}
           engineNotice={engineNotice}
-          mobileEngineLoading={mobileEngineLoading}
           engineDownloadShortText={engineDownloadShortText}
           engineDownloadText={engineDownloadText}
           toggleNewGameMenu={toggleNewGameMenu}
@@ -5016,7 +4922,7 @@ function App() {
           userHighlights={userHighlights}
           handleToggleHighlight={handleToggleHighlight}
           handleAddUserArrow={handleAddUserArrow}
-          boardArrows={boardArrows}
+          boardArrowContext={boardArrowContext}
           inCheck={inCheck}
           drillCopy={drillCopy}
           drillVerdictKind={drillVerdictKind}
@@ -5037,8 +4943,6 @@ function App() {
               onClose: () => { setPuzzle(null); setDismissedGameOverKey(gameOverKey); },
             },
           } : null}
-          phoneStripPv={phoneStripPv}
-          cloudStandIn={cloudStandIn}
           handlePlayPvLine={handlePlayPvLine}
           openPhoneEngineLines={openPhoneEngineLines}
           moveHistory={moveHistory}
@@ -5051,7 +4955,7 @@ function App() {
           selectedSquareText={selectedSquareText}
           selectedPieceText={selectedPieceText}
           moveRuleHint={moveRuleHint}
-          boardDetailText={boardDetailText}
+          legalMoveText={legalMoveText}
           materialText={materialText}
           materialSummary={materialSummary}
           visibleRepetition={visibleRepetition}

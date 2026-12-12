@@ -1,4 +1,4 @@
-import type { PaletteContext } from './paletteCommands';
+import type { PaletteHostContext } from './paletteCommands';
 import type { SettingsDialogProps } from './SettingsDialog';
 import type { NewGameDialogProps } from './NewGameDialog';
 import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode, type ComponentProps } from 'react';
@@ -78,7 +78,7 @@ export function DeferredNewGameDialog(props: NewGameDialogProps) {
 }
 
 /** `context` is null while the palette is closed, so App builds it only while open. */
-export function DeferredCommandPalette({ context, onClose }: { context: PaletteContext | null; onClose: () => void }) {
+export function DeferredCommandPalette({ context, onClose }: { context: PaletteHostContext | null; onClose: () => void }) {
   if (!context) return null;
   return <DeferredDialog title="top.commands" onClose={onClose}><Commands context={context} onClose={onClose} /></DeferredDialog>;
 }

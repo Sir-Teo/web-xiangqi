@@ -1,8 +1,11 @@
 import type { EngineNotice, ExportFailureKey, MistakeDrillState, ShareLinkNotice, WorkspaceMode } from '../../utils/appUiTypes';
 import type { PieceCode } from '../../utils/material';
 import type { GameMode } from '../../utils/gameModes';
-import type { BoardArrow } from '../../utils/boardArrows';
 import type { BoardSquare } from '../../utils/boardArrows';
+import { createBoardArrowSelector } from '../../utils/boardArrows';
+import type { LiveAnalysisSource } from '../../hooks/useLiveAnalysis';
+import type { EvalDisplayContext } from '../../utils/liveAnalysis';
+import { LiveArrowBoard, LiveBoardDetail, LiveEvalBar, LiveEvalChip, LivePhoneEngineStrip, MobileEngineStatus, type BoardArrowContext } from './LiveAnalysisViews';
 import type { XiangqiNotationStyle } from '../../utils/xiangqiNotation';
 import type { PieceStyle } from '../../utils/pieceStyle';
 import type { BoardState } from '../../utils/xiangqi';
@@ -13,9 +16,7 @@ import type { ComponentProps, Dispatch, MouseEvent, MutableRefObject, ReactNode,
 import { IconRefresh, IconLibrary, IconPlay, IconPause, IconMore, IconSkipBack, IconBot, IconChevronLeft, IconChevronRight, IconSkipForward } from '../icons';
 import { isComposingKey } from '../../utils/keyboard';
 import { LazyBoardActionMenu as BoardActionMenu } from '../LazyComponents';
-import { EvalBar } from '../Board/EvalBar';
-import { Board } from '../Board/Board';
-import { DeferredBoardClock, DeferredPhoneEngineStrip, DeferredPhoneMoveStrip, DeferredPuzzleRunner } from '../DeferredAnalysisPanels';
+import { DeferredBoardClock, DeferredPhoneMoveStrip, DeferredPuzzleRunner } from '../DeferredAnalysisPanels';
 import type { PuzzleStart } from '../Puzzles/puzzleStore';
 import type { GameClockView } from '../../hooks/useGameClock';
 import { formatMaterialValue, formatCapturedTrayLabel } from '../../utils/material';
@@ -25,13 +26,12 @@ import { CLOUD_BOOK_SITE_NAME } from '../../utils/cloudBook';
 import { formatCaptureFreeHeadline, formatCaptureFreeRule } from '../../utils/captureFreeRule';
 import { openingName, type OpeningEntry } from '../../utils/openings';
 import type { GameResult, MoveRecord } from '../../hooks/useXiangqi';
-import type { CloudPvReading } from '../../utils/cloudPv';
 import type { MaterialSummary } from '../../utils/material';
 import type { RepetitionReport } from '../../utils/repetition';
 import type { CloudRuleState } from '../../utils/cloudRule';
 import type { CaptureFreeReport } from '../../utils/captureFreeRule';
 import { useI18n } from '../../i18n/react';
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useMemo } from 'react';
 import type { BoardImageRequest } from '../../utils/boardImageCommand';
 
 // The menu's picture items, out of the startup bundle; phones fetch them once the board is up.
@@ -52,15 +52,10 @@ export interface BoardStageProps {
   workspaceMode: WorkspaceMode;
   handleStartBoardAnalysis: () => void;
   engineEnabled: boolean;
-  evalBarScore: number | null;
-  displayEvalClass: "" | "eval-positive" | "eval-negative";
-  liveEvalLabel: string | undefined;
-  evalBarText: string | null;
-  displayEvalBoundText: string | undefined;
-  /** Marks a stand-in reading from the cloud book, already translated. */
-  evalBarSource: string | undefined;
+  /** The engine's lines and the search on screen; the eval views read them themselves. */
+  liveAnalysis: LiveAnalysisSource;
+  evalDisplay: EvalDisplayContext;
   engineNotice: EngineNotice;
-  mobileEngineLoading: boolean;
   engineDownloadShortText: string | null;
   engineDownloadText: string | null;
   toggleNewGameMenu: () => void;
@@ -131,7 +126,7 @@ export interface BoardStageProps {
   userHighlights: BoardSquare[];
   handleToggleHighlight: (square: BoardSquare) => void;
   handleAddUserArrow: (from: BoardSquare, to: BoardSquare) => void;
-  boardArrows: BoardArrow[] | undefined;
+  boardArrowContext: BoardArrowContext;
   inCheck: boolean;
   drillCopy: { headline: string; detail: string; } | null;
   drillVerdictKind: "best" | "good" | "finished" | "wrong" | "repeat" | "unavailable" | "shown" | "pending" | "asking" | null;
@@ -147,8 +142,6 @@ export interface BoardStageProps {
   drillAsking: boolean;
   /** The puzzle being solved, from the Train tab; its runner drives the board. */
   puzzleRunner: { puzzle: PuzzleStart; props: Omit<ComponentProps<typeof DeferredPuzzleRunner>, 'puzzle'> } | null;
-  phoneStripPv: string[] | null;
-  cloudStandIn: CloudPvReading | null;
   handlePlayPvLine: (moves: string[], count: number) => void;
   openPhoneEngineLines: () => void;
   /** The active line for the phone's move strip. */
@@ -163,7 +156,7 @@ export interface BoardStageProps {
   selectedSquareText: string;
   selectedPieceText: string;
   moveRuleHint: string | null;
-  boardDetailText: string;
+  legalMoveText: string;
   materialText: string;
   materialSummary: MaterialSummary;
   visibleRepetition: RepetitionReport | null;
@@ -193,14 +186,9 @@ export function BoardStage({
   workspaceMode,
   handleStartBoardAnalysis,
   engineEnabled,
-  evalBarScore,
-  displayEvalClass,
-  liveEvalLabel,
-  evalBarText,
-  displayEvalBoundText,
-  evalBarSource,
+  liveAnalysis,
+  evalDisplay,
   engineNotice,
-  mobileEngineLoading,
   engineDownloadShortText,
   engineDownloadText,
   toggleNewGameMenu,
@@ -270,7 +258,7 @@ export function BoardStage({
   userHighlights,
   handleToggleHighlight,
   handleAddUserArrow,
-  boardArrows,
+  boardArrowContext,
   inCheck,
   drillCopy,
   drillVerdictKind,
@@ -285,8 +273,6 @@ export function BoardStage({
   showPhoneEngineStrip,
   drillAsking,
   puzzleRunner,
-  phoneStripPv,
-  cloudStandIn,
   handlePlayPvLine,
   openPhoneEngineLines,
   moveHistory,
@@ -299,7 +285,7 @@ export function BoardStage({
   selectedSquareText,
   selectedPieceText,
   moveRuleHint,
-  boardDetailText,
+  legalMoveText,
   materialText,
   materialSummary,
   visibleRepetition,
@@ -324,6 +310,8 @@ export function BoardStage({
     if (isMobile) loadMenuItems().catch(() => undefined);
   }, [isMobile]);
   const clockAtTop = orientation === 'black' ? 'w' : 'b';
+  // One arrow cache for the board and the detail line, so both read the same arrows.
+  const selectArrows = useMemo(createBoardArrowSelector, []);
   const yourClockSide = gameMode === 'PvAI-Black' ? 'w' : gameMode === 'PvAI-Red' ? 'b' : null;
   return (
     <>
@@ -339,44 +327,9 @@ export function BoardStage({
                 <button type="button" className="gc-pill" data-testid="start-engine-analysis" onClick={handleStartBoardAnalysis}
                   aria-label={t('mobile.analyzeLabel')} title={t('engine.startTitle')}>{t('mobile.analyze')}</button>
               )}
-              {/* Phone stand-in for the eval bar; same value, including the stored fallback. */}
-              {engineEnabled && evalBarScore !== null && (
-                <span
-                  className={`mobile-eval-chip ${displayEvalClass}`}
-                  aria-label={liveEvalLabel}
-                  title={liveEvalLabel}
-                >
-                  {evalBarText}
-                  {displayEvalBoundText && <span className="board-eval-bound" data-testid="board-eval-bound" aria-hidden="true">{t('panels.evalBar.bound')}</span>}
-                  {evalBarSource && <span className="board-eval-bound" data-testid="board-eval-source" aria-hidden="true">{evalBarSource}</span>}
-                </span>
-              )}
-              {/* Phones hide both engine-status panels; a dead engine shows no eval chip, so the notice
-                 uses that slot. */}
-              {engineNotice ? (
-                <span
-                  className={`mobile-engine-notice mobile-engine-notice-${engineNotice.tone}`}
-                  role="status"
-                  title={engineNotice.text}
-                >
-                  {engineNotice.text}
-                </span>
-              ) : mobileEngineLoading ? (
-                // Same slot while the engine downloads. "Loading" not "Loading engine": the longer text
-                // wraps the header and shifts the board; the label has the full phrase.
-                <span
-                  className="mobile-engine-notice"
-                  role="status"
-                  aria-label={engineDownloadShortText
-                    ? t('shell.engineLoadingLabel', { size: engineDownloadShortText })
-                    : t('ut.activity.loading')}
-                  title={engineDownloadText ? t('shell.engineLoadingTitle', { progress: engineDownloadText }) : t('ut.activity.loading')}
-                >
-                  {/* The percentage replaces the word so the header does not wrap; the label and title
-                     carry the meaning. */}
-                  {engineDownloadShortText ?? t('shell.engineLoadingShort')}
-                </span>
-              ) : null}
+              <LiveEvalChip live={liveAnalysis} evalDisplay={evalDisplay} />
+              <MobileEngineStatus live={liveAnalysis} evalDisplay={evalDisplay} engineNotice={engineNotice}
+                engineDownloadShortText={engineDownloadShortText} engineDownloadText={engineDownloadText} />
             </div>
             <div className="mobile-board-actions" role="group" aria-label={t('shell.boardActions')}>
               <button
@@ -488,13 +441,7 @@ export function BoardStage({
             <div className="board-wrap" data-clocked={gameClock ? 'true' : undefined}>
               {/* Positioned against .board-wrap, which stays board-shaped, so the bar is board-height. */}
               {showEvalBar ? (
-                <EvalBar
-                  evalScore={evalBarScore}
-                  evalText={evalBarText}
-                  boundText={displayEvalBoundText}
-                  sourceLabel={evalBarSource}
-                  orientation={orientation}
-                />
+                <LiveEvalBar live={liveAnalysis} evalDisplay={evalDisplay} orientation={orientation} />
               ) : null}
               {aiPlayActive && (
                 <div
@@ -529,7 +476,10 @@ export function BoardStage({
                   player={yourClockSide === clockAtTop ? t('play.you') : undefined}
                 />
               ) : null}
-              <Board
+              <LiveArrowBoard
+                live={liveAnalysis}
+                arrowContext={boardArrowContext}
+                selectArrows={selectArrows}
                 board={board}
                 selected={selected}
                 validTargets={validTargets}
@@ -543,7 +493,6 @@ export function BoardStage({
                 highlights={showArrows ? userHighlights : undefined}
                 onToggleHighlight={showArrows ? handleToggleHighlight : undefined}
                 onAddArrow={showArrows ? handleAddUserArrow : undefined}
-                arrows={boardArrows}
                 inCheck={inCheck}
               />
               {gameClock ? (
@@ -602,19 +551,13 @@ export function BoardStage({
 
             {/* The best line is the answer while a mistake is being asked. */}
             {showPhoneEngineStrip && !drillAsking ? (
-              <DeferredPhoneEngineStrip
-                evalScore={evalBarScore}
-                evalText={evalBarText}
-                boundText={displayEvalBoundText}
+              <LivePhoneEngineStrip
+                live={liveAnalysis}
+                evalDisplay={evalDisplay}
                 board={board}
-                pvMoves={phoneStripPv ?? cloudStandIn?.moves ?? null}
-                label={cloudStandIn && !phoneStripPv ? t('strip.cloud') : t('strip.best')}
                 notationStyle={notationStyle}
                 disabled={Boolean(gameResult) || isAiTurn}
-                onPlay={(count) => {
-                  const line = phoneStripPv ?? cloudStandIn?.moves;
-                  if (line) handlePlayPvLine([...line], count);
-                }}
+                onPlayLine={handlePlayPvLine}
                 onOpenLines={openPhoneEngineLines}
               />
             ) : null}
@@ -632,12 +575,8 @@ export function BoardStage({
               <div className="position-stat position-stat-selection">
                 <span>{selectedPiece ? selectedSquareText : t('dock.selection')}</span>
                 <strong>{selectedPieceText}</strong>
-                <em
-                  className={moveRuleHint ? 'position-warning' : undefined}
-                  title={boardDetailText}
-                >
-                  {boardDetailText}
-                </em>
+                <LiveBoardDetail live={liveAnalysis} arrowContext={boardArrowContext} selectArrows={selectArrows}
+                  moveRuleHint={moveRuleHint} pieceSelected={Boolean(selectedPiece)} legalMoveText={legalMoveText} />
               </div>
               {/* Desktop only (see App.css): the bottom bar's badge truncates the opening name. */}
               {detectedOpening ? (

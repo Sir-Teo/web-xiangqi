@@ -4,6 +4,7 @@
  */
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import type { Translate } from '../i18n/core';
+import type { LiveAnalysisSource } from '../hooks/useLiveAnalysis';
 import '../i18n/messages/en/palette';
 import '../i18n/messages/en/utilsTextStartup';
 import type { BoardOrientation } from './Board/Board';
@@ -25,6 +26,20 @@ const NOTATION_STYLE_KEYWORDS: Record<NotationChoice, string[]> = {
 };
 
 type AnalysisTab = 'tree' | 'review' | 'engine';
+
+/** The commands that depend on the engine's streaming lines. */
+export type PaletteEngineFields = 'canKeepBestLine' | 'topAnalysisMoves' | 'canPlayBestMove';
+
+/**
+ * What App hands the palette: the engine-dependent fields are read from the line store in
+ * the palette (`CommandPaletteHost`), so engine output does not render App while it is open.
+ */
+export type PaletteHostContext = Omit<PaletteContext, PaletteEngineFields> & {
+  liveAnalysis: LiveAnalysisSource;
+  /** The engine may play a move now; whether it has one is read from its lines. */
+  canPlayEngineMove: boolean;
+  isAnalysisLineKept: (moves: string[]) => boolean;
+};
 
 /** Everything the commands read or run. App builds it only while the palette is open. */
 export interface PaletteContext {

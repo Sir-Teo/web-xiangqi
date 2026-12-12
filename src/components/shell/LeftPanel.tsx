@@ -6,12 +6,13 @@ import type { Side } from '../../utils/xiangqi';
 import type { BoardState } from '../../utils/xiangqi';
 import type { AssistMode } from '../../utils/preferences';
 import type { XiangqiNotationStyle } from '../../utils/xiangqiNotation';
-import type { EvaluationScoreKind } from '../../utils/engineEvalReading';
+import type { EvalDisplayContext } from '../../utils/liveAnalysis';
+import { useEvalDisplay, type LiveAnalysisSource } from '../../hooks/useLiveAnalysis';
 import type { MoveRecord } from '../../hooks/useXiangqi';
 import type { AiStrength } from '../../utils/aiOpponent';
 import type { ClassicEndgame } from '../../utils/classicEndgames';
 import type { MistakeCard } from '../../utils/mistakeQueue';
-import type { Dispatch, KeyboardEvent, MutableRefObject, PointerEvent, SetStateAction } from 'react';
+import type { ComponentProps, Dispatch, KeyboardEvent, MutableRefObject, PointerEvent, SetStateAction } from 'react';
 import { initialPanelWidth, PANEL_MAX_WIDTH } from '../../utils/panelWidth';
 import { IconBarChart, IconLibrary, IconTarget, IconSkipBack, IconChevronLeft, IconChevronRight, IconSkipForward } from '../icons';
 import type { PuzzleStart } from '../Puzzles/puzzleStore';
@@ -21,7 +22,6 @@ import { LazyPanelBoundary } from '../LazyPanelBoundary';
 import { QaForcedRenderError } from '../QaForcedRenderError';
 import React from 'react';
 import type { GameResult } from '../../hooks/useXiangqi';
-import type { WdlStats } from '../../hooks/useEngine';
 import type { AnalysisActivity } from '../../utils/analysisActivity';
 import type { OpeningCandidate } from '../../utils/openings';
 import type { CloudBookState } from '../../hooks/useCloudBook';
@@ -74,14 +74,12 @@ export interface LeftPanelProps {
   gameResult: GameResult;
   currentMoveIndex: number;
   dismissGameOverForReview: () => void;
-  shouldShowWdlBar: boolean;
-  displayWdl: WdlStats | null;
+  /** The engine's lines and the search on screen; the WDL bar and graph read them themselves. */
+  liveAnalysis: LiveAnalysisSource;
+  evalDisplay: EvalDisplayContext;
   isSearching: boolean;
   graphVisible: boolean;
   moveHistory: MoveRecord[];
-  displayEvalScore: number | null;
-  displayEvalScoreKind: EvaluationScoreKind | undefined;
-  displayEvalBoundText: string | undefined;
   analysisActivity: AnalysisActivity;
   notationStyle: XiangqiNotationStyle;
   graphBranchCounts: Record<number, number>;
@@ -142,6 +140,31 @@ export interface LeftPanelProps {
   handleLoadHistoricalGame: (game: HistoricalGame) => void;
 }
 
+const GRAPH_FIELDS = ['shouldShowWdlBar', 'displayWdl', 'displayEvalScore', 'displayEvalScoreKind', 'displayEvalBoundText'] as const;
+
+/** The WDL bar and the graph's live point, read from the engine's lines here rather than through App. */
+function LiveGraphEval({ live, evalDisplay, isSearching, graphVisible, graph }: {
+  live: LiveAnalysisSource;
+  evalDisplay: EvalDisplayContext;
+  isSearching: boolean;
+  graphVisible: boolean;
+  graph: Omit<ComponentProps<typeof EvalGraph>, 'currentEval' | 'currentEvalKind' | 'currentEvalBoundText' | 'isSearching'>;
+}) {
+  const { shouldShowWdlBar, displayWdl, displayEvalScore, displayEvalScoreKind, displayEvalBoundText } = useEvalDisplay(live, evalDisplay, GRAPH_FIELDS);
+  return (
+    <>
+      {shouldShowWdlBar && <WdlBar wdl={displayWdl} isSearching={isSearching} />}
+      {graphVisible && <EvalGraph
+        {...graph}
+        currentEval={displayEvalScore}
+        currentEvalKind={displayEvalScoreKind}
+        currentEvalBoundText={displayEvalBoundText}
+        isSearching={isSearching}
+      />}
+    </>
+  );
+}
+
 export function LeftPanel({
   startLeftResize,
   leftWidth,
@@ -169,14 +192,11 @@ export function LeftPanel({
   gameResult,
   currentMoveIndex,
   dismissGameOverForReview,
-  shouldShowWdlBar,
-  displayWdl,
+  liveAnalysis,
+  evalDisplay,
   isSearching,
   graphVisible,
   moveHistory,
-  displayEvalScore,
-  displayEvalScoreKind,
-  displayEvalBoundText,
   analysisActivity,
   notationStyle,
   graphBranchCounts,
@@ -342,22 +362,17 @@ export function LeftPanel({
               />
             ) : leftPanelTab === 'graph' ? (
               <>
-                {shouldShowWdlBar && <WdlBar wdl={displayWdl} isSearching={isSearching} />}
-                {graphVisible && <EvalGraph
-                  history={moveHistory}
-                  currentMoveIndex={currentMoveIndex}
-                  currentEval={displayEvalScore}
-                  currentEvalKind={displayEvalScoreKind}
-                  currentEvalBoundText={displayEvalBoundText}
-                  isSearching={isSearching}
-                  activity={analysisActivity}
-                  notationStyle={notationStyle}
-                  branchCounts={graphBranchCounts}
-                  rootBranchCount={rootGraphBranchCount}
-                  loadSweepToken={graphLoadSweepToken}
-                  onNavigate={jumpToMove}
-                  plain={assistMode === 'coach'}
-                />}
+                <LiveGraphEval live={liveAnalysis} evalDisplay={evalDisplay} isSearching={isSearching} graphVisible={graphVisible} graph={{
+                  history: moveHistory,
+                  currentMoveIndex,
+                  activity: analysisActivity,
+                  notationStyle,
+                  branchCounts: graphBranchCounts,
+                  rootBranchCount: rootGraphBranchCount,
+                  loadSweepToken: graphLoadSweepToken,
+                  onNavigate: jumpToMove,
+                  plain: assistMode === 'coach',
+                }} />
                 {bookHelpHidden ? (
                   <p className="library-explorer-note" data-testid="book-help-hidden">{t('shell.book.hiddenInTwoPlayer')}</p>
                 ) : null}
