@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-Hans">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Web Xiangqi：免费的中国象棋分析棋盘（Pikafish 引擎）</title>
+  <meta name="description" content="在浏览器里免费使用 Pikafish 引擎分析象棋局面、复盘对局、练习残局。支持 PGN、XQF、象棋桥 CBR/CBL、东萍 DhtmlXQ 和 FEN，无需注册。" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23050505'/%3E%3Ccircle cx='32' cy='32' r='22' fill='%23d6b35f' stroke='%236b4218' stroke-width='4'/%3E%3Ctext x='32' y='39' text-anchor='middle' font-family='serif' font-size='19' font-weight='700' fill='%23b81515'%3EXQ%3C/text%3E%3C/svg%3E" />
+  <link rel="canonical" href="https://teozeng.dev/web-xiangqi/zh/" />
+  <link rel="alternate" hreflang="en" href="https://teozeng.dev/web-xiangqi/" />
+  <link rel="alternate" hreflang="zh-Hans" href="https://teozeng.dev/web-xiangqi/zh/" />
+  <link rel="alternate" hreflang="zh-Hant" href="https://teozeng.dev/web-xiangqi/zh-hant/" />
+  <link rel="alternate" hreflang="vi" href="https://teozeng.dev/web-xiangqi/vi/" />
+  <link rel="alternate" hreflang="x-default" href="https://teozeng.dev/web-xiangqi/" />
+  <meta name="color-scheme" content="dark light" />
+  <meta name="theme-color" content="#050505" />
+  <meta property="og:site_name" content="Web Xiangqi" />
+  <meta property="og:title" content="Web Xiangqi：免费的象棋分析棋盘" />
+  <meta property="og:description" content="在浏览器里免费使用 Pikafish 引擎分析象棋局面、复盘对局、练习残局。支持 PGN、XQF、象棋桥 CBR/CBL、东萍 DhtmlXQ 和 FEN，无需注册。" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://teozeng.dev/web-xiangqi/zh/" />
+  <meta property="og:locale" content="zh_CN" />
+  <meta property="og:locale:alternate" content="en_US" />
+  <meta property="og:locale:alternate" content="zh_TW" />
+  <meta property="og:locale:alternate" content="vi_VN" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Web Xiangqi：免费的象棋分析棋盘" />
+  <meta name="twitter:description" content="在浏览器里免费使用 Pikafish 引擎分析象棋局面、复盘对局、练习残局。支持 PGN、XQF、象棋桥 CBR/CBL、东萍 DhtmlXQ 和 FEN，无需注册。" />
+  <!-- Self-contained: the service worker serves this page cross-origin isolated, so it loads nothing from elsewhere. -->
+  <style>
+    :root { color-scheme: dark light; --bg: #050505; --card: #111214; --line: #26282c; --text: #ececec; --muted: #a9adb3; --accent: #10b981; --accent-ink: #04130d; --wood: #d6a456; }
+    @media (prefers-color-scheme: light) {
+      :root { --bg: #f4f3ef; --card: #ffffff; --line: #dedbd2; --text: #1b1b1b; --muted: #55585e; --accent: #047857; --accent-ink: #ffffff; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.7 system-ui, -apple-system, "Segoe UI", "PingFang SC", "PingFang TC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+    a { color: var(--accent); }
+    .wrap { max-width: 56rem; margin: 0 auto; padding: 0 1.25rem; }
+    header.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: 1rem 0; }
+    .brand { display: flex; align-items: center; gap: .6rem; font-weight: 700; color: var(--text); text-decoration: none; }
+    .brand svg { width: 2rem; height: 2rem; }
+    nav.languages { display: flex; flex-wrap: wrap; gap: .35rem .9rem; font-size: .92rem; }
+    nav.languages a[aria-current="page"] { color: var(--text); font-weight: 700; text-decoration: none; }
+    .hero { padding: 2.5rem 0 2rem; }
+    .hero h1 { font-size: clamp(1.9rem, 5vw, 2.8rem); line-height: 1.25; margin: 0 0 1rem; }
+    .lead { font-size: 1.12rem; color: var(--muted); margin: 0 0 1.6rem; max-width: 44rem; }
+    .open { display: inline-block; padding: .8rem 1.5rem; border-radius: .6rem; background: var(--accent); color: var(--accent-ink); font-weight: 700; text-decoration: none; }
+    .open:focus-visible, a:focus-visible { outline: 3px solid var(--wood); outline-offset: 3px; }
+    .note { font-size: .92rem; color: var(--muted); margin: .9rem 0 0; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15.5rem, 1fr)); gap: 1rem; padding: 1rem 0 2rem; margin: 0; list-style: none; }
+    .grid li { background: var(--card); border: 1px solid var(--line); border-radius: .75rem; padding: 1.1rem 1.2rem; }
+    .grid h2 { font-size: 1.08rem; margin: 0 0 .4rem; }
+    .grid p { margin: 0; color: var(--muted); font-size: .97rem; }
+    section.more { border-top: 1px solid var(--line); padding: 1.5rem 0; }
+    section.more h2 { font-size: 1.2rem; margin: 0 0 .5rem; }
+    section.more p { margin: 0 0 .8rem; color: var(--muted); }
+    footer { border-top: 1px solid var(--line); padding: 1.4rem 0 2.5rem; color: var(--muted); font-size: .9rem; }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a class="brand" href="../?lang=zh-Hans"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#050505"/><circle cx="32" cy="32" r="22" fill="#d6b35f" stroke="#6b4218" stroke-width="4"/><text x="32" y="39" text-anchor="middle" font-family="serif" font-size="19" font-weight="700" fill="#b81515">XQ</text></svg><span>Web Xiangqi</span></a>
+      <nav class="languages" aria-label="语言">
+        <a href="../?lang=en" hreflang="en" lang="en">English</a>
+        <a href="../zh/" hreflang="zh-Hans" lang="zh-Hans" aria-current="page">简体中文</a>
+        <a href="../zh-hant/" hreflang="zh-Hant" lang="zh-Hant">繁體中文</a>
+        <a href="../vi/" hreflang="vi" lang="vi">Tiếng Việt</a>
+      </nav>
+    </header>
+    <main>
+      <div class="hero">
+        <h1>免费的象棋分析棋盘</h1>
+        <p class="lead">Web Xiangqi 把 Pikafish 引擎放进你的浏览器：分析局面、复盘对局、从自己的失误中练习。无需注册，没有广告，对局只保存在你自己的设备上。</p>
+        <a class="open" href="../?lang=zh-Hans">打开棋盘</a>
+        <p class="note">以简体中文打开。手机、平板和电脑都能用，也可以安装为应用。</p>
+      </div>
+      <ul class="grid">
+        <li>
+          <h2>引擎在你的设备上运行</h2>
+          <p>Pikafish 编译为 WebAssembly，直接在浏览器中计算，不经过服务器。首次分析时下载约 53 MB 的引擎文件，之后离线也能分析。</p>
+        </li>
+        <li>
+          <h2>分析局面</h2>
+          <p>同时显示多条变化和胜、和、负的概率，可以深度搜索或无限搜索，还能查看对方的威胁。</p>
+        </li>
+        <li>
+          <h2>复盘对局</h2>
+          <p>逐步评估整盘棋：双方准确率、关键时刻、引擎推荐的着法。“从失误中学习”把你的错误变成练习题。</p>
+        </li>
+        <li>
+          <h2>训练</h2>
+          <p>根据你复盘过的失误生成习题，按间隔重复安排复习，直到你解出为止；另有十一个经典残局，可与引擎下完，每个结果都经 Pikafish 验证。</p>
+        </li>
+        <li>
+          <h2>与引擎对弈</h2>
+          <p>六个级别，从入门到全力，可以提示和悔棋，下完一键复盘。</p>
+        </li>
+        <li>
+          <h2>研究与棋谱库</h2>
+          <p>变着、注释、评注符号和赛事信息，保存在本机的棋谱库，以及基于你自己对局的开局浏览。</p>
+        </li>
+      </ul>
+      <section class="more">
+        <h2>导入与导出</h2>
+        <p>支持 PGN 棋谱集、XQF（象棋演播室）、东萍 DhtmlXQ、FEN 和分享链接；可以导入象棋桥（CCBridge）的 CBR 棋谱和 CBL 棋谱库；读写中文纵线记谱和 WXF 记谱。可以把当前局面保存或复制为 PNG 图片。安装为应用后，还能直接用它打开棋谱文件，或接收从其他应用分享来的棋谱。</p>
+      </section>
+      <section class="more">
+        <h2>象棋云库</h2>
+        <p>象棋云库（chessdb.cn）默认关闭。开启后显示库中着法、主变、残局库结果和重复局面裁决。这是唯一会离开你设备的数据：开启云库时，当前局面（以及裁决重复局面所需的着法）会发送到 chessdb.cn。</p>
+      </section>
+      <section class="more">
+        <h2>关于中文界面</h2>
+        <p>菜单、标签页和主要控件已有中文；较长的说明仍为英文。中文译文是机器起草的初稿，如有不准确或不自然之处，欢迎<a href="https://github.com/Sir-Teo/web-xiangqi/issues">在 GitHub 上提出</a>。</p>
+      </section>
+    </main>
+    <footer>
+      Web Xiangqi 的源代码在 <a href="https://github.com/Sir-Teo/web-xiangqi">GitHub</a> 上。引擎为 <a href="https://github.com/official-pikafish/Pikafish">Pikafish</a>。
+    </footer>
+  </div>
+</body>
+
+</html>

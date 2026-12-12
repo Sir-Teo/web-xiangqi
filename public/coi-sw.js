@@ -59,9 +59,22 @@ function scopeUrl(path) {
 
 function offlineKey(request) {
     const url = new URL(request.url);
-    // One copy of the page, whatever a share link put after it.
-    if (request.mode === 'navigate') return scopeUrl('./');
+    if (request.mode === 'navigate') return pageKey(url);
     return url.href;
+}
+
+/**
+ * A page's one stored copy. The app is the page at the scope root, whatever a share link put
+ * after it; the landing pages under it (zh/, zh-hant/, vi/) are their own index.html, as listed
+ * in the build.
+ */
+function pageKey(url) {
+    const scope = self.registration.scope;
+    const path = url.origin + url.pathname;
+    const rest = path.startsWith(scope) ? path.slice(scope.length) : '';
+    if (rest === '' || rest === 'index.html') return scopeUrl('./');
+    if (rest.endsWith('/')) return scopeUrl(rest + 'index.html');
+    return scopeUrl(/\.[a-z0-9]+$/i.test(rest) ? rest : rest + '/index.html');
 }
 
 /** Where a listed file is stored: the page under the scope root, as navigations look it up. */

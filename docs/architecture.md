@@ -150,7 +150,13 @@ scores (30000 − plies) are shown as forced results, not centipawns.
   `:root[data-theme="light"]`. `utils/theme.ts` applies the choice before the
   first render. A rule that hard-codes a colour needs a light counterpart.
 - Languages: `en.ts` defines the keys; the others must match or the typecheck
-  fails. Non-English catalogues are lazy chunks.
+  fails. Non-English catalogues are lazy chunks. Static pages in
+  `public/zh/`, `public/zh-hant/` and `public/vi/` describe the app in those
+  languages (with `hreflang` alternates, also in `index.html`) and open it
+  with `?lang=<locale>`, which `utils/launchLanguage.ts` stores before the
+  first render unless the reader already chose a language. They load nothing
+  from elsewhere, since the service worker serves them isolated
+  (`src/utils/landingPages.test.ts`, `scripts/test-landing-pages-browser.cjs`).
 - Startup budget: `node scripts/measure-startup-bundle.mjs --check` holds the
   static JS closure under 175,000 gzip bytes.
 

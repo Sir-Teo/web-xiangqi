@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Web Xiangqi – Bàn phân tích cờ tướng miễn phí với Pikafish</title>
+  <meta name="description" content="Phân tích thế cờ tướng, xem lại ván đấu và luyện tàn cuộc với engine Pikafish ngay trong trình duyệt, miễn phí. Mở được PGN, XQF, CBR/CBL của CCBridge, DhtmlXQ và FEN. Không cần tài khoản." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23050505'/%3E%3Ccircle cx='32' cy='32' r='22' fill='%23d6b35f' stroke='%236b4218' stroke-width='4'/%3E%3Ctext x='32' y='39' text-anchor='middle' font-family='serif' font-size='19' font-weight='700' fill='%23b81515'%3EXQ%3C/text%3E%3C/svg%3E" />
+  <link rel="canonical" href="https://teozeng.dev/web-xiangqi/vi/" />
+  <link rel="alternate" hreflang="en" href="https://teozeng.dev/web-xiangqi/" />
+  <link rel="alternate" hreflang="zh-Hans" href="https://teozeng.dev/web-xiangqi/zh/" />
+  <link rel="alternate" hreflang="zh-Hant" href="https://teozeng.dev/web-xiangqi/zh-hant/" />
+  <link rel="alternate" hreflang="vi" href="https://teozeng.dev/web-xiangqi/vi/" />
+  <link rel="alternate" hreflang="x-default" href="https://teozeng.dev/web-xiangqi/" />
+  <meta name="color-scheme" content="dark light" />
+  <meta name="theme-color" content="#050505" />
+  <meta property="og:site_name" content="Web Xiangqi" />
+  <meta property="og:title" content="Web Xiangqi – Bàn phân tích cờ tướng miễn phí" />
+  <meta property="og:description" content="Phân tích thế cờ tướng, xem lại ván đấu và luyện tàn cuộc với engine Pikafish ngay trong trình duyệt, miễn phí. Mở được PGN, XQF, CBR/CBL của CCBridge, DhtmlXQ và FEN. Không cần tài khoản." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://teozeng.dev/web-xiangqi/vi/" />
+  <meta property="og:locale" content="vi_VN" />
+  <meta property="og:locale:alternate" content="en_US" />
+  <meta property="og:locale:alternate" content="zh_CN" />
+  <meta property="og:locale:alternate" content="zh_TW" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Web Xiangqi – Bàn phân tích cờ tướng miễn phí" />
+  <meta name="twitter:description" content="Phân tích thế cờ tướng, xem lại ván đấu và luyện tàn cuộc với engine Pikafish ngay trong trình duyệt, miễn phí. Mở được PGN, XQF, CBR/CBL của CCBridge, DhtmlXQ và FEN. Không cần tài khoản." />
+  <!-- Self-contained: the service worker serves this page cross-origin isolated, so it loads nothing from elsewhere. -->
+  <style>
+    :root { color-scheme: dark light; --bg: #050505; --card: #111214; --line: #26282c; --text: #ececec; --muted: #a9adb3; --accent: #10b981; --accent-ink: #04130d; --wood: #d6a456; }
+    @media (prefers-color-scheme: light) {
+      :root { --bg: #f4f3ef; --card: #ffffff; --line: #dedbd2; --text: #1b1b1b; --muted: #55585e; --accent: #047857; --accent-ink: #ffffff; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.7 system-ui, -apple-system, "Segoe UI", "PingFang SC", "PingFang TC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+    a { color: var(--accent); }
+    .wrap { max-width: 56rem; margin: 0 auto; padding: 0 1.25rem; }
+    header.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: 1rem 0; }
+    .brand { display: flex; align-items: center; gap: .6rem; font-weight: 700; color: var(--text); text-decoration: none; }
+    .brand svg { width: 2rem; height: 2rem; }
+    nav.languages { display: flex; flex-wrap: wrap; gap: .35rem .9rem; font-size: .92rem; }
+    nav.languages a[aria-current="page"] { color: var(--text); font-weight: 700; text-decoration: none; }
+    .hero { padding: 2.5rem 0 2rem; }
+    .hero h1 { font-size: clamp(1.9rem, 5vw, 2.8rem); line-height: 1.25; margin: 0 0 1rem; }
+    .lead { font-size: 1.12rem; color: var(--muted); margin: 0 0 1.6rem; max-width: 44rem; }
+    .open { display: inline-block; padding: .8rem 1.5rem; border-radius: .6rem; background: var(--accent); color: var(--accent-ink); font-weight: 700; text-decoration: none; }
+    .open:focus-visible, a:focus-visible { outline: 3px solid var(--wood); outline-offset: 3px; }
+    .note { font-size: .92rem; color: var(--muted); margin: .9rem 0 0; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15.5rem, 1fr)); gap: 1rem; padding: 1rem 0 2rem; margin: 0; list-style: none; }
+    .grid li { background: var(--card); border: 1px solid var(--line); border-radius: .75rem; padding: 1.1rem 1.2rem; }
+    .grid h2 { font-size: 1.08rem; margin: 0 0 .4rem; }
+    .grid p { margin: 0; color: var(--muted); font-size: .97rem; }
+    section.more { border-top: 1px solid var(--line); padding: 1.5rem 0; }
+    section.more h2 { font-size: 1.2rem; margin: 0 0 .5rem; }
+    section.more p { margin: 0 0 .8rem; color: var(--muted); }
+    footer { border-top: 1px solid var(--line); padding: 1.4rem 0 2.5rem; color: var(--muted); font-size: .9rem; }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a class="brand" href="../?lang=vi"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#050505"/><circle cx="32" cy="32" r="22" fill="#d6b35f" stroke="#6b4218" stroke-width="4"/><text x="32" y="39" text-anchor="middle" font-family="serif" font-size="19" font-weight="700" fill="#b81515">XQ</text></svg><span>Web Xiangqi</span></a>
+      <nav class="languages" aria-label="Ngôn ngữ">
+        <a href="../?lang=en" hreflang="en" lang="en">English</a>
+        <a href="../zh/" hreflang="zh-Hans" lang="zh-Hans">简体中文</a>
+        <a href="../zh-hant/" hreflang="zh-Hant" lang="zh-Hant">繁體中文</a>
+        <a href="../vi/" hreflang="vi" lang="vi" aria-current="page">Tiếng Việt</a>
+      </nav>
+    </header>
+    <main>
+      <div class="hero">
+        <h1>Bàn phân tích cờ tướng miễn phí</h1>
+        <p class="lead">Web Xiangqi đưa engine Pikafish vào trình duyệt của bạn: phân tích thế cờ, xem lại ván đấu và luyện tập từ chính những nước đi sai của bạn. Không cần tài khoản, không quảng cáo, ván cờ chỉ được lưu trên thiết bị của bạn.</p>
+        <a class="open" href="../?lang=vi">Mở bàn cờ</a>
+        <p class="note">Mở bằng tiếng Việt. Dùng được trên điện thoại, máy tính bảng và máy tính, và có thể cài đặt như một ứng dụng.</p>
+      </div>
+      <ul class="grid">
+        <li>
+          <h2>Engine chạy trên thiết bị của bạn</h2>
+          <p>Pikafish được biên dịch sang WebAssembly và tính toán ngay trong trình duyệt, không qua máy chủ nào. Lần phân tích đầu tiên tải khoảng 53 MB tệp engine; sau đó vẫn phân tích được khi không có mạng.</p>
+        </li>
+        <li>
+          <h2>Phân tích thế cờ</h2>
+          <p>Nhiều biến cùng lúc, tỉ lệ thắng, hòa, thua, tìm kiếm sâu hoặc không giới hạn, và xem đối phương đang đe dọa gì.</p>
+        </li>
+        <li>
+          <h2>Xem lại ván đấu</h2>
+          <p>Chấm từng nước của cả ván: độ chính xác của mỗi bên, các thời điểm then chốt, nước engine đề xuất. “Học từ sai lầm” biến lỗi của bạn thành bài tập.</p>
+        </li>
+        <li>
+          <h2>Luyện tập</h2>
+          <p>Bài tập từ những sai lầm trong các ván bạn đã xem lại, được lên lịch ôn lại cho đến khi bạn giải được; cùng mười một tàn cuộc kinh điển để đánh tiếp với engine, mỗi kết quả đều được Pikafish kiểm chứng.</p>
+        </li>
+        <li>
+          <h2>Đánh với engine</h2>
+          <p>Sáu cấp độ, từ người mới đến toàn lực, có gợi ý và đi lại, rồi xem lại ván chỉ với một lần bấm.</p>
+        </li>
+        <li>
+          <h2>Nghiên cứu và thư viện</h2>
+          <p>Biến, ghi chú, ký hiệu đánh giá, thông tin giải đấu, thư viện ván cờ lưu trên máy và trình duyệt khai cuộc dựa trên chính các ván của bạn.</p>
+        </li>
+      </ul>
+      <section class="more">
+        <h2>Nhập và xuất</h2>
+        <p>Hỗ trợ tập ván PGN, XQF (XQStudio), DhtmlXQ, FEN và liên kết chia sẻ; nhập được ván CBR và thư viện CBL của CCBridge (象棋桥); đọc và ghi ký hiệu WXF hoặc ký hiệu Trung Quốc. Có thể lưu hoặc sao chép thế cờ hiện tại thành ảnh PNG. Khi đã cài đặt như ứng dụng, bạn có thể mở thẳng tệp ván cờ bằng nó, hoặc chia sẻ ván cờ từ ứng dụng khác vào.</p>
+      </section>
+      <section class="more">
+        <h2>Kho cờ trực tuyến 象棋云库</h2>
+        <p>Kho 象棋云库 (chessdb.cn) tắt theo mặc định. Khi bật, bạn thấy các nước trong kho, biến chính, kết quả tàn cuộc và phán quyết về lặp lại thế cờ. Đây là dữ liệu duy nhất rời khỏi thiết bị của bạn: khi bật, thế cờ hiện tại (và các nước dẫn đến nó, khi cần phán quyết lặp lại) được gửi đến chessdb.cn.</p>
+      </section>
+      <section class="more">
+        <h2>Về giao diện tiếng Việt</h2>
+        <p>Menu, các thẻ và điều khiển chính đã có tiếng Việt; phần giải thích dài vẫn bằng tiếng Anh. Bản dịch tiếng Việt là bản nháp do máy soạn; nếu thấy chỗ nào sai hoặc chưa tự nhiên, xin <a href="https://github.com/Sir-Teo/web-xiangqi/issues">báo trên GitHub</a>.</p>
+      </section>
+    </main>
+    <footer>
+      Mã nguồn của Web Xiangqi có trên <a href="https://github.com/Sir-Teo/web-xiangqi">GitHub</a>. Engine là <a href="https://github.com/official-pikafish/Pikafish">Pikafish</a>.
+    </footer>
+  </div>
+</body>
+
+</html>

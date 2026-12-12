@@ -183,6 +183,7 @@ const scripts = [
   'test-clear-board-markers-browser.cjs',
   'test-train-browser.cjs',
   'test-i18n-browser.cjs',
+  'test-landing-pages-browser.cjs',
   'test-theme-browser.cjs',
   'test-cloud-tablebase-browser.cjs',
   'test-offline-browser.cjs',

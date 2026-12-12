@@ -2,7 +2,7 @@ import type { AreaTranslation } from '../../core';
 import type { shell as source } from '../en/shell';
 
 export const shell: AreaTranslation<typeof source> = {
-    'shell.incoming.unsupported': '网页象棋无法打开 {name}。可以打开的是 PGN、FEN、XQF、CBR 和 CBL 文件。',
+    'shell.incoming.unsupported': 'Web Xiangqi 无法打开 {name}。可以打开的是 PGN、FEN、XQF、CBR 和 CBL 文件。',
     'shell.incoming.foreignLink': '这里只能打开本棋盘的链接。其他网站的对局，请先导出为 PGN，再分享文件。',
     'shell.incoming.empty': '没有可打开的内容',
     'shell.incoming.emptyLabel': '收到的内容里没有对局或局面。请重新分享，或从“新局”中打开。',
