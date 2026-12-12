@@ -45,7 +45,7 @@ h9g7 (a9a8 {Variation 0-1}) h2e2 *`;
 
     it('checks Result headers after comments and rejects mismatches before loading', () => {
         expect(planMoveLineImport('{Note}\n[Result "1-0"]\nh2e2 0-1', '', validators)).toMatchObject({ kind: 'error', message: 'The Result header disagrees with the final result marker.' });
-        expect(extractPgnResult('; Note\n[Result "invalid"] h2e2 *')).toEqual({ error: 'Invalid Result header.' });
+        expect(extractPgnResult('; Note\n[Result "invalid"] h2e2 *')).toEqual({ error: 'resultInvalid' });
     });
 
     it('does not confuse quoted comment delimiters or non-nesting brace comments with game boundaries', () => {

@@ -13,7 +13,7 @@ import { decodeSavedMoveTreeParam } from './shareTree';
 import { decodeSavedTreePathParam } from './savedTreePath';
 import { moveTreeContainsLine } from './shareUrl';
 import { validateMoveSequence, validateMoveTree } from './moveValidation';
-import { describeFenProblem } from './positionSetup';
+import { findFenProblem } from './positionSetup';
 import { describeShareLinkFailure, shareLinkHeadline, type ShareLinkFailure } from './shareLinkNotice';
 
 export type SharedLinkPlan =
@@ -75,7 +75,7 @@ export function planSharedLink(params: URLSearchParams): SharedLinkPlan {
         return {
             kind: 'refuse',
             failure: validation.reason === 'Invalid start FEN'
-                ? { kind: 'bad-start-position', reason: describeFenProblem(rawFen ?? '') ?? undefined }
+                ? { kind: 'bad-start-position', problem: findFenProblem(rawFen ?? '') ?? undefined }
                 : { kind: 'illegal-move', moveNumber: (validation.failedIndex ?? 0) + 1, reason: validation.reason },
             warning: ['Ignored invalid shared Xiangqi link:', validation],
         };

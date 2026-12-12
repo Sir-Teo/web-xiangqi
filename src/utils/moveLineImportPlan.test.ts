@@ -157,7 +157,8 @@ describe('what the reader is told when it will not import', () => {
         const result = plan('h2e2 h9g7 a0a9', '', rejectsAt(2, 'a0a9', 'rook path blocked'));
         expect(result.kind).toBe('error');
         if (result.kind !== 'error') return;
-        expect(result.message).toBe('Move 3 a0a9: rook path blocked');
+        expect(result.message).toBe('Move 3 a0a9: Chariot path is blocked.');
+        expect(result.problem).toEqual({ code: 'illegalMove', number: 3, move: 'a0a9', reason: 'rook path blocked' });
     });
 
     it('gives the reason alone when the failure names no move', () => {
@@ -179,7 +180,7 @@ describe('what the reader is told when it will not import', () => {
         const result = plan('1. h2e2 (1. a0a9) h9g7', '', badTree);
         expect(result.kind).toBe('error');
         if (result.kind !== 'error') return;
-        expect(result.message).toBe('Variation a0a9: rook path blocked');
+        expect(result.message).toBe('Variation a0a9: Chariot path is blocked.');
     });
 
     it('does not consult the tree validator when the record has no variations', () => {

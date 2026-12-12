@@ -47,7 +47,8 @@ import { candidateGoCommand, makeCandidateTag, parseCandidateTag, type Candidate
 import { formatEngineDownload, formatEngineDownloadShort } from './utils/engineAssetProgress';
 import { useXiangqi, type MoveRecord, type MoveTreeSnapshot } from './hooks/useXiangqi';
 import { START_FEN, START_POSITION_FEN, hasAnyLegalMove, parseFenBoard, pieceSide, squareToUci, uciToSquare, validateMoveStr, validatePieceMove, type BoardState, type Side } from './utils/xiangqi';
-import { describeFenProblem } from './utils/positionSetup';
+import { findFenProblem, setupProblemText } from './utils/positionSetup';
+import { importErrorText, importProblemText } from './utils/importProblem';
 import { playMoveSound, playCaptureSound, playCheckSound, prepareSoundEffects, suspendSoundEffects, unlockSoundEffects } from './utils/sounds';
 import { formatMoveRuleHint } from './utils/moveRuleHints';
 import { reviewEngineDetailText, reviewQualityCountText } from './utils/reviewSummaryText';
@@ -2855,9 +2856,9 @@ function App() {
     } catch (error) {
       if (generation !== directImportGenerationRef.current) return;
       setDirectImportBusy(false);
-      setMoveLineError(error instanceof Error ? error.message : t('app.import.couldNotReadFile'));
+      setMoveLineError(importErrorText(error, t('app.import.couldNotReadFile'), t, locale));
     }
-  }, [cancelDirectImport, newGameForm, setMoveLineError, setDirectImportBusy, setMoveLineInput, setMoveLineFileName, setMoveLineFileUndo, handleImportXqf, t]);
+  }, [cancelDirectImport, newGameForm, setMoveLineError, setDirectImportBusy, setMoveLineInput, setMoveLineFileName, setMoveLineFileUndo, handleImportXqf, t, locale]);
 
   const handleUndoMoveLineFile = useCallback(() => {
     const { moveLineFileUndo } = newGameForm.getSnapshot();
@@ -3502,7 +3503,7 @@ function App() {
 
 
   const handleLoadFen = useCallback((fen: string, nextGameMode: GameMode = gameMode, note?: string, options?: { skipCheckpoint?: boolean }) => {
-    if (!options?.skipCheckpoint && !describeFenProblem(fen.trim()) && !checkpointBeforeReplaceRef.current()) return false;
+    if (!options?.skipCheckpoint && !findFenProblem(fen.trim()) && !checkpointBeforeReplaceRef.current()) return false;
     const ok = loadFen(fen.trim(), note);
     if (!ok) {
       // No timer: the specific message stays until the reader edits the field or the dialog
@@ -3511,10 +3512,10 @@ function App() {
         window.clearTimeout(fenErrorTimerRef.current);
         fenErrorTimerRef.current = null;
       }
-      setFenError(
-        describeFenProblem(fen.trim())
-          ?? 'FEN must describe a legal Xiangqi position with both generals and a side to move.'
-      );
+      const problem = findFenProblem(fen.trim());
+      // Through the ref: many handlers hold this callback, and a language change should not replace it.
+      const translate = translateRef.current;
+      setFenError(problem ? setupProblemText(problem, translate) : translate('ut.import.fenFallback'));
       return false;
     }
     setLoadedSavedStudy(null);
@@ -3679,14 +3680,14 @@ function App() {
     catch (error) {
       if (generation !== directImportGenerationRef.current) return;
       setDirectImportBusy(false);
-      setMoveLineError(error instanceof Error ? error.message : t('app.import.couldNotReadGame'));
+      setMoveLineError(importErrorText(error, t('app.import.couldNotReadGame'), t, locale));
       return;
     }
     if (generation !== directImportGenerationRef.current || response.kind !== 'plan') return;
     setDirectImportBusy(false);
     const { plan, metadata } = response;
     if (plan.kind === 'error') {
-      setMoveLineError(plan.message);
+      setMoveLineError(importProblemText(plan.problem, t, locale));
       return;
     }
     if (plan.kind === 'diagram') {
@@ -3746,7 +3747,7 @@ function App() {
     setMoveLineError(null);
     setGraphLoadSweepToken((token) => token + 1);
     closeNewGameMenu();
-  }, [newGameForm, cancelDirectImport, showImportNotice, setMoveLineError, setDirectImportBusy, stopAnalysis, handleCancelReview, resetReview, gameMode, loadMoveTree, loadMoves, restoreRecordedResult, rootNodeId, setGameMetadata, setFenInput, clearFenError, setMoveLineInput, setMoveLineFileName, closeNewGameMenu, handleLoadFen, setNodeComments, t]);
+  }, [newGameForm, cancelDirectImport, showImportNotice, setMoveLineError, setDirectImportBusy, stopAnalysis, handleCancelReview, resetReview, gameMode, loadMoveTree, loadMoves, restoreRecordedResult, rootNodeId, setGameMetadata, setFenInput, clearFenError, setMoveLineInput, setMoveLineFileName, closeNewGameMenu, handleLoadFen, setNodeComments, t, locale]);
 
   // The reader's language for a link's notice, which may arrive after the catalogue loads.
   useEffect(() => {

@@ -1,6 +1,7 @@
 import type { Translate } from '../i18n/core';
 import { englishTranslate } from '../i18n/english';
 import { formatMoveRuleHint } from './moveRuleHints';
+import { setupProblemText, type SetupProblem } from './positionSetup';
 import '../i18n/messages/en/utilsTextStartup';
 import '../i18n/messages/en/utilsText';
 
@@ -11,8 +12,7 @@ export type ShareLinkFailure =
     /** Inside the text ceiling, past the move ceiling. */
     | { kind: 'too-many-moves' }
     | { kind: 'unreadable-move'; token?: string }
-    /** `reason` is `describeFenProblem`'s sentence. */
-    | { kind: 'bad-start-position'; reason?: string }
+    | { kind: 'bad-start-position'; problem?: SetupProblem }
     | { kind: 'illegal-move'; moveNumber: number; reason?: string }
     /** The main line loaded; the variations did not. */
     | { kind: 'variations' }
@@ -38,8 +38,8 @@ export function describeShareLinkFailure(failure: ShareLinkFailure, t: Translate
                 ? t('ut.share.unreadableToken', { token: failure.token })
                 : t('ut.share.unreadable');
         case 'bad-start-position':
-            return failure.reason
-                ? t('ut.share.badStartReason', { reason: failure.reason })
+            return failure.problem
+                ? t('ut.share.badStartReason', { reason: setupProblemText(failure.problem, t) })
                 : t('ut.share.badStart');
         case 'illegal-move': {
             // `moveNumber` is a 1-based ply.

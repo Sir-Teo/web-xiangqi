@@ -11,7 +11,8 @@ import {
 import { extractPgnHeaders, extractPgnMetadata } from './gameMetadata';
 import { normalizeMoveComment } from './moveComment';
 import { START_POSITION_FEN } from './xiangqi';
-import { describeFenProblem } from './positionSetup';
+import { findFenProblem } from './positionSetup';
+import { importProblemText, type ImportProblem } from './importProblem';
 import { parseDhtmlXqRecord } from './dhtmlxq';
 import { parseNotationRecord } from './xiangqiNotation';
 import type { SavedMoveTreeNode } from './savedGameFormat';
@@ -19,7 +20,8 @@ import type { SavedMoveTreeNode } from './savedGameFormat';
 export type MoveLineImportPlan =
     /** A position and nothing played from it. */
     | { kind: 'diagram'; startFen: string; rootComment?: string; rootResult?: RecordedResult }
-    | { kind: 'error'; message: string }
+    /** `message` is the English of `problem`. */
+    | { kind: 'error'; message: string; problem: ImportProblem }
     | {
         kind: 'line';
         recordedResult?: RecordedResult;
@@ -46,6 +48,10 @@ export type MoveLineImportValidators = {
     validateMoveTree: (tree: SavedMoveTreeNode[], startFen?: string) => ValidationLike;
 };
 
+function failure(problem: ImportProblem): MoveLineImportPlan {
+    return { kind: 'error', message: importProblemText(problem), problem };
+}
+
 /**
  * Decides what a pasted record is without changing anything. Order matters: size first, then
  * DhtmlXQ (its digits would pass as either format), then coordinates, then WXF/Chinese only when no
@@ -57,13 +63,13 @@ export function planMoveLineImport(
     validators: MoveLineImportValidators
 ): MoveLineImportPlan {
     if (isMoveImportTextTooLarge(text)) {
-        return { kind: 'error', message: `Move line is too large. Import ${MAX_MOVE_IMPORT_UCI_MOVES} moves or fewer.` };
+        return failure({ code: 'lineTooLarge', max: MAX_MOVE_IMPORT_UCI_MOVES });
     }
 
     const dhtml = parseDhtmlXqRecord(text);
     const outcome = dhtml ? {} : extractPgnResult(text);
     const source = outcome.source ?? text;
-    if (outcome.error) return { kind: 'error', message: outcome.error };
+    if (outcome.error) return failure({ code: outcome.error });
     if (dhtml && dhtml.moves.length === 0 && dhtml.startFen) {
         return { kind: 'diagram', startFen: dhtml.startFen, rootComment: normalizeMoveComment(dhtml.comments.get(0)) };
     }
@@ -74,15 +80,8 @@ export function planMoveLineImport(
     const startFen = fenInput.trim() || dhtml?.startFen || extractFenTag(source) || undefined;
 
     // Check the start position (FEN field or header) before reading moves, for diagrams too.
-    const fenProblem = startFen === undefined ? null : describeFenProblem(startFen);
-    if (fenProblem) {
-        return {
-            kind: 'error',
-            message: fenInput.trim()
-                ? `The FEN above cannot start a game. ${fenProblem}`
-                : `This record's FEN cannot start a game. ${fenProblem}`,
-        };
-    }
+    const fenProblem = startFen === undefined ? null : findFenProblem(startFen);
+    if (fenProblem) return failure({ code: 'fen', from: fenInput.trim() ? 'field' : 'record', setup: fenProblem });
 
     const rootResult = importedLine.rootResult;
     const rootComment = dhtml ? normalizeMoveComment(dhtml.comments.get(0)) : importedLine.rootComment;
@@ -99,7 +98,7 @@ export function planMoveLineImport(
     }
 
     if (importedLine.tooLarge || moves.length > MAX_MOVE_IMPORT_UCI_MOVES) {
-        return { kind: 'error', message: `Study is too large. Import up to ${MAX_MOVE_IMPORT_UCI_MOVES} moves per line and ${MAX_MOVE_IMPORT_TREE_NODES} across all variations.` };
+        return failure({ code: 'studyTooLarge', maxLine: MAX_MOVE_IMPORT_UCI_MOVES, maxNodes: MAX_MOVE_IMPORT_TREE_NODES });
     }
 
     const isDiagramText = moves.length === 0 && (dhtml || /^(?:\s*(?:1-0|0-1|1\/2-1\/2|\*))?\s*$/.test(stripRecordMetadata(source)));
@@ -109,22 +108,14 @@ export function planMoveLineImport(
 
     if (moves.length === 0) {
         // A move-shaped token that is illegal here usually means a missing FEN, not a bad format.
-        return {
-            kind: 'error',
-            message: notationRejected.length > 0
-                ? `Read ${notationRejected[0]} as a move, but it names no legal move in the starting position. If this record does not start from the opening, paste its FEN first.`
-                : 'No moves found. Paste coordinates (b2e2 h9g7), WXF (C2=5 H8+7) or Chinese (炮二平五 马8进7).',
-        };
+        return failure(notationRejected.length > 0 ? { code: 'notationRejected', token: notationRejected[0] } : { code: 'noMoves' });
     }
 
     const validation = validators.validateMoveSequence(moves, startFen);
     if (!validation.ok) {
-        return {
-            kind: 'error',
-            message: validation.move
-                ? `Move ${(validation.failedIndex ?? 0) + 1} ${validation.move}: ${validation.reason}`
-                : String(validation.reason),
-        };
+        return validation.move
+            ? failure({ code: 'illegalMove', number: (validation.failedIndex ?? 0) + 1, move: validation.move, reason: validation.reason })
+            : failure({ code: 'other', message: String(validation.reason) });
     }
 
     // Notation records carry no variations.
@@ -132,12 +123,9 @@ export function planMoveLineImport(
     if (hasVariations) {
         const treeValidation = validators.validateMoveTree(importedLine.moveTree, startFen);
         if (!treeValidation.ok) {
-            return {
-                kind: 'error',
-                message: treeValidation.move
-                    ? `Variation ${treeValidation.move}: ${treeValidation.reason}`
-                    : String(treeValidation.reason),
-            };
+            return treeValidation.move
+                ? failure({ code: 'illegalVariation', move: treeValidation.move, reason: treeValidation.reason })
+                : failure({ code: 'other', message: String(treeValidation.reason) });
         }
     }
 

@@ -64,7 +64,7 @@ export function preparePracticeStudy(game: SavedGame, t: Translate = englishTran
     const board = parseFenBoard(fen);
     const side = fen.trim().split(/\s+/)[1];
     if (side !== 'w' && side !== 'b') return fail(t('ut.practice.badSide'));
-    const problem = describeSetupProblem(board, side);
+    const problem = describeSetupProblem(board, side, t);
     if (problem) return fail(problem);
     let roots = game.moveTree;
     if (!roots?.length) {

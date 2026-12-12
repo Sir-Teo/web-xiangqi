@@ -49,7 +49,7 @@ export interface BoardEditorProps {
  * bottom, as diagrams are printed.
  */
 export function BoardEditor({ initialBoard, initialSide, pieceStyle = 'traditional', onCancel, onApply }: BoardEditorProps) {
-    const { t } = useI18n();
+    const { t, locale } = useI18n();
     const [history, dispatch] = useReducer(editorHistory, { past: [], present: { board: initialBoard, side: initialSide }, future: [] });
     const { board, side } = history.present;
     const setBoard = useCallback((value: BoardState | ((board: BoardState) => BoardState)) => {
@@ -71,7 +71,7 @@ export function BoardEditor({ initialBoard, initialSide, pieceStyle = 'tradition
     const [focusedSquare, setFocusedSquare] = useState({ file: 0, rank: 9 });
     const keyboardHelpId = useId();
 
-    const problem = useMemo(() => describeSetupProblem(board, side), [board, side]);
+    const problem = useMemo(() => describeSetupProblem(board, side, t, locale), [board, side, t, locale]);
     const fen = useMemo(() => setupFen(board, side), [board, side]);
 
     useEffect(() => () => {
@@ -120,7 +120,7 @@ export function BoardEditor({ initialBoard, initialSide, pieceStyle = 'tradition
         clearCopyFeedback();
         const draft = fenDraft?.trim().replace(/\s+/g, ' ');
         const candidate = draft === undefined ? fen : draft.includes(' ') ? draft : `${draft} ${side} - - 0 1`;
-        const issue = describeFenProblem(candidate);
+        const issue = describeFenProblem(candidate, t, locale);
         if (issue) { setFenNotice({ message: issue, invalid: true }); return; }
         onApply(candidate);
     };

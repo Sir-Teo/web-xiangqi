@@ -24,6 +24,8 @@ const ALLOWED = new Set([
   'kb', 'mb', 'gb', 'ms', 'nps', 'knps', 'mnps', 'cp', 'wdl', 'pv', 'github', 'cc0', 'gpl',
   'ctrl', 'cmd', 'shift', 'alt', 'esc', 'enter', 'tab', 'home', 'end', 'web', 'xiangqi', 'ok',
   'cpu', 'yyyy', 'xiangqi-setup',
+  // Engine build names, as the engine reports them.
+  'single', 'threaded', 'single-simd', 'threaded-simd', 'single-relaxed-simd', 'threaded-relaxed-simd',
 ]);
 
 /**

@@ -13,7 +13,7 @@ const ALL: ShareLinkFailure[] = [
     { kind: 'unreadable-move', token: 'z9z9' },
     { kind: 'unreadable-move' },
     { kind: 'bad-start-position' },
-    { kind: 'bad-start-position', reason: 'The generals face each other on an open file.' },
+    { kind: 'bad-start-position', problem: { code: 'generalsFacing' } },
     { kind: 'illegal-move', moveNumber: 7, reason: 'rook path blocked' },
     { kind: 'variations' },
     { kind: 'variations-only' },
@@ -37,7 +37,7 @@ describe('describeShareLinkFailure', () => {
 
     /** A damaged link and an unreachable position get the same notice but different reasons. */
     it('carries the reason a start position was refused, when there is one', () => {
-        expect(describeShareLinkFailure({ kind: 'bad-start-position', reason: 'The generals face each other on an open file.' }))
+        expect(describeShareLinkFailure({ kind: 'bad-start-position', problem: { code: 'generalsFacing' } }))
             .toBe('The starting position in the link is not one a game could reach. The generals face each other on an open file.');
         expect(describeShareLinkFailure({ kind: 'bad-start-position' }))
             .toBe('The starting position in the link is not one a game could reach.');
