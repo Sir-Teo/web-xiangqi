@@ -47,10 +47,15 @@ export const TreeBreadcrumb = memo(function TreeBreadcrumb({ treeNodes, rootNode
     };
     // Recenter as a reopened panel grows or enlarged text resizes the active chip; the first
     // observer callback centers after layout.
-    const observer = new ResizeObserver(centerActive);
+    // Scroll in the next frame, not inside the observer's delivery: Safari reports a scroll
+    // write there as a ResizeObserver loop.
+    let frame: number | null = null;
+    const observer = new ResizeObserver(() => {
+      if (frame === null) frame = requestAnimationFrame(() => { frame = null; centerActive(); });
+    });
     observer.observe(container);
     observer.observe(active);
-    return () => observer.disconnect();
+    return () => { observer.disconnect(); if (frame !== null) cancelAnimationFrame(frame); };
   }, [breadcrumbNodeIds.length, currentNodeId]);
 
   const [rovingBreadcrumbIndex, setRovingBreadcrumbIndex] = useState<number | null>(null);

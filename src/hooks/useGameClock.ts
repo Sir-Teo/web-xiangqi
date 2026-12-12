@@ -32,7 +32,7 @@ export interface UseGameClockOptions {
     /** Play workspace, page visible, not paused; the clock adds game over and line end. */
     playing: boolean;
     gameOver: boolean;
-    /** A timed game began; read through a ref, so it need not be stable. */
+    /** A timed game began (not one resumed from its recovery copy); read through a ref, so it need not be stable. */
     onStart: (control: TimeControl) => void;
     /** `loser`'s flag fell at `nodeId`; called again when the board returns there. */
     onFlag: (loser: ClockSide, nodeId: string) => void;
@@ -45,21 +45,27 @@ export function useGameClock({ gameIdentity, currentNodeId, moveStructure, sideT
     const [session, setSession] = useState<{ identity: unknown; clock: ClockSession } | null>(null);
     const [sessionModule, setSessionModule] = useState<SessionModule | null>(null);
     /** A clock armed for the game a start creates: `from` is the game it replaces. */
-    const pendingRef = useRef<{ control: TimeControl; from: unknown; target?: unknown } | null>(null);
+    const pendingRef = useRef<{ control?: TimeControl; saved?: unknown; from: unknown; target?: unknown } | null>(null);
     const identityRef = useRef(gameIdentity);
     identityRef.current = gameIdentity;
     const callbacksRef = useRef({ onStart, onFlag });
     callbacksRef.current = { onStart, onFlag };
 
-    /** Call after a start that replaced the game; null plays without a clock. */
-    const armForNewGame = useCallback((control: TimeControl | null) => {
-        pendingRef.current = control ? { control, from: identityRef.current } : null;
-        if (!control) return;
+    const arm = useCallback((pending: { control: TimeControl } | { saved: unknown } | null) => {
+        pendingRef.current = pending ? { ...pending, from: identityRef.current } : null;
+        if (!pending) return;
         import('../utils/gameClockSession').then(setSessionModule, () => {
             // Offline without the chunk: the game goes on without a clock.
             pendingRef.current = null;
         });
     }, []);
+    /** Call after a start that replaced the game; null plays without a clock. */
+    const armForNewGame = useCallback((control: TimeControl | null) => arm(control ? { control } : null), [arm]);
+    /**
+     * Call after loading a recovery copy with its clock (`savedClock.ts`), which resumes
+     * stopped; null, or a clock that fails the check, plays without one.
+     */
+    const resumeForNewGame = useCallback((saved: unknown) => arm(saved ? { saved } : null), [arm]);
 
     useEffect(() => {
         const pending = pendingRef.current;
@@ -67,10 +73,12 @@ export function useGameClock({ gameIdentity, currentNodeId, moveStructure, sideT
             pending.target ??= gameIdentity;
             if (pending.target === gameIdentity && !sessionModule) return;
             pendingRef.current = null;
-            if (pending.target === gameIdentity && sessionModule) {
-                const clock = sessionModule.createClockSession(pending.control, (loser, nodeId) => callbacksRef.current.onFlag(loser, nodeId));
+            const saved = pending.saved === undefined ? null : sessionModule?.normalizeSavedClock(pending.saved);
+            const control = saved?.control ?? pending.control;
+            if (pending.target === gameIdentity && sessionModule && control) {
+                const clock = sessionModule.createClockSession(control, (loser, nodeId) => callbacksRef.current.onFlag(loser, nodeId), undefined, saved ?? undefined);
                 setSession({ identity: gameIdentity, clock });
-                callbacksRef.current.onStart(pending.control);
+                if (!saved) callbacksRef.current.onStart(control);
                 return;
             }
         }
@@ -86,6 +94,18 @@ export function useGameClock({ gameIdentity, currentNodeId, moveStructure, sideT
     const flagged = useSyncExternalStore(session?.clock.subscribe ?? noSubscription, session?.clock.flagged ?? noFlag);
     const fitAiSearch = useCallback((config: AiSearchConfig) => session?.clock.fitAiSearch(config) ?? config, [session]);
     const fitAiDelay = useCallback((delayMs: number) => session?.clock.fitAiDelay(delayMs) ?? delayMs, [session]);
+    const sessionRef = useRef(session);
+    sessionRef.current = session;
+    /** The clock for the recovery copy, read when the copy is written; stable. */
+    const save = useCallback(() => {
+        const current = sessionRef.current;
+        // Until the effect drops it, a replaced game's clock is still here.
+        if (current && current.identity === identityRef.current) return current.clock.save();
+        // A resumed clock whose code is still loading belongs to the game it was armed for.
+        const pending = pendingRef.current;
+        if (pending?.saved !== undefined && pending.from !== identityRef.current && (pending.target ?? identityRef.current) === identityRef.current) return pending.saved;
+        return null;
+    }, []);
 
     return {
         /** The bound clock for the board, or null for an untimed game. */
@@ -93,6 +113,8 @@ export function useGameClock({ gameIdentity, currentNodeId, moveStructure, sideT
         /** The side whose flag fell in this game. */
         flagged,
         armForNewGame,
+        resumeForNewGame,
+        save,
         fitAiSearch,
         fitAiDelay,
     };

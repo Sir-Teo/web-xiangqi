@@ -8,8 +8,9 @@
  * mover's time if their clock was running. A flag fall loses, whatever is left on the board.
  */
 import { SECOND, type ClockSide, type TimeControl } from './timeControl';
+import type { SavedClock } from './savedClock';
 
-export type { ClockSide, TimeControl };
+export type { ClockSide, SavedClock, TimeControl };
 
 export interface ClockState {
     readonly control: TimeControl;
@@ -78,6 +79,27 @@ export function pressClock(state: ClockState, mover: ClockSide, now: number): Cl
     };
 }
 
+/** The clock as the recovery copy keeps it (`savedClock.ts`); it resumes stopped. */
+export function saveClock(state: ClockState, now: number): SavedClock {
+    return {
+        control: { ...state.control },
+        remaining: { w: Math.round(remainingAt(state, 'w', now)), b: Math.round(remainingAt(state, 'b', now)) },
+        started: state.started,
+        flagged: state.flagged,
+    };
+}
+
+export function restoreClock(saved: SavedClock): ClockState {
+    return {
+        control: { ...saved.control },
+        remaining: { ...saved.remaining },
+        running: null,
+        since: 0,
+        started: saved.started,
+        flagged: saved.flagged,
+    };
+}
+
 /** The running side's flag, once its time is gone; otherwise the same state. */
 export function checkFlag(state: ClockState, now: number): ClockState {
     if (!state.running || remainingAt(state, state.running, now) > 0) return state;
@@ -123,6 +145,8 @@ export interface ClockStore {
     subscribe: (listener: () => void) => () => void;
     /** A fresh clock for the control, or none. */
     start: (control: TimeControl | null) => void;
+    /** The clock as it was saved, stopped. */
+    restore: (saved: SavedClock) => void;
     press: (mover: ClockSide) => void;
     run: (side: ClockSide | null) => void;
     now: () => number;
@@ -168,6 +192,7 @@ export function createClockStore(now: () => number = monotonicNow): ClockStore {
             return () => { listeners.delete(listener); };
         },
         start: control => commit(control ? createClock(control) : null),
+        restore: saved => commit(restoreClock(saved)),
         press: mover => { if (state) commit(pressClock(state, mover, now())); },
         run: side => { if (state) commit(runClock(state, side, now())); },
         now,

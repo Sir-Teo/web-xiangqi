@@ -76,6 +76,35 @@ npm audit --audit-level=moderate            # dependencies; needs network
 Results are written to `.cache/ui-audit-*.json`, `.cache/ui-smoke-*.json` and
 `.cache/ui-layout-*.json`.
 
+### Firefox and WebKit
+
+Any suite runs in another browser with `XIANGQI_QA_BROWSER=firefox` or
+`XIANGQI_QA_BROWSER=webkit` (`scripts/qa-browser.cjs`). Playwright cannot emulate
+a mobile Firefox, so phone-size passes run there with touch but without the
+mobile flag.
+
+Checked on Linux in December 2026, against the built app:
+
+- **Both browsers:** the production smoke test (the threaded core boots with two
+  threads; engine ready in about 4–5 s), engine assets (Firefox), deferred review, engine on
+  demand, engine line, board interaction, analysis resume, hint restart, analysis
+  bounds, review fixtures, puzzles, game clock, Train, i18n, a11y (axe), opening
+  practice, board looks and PGN collections.
+- **Firefox only:** offline after one visit.
+
+Two suites cannot pass in Playwright's Linux WebKit, for reasons outside the
+app. A minimal page with nothing of ours shows the same failures:
+
+- `test-offline-browser.cjs`: `context.setOffline(true)` followed by a reload
+  of a page that a service worker controls fails with "WebKit encountered an
+  internal error". The same minimal page reloads offline in Chromium and Firefox.
+- `test-engine-assets-browser.cjs` (warm boot): CacheStorage does not survive
+  there. In an ephemeral context, entries are lost on reload; in a persistent
+  one, a worker cannot read back its own `put`.
+
+So engine caching and offline use in Safari still need a check on Apple
+hardware.
+
 ## Deployment
 
 The deploy builds all four engine variants only when the exact engine cache key

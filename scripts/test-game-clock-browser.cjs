@@ -43,6 +43,7 @@ async function move(page, uci) {
 const clock = (page, side) => page.getByTestId(`board-clock-${side}`);
 const running = async (page, side) => (await clock(page, side).getAttribute('data-running')) === 'true';
 const time = async (page, side) => (await clock(page, side).locator('[role="timer"]').innerText()).trim();
+const seconds = text => { const [minutes, rest] = text.split(':'); return Number(minutes) * 60 + Number(rest); };
 async function startGame(page, modeLabel, pick) {
   await page.locator('[aria-controls="new-game-menu-dialog"]:visible').first().click();
   const dialog = page.getByTestId('new-game-dialog');
@@ -177,8 +178,27 @@ async function pgnText(page) {
         await until(page, () => document.querySelector('[data-testid="board-clock-w"]')?.dataset.running === 'true');
         assert.match(await clock(page, 'w').innerText(), /You/);
         await page.screenshot({ path: `/tmp/xiangqi-game-clock-ai-${browserType.name()}-${width}.png` });
+
+        // The recovery copy keeps the clock: after a reload the game comes back with the time
+        // each side had, stopped until play resumes.
+        await page.clock.fastForward(6_000);
+        const before = { w: seconds(await time(page, 'w')), b: seconds(await time(page, 'b')) };
+        assert.ok(before.w <= 55 && before.b < 60, `Both sides must have used time: ${JSON.stringify(before)}`);
+        await page.reload();
+        await page.getByRole('button', { name: 'Restore', exact: true }).click();
+        await command(page, 'Settings');
+        await page.locator('#settings-workspace-mode').selectOption('play');
+        await page.getByRole('button', { name: 'Close settings', exact: true }).click();
+        // A restored game opens on its moves; on a phone the clocks are on the board view.
+        if (mobile) await page.getByTestId('mobile-view-board').click();
+        await clock(page, 'w').waitFor();
+        const after = { w: seconds(await time(page, 'w')), b: seconds(await time(page, 'b')) };
+        // Time flows during the reload, but the clock is stopped then.
+        assert.ok(Math.abs(after.w - before.w) <= 2 && after.b === before.b, `The restored clock must keep each side's time: ${JSON.stringify({ before, after })}`);
+        await until(page, () => document.querySelector('[data-testid="board-clock-w"]')?.dataset.running === 'true');
+        assert.equal(await running(page, 'b'), false);
         assert.deepEqual(errors, []);
-        console.log(`${browserType.name()} ${width}x${height}: custom clock checked, clocks beside the board, first move free, look-back pauses, flag loses on time, rematch keeps the clock, PGN tags written, engine search fits its clock`);
+        console.log(`${browserType.name()} ${width}x${height}: custom clock checked, clocks beside the board, first move free, look-back pauses, flag loses on time, rematch keeps the clock, PGN tags written, engine search fits its clock, reload restores the clock`);
       } finally { await context.close(); }
     }
   } finally { await browser.close(); }

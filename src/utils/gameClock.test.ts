@@ -8,8 +8,11 @@ import {
     msUntilFlag,
     pressClock,
     remainingAt,
+    restoreClock,
     runClock,
+    saveClock,
 } from './gameClock';
+import { normalizeSavedClock } from './savedClock';
 import { formatPgnTimeControl, parseTimeControl, timeControlFrom } from './timeControl';
 import { TIME_CONTROL_PRESETS, timeControlLabel } from './timeControlPresets';
 import { createClockSession, type ClockSessionInput } from './gameClockSession';
@@ -330,5 +333,83 @@ describe('createClockSession', () => {
         session.sync(at(1));
         expect(session.fitAiSearch(config).moveTimeMs).toBe(2_000);
         expect(session.fitAiDelay(800)).toBe(150);
+    });
+
+    it('saves each side\'s time now and resumes stopped from it', () => {
+        const session = createClockSession(TEN_PLUS_FIVE, vi.fn(), now);
+        session.sync(at(0));
+        session.sync(at(1));
+        advance(12_345.6);
+        const saved = session.save();
+        expect(saved).toEqual({ control: TEN_PLUS_FIVE, remaining: { w: 600_000, b: 587_654 }, started: true, flagged: null });
+        expect(normalizeSavedClock(JSON.parse(JSON.stringify(saved)))).toEqual(saved);
+        session.dispose();
+
+        // A later page: its monotonic clock starts again from a different origin.
+        time = 5;
+        const resumed = createClockSession(TEN_PLUS_FIVE, vi.fn(), now, saved!);
+        const { store } = resumed.view;
+        expect(store.getState()).toMatchObject({ remaining: { w: 600_000, b: 587_654 }, running: null, started: true });
+        // Restoring is not a move: the first sync presses nothing, then runs the side to move.
+        resumed.sync(at(1));
+        expect(store.getState()?.running).toBe('b');
+        advance(7_654);
+        resumed.sync(at(2));
+        expect(store.getState()?.remaining).toEqual({ w: 600_000, b: 585_000 });
+        expect(store.getState()?.running).toBe('w');
+        resumed.dispose();
+    });
+
+    it('keeps a flag that fell before the copy without reporting it again', () => {
+        const onFlag = vi.fn();
+        const saved = { control: { initialMs: 60_000, incrementMs: 0 }, remaining: { w: 30_000, b: 0 }, started: true, flagged: 'b' as const };
+        const session = createClockSession(saved.control, onFlag, now, saved);
+        session.sync(at(1));
+        advance(60_000);
+        session.sync(at(1, { gameOver: true }));
+        expect(session.flagged()).toBe('b');
+        expect(session.view.store.getState()?.running).toBeNull();
+        expect(onFlag).not.toHaveBeenCalled();
+    });
+
+    it('lets a side whose time ran out just before the copy lose on resuming', () => {
+        const onFlag = vi.fn();
+        const state = runClock(pressClock(createClock({ initialMs: 60_000, incrementMs: 0 }), 'w', 0), 'b', 0);
+        const saved = saveClock(state, 61_000);
+        expect(saved.remaining.b).toBe(0);
+        expect(saved.flagged).toBeNull();
+        const session = createClockSession(saved.control, onFlag, now, saved);
+        session.sync(at(1));
+        advance(1);
+        expect(onFlag).toHaveBeenCalledWith('b', 'n1');
+    });
+});
+
+describe('saved clocks', () => {
+    const clock = { control: TEN_PLUS_FIVE, remaining: { w: 412_000, b: 598_000 }, started: true, flagged: null };
+
+    it('restores the times, stopped', () => {
+        expect(restoreClock(clock)).toEqual({ ...clock, running: null, since: 0 });
+        expect(saveClock(restoreClock(clock), 9e9)).toEqual(clock);
+    });
+
+    it('refuses anything out of range, so a damaged copy loses only its clock', () => {
+        expect(normalizeSavedClock(clock)).toEqual(clock);
+        for (const damaged of [
+            null, 'clock', {}, { ...clock, control: null },
+            { ...clock, control: { initialMs: 0, incrementMs: 0 } },
+            { ...clock, control: { initialMs: 181 * 60_000, incrementMs: 0 } },
+            { ...clock, control: { initialMs: 600_000, incrementMs: 61_000 } },
+            { ...clock, remaining: { w: -1, b: 1 } },
+            { ...clock, remaining: { w: 1.5, b: 1 } },
+            { ...clock, remaining: { w: 1e12, b: 1 } },
+            { ...clock, remaining: { w: 1 } },
+            { ...clock, started: 'yes' },
+            { ...clock, flagged: 'red' },
+            // A flag needs a started clock and an empty one.
+            { ...clock, flagged: 'w' },
+            { ...clock, started: false, flagged: 'w', remaining: { w: 0, b: 1 } },
+        ]) expect(normalizeSavedClock(damaged)).toBeNull();
+        expect(normalizeSavedClock({ ...clock, flagged: 'w', remaining: { w: 0, b: 1 } })).toMatchObject({ flagged: 'w' });
     });
 });

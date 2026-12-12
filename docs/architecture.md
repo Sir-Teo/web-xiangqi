@@ -82,9 +82,10 @@ interval, not per line.
   On touch devices a search stops while the page is hidden and runs again on
   return.
 - **Apple WebKit.** Safari, and every browser on iPhone and iPad, gets the
-  single-threaded core (`APPLE_WEBKIT_RUNS_THREADS`): the threaded core has not
-  been run in WebKit, and threaded WASM engines have crashed there. iPhones
-  keep a 32MB hash, iPads 64MB.
+  single-threaded core (`APPLE_WEBKIT_RUNS_THREADS`). The threaded core does run
+  in Playwright's Linux WebKit (the same JavaScriptCore; `docs/ci.md`), but it
+  has not been run on Apple hardware, where threaded WASM engines have crashed
+  under iOS memory limits. iPhones keep a 32MB hash, iPads 64MB.
 - **Thread ceiling.** The build prewarms 12 pthreads and the app asks for at
   most 8. Asking past the pool hangs the engine, so
   `scripts/test-engine-contract.cjs` fails if the two drift apart.
@@ -278,9 +279,13 @@ against the engine; never engine against engine) gets a clock per side.
   increment). Loading the engine counts against its clock.
 - Rematch from the game-over dialog keeps the time control. Starting from a
   FEN, an import or a saved game is untimed.
-- Clocks are not autosaved: a restored game opens as a study in Analysis,
-  where a clock would not run, and its TimeControl, Termination and result
-  survive in the record.
+- The recovery copy keeps the clock beside the game (`utils/savedClock.ts`),
+  never in the library: each side's time as of the last move, or of the moment
+  the page was hidden, and the flag. A restored game opens in Analysis with
+  its clock stopped; back in Play, the side to move's clock runs again from
+  the saved time. The clock is checked only when it resumes (`normalizeSavedClock`,
+  loaded with the clock), so the check stays off the startup path; a damaged
+  clock costs only the clock, and the game comes back untimed.
 
 ## Invariants
 

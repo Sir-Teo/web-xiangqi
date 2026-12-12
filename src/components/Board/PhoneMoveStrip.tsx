@@ -54,9 +54,13 @@ export const PhoneMoveStrip = React.memo(function PhoneMoveStrip({
             const left = Math.max(0, Math.min(row.scrollWidth - row.clientWidth, target));
             if (Math.abs(left - row.scrollLeft) > 1) row.scrollTo({ left, behavior: 'auto' });
         };
-        const observer = new ResizeObserver(centre);
+        // In the next frame, not inside the observer's delivery (see TreeBreadcrumb).
+        let frame: number | null = null;
+        const observer = new ResizeObserver(() => {
+            if (frame === null) frame = requestAnimationFrame(() => { frame = null; centre(); });
+        });
         observer.observe(row);
-        return () => observer.disconnect();
+        return () => { observer.disconnect(); if (frame !== null) cancelAnimationFrame(frame); };
     }, [current, moves.length, notationStyle]);
 
     useLayoutEffect(() => {
