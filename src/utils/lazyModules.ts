@@ -32,6 +32,8 @@ export const exportActionsModule = deferredModule(() => import('../hooks/exportA
 
 /** Starting and grading Train-tab sessions (`useTrainingQueue`, fetched after first paint). */
 export const trainingActionsModule = deferredModule(() => import('../hooks/trainingActions'));
+/** What the engine's answers do (`engineOutputActions`, fetched after first paint; the engine answers later). */
+export const engineOutputActionsModule = deferredModule(() => import('../hooks/engineOutputActions'));
 
 /** Preparing a large auto-save in a worker; `useAutoSaveRecovery` loads it after first paint. */
 export const autoSaveWorkerModule = deferredModule(() => import('./autoSaveWorker'));
@@ -39,4 +41,4 @@ export const autoSaveWorkerModule = deferredModule(() => import('./autoSaveWorke
 /** chessdb.cn's book, line and ruling reads; loaded on idle, and a read waits out its debounce first. */
 export const cloudReadsModule = deferredModule(() => import('./cloudReads'));
 
-export const deferredUtilityModules = [gameImportActionsModule, cloudReadsModule, autoSaveWorkerModule, trainingActionsModule, exportActionsModule, engineToolsActionsModule, gameExportModule, libraryActionsModule, reviewArtifactsModule, reviewRunModule, directImportModule, engineSessionModule];
+export const deferredUtilityModules = [engineOutputActionsModule, gameImportActionsModule, cloudReadsModule, autoSaveWorkerModule, trainingActionsModule, exportActionsModule, engineToolsActionsModule, gameExportModule, libraryActionsModule, reviewArtifactsModule, reviewRunModule, directImportModule, engineSessionModule];

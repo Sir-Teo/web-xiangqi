@@ -1,0 +1,294 @@
+import type React from 'react';
+import '../i18n/messages/en/appStartup';
+import type { Translate } from '../i18n/core';
+import type * as ReviewArtifacts from '../utils/reviewArtifacts';
+import type { EngineNoticeState, WorkspaceMode } from '../utils/appUiTypes';
+import type { LiveAnalysisPolicy, ReviewPolicy } from '../utils/analysisProfile';
+import type { ReviewController } from '../utils/reviewController';
+import type { ReviewEngineSummary } from '../utils/review';
+import type { CandidateSearch } from '../utils/candidateSearch';
+import type { EvaluationScoreKind } from '../utils/engineEvalReading';
+import { parseCandidateTag } from '../utils/candidateSearch';
+import { parseAiTag, parseAnalysisTag, parseHintTag, parseReviewTag } from '../utils/engineTags';
+import { validateMoveStr } from '../utils/xiangqi';
+import { chooseAiMoveFromPv } from '../utils/aiOpponent';
+import { normalizeEvalForSide } from '../utils/engineScore';
+import { logDiagnosticError } from '../utils/diagnostics';
+import { reviewRunModule } from '../utils/lazyModules';
+import type { PvLine } from './useEngine';
+import type { useXiangqi } from './useXiangqi';
+import type { useGameReview } from './useGameReview';
+import type { usePanelLayout } from './usePanelLayout';
+import type { usePreferences } from './usePreferences';
+
+/**
+ * What the engine's answers do to the app: a finished search (review step, hint, computer
+ * move, candidate comparison or live analysis), a finished review, and a crashed worker. Each
+ * runs only once the engine has answered, so the code loads after first paint (useLazyActions).
+ */
+
+type Xiangqi = ReturnType<typeof useXiangqi>;
+type Review = ReturnType<typeof useGameReview>;
+type Layout = ReturnType<typeof usePanelLayout>;
+type AnalysisStage = 'idle' | 'primary-pending' | 'primary-complete' | 'deepen-pending' | 'deep-pending' | 'deep-complete' | 'settled';
+
+export interface EngineOutputContext {
+  t: Translate;
+  treeNodes: Xiangqi['treeNodes'];
+  activeLineNodeIds: Xiangqi['activeLineNodeIds'];
+  board: Xiangqi['board'];
+  sideToMove: Xiangqi['sideToMove'];
+  gameResult: Xiangqi['gameResult'];
+  currentMoveIndex: number;
+  getNodeFen: Xiangqi['getNodeFen'];
+  applyUciMove: Xiangqi['applyUciMove'];
+  setCurrentNodeEval: Xiangqi['setCurrentNodeEval'];
+  setNodeReviewDataBulk: Xiangqi['setNodeReviewDataBulk'];
+  reviewStatus: Review['status'];
+  cancelReview: Review['cancelReview'];
+  completeReview: Review['completeReview'];
+  updateReviewProgress: Review['updateReviewProgress'];
+  reviewControllerRef: React.MutableRefObject<ReviewController>;
+  resetReviewController: () => void;
+  reviewPolicy: ReviewPolicy;
+  reviewEngineSummary: ReviewEngineSummary;
+  setReviewedLineNodeIds: React.Dispatch<React.SetStateAction<string[]>>;
+  setAnalysisTab: Layout['setAnalysisTab'];
+  setMobileAnalysisTab: Layout['setMobileAnalysisTab'];
+  analysisTab: Layout['analysisTab'];
+  currentPositionCommand: string;
+  workspaceMode: WorkspaceMode;
+  engineEnabled: boolean;
+  aiPlayActive: boolean;
+  isAiTurn: boolean;
+  setHintPending: React.Dispatch<React.SetStateAction<boolean>>;
+  setHintMove: React.Dispatch<React.SetStateAction<string | null>>;
+  setHintUnavailable: React.Dispatch<React.SetStateAction<boolean>>;
+  applyBestMoveRef: React.MutableRefObject<boolean>;
+  pausedRef: React.MutableRefObject<boolean>;
+  stepPendingRef: React.MutableRefObject<boolean>;
+  aiSpeedRef: ReturnType<typeof usePreferences>['aiSpeedRef'];
+  setPaused: React.Dispatch<React.SetStateAction<boolean>>;
+  setAiMoveError: React.Dispatch<React.SetStateAction<string | null>>;
+  pauseAiWithMoveError: (message: string) => void;
+  candidateActiveKeyRef: React.MutableRefObject<string>;
+  candidateRequestKeyRef: React.MutableRefObject<string>;
+  setCandidateSearch: React.Dispatch<React.SetStateAction<CandidateSearch | null>>;
+  setDeepDiveActive: (next: boolean) => void;
+  currentAnalysisRequestKeyRef: React.MutableRefObject<string>;
+  activeAnalysisRequestRef: React.MutableRefObject<string>;
+  analysisStageRef: React.MutableRefObject<AnalysisStage>;
+  drillJudgeRef: React.MutableRefObject<(evalScore: number | null, hasExactEvaluation: boolean) => void>;
+  liveAnalysisPolicy: LiveAnalysisPolicy;
+  engineRecoveryTimestampsRef: React.MutableRefObject<number[]>;
+  clearAnalysisDeepenTimer: () => void;
+  setEngineNotice: React.Dispatch<React.SetStateAction<EngineNoticeState>>;
+  setAnalysisEngineMode: ReturnType<typeof usePreferences>['setAnalysisEngineMode'];
+  setEngineSafetyBootLevel: React.Dispatch<React.SetStateAction<number>>;
+  restartEngine: () => void;
+}
+
+export function handleBestMove(ctx: EngineOutputContext, uci: string, score: number, searchTag: string | null,
+  completedPvLines: PvLine[], hasEvaluation: boolean, hasExactEvaluation: boolean, scoreKind?: EvaluationScoreKind): void {
+  const { t, treeNodes, activeLineNodeIds, board, sideToMove, gameResult, currentMoveIndex, getNodeFen,
+    applyUciMove, setCurrentNodeEval, reviewStatus, cancelReview, updateReviewProgress, reviewControllerRef,
+    resetReviewController, reviewPolicy, analysisTab, currentPositionCommand, engineEnabled, aiPlayActive,
+    isAiTurn, setHintPending, setHintMove, setHintUnavailable, applyBestMoveRef, pausedRef, stepPendingRef,
+    aiSpeedRef, setPaused, setAiMoveError, pauseAiWithMoveError, candidateActiveKeyRef,
+    candidateRequestKeyRef, setCandidateSearch, setDeepDiveActive, currentAnalysisRequestKeyRef,
+    activeAnalysisRequestRef, analysisStageRef, drillJudgeRef, liveAnalysisPolicy } = ctx;
+  const reviewTag = parseReviewTag(searchTag);
+  if (reviewTag && reviewControllerRef.current.active) {
+    const controller = reviewControllerRef.current;
+    if (controller.currentNodeId !== reviewTag.nodeId || controller.phase !== reviewTag.phase) {
+      return;
+    }
+    // Grade only the retained exact reading. The latest PV can be a
+    // deeper bound even when the search already supplied an exact score.
+    if (!hasExactEvaluation) {
+      resetReviewController();
+      cancelReview(t(hasEvaluation ? 'app.review.stoppedBound' : 'app.review.stoppedNoEval'));
+      return;
+    }
+    // Loaded before this search was queued (see the review queue in App).
+    const run = reviewRunModule.get();
+    if (!run) {
+      resetReviewController();
+      cancelReview(t('app.review.stoppedLoad'));
+      return;
+    }
+    const childNodeId = treeNodes[reviewTag.nodeId]?.childrenIds.find(cid => activeLineNodeIds.includes(cid));
+    const childUci = childNodeId ? treeNodes[childNodeId]?.record?.uci : undefined;
+    run.recordReviewSearch(controller, {
+      phase: reviewTag.phase,
+      nodeId: reviewTag.nodeId,
+      fen: getNodeFen(reviewTag.nodeId),
+      child: childNodeId && childUci ? { nodeId: childNodeId, uci: childUci } : undefined,
+      bestMove: uci,
+      score,
+      scoreKind,
+      lines: completedPvLines,
+    }, reviewPolicy);
+    updateReviewProgress(controller.completed, controller.total);
+    return;
+  }
+
+  const hintTag = parseHintTag(searchTag);
+  if (hintTag) {
+    setHintPending(false);
+    if (hintTag.positionCommand !== currentPositionCommand || !aiPlayActive || isAiTurn || gameResult) return;
+    // A search can end with no move or an illegal one; explain rather than fail silently.
+    const validHint = Boolean(uci) && validateMoveStr(uci, board, sideToMove).ok;
+    setHintMove(validHint ? uci : null);
+    setHintUnavailable(!validHint);
+    return;
+  }
+
+  const aiTag = parseAiTag(searchTag);
+  if (aiTag) {
+    const shouldApplyAiMove =
+      applyBestMoveRef.current &&
+      !pausedRef.current &&
+      isAiTurn &&
+      !gameResult &&
+      aiTag.positionCommand === currentPositionCommand;
+    applyBestMoveRef.current = false;
+
+    if (shouldApplyAiMove) {
+      const choice = chooseAiMoveFromPv({
+        fallbackMove: uci || '',
+        fallbackScore: score,
+        pvLines: completedPvLines,
+        searchTag,
+        strength: aiTag.strength,
+      });
+      if (!choice.move) {
+        pauseAiWithMoveError('AI move unavailable');
+      } else if (applyUciMove(choice.move)) {
+        setAiMoveError(null);
+      } else {
+        pauseAiWithMoveError('AI move rejected');
+      }
+    }
+
+    if (shouldApplyAiMove && (aiSpeedRef.current === 'step' || stepPendingRef.current)) {
+      stepPendingRef.current = false;
+      pausedRef.current = true;
+      setPaused(true);
+    }
+    return;
+  }
+
+  const candidateTag = parseCandidateTag(searchTag);
+  if (candidateTag) {
+    if (candidateTag === candidateActiveKeyRef.current && candidateRequestKeyRef.current === currentAnalysisRequestKeyRef.current) {
+      setCandidateSearch(previous => previous?.key === candidateTag ? { ...previous, completed: true } : previous);
+      setDeepDiveActive(false);
+    }
+    return;
+  }
+
+  const analysisTag = parseAnalysisTag(searchTag);
+  if (!analysisTag) {
+    applyBestMoveRef.current = false;
+    return;
+  }
+  if (
+    analysisTag.requestKey !== activeAnalysisRequestRef.current ||
+    analysisTag.requestKey !== currentAnalysisRequestKeyRef.current
+  ) {
+    return;
+  }
+
+  if (hasExactEvaluation && currentMoveIndex >= 0 && reviewStatus !== 'done') {
+    setCurrentNodeEval(normalizeEvalForSide(score, sideToMove), scoreKind);
+  }
+  drillJudgeRef.current(hasEvaluation ? normalizeEvalForSide(score, sideToMove) : null, hasExactEvaluation);
+
+  if (analysisTag.phase === 'deep') setDeepDiveActive(false);
+
+  if (
+    analysisTag.phase === 'primary' &&
+    liveAnalysisPolicy.deepen &&
+    !document.hidden &&
+    engineEnabled &&
+    !isAiTurn &&
+    !reviewControllerRef.current.active &&
+    analysisTab === 'engine'
+  ) {
+    analysisStageRef.current = 'primary-complete';
+  } else {
+    analysisStageRef.current = analysisTag.phase === 'deep' ? 'deep-complete' : 'settled';
+  }
+}
+
+export function finalizeReview(ctx: EngineOutputContext, { computeReviewArtifacts }: typeof ReviewArtifacts): void {
+  const { treeNodes, activeLineNodeIds, setNodeReviewDataBulk, completeReview, reviewControllerRef,
+    resetReviewController, reviewEngineSummary, setReviewedLineNodeIds, setAnalysisTab, setMobileAnalysisTab } = ctx;
+  const controller = reviewControllerRef.current;
+  // Keep all in-flight results private until the entire line is reviewed.
+  // Cancel/error must not leave mixed-depth scores or erase study annotations.
+  const reviewedTree = { ...treeNodes };
+  for (const nodeId of activeLineNodeIds) {
+    const node = treeNodes[nodeId];
+    if (node?.record) reviewedTree[nodeId] = { ...node, record: {
+      ...node.record,
+      evalScoreKind: controller.provisionalKinds.get(nodeId),
+      bestMove: controller.recommendations.get(nodeId)?.bestMove,
+      bestLine: controller.recommendations.get(nodeId)?.bestLine,
+    } };
+  }
+  const reviewedAt = Date.now();
+  const { summary, annotations } = computeReviewArtifacts(
+    activeLineNodeIds,
+    reviewedTree,
+    controller.provisionalEvals,
+    reviewedAt,
+    reviewEngineSummary,
+    controller.provisionalKinds,
+    controller,
+  );
+  setNodeReviewDataBulk(annotations, { replaceRecommendations: true });
+  resetReviewController();
+  completeReview(summary);
+  setReviewedLineNodeIds(activeLineNodeIds);
+  setAnalysisTab('review');
+  setMobileAnalysisTab('review');
+}
+
+export function handleEngineWorkerError(ctx: EngineOutputContext, message: string): void {
+  const { cancelReview, reviewControllerRef, resetReviewController, workspaceMode, applyBestMoveRef,
+    activeAnalysisRequestRef, analysisStageRef, engineRecoveryTimestampsRef, clearAnalysisDeepenTimer,
+    setEngineNotice, setAnalysisEngineMode, setEngineSafetyBootLevel, restartEngine } = ctx;
+  const now = Date.now();
+  engineRecoveryTimestampsRef.current = [
+    ...engineRecoveryTimestampsRef.current.filter((timestamp) => now - timestamp < 15000),
+    now,
+  ];
+
+  applyBestMoveRef.current = false;
+  activeAnalysisRequestRef.current = '';
+  analysisStageRef.current = 'idle';
+  clearAnalysisDeepenTimer();
+
+  if (reviewControllerRef.current.active) {
+    resetReviewController();
+    cancelReview();
+  }
+
+  if (engineRecoveryTimestampsRef.current.length > 3) {
+    logDiagnosticError('Pikafish worker crashed repeatedly; automatic restart suppressed.', message);
+    setEngineNotice({ tone: 'danger', kind: 'crashed' });
+    return;
+  }
+
+  setEngineNotice({ tone: 'warning', kind: 'recovering' });
+  if (workspaceMode === 'analysis') {
+    setAnalysisEngineMode('stable');
+  }
+  if (engineRecoveryTimestampsRef.current.length >= 2) {
+    setEngineSafetyBootLevel(1);
+  }
+
+  restartEngine();
+}
