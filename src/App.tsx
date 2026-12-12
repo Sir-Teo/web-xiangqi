@@ -207,6 +207,7 @@ import { MobileAnalysisNav } from './components/shell/MobileAnalysisNav';
 import { BoardStage } from './components/shell/BoardStage';
 import { LeftPanel } from './components/shell/LeftPanel';
 import { useLayoutMode } from './hooks/useLayoutMode';
+import { useSideColumnReveal } from './hooks/useSideColumnReveal';
 import { isSideTabShown } from './utils/layoutMode';
 
 const NO_OPENING_CANDIDATES: readonly { move: string }[] = [];
@@ -3554,6 +3555,7 @@ function App() {
    */
   const { cards: mistakeCards, update: updateMistakeQueue } = useMistakeQueue();
   const trainVisible = leftPanelTab === 'train' && isSideTabShown('train', sideTabState);
+  useSideColumnReveal(isTwoColumn, mobileAnalysisTab, leftPanelTab, setRightWidth, DEFAULT_RIGHT_PANEL_WIDTH);
   const [queueClock, setQueueClock] = useState(() => Date.now());
   useEffect(() => {
     if (!trainVisible) return;

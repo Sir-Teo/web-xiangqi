@@ -95,6 +95,17 @@ async function twoColumns(browser) {
     await page.getByTestId('mobile-analysis-tab-moves').click();
     await page.waitForFunction(() => document.querySelector('.main-container')?.dataset.mobileTab === 'moves');
     assert.ok(await page.locator('.mtree-row').first().isVisible(), `${where}: Moves brings the move list back`);
+
+    // A collapsed column hides its tabs; opening a panel by command brings the column back.
+    await handle.focus();
+    await page.keyboard.press('Home');
+    await page.waitForFunction(() => document.querySelector('[data-testid="right-panel-resize-handle"]')?.getAttribute('aria-valuenow') === '0');
+    assert.equal(await tabs.isVisible(), false, `${where}: a collapsed column hides its tabs`);
+    await page.keyboard.press('ControlOrMeta+k');
+    await page.getByRole('combobox').fill('Evaluation graph');
+    await page.keyboard.press('Enter');
+    await page.getByRole('slider', { name: 'Evaluation graph move navigator' }).waitFor();
+    assert.equal(await tabs.isVisible(), true, `${where}: the graph command reopens the column`);
     assert.deepEqual(errors, []);
     await context.close();
   }
