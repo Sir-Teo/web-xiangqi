@@ -6,7 +6,8 @@ import { currentStreak } from '../../utils/puzzleProgress';
 import { localDateKey, mateLength, nextPuzzle, positionAfter, readPuzzleLine } from '../../utils/puzzles';
 import { formatMoveInStyle, type XiangqiNotationStyle } from '../../utils/xiangqiNotation';
 import { getPuzzleFilter, getPuzzleProgress, loadPuzzleSet, recordOutcome, type PuzzleStart } from './puzzleStore';
-import { PUZZLE_TEXT as T } from './puzzleText';
+import { puzzleAskText, puzzleDailyText, puzzleHintText, puzzleSlipsText, puzzleStreakNowText } from './puzzleText';
+import '../../i18n/messages/en/train';
 import './Puzzles.css';
 
 export interface PuzzleRunnerProps {
@@ -60,7 +61,7 @@ function linePath(treeNodes: Record<string, MoveTreeNode>, nodeId: string) {
  * puzzleStore). Rendered beside the board while a puzzle is open.
  */
 export function PuzzleRunner({ puzzle, rootFen, currentNodeId, treeNodes, onPlay, onJump, onStart, onClose }: PuzzleRunnerProps) {
-    const { locale } = useI18n();
+    const { t, locale } = useI18n();
     const [session, setSession] = useState(() => fresh(puzzle));
     const current = session.puzzle === puzzle ? session : fresh(puzzle);
     if (session.puzzle !== puzzle) setSession(current);
@@ -135,7 +136,7 @@ export function PuzzleRunner({ puzzle, rootFen, currentNodeId, treeNodes, onPlay
         const piece = before.board[Number(move[1])][move.charCodeAt(0) - 97] ?? '';
         const prefix = formatMoveInStyle(before.board, move, style).slice(0, 2);
         if (!current.hinted && !current.revealed) recordOutcome(puzzle, 'slip');
-        setSession((value) => ({ ...value, hinted: true, clean: false, hint: T.hint(T.pieces[piece.toUpperCase()] ?? 'piece', prefix) }));
+        setSession((value) => ({ ...value, hinted: true, clean: false, hint: puzzleHintText(piece, prefix, t) }));
     };
     const reveal = () => {
         if (current.finished) return;
@@ -177,55 +178,55 @@ export function PuzzleRunner({ puzzle, rootFen, currentNodeId, treeNodes, onPlay
     let headline: string;
     let detail: string;
     if (current.unplayable) {
-        kind = 'repeat'; headline = T.unplayable; detail = '';
+        kind = 'repeat'; headline = t('train.puzzle.unplayable'); detail = '';
     } else if (current.finished === 'solved') {
         kind = 'best';
-        headline = T.solved;
-        detail = current.clean ? T.solvedClean : T.solvedSlips(current.slips, current.hinted);
-        if (current.streak !== null) detail = `${detail} ${T.streakNow(current.streak)}`;
+        headline = t('train.puzzle.solved');
+        detail = current.clean ? t('train.puzzle.solvedClean') : puzzleSlipsText(current.slips, current.hinted, t);
+        if (current.streak !== null) detail = t('train.puzzle.detailWithStreak', { detail, streak: puzzleStreakNowText(current.streak, t) });
     } else if (current.revealed) {
-        kind = 'shown'; headline = T.revealed; detail = T.revealedDetail;
+        kind = 'shown'; headline = t('train.puzzle.revealed'); detail = t('train.puzzle.revealedDetail');
     } else if (state.kind === 'wrong') {
-        kind = 'wrong'; headline = T.wrong(moveText(state.step, state.move)); detail = T.wrongDetail;
+        kind = 'wrong'; headline = t('train.puzzle.wrong', { move: moveText(state.step, state.move) }); detail = t('train.puzzle.wrongDetail');
     } else if (state.kind === 'off-line') {
-        kind = 'repeat'; headline = T.offLine; detail = T.offLineDetail;
+        kind = 'repeat'; headline = t('train.puzzle.offLine'); detail = t('train.puzzle.offLineDetail');
     } else if (replyDue) {
-        kind = 'pending'; headline = T.replying; detail = '';
+        kind = 'pending'; headline = t('train.puzzle.replying'); detail = '';
     } else if (current.wrong && current.wrong.step === nextStep) {
-        kind = 'wrong'; headline = T.wrong(current.wrong.text); detail = current.hint ?? T.askDetail;
+        kind = 'wrong'; headline = t('train.puzzle.wrong', { move: current.wrong.text }); detail = current.hint ?? t('train.puzzle.askDetail');
     } else if (nextStep > 0) {
-        kind = 'asking'; headline = T.keepGoing;
-        detail = current.hint ?? T.replied(moveText(nextStep - 1, puzzle.moves[nextStep - 1]));
+        kind = 'asking'; headline = t('train.puzzle.keepGoing');
+        detail = current.hint ?? t('train.puzzle.replied', { move: moveText(nextStep - 1, puzzle.moves[nextStep - 1]) });
     } else {
-        kind = 'asking'; headline = T.ask(puzzle.side, mateIn); detail = current.hint ?? T.askDetail;
+        kind = 'asking'; headline = puzzleAskText(puzzle.side, mateIn, t); detail = current.hint ?? t('train.puzzle.askDetail');
     }
     const inProgress = !current.finished && !current.revealed && !current.unplayable;
     const finished = Boolean(current.finished) || current.unplayable;
 
     return (
-        <div className={`drill-banner drill-banner-${kind} puzzle-banner`} role="group" aria-label={T.heading} data-testid="puzzle-runner" data-state={kind} data-puzzle-id={puzzle.id}>
+        <div className={`drill-banner drill-banner-${kind} puzzle-banner`} role="group" aria-label={t('train.puzzle.heading')} data-testid="puzzle-runner" data-state={kind} data-puzzle-id={puzzle.id}>
             <div className="drill-banner-copy" role="status">
-                <span className="drill-banner-kicker">{puzzle.daily ? T.kickerDaily(puzzle.daily) : T.kicker(puzzle.rating)}</span>
+                <span className="drill-banner-kicker">{puzzle.daily ? puzzleDailyText(puzzle.daily, t, locale) : t('train.puzzle.kicker', { rating: puzzle.rating })}</span>
                 <strong>{headline}</strong>
                 {detail ? <em>{detail}</em> : null}
             </div>
             <div className="drill-banner-actions">
                 {inProgress && state.kind === 'off-line' ? (
-                    <button type="button" className="chip-btn chip-btn-primary" onClick={backToPuzzle} data-testid="puzzle-back-btn">{T.backToPuzzle}</button>
+                    <button type="button" className="chip-btn chip-btn-primary" onClick={backToPuzzle} data-testid="puzzle-back-btn">{t('train.puzzle.back')}</button>
                 ) : null}
                 {inProgress && state.kind !== 'off-line' ? (
-                    <button type="button" className="chip-btn" onClick={hint} disabled={current.hinted || replyDue} data-testid="puzzle-hint-btn">{T.hintButton}</button>
+                    <button type="button" className="chip-btn" onClick={hint} disabled={current.hinted || replyDue} data-testid="puzzle-hint-btn">{t('train.puzzle.hintButton')}</button>
                 ) : null}
                 {inProgress ? (
-                    <button type="button" className="chip-btn" onClick={reveal} data-testid="puzzle-solution-btn">{T.showSolution}</button>
+                    <button type="button" className="chip-btn" onClick={reveal} data-testid="puzzle-solution-btn">{t('train.puzzle.showSolution')}</button>
                 ) : null}
                 {finished || current.revealed ? (
-                    <button type="button" className="chip-btn" onClick={retry} data-testid="puzzle-retry-btn">{T.retry}</button>
+                    <button type="button" className="chip-btn" onClick={retry} data-testid="puzzle-retry-btn">{t('train.puzzle.retry')}</button>
                 ) : null}
                 {finished || current.revealed ? (
-                    <button type="button" className="chip-btn chip-btn-primary" onClick={next} data-testid="puzzle-next-btn">{T.next}</button>
+                    <button type="button" className="chip-btn chip-btn-primary" onClick={next} data-testid="puzzle-next-btn">{t('train.puzzle.next')}</button>
                 ) : null}
-                <button type="button" className="chip-btn" onClick={onClose} aria-label={T.closeLabel} data-testid="puzzle-close-btn">{T.close}</button>
+                <button type="button" className="chip-btn" onClick={onClose} aria-label={t('train.puzzle.closeLabel')} data-testid="puzzle-close-btn">{t('train.puzzle.close')}</button>
             </div>
         </div>
     );

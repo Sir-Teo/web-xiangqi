@@ -5,26 +5,33 @@ import type { ReviewStatus } from '../../hooks/useGameReview';
 import type { PhaseAccuracySummary, ReviewKeyMoment, ReviewSide, ReviewSummary } from '../../utils/review';
 import { filterKeyMoments } from '../../utils/reviewArtifacts';
 import type { GamePhase } from '../../utils/gamePhase';
-import { type NarrativeTag, narrativeTagToneClass } from '../../utils/narrativeTags';
+import { type NarrativeTag, narrativeTagText, narrativeTagToneClass } from '../../utils/narrativeTags';
 import {
-    describeReviewEngineSummary,
     formatWinPercentLoss,
-    formatWinPercentLossLabel,
-    formatReviewNoteForDisplay,
-    formatReviewEngineSummary,
-    formatReviewQuality,
-    formatReviewQualityCount,
     formatAverageCentipawnLoss,
-    formatReviewProgressDetail,
     getWinPercentLossForMove,
     getMoveQualityClassName,
     isFiniteNumber,
+    type ReviewMoveQuality,
 } from '../../utils/review';
 import { formatEvaluationText, type EvaluationScoreKind } from '../../utils/engineEvalReading';
 import { isBestLineWorthShowing } from '../../utils/engineBestLine';
 import { formatUciMove } from '../../utils/moveNotation';
 import { REVIEW_MOVE_LABELS, formatReviewLabel, type ReviewMoveLabel } from '../../utils/reviewLabels';
-import { describeReviewLabel, renderReviewWhy } from '../../utils/reviewText';
+import {
+    describeReviewLabel,
+    renderReviewWhy,
+    reviewChanceDropText,
+    reviewEngineDetailText,
+    reviewEngineSummaryText,
+    reviewNoteText,
+    reviewProgressDetailText,
+    reviewQualityCountText,
+} from '../../utils/reviewText';
+import type { MessageKey, Translate } from '../../i18n/core';
+import { useI18n } from '../../i18n/react';
+import '../../i18n/messages/en/review';
+import '../../i18n/messages/en/utilsTextStartup';
 
 /** The published method: budgets, thresholds, labels and the accuracy formula. */
 export const GRADING_DOC_URL = 'https://github.com/Sir-Teo/web-xiangqi/blob/main/docs/grading.md';
@@ -34,6 +41,22 @@ const LABEL_QUALITY_CLASS: Record<ReviewMoveLabel, string> = {
     'missed-win': 'quality-blunder',
     'slower-mate': 'quality-good',
 };
+
+const QUALITY_KEYS: Record<ReviewMoveQuality, MessageKey> = {
+    best: 'quality.best',
+    good: 'quality.good',
+    inaccuracy: 'quality.inaccuracy',
+    mistake: 'quality.mistake',
+    blunder: 'quality.blunder',
+};
+
+const PHASE_KEYS: Record<GamePhase, { name: MessageKey; inSentence: MessageKey }> = {
+    opening: { name: 'review.phase.opening', inSentence: 'review.phaseIn.opening' },
+    middleGame: { name: 'review.phase.middleGame', inSentence: 'review.phaseIn.middleGame' },
+    endgame: { name: 'review.phase.endgame', inSentence: 'review.phaseIn.endgame' },
+};
+
+const sideName = (side: ReviewSide, t: Translate) => t(side === 'red' ? 'side.red' : 'side.black');
 
 type Props = {
     status: ReviewStatus;
@@ -105,14 +128,16 @@ export const ReviewPanel = memo(function ReviewPanel({
     formatMoveText = (_nodeId, uci) => formatUciMove(uci),
     formatLineText = (_nodeId, moves) => moves.map((uci) => formatUciMove(uci)).join(' '),
 }: Props) {
+    const { t, locale } = useI18n();
     const reviewActionRef = useRef<HTMLButtonElement>(null);
     const reviewTitleRef = useRef<HTMLHeadingElement>(null);
-    const reviewActionText = status === 'running' ? 'Cancel' : status === 'done' ? 'Re-run' : startLabel ?? (canStart ? 'Run Review' : 'Engine Loading');
+    const reviewActionText = status === 'running' ? t('review.cancel') : status === 'done' ? t('review.rerun') : startLabel ?? (canStart ? t('review.run') : t('review.engineLoading'));
     // Each name starts with the visible text, so voice control can say what it sees (WCAG 2.5.3).
-    const reviewActionAriaLabel = status === 'running' ? 'Cancel running game review'
+    const unavailableReason = startTitle ?? t('review.notReady');
+    const reviewActionAriaLabel = status === 'running' ? t('review.cancelLabel')
         : status === 'done'
-            ? (canStart ? 'Re-run game review' : `Re-run game review unavailable: ${startTitle ?? 'not ready'}`)
-            : (canStart ? undefined : `${reviewActionText}, game review unavailable: ${startTitle ?? 'not ready'}`);
+            ? (canStart ? t('review.rerunLabel') : t('review.rerunUnavailable', { reason: unavailableReason }))
+            : (canStart ? undefined : t('review.startUnavailable', { action: reviewActionText, reason: unavailableReason }));
     useEffect(() => {
         const target = document.activeElement;
         if (target !== reviewActionRef.current && target !== reviewTitleRef.current) return;
@@ -131,24 +156,28 @@ export const ReviewPanel = memo(function ReviewPanel({
     }, [status, summary?.lineSignature, summary?.reviewedAt]);
 
     const progressPercent = Math.max(0, Math.min(100, Math.round(progress * 100)));
-    const progressDetail = formatReviewProgressDetail(progressCompleted, progressTotal);
+    const progressDetail = reviewProgressDetailText(progressCompleted, progressTotal, t);
+    const progressText = t('review.percentComplete', { percent: progressPercent });
     const focusMoment = summary?.keyMoments[0] ?? null;
-    const reviewEngineLabel = formatReviewEngineSummary(summary?.engine);
-    const reviewEngineDetail = `Review engine: ${describeReviewEngineSummary(summary?.engine)}`;
+    const reviewEngineLabel = reviewEngineSummaryText(summary?.engine, t);
+    const reviewEngineDetail = t('review.engineLabel', { engine: reviewEngineDetailText(summary?.engine, t) });
     const averageLossLabel = isFiniteNumber(summary?.averageCentipawnLoss)
-        ? `Average centipawn loss ${formatAverageCentipawnLoss(summary.averageCentipawnLoss)}`
+        ? t('review.avgLossLabel', { loss: formatLoss(summary.averageCentipawnLoss, t) })
         : '';
     const sideAccuracyBreakdown = summary ? [
-        { key: 'red', label: 'Red', value: summary.redAccuracy, loss: summary.redAverageCentipawnLoss },
-        { key: 'black', label: 'Black', value: summary.blackAccuracy, loss: summary.blackAverageCentipawnLoss },
+        { key: 'red', label: t('side.red'), value: summary.redAccuracy, loss: summary.redAverageCentipawnLoss },
+        { key: 'black', label: t('side.black'), value: summary.blackAccuracy, loss: summary.blackAverageCentipawnLoss },
     // Reject NaN, not just non-numbers.
     ].filter((item): item is { key: 'red' | 'black'; label: string; value: number; loss: number | undefined } => isFiniteNumber(item.value)) : [];
+    const sideAccuracyLabel = (item: { label: string; value: number; loss: number | undefined }) => isFiniteNumber(item.loss)
+        ? t('review.sideAccuracyLoss', { side: item.label, accuracy: formatAccuracyPercent(item.value, t), loss: formatLoss(item.loss, t) })
+        : t('review.sideAccuracy', { side: item.label, accuracy: formatAccuracyPercent(item.value, t) });
     const qualityBreakdown = summary ? [
-        { key: 'best', label: 'Best', count: summary.bestCount },
-        { key: 'good', label: 'Good', count: summary.goodCount },
-        { key: 'inaccuracy', label: 'Inaccuracy', count: summary.inaccuracyCount },
-        { key: 'mistake', label: 'Mistake', count: summary.mistakeCount },
-        { key: 'blunder', label: 'Blunder', count: summary.blunderCount },
+        { key: 'best', count: summary.bestCount },
+        { key: 'good', count: summary.goodCount },
+        { key: 'inaccuracy', count: summary.inaccuracyCount },
+        { key: 'mistake', count: summary.mistakeCount },
+        { key: 'blunder', count: summary.blunderCount },
     ] as const : [];
     const labelBreakdown = REVIEW_MOVE_LABELS.flatMap((label) => {
         const count = summary?.labelCounts?.[label] ?? 0;
@@ -156,8 +185,8 @@ export const ReviewPanel = memo(function ReviewPanel({
     });
     /** Why a mistake was one, with the engine's move in the reader's notation; the grading note otherwise. */
     const explainMoment = (moment: ReviewKeyMoment) => moment.why
-        ? renderReviewWhy(moment.why, (uci) => formatMoveText(moment.nodeId, uci))
-        : formatReviewNoteForDisplay(moment.note, moment.bestMove);
+        ? renderReviewWhy(moment.why, (uci) => formatMoveText(moment.nodeId, uci), t)
+        : reviewNoteText(moment.note, moment.bestMove, t);
     /**
      * Roving tab stop over the moment list: Up/Down between cards, Home/End to the ends;
      * only the stop card's actions are tabbable.
@@ -201,8 +230,8 @@ export const ReviewPanel = memo(function ReviewPanel({
         <div className="review-panel">
             <div className="review-panel-header">
                 <div>
-                    <h3 ref={reviewTitleRef} tabIndex={-1}>Game Review</h3>
-                    <p>Critical moments, engine alternatives, and replay jump points.</p>
+                    <h3 ref={reviewTitleRef} tabIndex={-1}>{t('review.title')}</h3>
+                    <p>{t('review.intro')}</p>
                 </div>
                 <div className="review-panel-actions">
                     {status === 'done' && onStartDrill ? (
@@ -211,12 +240,10 @@ export const ReviewPanel = memo(function ReviewPanel({
                             className="chip-btn chip-btn-primary"
                             onClick={onStartDrill}
                             disabled={!drillAvailable}
-                            title={drillAvailable
-                                ? 'Replay each key moment as a question: find a better move than the one played'
-                                : 'Nothing to learn from: the review found no key moment with a better move'}
+                            title={drillAvailable ? t('review.drillTitle') : t('review.drillNone')}
                             data-testid="learn-from-mistakes-btn"
                         >
-                            Learn from mistakes
+                            {t('review.drill')}
                         </button>
                     ) : null}
                     {/* Keep Run/Cancel/Re-run mounted so completion retains focus. */}
@@ -226,7 +253,7 @@ export const ReviewPanel = memo(function ReviewPanel({
                         className={`chip-btn${status === 'idle' ? ' chip-btn-primary' : ''}`}
                         onClick={status === 'running' ? onCancel : onStart}
                         disabled={status !== 'running' && !canStart}
-                        title={status === 'running' ? 'Cancel running game review' : startTitle}
+                        title={status === 'running' ? t('review.cancelLabel') : startTitle}
                         aria-label={reviewActionAriaLabel}
                         data-testid={status === 'running' ? 'cancel-review-btn' : status === 'done' ? 'rerun-review-btn' : 'start-review-btn'}
                     >
@@ -242,11 +269,11 @@ export const ReviewPanel = memo(function ReviewPanel({
                                 target?.focus({ preventScroll: true });
                                 onClear();
                             }}
-                            title="Clear completed game review"
-                            aria-label="Clear completed game review"
+                            title={t('review.clearLabel')}
+                            aria-label={t('review.clearLabel')}
                             data-testid="clear-review-btn"
                         >
-                            Clear
+                            {t('review.clear')}
                         </button>
                     ) : null}
                 </div>
@@ -257,40 +284,36 @@ export const ReviewPanel = memo(function ReviewPanel({
             {status === 'running' ? (
                 <div className="review-progress-card">
                     <div className="review-progress-copy">
-                        <strong>Reviewing line…</strong>
+                        <strong>{t('review.reviewing')}</strong>
                         <span>
-                            {progressPercent}% complete
+                            {progressText}
                             {progressDetail ? <span className="review-progress-detail"> · {progressDetail}</span> : null}
                         </span>
                     </div>
                     <div
                         className="review-progress-track"
                         role="progressbar"
-                        aria-label="Game review progress"
+                        aria-label={t('review.progressLabel')}
                         aria-valuemin={0}
                         aria-valuemax={100}
                         aria-valuenow={progressPercent}
-                        aria-valuetext={progressDetail ? `${progressPercent}% complete, ${progressDetail}` : `${progressPercent}% complete`}
+                        aria-valuetext={progressDetail ? t('review.percentCompleteDetail', { percent: progressPercent, detail: progressDetail }) : progressText}
                     >
                         <div className="review-progress-fill" style={{ width: `${progressPercent}%` }} />
                     </div>
-                    <small>Scores update when the review finishes. Cancel keeps your existing annotations.</small>
+                    <small>{t('review.progressNote')}</small>
                 </div>
             ) : null}
 
             {status === 'done' && summary ? (
                 <>
                     {onReviewedLine ? null : (
-                        <p className="review-off-line" data-testid="review-off-line">
-                            The board has left the line this review covers. Everything below is still
-                            the reviewed game's — re-run the review to score the line you are on now.
-                            Saving from here keeps the moves, not the review.
-                        </p>
+                        <p className="review-off-line" data-testid="review-off-line">{t('review.offLine')}</p>
                     )}
                     <div className="review-summary-grid">
                         <div className="review-summary-card">
-                            <span title="Heuristic move quality based on engine advantage changes, not a win probability">Accuracy</span>
-                            <strong>{formatAccuracyPercent(summary.accuracy)}</strong>
+                            <span title={t('review.accuracyTitle')}>{t('review.accuracy')}</span>
+                            <strong>{formatAccuracyPercent(summary.accuracy, t)}</strong>
                         </div>
                         {isFiniteNumber(summary.averageCentipawnLoss) ? (
                             <div
@@ -299,8 +322,8 @@ export const ReviewPanel = memo(function ReviewPanel({
                                 aria-label={averageLossLabel}
                                 title={averageLossLabel}
                             >
-                                <span>Avg loss</span>
-                                <strong>{formatAverageCentipawnLoss(summary.averageCentipawnLoss)}</strong>
+                                <span>{t('review.avgLoss')}</span>
+                                <strong>{formatLoss(summary.averageCentipawnLoss, t)}</strong>
                             </div>
                         ) : null}
                         {sideAccuracyBreakdown.map((item) => (
@@ -308,13 +331,13 @@ export const ReviewPanel = memo(function ReviewPanel({
                                 key={item.key}
                                 className="review-summary-card"
                                 data-testid={`review-${item.key}-accuracy`}
-                                aria-label={`${item.label} accuracy ${formatAccuracyPercent(item.value)}${isFiniteNumber(item.loss) ? `, average centipawn loss ${formatAverageCentipawnLoss(item.loss)}` : ''}`}
-                                title={`${item.label} accuracy ${formatAccuracyPercent(item.value)}${isFiniteNumber(item.loss) ? `, average centipawn loss ${formatAverageCentipawnLoss(item.loss)}` : ''}`}
+                                aria-label={sideAccuracyLabel(item)}
+                                title={sideAccuracyLabel(item)}
                             >
                                 <span>{item.label}</span>
                                 <strong>{item.value}%</strong>
                                 {isFiniteNumber(item.loss) ? (
-                                    <em>{formatAverageCentipawnLoss(item.loss)} loss</em>
+                                    <em>{t('review.sideLoss', { loss: formatLoss(item.loss, t) })}</em>
                                 ) : null}
                             </div>
                         ))}
@@ -325,75 +348,85 @@ export const ReviewPanel = memo(function ReviewPanel({
                             aria-label={reviewEngineDetail}
                             title={reviewEngineDetail}
                         >
-                            <span>Engine</span>
+                            <span>{t('review.engine')}</span>
                             <strong>{reviewEngineLabel}</strong>
-                            <em>Reviewed {new Date(summary.reviewedAt).toLocaleDateString(undefined, {
-                                year: 'numeric', month: 'short', day: 'numeric',
+                            <em>{t('review.reviewedOn', {
+                                // English keeps the host's date format; other languages write dates in their own.
+                                date: new Date(summary.reviewedAt).toLocaleDateString(locale === 'en' ? undefined : locale, {
+                                    year: 'numeric', month: 'short', day: 'numeric',
+                                }),
                             })}</em>
                         </div>
                     </div>
 
                     {phaseAccuracy.length > 1 ? (
-                        <div className="review-phase-accuracy" aria-label="Accuracy by phase">
-                            {phaseAccuracy.map((phase) => (
-                                <button
-                                    key={phase.phase}
-                                    type="button"
-                                    className={`review-phase-row${momentPhaseFilter === phase.phase ? ' selected' : ''}`}
-                                    aria-pressed={momentPhaseFilter === phase.phase}
-                                    title={momentPhaseFilter === phase.phase
-                                        ? 'Show key moments from the whole game again'
-                                        : `Show only key moments from the ${phase.label.toLowerCase()}`}
-                                    onClick={() => setMomentPhaseFilter(
-                                        momentPhaseFilter === phase.phase ? 'all' : phase.phase
-                                    )}
-                                >
-                                    <span className="review-phase-label">{phase.label}</span>
-                                    <span className="review-phase-scores">
-                                        {isFiniteNumber(phase.redAccuracy) ? (
-                                            <span aria-label={`Red accuracy in the ${phase.label.toLowerCase()} ${phase.redAccuracy}%`}>
-                                                <i aria-hidden="true">R</i> <strong>{phase.redAccuracy}%</strong>
-                                            </span>
-                                        ) : null}
-                                        {isFiniteNumber(phase.blackAccuracy) ? (
-                                            <span aria-label={`Black accuracy in the ${phase.label.toLowerCase()} ${phase.blackAccuracy}%`}>
-                                                <i aria-hidden="true">B</i> <strong>{phase.blackAccuracy}%</strong>
-                                            </span>
-                                        ) : null}
-                                    </span>
-                                    <span className="review-phase-count">
-                                        {phase.moves} {phase.moves === 1 ? 'move' : 'moves'}
-                                    </span>
-                                </button>
-                            ))}
+                        <div className="review-phase-accuracy" aria-label={t('review.byPhase')}>
+                            {phaseAccuracy.map((phase) => {
+                                const name = t(PHASE_KEYS[phase.phase].name);
+                                const inSentence = t(PHASE_KEYS[phase.phase].inSentence);
+                                return (
+                                    <button
+                                        key={phase.phase}
+                                        type="button"
+                                        className={`review-phase-row${momentPhaseFilter === phase.phase ? ' selected' : ''}`}
+                                        aria-pressed={momentPhaseFilter === phase.phase}
+                                        title={momentPhaseFilter === phase.phase
+                                            ? t('review.phaseAll')
+                                            : t('review.phaseOnly', { phase: inSentence })}
+                                        onClick={() => setMomentPhaseFilter(
+                                            momentPhaseFilter === phase.phase ? 'all' : phase.phase
+                                        )}
+                                    >
+                                        <span className="review-phase-label">{name}</span>
+                                        <span className="review-phase-scores">
+                                            {isFiniteNumber(phase.redAccuracy) ? (
+                                                <span aria-label={t('review.phaseRedAccuracy', { phase: inSentence, accuracy: phase.redAccuracy })}>
+                                                    <i aria-hidden="true">{t('review.redShort')}</i> <strong>{phase.redAccuracy}%</strong>
+                                                </span>
+                                            ) : null}
+                                            {isFiniteNumber(phase.blackAccuracy) ? (
+                                                <span aria-label={t('review.phaseBlackAccuracy', { phase: inSentence, accuracy: phase.blackAccuracy })}>
+                                                    <i aria-hidden="true">{t('review.blackShort')}</i> <strong>{phase.blackAccuracy}%</strong>
+                                                </span>
+                                            ) : null}
+                                        </span>
+                                        <span className="review-phase-count">
+                                            {t(phase.moves === 1 ? 'review.movesOne' : 'review.movesMany', { count: phase.moves })}
+                                        </span>
+                                    </button>
+                                );
+                            })}
                         </div>
                     ) : null}
 
                     {narrativeTags.length > 0 ? (
-                        <div className="review-narratives" role="group" aria-label="Game summary">
-                            {narrativeTags.map(tag => (
-                                <span key={tag.id} className={narrativeTagToneClass(tag.tone)} title={tag.title}>
-                                    {tag.label}
-                                </span>
-                            ))}
+                        <div className="review-narratives" role="group" aria-label={t('review.gameSummary')}>
+                            {narrativeTags.map(tag => {
+                                const text = narrativeTagText(tag, t);
+                                return (
+                                    <span key={tag.id} className={narrativeTagToneClass(tag.tone)} title={text.title}>
+                                        {text.label}
+                                    </span>
+                                );
+                            })}
                         </div>
                     ) : null}
 
-                    <div className="review-quality-breakdown" role="group" aria-label="Review quality breakdown">
+                    <div className="review-quality-breakdown" role="group" aria-label={t('review.breakdown')}>
                         {labelBreakdown.map((item) => (
                             <div
                                 key={item.label}
                                 className={`review-quality-chip ${LABEL_QUALITY_CLASS[item.label]}`}
                                 data-testid={`review-label-${item.label}`}
-                                aria-label={`${formatReviewLabel(item.label)}: ${item.count}`}
-                                title={describeReviewLabel(item.label)}
+                                aria-label={t('review.labelCount', { label: formatReviewLabel(item.label, t), count: item.count })}
+                                title={describeReviewLabel(item.label, t)}
                             >
-                                <span>{formatReviewLabel(item.label)}</span>
+                                <span>{formatReviewLabel(item.label, t)}</span>
                                 <strong>{item.count}</strong>
                             </div>
                         ))}
                         {qualityBreakdown.map((item) => {
-                            const countLabel = formatReviewQualityCount(item.key, item.count);
+                            const countLabel = reviewQualityCountText(item.key, item.count, t);
                             return (
                                 <div
                                     key={item.key}
@@ -402,7 +435,7 @@ export const ReviewPanel = memo(function ReviewPanel({
                                     aria-label={countLabel}
                                     title={countLabel}
                                 >
-                                    <span>{item.label}</span>
+                                    <span>{t(QUALITY_KEYS[item.key])}</span>
                                     <strong>{item.count}</strong>
                                 </div>
                             );
@@ -413,40 +446,40 @@ export const ReviewPanel = memo(function ReviewPanel({
                         href={GRADING_DOC_URL}
                         target="_blank"
                         rel="noopener noreferrer"
-                        title="Budgets, thresholds, labels and the accuracy formula"
+                        title={t('review.gradingTitle')}
                         style={{ alignSelf: 'flex-start', textDecoration: 'none' }}
                         data-testid="review-grading-link"
                     >
-                        How grading works
+                        {t('review.grading')}
                     </a>
 
                     <div className="review-focus-card" data-testid="review-focus-card">
-                        <span>Study focus</span>
+                        <span>{t('review.focus')}</span>
                         {focusMoment ? (
                             <>
-                                <strong>{formatMomentGrade(focusMoment)} at ply {focusMoment.ply}</strong>
+                                <strong>{t('review.gradeAtPly', { grade: formatMomentGrade(focusMoment, t), ply: focusMoment.ply })}</strong>
                                 <div
                                     className="review-eval-transition"
                                     data-testid="review-focus-eval"
-                                    aria-label={formatReviewEvalChangeLabel(focusMoment)}
-                                    title={formatReviewEvalTitle(focusMoment)}
+                                    aria-label={formatReviewEvalChangeLabel(focusMoment, t)}
+                                    title={formatReviewEvalTitle(focusMoment, t)}
                                 >
-                                    <span>{formatReviewSide(focusMoment.side)} POV</span>
-                                    <strong>{formatReviewEvalScoreForSide(focusMoment.evalBefore, focusMoment.side, focusMoment.evalBeforeKind)}</strong>
+                                    <span>{t('review.pov', { side: sideName(focusMoment.side, t) })}</span>
+                                    <strong>{formatReviewEvalScoreForSide(focusMoment.evalBefore, focusMoment.side, t, focusMoment.evalBeforeKind)}</strong>
                                     <em aria-hidden="true">→</em>
-                                    <strong>{formatReviewEvalScoreForSide(focusMoment.evalAfter, focusMoment.side, focusMoment.evalAfterKind)}</strong>
+                                    <strong>{formatReviewEvalScoreForSide(focusMoment.evalAfter, focusMoment.side, t, focusMoment.evalAfterKind)}</strong>
                                 </div>
                                 <div
                                     className="review-chance-loss"
                                     data-testid="review-focus-chance"
-                                    aria-label={formatReviewChanceLossLabel(focusMoment)}
-                                    title={formatReviewChanceLossLabel(focusMoment)}
+                                    aria-label={formatReviewChanceLossLabel(focusMoment, t)}
+                                    title={formatReviewChanceLossLabel(focusMoment, t)}
                                 >
-                                    <span>Chance</span>
+                                    <span>{t('review.chance')}</span>
                                     <strong>{formatReviewChanceLoss(focusMoment)}</strong>
                                 </div>
                                 {focusMoment.bestMove ? (
-                                    <em>Try {formatMoveText(focusMoment.nodeId, focusMoment.bestMove)}</em>
+                                    <em>{t('review.tryMove', { move: formatMoveText(focusMoment.nodeId, focusMoment.bestMove) })}</em>
                                 ) : null}
                                 {/* What the better move prepares: the engine's line, which arrives free with `bestmove`. */}
                                 {isBestLineWorthShowing(focusMoment.bestLine) ? (
@@ -462,41 +495,41 @@ export const ReviewPanel = memo(function ReviewPanel({
                             </>
                         ) : (
                             <>
-                                <strong>Clean main line</strong>
-                                <p>No critical swings found in this review.</p>
+                                <strong>{t('review.cleanLine')}</strong>
+                                <p>{t('review.cleanLineDetail')}</p>
                             </>
                         )}
                     </div>
 
                     <div className="review-moment-header">
                         <div className="review-moment-heading">
-                            <span>Key moments</span>
+                            <span>{t('review.keyMoments')}</span>
                             <strong data-testid="review-moment-count">{filteredKeyMoments.length}/{totalKeyMoments}</strong>
                         </div>
                         {totalKeyMoments > 0 ? (
-                            <div className="review-moment-filters" role="group" aria-label="Filter review key moments">
+                            <div className="review-moment-filters" role="group" aria-label={t('review.filters')}>
                                 <select
                                     className="review-moment-filter app-select"
                                     value={momentSideFilter}
                                     onChange={(event) => setMomentSideFilter(event.target.value as ReviewMomentSideFilter)}
-                                    aria-label="Filter review moments by side"
+                                    aria-label={t('review.filterSide')}
                                     data-testid="review-moment-side-filter"
                                 >
-                                    <option value="all">All sides</option>
-                                    <option value="red">Red</option>
-                                    <option value="black">Black</option>
+                                    <option value="all">{t('review.allSides')}</option>
+                                    <option value="red">{t('side.red')}</option>
+                                    <option value="black">{t('side.black')}</option>
                                 </select>
                                 <select
                                     className="review-moment-filter app-select"
                                     value={momentQualityFilter}
                                     onChange={(event) => setMomentQualityFilter(event.target.value as ReviewMomentQualityFilter)}
-                                    aria-label="Filter review moments by severity"
+                                    aria-label={t('review.filterSeverity')}
                                     data-testid="review-moment-quality-filter"
                                 >
-                                    <option value="all">All issues</option>
-                                    <option value="blunder">Blunders</option>
-                                    <option value="mistake">Mistakes</option>
-                                    <option value="inaccuracy">Inaccuracies</option>
+                                    <option value="all">{t('review.allIssues')}</option>
+                                    <option value="blunder">{t('review.blunders')}</option>
+                                    <option value="mistake">{t('review.mistakes')}</option>
+                                    <option value="inaccuracy">{t('review.inaccuracies')}</option>
                                 </select>
                             </div>
                         ) : null}
@@ -522,36 +555,39 @@ export const ReviewPanel = memo(function ReviewPanel({
                                         aria-current={currentNodeId === moment.nodeId ? 'true' : undefined}
                                     >
                                         <div className="review-moment-topline">
-                                            <span>{formatMomentGrade(moment)}</span>
-                                            <strong>{moment.side} · ply {moment.ply}</strong>
+                                            <span>{formatMomentGrade(moment, t)}</span>
+                                            <strong>{t('review.sidePly', {
+                                                side: t(moment.side === 'red' ? 'review.momentSide.red' : 'review.momentSide.black'),
+                                                ply: moment.ply,
+                                            })}</strong>
                                         </div>
                                         <div className="review-moment-main">
                                             <span>{formatMoveText(moment.nodeId, moment.playedMove)}</span>
-                                            <strong>{formatSwing(moment.swing)}</strong>
+                                            <strong>{formatSwing(moment.swing, t)}</strong>
                                         </div>
                                         <div
                                             className="review-moment-eval"
                                             data-testid={`review-moment-eval-${moment.moveIndex}`}
-                                            aria-label={formatReviewEvalChangeLabel(moment)}
-                                            title={formatReviewEvalTitle(moment)}
+                                            aria-label={formatReviewEvalChangeLabel(moment, t)}
+                                            title={formatReviewEvalTitle(moment, t)}
                                         >
-                                            <span>{formatReviewSide(moment.side)} POV</span>
-                                            <strong>{formatReviewEvalScoreForSide(moment.evalBefore, moment.side, moment.evalBeforeKind)}</strong>
+                                            <span>{t('review.pov', { side: sideName(moment.side, t) })}</span>
+                                            <strong>{formatReviewEvalScoreForSide(moment.evalBefore, moment.side, t, moment.evalBeforeKind)}</strong>
                                             <em aria-hidden="true">→</em>
-                                            <strong>{formatReviewEvalScoreForSide(moment.evalAfter, moment.side, moment.evalAfterKind)}</strong>
+                                            <strong>{formatReviewEvalScoreForSide(moment.evalAfter, moment.side, t, moment.evalAfterKind)}</strong>
                                         </div>
                                         <div
                                             className="review-chance-loss"
                                             data-testid={`review-moment-chance-${moment.moveIndex}`}
-                                            aria-label={formatReviewChanceLossLabel(moment)}
-                                            title={formatReviewChanceLossLabel(moment)}
+                                            aria-label={formatReviewChanceLossLabel(moment, t)}
+                                            title={formatReviewChanceLossLabel(moment, t)}
                                         >
-                                            <span>Chance</span>
+                                            <span>{t('review.chance')}</span>
                                             <strong>{formatReviewChanceLoss(moment)}</strong>
                                         </div>
                                         <p>{explainMoment(moment)}</p>
                                         {moment.bestMove ? (
-                                            <em>Best: {formatMoveText(moment.nodeId, moment.bestMove)}</em>
+                                            <em>{t('review.bestMove', { move: formatMoveText(moment.nodeId, moment.bestMove) })}</em>
                                         ) : null}
                                         {isBestLineWorthShowing(moment.bestLine) ? (
                                             <em
@@ -571,10 +607,10 @@ export const ReviewPanel = memo(function ReviewPanel({
                                                     onClick={() => onPracticeMoment(moment.nodeId)}
                                                     tabIndex={momentIndex === momentStopIndex ? 0 : -1}
                                                     data-testid={`review-practice-${moment.moveIndex}`}
-                                                    aria-label={`Practice position before ${formatMoveText(moment.nodeId, moment.playedMove)} against the engine`}
-                                                    title="Start a new engine game from before this move"
+                                                    aria-label={t('review.practiceLabel', { move: formatMoveText(moment.nodeId, moment.playedMove) })}
+                                                    title={t('review.practiceTitle')}
                                                 >
-                                                    Practice position
+                                                    {t('review.practice')}
                                                 </button>
                                             ) : null}
                                             {moment.bestMove && onPlayBestMove ? (
@@ -584,10 +620,13 @@ export const ReviewPanel = memo(function ReviewPanel({
                                                     onClick={() => onPlayBestMove(moment.nodeId, moment.bestMove!)}
                                                     tabIndex={momentIndex === momentStopIndex ? 0 : -1}
                                                     data-testid={`review-try-best-${moment.moveIndex}`}
-                                                    aria-label={`Try best ${formatMoveText(moment.nodeId, moment.bestMove)}, the engine suggestion, instead of ${formatMoveText(moment.nodeId, moment.playedMove)}`}
-                                                    title="Play the engine's suggestion as a variation"
+                                                    aria-label={t('review.tryBestLabel', {
+                                                        best: formatMoveText(moment.nodeId, moment.bestMove),
+                                                        played: formatMoveText(moment.nodeId, moment.playedMove),
+                                                    })}
+                                                    title={t('review.tryBestTitle')}
                                                 >
-                                                    Try best <strong>{formatMoveText(moment.nodeId, moment.bestMove)}</strong>
+                                                    {t('review.tryBest')} <strong>{formatMoveText(moment.nodeId, moment.bestMove)}</strong>
                                                 </button>
                                             ) : null}
                                         </div>
@@ -597,7 +636,7 @@ export const ReviewPanel = memo(function ReviewPanel({
                         </div>
                     ) : (
                         <div className="empty-state">
-                            <p>{totalKeyMoments > 0 ? 'No moments match these filters.' : 'No critical moments in this line. That review came back clean.'}</p>
+                            <p>{totalKeyMoments > 0 ? t('review.noMatch') : t('review.noMoments')}</p>
                         </div>
                     )}
                 </>
@@ -605,7 +644,7 @@ export const ReviewPanel = memo(function ReviewPanel({
 
             {status === 'idle' ? (
                 <div className="empty-state">
-                    <p>Run Review analyses every move in the current line.</p>
+                    <p>{t('review.idle')}</p>
                 </div>
             ) : null}
         </div>
@@ -614,47 +653,52 @@ export const ReviewPanel = memo(function ReviewPanel({
 
 ReviewPanel.displayName = 'ReviewPanel';
 
-function formatMomentGrade(moment: ReviewKeyMoment) {
-    const grade = formatReviewQuality(moment.quality);
-    return moment.label ? `${grade} · ${formatReviewLabel(moment.label)}` : grade;
+function formatMomentGrade(moment: ReviewKeyMoment, t: Translate) {
+    const grade = t(QUALITY_KEYS[moment.quality]);
+    return moment.label ? t('review.gradeWithLabel', { grade, label: formatReviewLabel(moment.label, t) }) : grade;
 }
 
-function formatSwing(swing: number) {
-    if (!Number.isFinite(swing)) return 'n/a';
+function formatSwing(swing: number, t: Translate) {
+    if (!Number.isFinite(swing)) return t('review.na');
     return `${Math.round(swing)}cp`;
 }
 
-function formatAccuracyPercent(accuracy: number): string {
-    if (!Number.isFinite(accuracy)) return 'n/a';
+function formatAccuracyPercent(accuracy: number, t: Translate): string {
+    if (!Number.isFinite(accuracy)) return t('review.na');
     return `${accuracy}%`;
 }
 
-function formatReviewEvalScore(score: number, kind?: EvaluationScoreKind) {
-    return formatEvaluationText(score, 2, kind) ?? 'n/a';
+/** `formatAverageCentipawnLoss`, with its "n/a" in the reader's language. */
+function formatLoss(value: number, t: Translate): string {
+    return Number.isFinite(value) ? formatAverageCentipawnLoss(value) : t('review.na');
 }
 
-function formatReviewSide(side: ReviewSide) {
-    return side === 'red' ? 'Red' : 'Black';
+function formatReviewEvalScore(score: number, t: Translate, kind?: EvaluationScoreKind) {
+    return formatEvaluationText(score, 2, kind) ?? t('review.na');
 }
 
 function getSidePerspectiveEval(score: number, side: ReviewSide) {
     return side === 'red' ? score : -score;
 }
 
-function formatReviewEvalScoreForSide(score: number, side: ReviewSide, kind?: EvaluationScoreKind) {
-    return formatReviewEvalScore(getSidePerspectiveEval(score, side), kind);
+function formatReviewEvalScoreForSide(score: number, side: ReviewSide, t: Translate, kind?: EvaluationScoreKind) {
+    return formatReviewEvalScore(getSidePerspectiveEval(score, side), t, kind);
 }
 
-function formatReviewEvalTransition(moment: ReviewKeyMoment) {
-    return `${formatReviewEvalScoreForSide(moment.evalBefore, moment.side, moment.evalBeforeKind)} → ${formatReviewEvalScoreForSide(moment.evalAfter, moment.side, moment.evalAfterKind)}`;
+function evalChangeParams(moment: ReviewKeyMoment, t: Translate) {
+    return {
+        side: sideName(moment.side, t),
+        before: formatReviewEvalScoreForSide(moment.evalBefore, moment.side, t, moment.evalBeforeKind),
+        after: formatReviewEvalScoreForSide(moment.evalAfter, moment.side, t, moment.evalAfterKind),
+    };
 }
 
-function formatReviewEvalChangeLabel(moment: ReviewKeyMoment) {
-    return `${formatReviewSide(moment.side)} evaluation changed from ${formatReviewEvalScoreForSide(moment.evalBefore, moment.side, moment.evalBeforeKind)} to ${formatReviewEvalScoreForSide(moment.evalAfter, moment.side, moment.evalAfterKind)}`;
+function formatReviewEvalChangeLabel(moment: ReviewKeyMoment, t: Translate) {
+    return t('review.evalChanged', evalChangeParams(moment, t));
 }
 
-function formatReviewEvalTitle(moment: ReviewKeyMoment) {
-    return `${formatReviewSide(moment.side)} POV: ${formatReviewEvalTransition(moment)}`;
+function formatReviewEvalTitle(moment: ReviewKeyMoment, t: Translate) {
+    return t('review.povTransition', evalChangeParams(moment, t));
 }
 
 function getMomentWinPercentLoss(moment: ReviewKeyMoment) {
@@ -667,6 +711,6 @@ function formatReviewChanceLoss(moment: ReviewKeyMoment) {
     return formatWinPercentLoss(getMomentWinPercentLoss(moment));
 }
 
-function formatReviewChanceLossLabel(moment: ReviewKeyMoment) {
-    return formatWinPercentLossLabel(getMomentWinPercentLoss(moment), moment.side);
+function formatReviewChanceLossLabel(moment: ReviewKeyMoment, t: Translate) {
+    return reviewChanceDropText(getMomentWinPercentLoss(moment), moment.side, t);
 }
