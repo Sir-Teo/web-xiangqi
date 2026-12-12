@@ -131,8 +131,11 @@ async function main() {
 
     // The reload offers to restore the auto-save; dismiss it ("Start fresh" or "Keep the link's game")
 // and load the game from the library.
+    // A shared-link visit renders once its link is read, and the offer comes in an effect after
+    // that render: wait for the board, then give the offer a moment instead of counting at once.
+    await page.locator(".xiangqi-board").waitFor({ timeout: 60000 });
     const recovery = page.getByRole("button", { name: /start fresh|keep the link/i });
-    if (await recovery.count()) {
+    if (await recovery.first().waitFor({ timeout: 10000 }).then(() => true, () => false)) {
       await recovery.first().click();
       await page.waitForFunction(
         () => !document.querySelector('[role="dialog"]'),

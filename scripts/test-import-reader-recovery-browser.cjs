@@ -7,6 +7,12 @@ async function command(page, label) {
   await page.keyboard.press('Enter');
   await page.getByRole('combobox', { name: 'Search commands' }).waitFor({ state: 'hidden' });
 }
+/** Runs `start` and waits for the direct reader's worker: its client loads on idle, so the first read may start a moment later. */
+async function startDirectRead(page, start) {
+  const count = await page.evaluate(() => window.__readerWorkers.direct.length);
+  await start();
+  await page.waitForFunction(previous => window.__readerWorkers.direct.length === previous + 1, count);
+}
 (async () => {
   const browser = await browserType.launch();
   try {
@@ -40,7 +46,7 @@ async function command(page, label) {
         const importButton = page.getByTestId('import-uci-line-btn');
         for (const data of [null, {}, { kind: 'text', text: 'Unexpected file response' },
           { kind: 'plan', plan: { kind: 'line', moves: ['h2e2'], notationRejected: [], dhtmlComments: [], flatMoveTree: [{ uci: 'h2e2', parent: 0 }] } }]) {
-          await importButton.focus(); await importButton.press('Enter');
+          await importButton.focus(); await startDirectRead(page, () => importButton.press('Enter'));
           await page.evaluate(() => { for (const retry of window.__dialogFocusRetries.splice(0)) retry(); });
           assert.equal(await page.getByRole('alert').filter({ hasText: 'The game reader returned an unreadable response' }).count(), 0,
             'A retry clears the previous reader error while checking the game');
@@ -53,12 +59,12 @@ async function command(page, label) {
           assert.equal(await page.getByRole('button', { name: 'Cancel reading', exact: true }).count(), 0);
           assert.equal(await page.locator('.bottombar-fen').getAttribute('title'), original);
         }
-        await importButton.press('Enter');
+        await startDirectRead(page, () => importButton.press('Enter'));
         await page.getByRole('button', { name: 'Cancel reading', exact: true }).focus();
         await page.evaluate(() => window.__readerWorkers.direct.at(-1).onmessageerror());
         await page.getByRole('alert').filter({ hasText: 'The game reader returned an unreadable response' }).waitFor();
         assert.equal(await importButton.evaluate(node => node === document.activeElement), true, 'An asynchronously removed Cancel control returns to Import');
-        await importButton.press('Enter');
+        await startDirectRead(page, () => importButton.press('Enter'));
         const otherControl = page.locator('.new-game-menu-header').getByRole('button', { name: 'Close', exact: true }); await otherControl.focus();
         await page.evaluate(() => window.__readerWorkers.direct.at(-1).onmessage({ data: { error: 'Reader failure after focus moved' } }));
         await page.getByRole('alert').filter({ hasText: 'Reader failure after focus moved' }).waitFor();

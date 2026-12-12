@@ -11,6 +11,7 @@ import { PracticeLinePicker } from './PracticeLinePicker';
 import { useI18n } from '../i18n/react';
 import '../i18n/messages/en/study';
 import '../i18n/messages/en/studyStartup';
+import '../i18n/messages/en/dialogs';
 
 export function StudyPractice({ game, pieceStyle, notationStyle = 'wxf' }: { game: SavedGame; pieceStyle: PieceStyle; notationStyle?: XiangqiNotationStyle }) {
   const { t } = useI18n();

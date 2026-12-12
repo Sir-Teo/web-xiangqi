@@ -9,6 +9,9 @@ import type { BoardState } from '../../utils/xiangqi';
 import { nextPieceIdentityState, type PieceIdentityState } from '../../utils/pieceIdentity';
 import { pieceLabel, type PieceStyle } from '../../utils/pieceStyle';
 import { BoardArrows } from './BoardArrows';
+import { useI18n } from '../../i18n/react';
+import type { MessageKey, Translate } from '../../i18n/core';
+import '../../i18n/messages/en/utilsTextStartup';
 import type { BoardArrow } from '../../utils/boardArrows';
 
 export type BoardOrientation = 'red' | 'black';
@@ -27,23 +30,6 @@ const RANKS_RED   = [9, 8, 7, 6, 5, 4, 3, 2, 1, 0] as const;
 const RANKS_BLACK = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
 const FILES_RED   = [0, 1, 2, 3, 4, 5, 6, 7, 8] as const;
 const FILES_BLACK = [8, 7, 6, 5, 4, 3, 2, 1, 0] as const;
-
-const PIECE_NAMES: Record<string, string> = {
-    K: 'red general',
-    A: 'red advisor',
-    B: 'red elephant',
-    N: 'red horse',
-    R: 'red chariot',
-    C: 'red cannon',
-    P: 'red soldier',
-    k: 'black general',
-    a: 'black advisor',
-    b: 'black elephant',
-    n: 'black horse',
-    r: 'black chariot',
-    c: 'black cannon',
-    p: 'black soldier',
-};
 
 type ThemeArt = typeof import('./themeArt');
 let loadedThemeArt: ThemeArt | null = null;
@@ -92,6 +78,8 @@ function formatSquareName(file: number, rank: number) {
 }
 
 function formatSquareAriaLabel(
+    t: Translate,
+    locale: string,
     file: number,
     rank: number,
     piece: string,
@@ -100,11 +88,12 @@ function formatSquareAriaLabel(
     isHighlighted = false
 ) {
     const parts = [formatSquareName(file, rank)];
-    parts.push(piece ? PIECE_NAMES[piece] ?? piece : 'empty');
-    if (isSelected) parts.push('selected');
-    if (isHighlighted) parts.push('highlighted');
-    if (target) parts.push(target.capture ? 'legal capture' : 'legal move');
-    return parts.join(', ');
+    // Piece names are capitalised for headings; inside a label they read as ordinary words.
+    parts.push(piece ? t(`ut.piece.${piece}` as MessageKey).toLocaleLowerCase(locale) : t('board.square.empty'));
+    if (isSelected) parts.push(t('board.square.selected'));
+    if (isHighlighted) parts.push(t('board.square.highlighted'));
+    if (target) parts.push(t(target.capture ? 'board.square.legalCapture' : 'board.square.legalMove'));
+    return parts.join(t('board.square.separator'));
 }
 
 function squareFromElement(element: Element | null) {
@@ -182,6 +171,7 @@ export const Board = React.memo(function Board({
 }: BoardProps) {
     const ranks = orientation === 'black' ? RANKS_BLACK : RANKS_RED;
     const files = orientation === 'black' ? FILES_BLACK : FILES_RED;
+    const { t, locale } = useI18n();
     const look = useContext(BoardLookContext);
     const themeArt = useThemeArt(needsThemeArt(look));
     const boardTheme = themeArt ? look.boardTheme : 'wood';
@@ -598,7 +588,7 @@ export const Board = React.memo(function Board({
                                     data-file={file}
                                     data-rank={rank}
                                     data-draggable={canDragFrom(file, rank) ? 'true' : undefined}
-                                    aria-label={formatSquareAriaLabel(file, rank, piece, isSelected, target, highlightedSquares.has(`${file}:${rank}`))}
+                                    aria-label={formatSquareAriaLabel(t, locale, file, rank, piece, isSelected, target, highlightedSquares.has(`${file}:${rank}`))}
                                     aria-keyshortcuts={squareKeyshortcuts}
                                     tabIndex={tabStopSquare?.file === file && tabStopSquare?.rank === rank ? 0 : -1}
                                     onFocus={() => handleHitboxFocus(file, rank)}

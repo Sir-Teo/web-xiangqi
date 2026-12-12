@@ -220,6 +220,23 @@ export const panels = {
     'panels.graph.redPovEvaluation': 'Red POV evaluation {eval}',
     'panels.graph.engineSuggests': 'engine suggests {move}',
     'panels.graph.valueSeparator': ', ',
+    // Moved from the core catalogue: only this area's lazily loaded screens use them.
+    'play.engineName': 'Pikafish',
+    'play.cardLabel': 'Game against the computer',
+    'play.engineSide': '{level} · plays {side}',
+    'play.yourSide': 'play {side}',
+    'play.yourMove': 'Your move',
+    'play.thinking': 'Pikafish is thinking…',
+    'play.paused': 'Pikafish is paused',
+    'play.draw': 'Draw',
+    'play.youWon': 'You won',
+    'play.engineWon': 'Pikafish won',
+    'play.moveNumber': 'move {n}',
+    'play.review': 'Review this game',
+    'play.note': 'The graph, the opening book and the cloud book come back in Analysis.',
+    'strip.lines': 'Lines',
+    'strip.thinking': 'Thinking…',
+    'strip.waiting': 'Waiting for the engine',
 } as const;
 
 registerEnglish(panels);

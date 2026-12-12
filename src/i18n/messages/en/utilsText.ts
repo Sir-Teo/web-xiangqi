@@ -142,6 +142,30 @@ export const utilsText = {
     'ut.lesson.stalemate.success': 'Black is not in check, but has no legal move. This is a win for Red in Xiangqi.',
 
     // utils/openings: names by the line's moves
+    // A shared link that did not open (`utils/shareLinkNotice.ts`).
+    'ut.share.variationsHeadline': 'Shared variations not loaded',
+    'ut.share.tooLong': 'The link carries more moves than this app will read. Nothing was loaded.',
+    'ut.share.tooManyMoves': 'The link carries more moves than one game can hold. Nothing was loaded.',
+    'ut.share.unreadableToken': 'The move list reads "{token}", which is not a move. A link cut short in transit looks like this — ask for it again.',
+    'ut.share.unreadable': 'The move list contains something that is not a move. A link cut short in transit looks like this — ask for it again.',
+    'ut.share.badStartReason': 'The starting position in the link is not one a game could reach. {reason}',
+    'ut.share.badStart': 'The starting position in the link is not one a game could reach.',
+    'ut.share.illegalRed': 'The moves stop being playable at move {move} for Red. {hint}',
+    'ut.share.illegalBlack': 'The moves stop being playable at move {move} for Black. {hint}',
+    'ut.share.variations': 'The main line loaded. The variations in the link did not match it, so they were left out.',
+    'ut.share.variationsOnly': 'The link carried variations and no main line, and they could not be read. A link cut short in transit looks like this — ask for it again.',
+    'ut.share.studyLocation': 'The selected variation could not be identified. Nothing was loaded. Ask the sender to copy the link again.',
+    'ut.narrative.draw': 'Draw',
+    'ut.narrative.drawTitle': 'The game was drawn.',
+    'ut.narrative.missedWin': 'Missed win',
+    'ut.narrative.missedWinDrewTitle': '{side} reached a winning position and drew.',
+    'ut.narrative.missedWinLostTitle': '{side} reached a winning position and lost.',
+    'ut.narrative.comeback': 'Comeback',
+    'ut.narrative.comebackTitle': '{side} recovered from a losing position to win.',
+    'ut.narrative.wire': 'Wire-to-wire',
+    'ut.narrative.wireTitle': '{side} led from the opening on.',
+    'ut.narrative.tight': 'Nail-biter',
+    'ut.narrative.tightTitle': 'The game stayed close throughout before {side} won.',
 } as const;
 
 registerEnglish(utilsText);

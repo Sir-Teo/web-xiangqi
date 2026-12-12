@@ -21,12 +21,11 @@ import { IconTree, IconBarChart, IconBot, IconX, IconCheck, IconCopy } from '../
 import { TreeBreadcrumb } from '../Controls/TreeBreadcrumb';
 import { MoveListTree } from '../Controls/MoveListTree';
 import { RESULT_TAG } from '../../utils/recordedResult';
-import { StudyMainLineControls } from '../Controls/StudyMainLineControls';
 import { GameMetadataEditor } from '../GameMetadataEditor';
 import { PositionResultEditor } from '../PositionResultEditor';
 import { StudyNotes } from '../StudyNotes';
 import { DeferredImportedGlyphs as ImportedGlyphs, DeferredEnginePanel as EnginePanel, DeferredEngineLinesStrip } from '../DeferredAnalysisPanels';
-import { StudyAnalysisCard } from '../StudyAnalysisCard';
+import { LazyStudyAnalysisCard as StudyAnalysisCard, LazyStudyMainLineControls as StudyMainLineControls } from '../LazyComponents';
 import { isComposingKey } from '../../utils/keyboard';
 import { MAX_MOVE_COMMENT_LENGTH } from '../../utils/moveComment';
 import { NOTATION_STYLE_LABELS } from '../../utils/xiangqiNotation';
@@ -39,7 +38,7 @@ import type { GameResult } from '../../hooks/useXiangqi';
 import type { StudyNote } from '../../utils/studyNotes';
 import type { ReviewStatus } from '../../hooks/useGameReview';
 import type { ReviewSummary } from '../../utils/review';
-import type { NarrativeTag } from '../../utils/narrativeTags';
+import type { NarrativeGameResult } from '../../utils/narrativeTags';
 import type { PhaseAccuracySummary } from '../../utils/review';
 import type { GamePhase } from '../../utils/gamePhase';
 import type { EngineBootConfig } from '../../utils/analysisProfile';
@@ -116,7 +115,7 @@ export interface RightPanelProps {
   reviewTotalSteps: number;
   reviewMatchesActiveLine: boolean;
   reviewSummary: ReviewSummary | null;
-  reviewNarrativeTags: NarrativeTag[];
+  reviewNarrativeSource: { evalScores: Array<number | undefined>; result: NarrativeGameResult } | null;
   reviewPhaseAccuracy: PhaseAccuracySummary[];
   reviewPhaseByMoveIndex: (GamePhase | null)[];
   canStartReview: boolean;
@@ -260,7 +259,7 @@ export function RightPanel({
   reviewTotalSteps,
   reviewMatchesActiveLine,
   reviewSummary,
-  reviewNarrativeTags,
+  reviewNarrativeSource,
   reviewPhaseAccuracy,
   reviewPhaseByMoveIndex,
   canStartReview,
@@ -553,7 +552,7 @@ export function RightPanel({
                 progressTotal={reviewTotalSteps}
                 onReviewedLine={reviewMatchesActiveLine}
                 summary={reviewSummary}
-                narrativeTags={reviewNarrativeTags}
+                narrativeSource={reviewNarrativeSource}
                 phaseAccuracy={reviewPhaseAccuracy}
                 phaseByMoveIndex={reviewPhaseByMoveIndex}
                 currentNodeId={currentNodeId}

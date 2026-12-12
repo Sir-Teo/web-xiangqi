@@ -66,6 +66,23 @@ export const train = {
     'train.puzzle.piece.K': 'general',
     'train.puzzle.piece.P': 'soldier',
     'train.puzzle.piece.unknown': 'piece',
+    // Moved from the core catalogue: only this area's lazily loaded screens use them.
+    'train.mistakes': 'Your mistakes',
+    'train.empty': 'Review a game and its mistakes and blunders land here. Each comes back until you find the better move: soon if you miss it, a day, then three, then a week later as you keep finding it.',
+    'train.dueCount': '{count} due',
+    'train.ofSaved': 'of {total} saved',
+    'train.nextIn': 'next in {wait}',
+    'train.practise': 'Practise {count}',
+    'train.nothingDue': 'Nothing due',
+    'train.endgames': 'Classic endgames',
+    'train.endgamesIntro': 'You play Red against the engine. Find the win in each one marked Win; in each Draw, find out why the extra piece is not enough.',
+    'train.win': 'Win',
+    'train.draw': 'Draw',
+    'train.play': 'Play',
+    'train.playLabel': 'Play {name}',
+    'time.minutes': '{n} min',
+    'time.hours': '{n} h',
+    'time.days': '{n} days',
 } as const;
 
 registerEnglish(train);

@@ -5,6 +5,7 @@ import { formatMoveRecordLabel, formatMoveRecordTitle } from './utils/moveNotati
 import { formatChineseMove, formatWxfMove } from './utils/xiangqiNotation';
 import { PIECE_NAMES as MATERIAL_NAMES, type PieceCode } from './utils/material';
 import { legalMovesFrom, squareToUci, type BoardState } from './utils/xiangqi';
+import { utilsTextStartup } from './i18n/messages/en/utilsTextStartup';
 
 /**
  * Six tables (board glyphs, move list, WXF/Chinese, capture tray, screen-reader names,
@@ -71,10 +72,10 @@ describe('every table of the fourteen pieces agrees which is which', () => {
     });
 
     it('gives the board and the capture tray the same name for each piece', () => {
-        const boardNames = sourceTable('./components/Board/Board.tsx', 'const PIECE_NAMES');
-        expect(boardNames, 'the board name table could not be read').not.toBeNull();
+        // The board's square labels read the catalogue's `ut.piece.*` names.
+        const names: Record<string, string> = utilsTextStartup;
         for (const code of CODES) {
-            expect(boardNames![code]?.toLowerCase(), `board name for ${code}`).toBe(MATERIAL_NAMES[code].toLowerCase());
+            expect(names[`ut.piece.${code}`]?.toLowerCase(), `board name for ${code}`).toBe(MATERIAL_NAMES[code].toLowerCase());
         }
     });
 

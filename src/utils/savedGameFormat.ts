@@ -28,7 +28,7 @@ import { MAX_REPORTED_CENTIPAWN_LOSS, getWinPercentLossForMove, makeReviewLineSi
 import { normalizeMoveComment } from './moveComment';
 import { bestLineForMove } from './engineBestLine';
 import { isReviewMoveLabel, REVIEW_MOVE_LABELS, type ReviewMoveLabel, type ReviewStanding } from './reviewLabels';
-import { REVIEW_WHY_IDS, REVIEW_WHY_PIECES, type ReviewWhy, type ReviewWhyParams } from './reviewWhy';
+import { REVIEW_WHY_IDS, REVIEW_WHY_PIECES, type ReviewWhy, type ReviewWhyParams } from './reviewWhyIds';
 
 /**
  * Allowlists for stored records. `satisfies Record<Union, true>` makes a value missing

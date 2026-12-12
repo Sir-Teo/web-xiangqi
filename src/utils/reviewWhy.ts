@@ -1,5 +1,5 @@
 import { validateMoveStr, type BoardState, type Side } from './xiangqi';
-import { reviewStanding, standingDrop, type MoverReading, type ReviewStanding } from './reviewLabels';
+import { reviewStanding, standingDrop, type MoverReading } from './reviewLabels';
 
 /**
  * One sentence on why a mistake was one, built from the review's engine facts only: the
@@ -8,27 +8,9 @@ import { reviewStanding, standingDrop, type MoverReading, type ReviewStanding } 
  * `reviewText.ts`, so it can be translated. Moves are kept as UCI and written in the
  * reader's notation when shown.
  */
-export type ReviewWhyId = 'misses-mate' | 'allows-mate' | 'loses-piece' | 'drops-standing' | 'gives-up-chances';
-export const REVIEW_WHY_IDS: readonly ReviewWhyId[] = ['misses-mate', 'allows-mate', 'loses-piece', 'drops-standing', 'gives-up-chances'];
-
-export type ReviewWhyPiece = 'r' | 'n' | 'c' | 'a' | 'b' | 'p';
-export const REVIEW_WHY_PIECES: readonly ReviewWhyPiece[] = ['r', 'n', 'c', 'a', 'b', 'p'];
-
-export interface ReviewWhyParams {
-    /** The engine's move from the position before, as UCI. */
-    best: string;
-    mate?: number;
-    piece?: ReviewWhyPiece;
-    from?: ReviewStanding;
-    to?: ReviewStanding;
-    /** Winning chances given up, rounded. */
-    points?: number;
-}
-
-export interface ReviewWhy {
-    id: ReviewWhyId;
-    params: ReviewWhyParams;
-}
+export { REVIEW_WHY_IDS, REVIEW_WHY_PIECES } from './reviewWhyIds';
+export type { ReviewWhy, ReviewWhyId, ReviewWhyParams, ReviewWhyPiece } from './reviewWhyIds';
+import type { ReviewWhy, ReviewWhyPiece } from './reviewWhyIds';
 
 /** Material the reply line must win, net, before a piece is named: more than an advisor. */
 export const LOSES_PIECE_MIN_TENTHS = 30;

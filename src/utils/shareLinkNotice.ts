@@ -2,6 +2,7 @@ import type { Translate } from '../i18n/core';
 import { englishTranslate } from '../i18n/english';
 import { formatMoveRuleHint } from './moveRuleHints';
 import '../i18n/messages/en/utilsTextStartup';
+import '../i18n/messages/en/utilsText';
 
 /** Why a shared link did not load, as a sentence the recipient can act on. */
 export type ShareLinkFailure =

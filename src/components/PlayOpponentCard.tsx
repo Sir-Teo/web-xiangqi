@@ -2,6 +2,7 @@ import type { AiStrength } from '../utils/aiOpponent';
 import type { GameResult } from '../hooks/useXiangqi';
 import type { Translate } from '../i18n/core';
 import { useI18n } from '../i18n/react';
+import '../i18n/messages/en/panels';
 
 export interface PlayOpponentCardProps {
     playerSide: 'red' | 'black';

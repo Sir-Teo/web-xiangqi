@@ -1,59 +1,14 @@
 import type { ReviewPolicy } from './analysisProfile';
+import type { ReviewController } from './reviewController';
 import { mateDistanceFromScore, type EvaluationScoreKind } from './engineEvalReading';
 import { normalizeEvalForFen } from './engineScore';
 import type { ReviewPhase } from './engineTags';
-import { getWinningChancePercent, type ReviewEngineSummary } from './review';
+import { getWinningChancePercent } from './review';
 import { REVIEW_LABEL_THRESHOLDS } from './reviewLabels';
 import { legalMovesFrom, parseFenBoard, pieceSide, squareToUci, type Side } from './xiangqi';
 
-/**
- * The state of a running review: which positions are left to search and what the searches
- * found. Every position is searched once ('base'); when the move played from it was the
- * engine's first choice, it is searched again without that move ('alternative'), a little
- * shallower, to tell an only move from one of several good ones.
- */
-export type ReviewController = {
-    active: boolean;
-    phase: ReviewPhase;
-    baseQueue: string[];
-    alternativeQueue: Array<{ nodeId: string; searchMoves: string[] }>;
-    provisionalEvals: Map<string, number>;
-    provisionalKinds: Map<string, EvaluationScoreKind | undefined>;
-    /** By move node: the engine's move and line from the position before it. */
-    recommendations: Map<string, { bestMove?: string; bestLine?: string[] }>;
-    /** By move node: the best reading without that move, Red-positive. */
-    alternatives: Map<string, { score: number; kind?: EvaluationScoreKind }>;
-    /** By node: the engine's line from the position. */
-    replies: Map<string, string[]>;
-    /** Nodes whose search the safety cap stopped. */
-    capped: Set<string>;
-    completed: number;
-    total: number;
-    currentNodeId: string | null;
-};
-
-export function createReviewController(): ReviewController {
-    return {
-        active: false,
-        phase: 'base',
-        baseQueue: [],
-        alternativeQueue: [],
-        provisionalEvals: new Map(),
-        provisionalKinds: new Map(),
-        recommendations: new Map(),
-        alternatives: new Map(),
-        replies: new Map(),
-        capped: new Set(),
-        completed: 0,
-        total: 0,
-        currentNodeId: null,
-    };
-}
-
-/** A controller that searches `nodeIds` in order (the root first). */
-export function startReviewController(nodeIds: string[]): ReviewController {
-    return { ...createReviewController(), active: true, baseQueue: [...nodeIds], total: nodeIds.length };
-}
+/** The controller itself stays in startup; this module, the searching, loads when a review starts. */
+export { createReviewController, reviewEngineSummaryForPolicy, startReviewController, type ReviewController } from './reviewController';
 
 /** Every legal move in a FEN position, as UCI. */
 export function legalMovesForFen(fen: string): string[] {
@@ -147,15 +102,4 @@ export function recordReviewSearch(
     if (searchMoves.length === 0) return;
     controller.alternativeQueue.push({ nodeId: result.nodeId, searchMoves });
     controller.total += 1;
-}
-
-export function reviewEngineSummaryForPolicy(policy: ReviewPolicy): ReviewEngineSummary {
-    return {
-        tier: policy.tier,
-        baseDepth: policy.base.depth,
-        baseMoveTimeMs: policy.base.moveTimeMs,
-        reproducible: true,
-        threads: policy.threads,
-        hashMB: policy.hashMB,
-    };
 }

@@ -6,6 +6,7 @@ import { isComposingKey } from '../utils/keyboard';
 import type { MessageKey, Translate } from '../i18n/core';
 import { useI18n } from '../i18n/react';
 import '../i18n/messages/en/dialogsStartup';
+import '../i18n/messages/en/dialogs';
 
 interface GameOverModalProps {
   result: GameResult;

@@ -121,4 +121,28 @@ export const utilsText: AreaTranslation<typeof source> = {
     'ut.lesson.stalemate.success': 'Đen không bị chiếu nhưng không còn nước đi hợp lệ. Trong cờ tướng, đây là Đỏ thắng.',
 
     // Opening names
+    // A shared link that did not open (`utils/shareLinkNotice.ts`).
+    'ut.share.variationsHeadline': 'Không tải được các biến được chia sẻ',
+    'ut.share.tooLong': 'Liên kết chứa nhiều nước hơn mức ứng dụng này đọc được. Chưa tải gì cả.',
+    'ut.share.tooManyMoves': 'Liên kết chứa nhiều nước hơn mức một ván cờ có thể chứa. Chưa tải gì cả.',
+    'ut.share.unreadableToken': 'Danh sách nước đi có "{token}", không phải là một nước đi. Liên kết bị cắt ngắn khi gửi sẽ trông như vậy — hãy xin lại liên kết.',
+    'ut.share.unreadable': 'Danh sách nước đi có nội dung không phải nước đi. Liên kết bị cắt ngắn khi gửi sẽ trông như vậy — hãy xin lại liên kết.',
+    'ut.share.badStartReason': 'Thế cờ bắt đầu trong liên kết không phải là thế mà một ván cờ có thể đạt tới. {reason}',
+    'ut.share.badStart': 'Thế cờ bắt đầu trong liên kết không phải là thế mà một ván cờ có thể đạt tới.',
+    'ut.share.illegalRed': 'Các nước đi không còn hợp lệ từ nước {move} của Đỏ. {hint}',
+    'ut.share.illegalBlack': 'Các nước đi không còn hợp lệ từ nước {move} của Đen. {hint}',
+    'ut.share.variations': 'Đã tải nhánh chính. Các biến trong liên kết không khớp với nhánh chính nên đã bị bỏ qua.',
+    'ut.share.variationsOnly': 'Liên kết chỉ có các biến mà không có nhánh chính, và không đọc được các biến đó. Liên kết bị cắt ngắn khi gửi sẽ trông như vậy — hãy xin lại liên kết.',
+    'ut.share.studyLocation': 'Không xác định được biến đã chọn. Chưa tải gì cả. Hãy nhờ người gửi chép lại liên kết.',
+    'ut.narrative.draw': 'Hòa',
+    'ut.narrative.drawTitle': 'Ván cờ kết thúc hòa.',
+    'ut.narrative.missedWin': 'Bỏ lỡ thắng',
+    'ut.narrative.missedWinDrewTitle': '{side} đã có thế thắng nhưng chỉ hòa.',
+    'ut.narrative.missedWinLostTitle': '{side} đã có thế thắng nhưng lại thua.',
+    'ut.narrative.comeback': 'Lội ngược dòng',
+    'ut.narrative.comebackTitle': '{side} gượng dậy từ thế thua để giành chiến thắng.',
+    'ut.narrative.wire': 'Dẫn từ đầu đến cuối',
+    'ut.narrative.wireTitle': '{side} dẫn trước từ khai cuộc.',
+    'ut.narrative.tight': 'Nghẹt thở',
+    'ut.narrative.tightTitle': 'Ván cờ giằng co suốt trận trước khi {side} thắng.',
 };

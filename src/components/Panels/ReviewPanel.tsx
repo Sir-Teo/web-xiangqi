@@ -5,7 +5,7 @@ import type { ReviewStatus } from '../../hooks/useGameReview';
 import type { PhaseAccuracySummary, ReviewKeyMoment, ReviewSide, ReviewSummary } from '../../utils/review';
 import { filterKeyMoments } from '../../utils/reviewArtifacts';
 import type { GamePhase } from '../../utils/gamePhase';
-import { type NarrativeTag, narrativeTagText, narrativeTagToneClass } from '../../utils/narrativeTags';
+import { narrativeTags as tagsForGame, narrativeTagText, narrativeTagToneClass, type NarrativeGameResult } from '../../utils/narrativeTags';
 import {
     formatWinPercentLoss,
     formatAverageCentipawnLoss,
@@ -67,7 +67,8 @@ type Props = {
     progressTotal?: number;
     summary: ReviewSummary | null;
     /** Describes the shape of the game; empty when there is nothing to say. */
-    narrativeTags?: NarrativeTag[];
+    /** The reviewed line's evaluations and the game's result, from which the story tags are read. */
+    narrativeSource?: { evalScores: Array<number | undefined>; result: NarrativeGameResult } | null;
     /** Accuracy per phase; empty when the game never left one. */
     phaseAccuracy?: PhaseAccuracySummary[];
     /** The phase each move belongs to, by move index. Empty before a review. */
@@ -108,7 +109,7 @@ export const ReviewPanel = memo(function ReviewPanel({
     progress,
     progressCompleted = 0,
     progressTotal = 0,
-    narrativeTags = [],
+    narrativeSource = null,
     phaseAccuracy = [],
     phaseByMoveIndex = [],
     summary,
@@ -128,6 +129,7 @@ export const ReviewPanel = memo(function ReviewPanel({
     formatMoveText = (_nodeId, uci) => formatUciMove(uci),
     formatLineText = (_nodeId, moves) => moves.map((uci) => formatUciMove(uci)).join(' '),
 }: Props) {
+    const narrativeTags = useMemo(() => narrativeSource ? tagsForGame(narrativeSource.evalScores, narrativeSource.result) : [], [narrativeSource]);
     const { t, locale } = useI18n();
     const reviewActionRef = useRef<HTMLButtonElement>(null);
     const reviewTitleRef = useRef<HTMLHeadingElement>(null);

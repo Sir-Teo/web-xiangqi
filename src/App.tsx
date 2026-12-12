@@ -27,6 +27,7 @@ import './App.css';
 import './theme-light.css';
 import { useEnginePrefetch } from './hooks/useEnginePrefetch';
 import { detectLocale, type Locale } from './i18n/core';
+import './i18n/messages/en/utilsTextStartup';
 import { I18nContext, useLocaleCatalogue } from './i18n/react';
 import { useMistakeQueue } from './hooks/useMistakeQueue';
 import { addMistakes, dueMistakes, gradeMistake, nextDueAt, replaceCard, type MistakeCard, type NewMistake } from './utils/mistakeQueue';
@@ -62,12 +63,10 @@ import { useGameLibrary } from './hooks/useGameLibrary';
 import type { SavedGame } from './utils/savedGameFormat';
 import { createSavedGameId } from './utils/savedGameId';
 import { MAX_STUDY_TREE_NODES } from './utils/studyLimits';
-import { narrativeTags } from './utils/narrativeTags';
 import {
   type AutoSavedGame,
   type AutoSaveInput
 } from './utils/autoSave';
-import { decodeSavedMoveTreeParam } from './utils/shareTree';
 import {
   makeAiTag,
   makeAnalysisTag,
@@ -81,9 +80,9 @@ import {
   parseReviewTag,
   parseThreatTag,
 } from './utils/engineTags';
-import { buildShareUrl, moveTreeContainsLine, readShareParams } from './utils/shareUrl';
+import { buildShareUrl, mayHoldSharedGame, moveTreeContainsLine, readShareParams } from './utils/shareUrl';
 import { distinctMoveTreePath } from './utils/moveTreePath';
-import { decodeSavedTreePathParam, isSavedTreePath } from './utils/savedTreePath';
+import { isSavedTreePath } from './utils/savedTreePath';
 import {
   formatRedPovEngineScore,
   normalizeEvalForSide,
@@ -97,8 +96,9 @@ import { AutoSaveRecoveryModal } from './components/AutoSaveRecoveryModal';
 import { LazyBeginnerGuide, LazyGameOverModal as GameOverModal, LazyNoticeStack as NoticeStack, LazyStudyPracticeDialog as StudyPracticeDialog } from './components/LazyComponents';
 import { preloadDeferredUi } from './components/deferredUi';
 import { copyToClipboard, downloadTextFile } from './utils/fileOutput';
-import { gameExportModule, reviewArtifactsModule } from './utils/lazyModules';
+import { sharedLinkPlanModule, gameExportModule, reviewArtifactsModule, reviewRunModule, directImportModule } from './utils/lazyModules';
 import type * as ReviewArtifacts from './utils/reviewArtifacts';
+import type * as SharedLinkPlan from './utils/sharedLinkPlan';
 import { formatMoveRecordTitle, formatUciMove } from './utils/moveNotation';
 import { normalizeMoveComment } from './utils/moveComment';
 import { passMoveFen } from './utils/threatPosition';
@@ -137,7 +137,7 @@ import {
 } from './utils/preferences';
 import { applyTheme } from './utils/theme';
 import { createBoardArrowSelector, type BoardArrow, type BoardSquare } from './utils/boardArrows';
-import { readDirectImport } from './utils/directImport';
+import type { DirectImportRequest, DirectImportResponse } from './utils/directImport';
 import {
   createRepetitionAnalyzer,
   shouldReportRepetition
@@ -151,13 +151,11 @@ import {
   isAnalysisActivityStalled,
   resolveAnalysisActivity
 } from './utils/analysisActivity';
-import { describeShareLinkFailure, shareLinkHeadline, type ShareLinkFailure } from './utils/shareLinkNotice';
 import { DeferredCommandPalette as CommandPaletteModal } from './components/DeferredDialogs';
 import type { PaletteContext } from './components/paletteCommands';
 import { SAVE_STUDY_ARIA_KEYSHORTCUTS, saveStudyShortcutLabel } from './utils/commandPalette';
 import {
   extractUciMoveLine,
-  hasTooManyUciMoves,
   isMoveImportTextTooLarge,
   MAX_MOVE_IMPORT_TEXT_LENGTH
   } from './utils/moveImport';
@@ -190,7 +188,7 @@ import {
   rebuildSummaryFromAnnotations,
   reviewSideFromStartFen,
 } from './utils/review';
-import { createReviewController, recordReviewSearch, reviewEngineSummaryForPolicy, startReviewController, takeNextReviewSearch, type ReviewController } from './utils/reviewRun';
+import { createReviewController, reviewEngineSummaryForPolicy, startReviewController, type ReviewController } from './utils/reviewController';
 import { useReviewEngineRegime } from './hooks/useReviewEngineRegime';
 import {
   WORKER_SAFE_MAX_DEPTH,
@@ -257,9 +255,6 @@ const PIECE_MOVE_HINTS: Record<PieceCode, string> = {
 
 
 
-function isGameMode(value: unknown): value is GameMode {
-  return value === 'PvP' || value === 'PvAI-Black' || value === 'PvAI-Red' || value === 'AIvAI';
-}
 
 function isAiGameModeValue(mode: GameMode) {
   return mode !== 'PvP';
@@ -285,6 +280,16 @@ function orientationForHuman(mode: GameMode): BoardOrientation | null {
 
 
 
+
+/**
+ * The import worker's client stays out of startup; once the idle preload has it, the worker
+ * starts in the same task as the click.
+ */
+function readDirectImport(request: DirectImportRequest, signal: AbortSignal): Promise<DirectImportResponse> {
+  const loaded = directImportModule.get();
+  if (loaded) return loaded.readDirectImport(request, signal);
+  return directImportModule.load().then(({ readDirectImport: read }) => read(request, signal));
+}
 
 function logDiagnosticWarning(message: string, ...details: unknown[]) {
   if (import.meta.env.DEV) {
@@ -1007,9 +1012,16 @@ function App() {
           cancelReview(`Review stopped: the engine returned ${hasEvaluation ? 'only a score bound' : 'no evaluation'}. Existing scores were kept. Try reviewing again.`);
           return;
         }
+        // Loaded before this search was queued (see the review queue below).
+        const run = reviewRunModule.get();
+        if (!run) {
+          resetReviewController();
+          cancelReview('Review stopped: part of the app could not load. Existing scores were kept. Check your connection and try again.');
+          return;
+        }
         const childNodeId = treeNodes[reviewTag.nodeId]?.childrenIds.find(cid => activeLineNodeIds.includes(cid));
         const childUci = childNodeId ? treeNodes[childNodeId]?.record?.uci : undefined;
-        recordReviewSearch(controller, {
+        run.recordReviewSearch(controller, {
           phase: reviewTag.phase,
           nodeId: reviewTag.nodeId,
           fen: getNodeFen(reviewTag.nodeId),
@@ -1660,7 +1672,16 @@ function App() {
     if (!isReady) return;
     if (controller.currentNodeId) return;
 
-    const next = takeNextReviewSearch(controller, reviewPolicy);
+    const run = reviewRunModule.get();
+    if (!run) {
+      // Loaded when the review started; carry on once it arrives (this effect runs again).
+      void reviewRunModule.load().then(() => setReviewCodeLoads((count) => count + 1), () => {
+        resetReviewController();
+        cancelReview('Review stopped: part of the app could not load. Existing scores were kept. Check your connection and try again.');
+      });
+      return;
+    }
+    const next = run.takeNextReviewSearch(controller, reviewPolicy);
     if (!next) {
       const artifacts = reviewArtifactsModule.get();
       if (artifacts) finalizeReview(artifacts);
@@ -1702,6 +1723,7 @@ function App() {
 
     const totalSteps = activeLineNodeIds.length + 1;
     const artifacts = reviewArtifactsModule.load();
+    void reviewRunModule.load().catch(() => undefined);
     if (!startReview(totalSteps)) {
       const lineNodeIds = activeLineNodeIds;
       const nodes = treeNodes;
@@ -3725,112 +3747,52 @@ function App() {
     closeNewGameMenu();
   }, [newGameForm, cancelDirectImport, showImportNotice, setMoveLineError, setDirectImportBusy, stopAnalysis, handleCancelReview, resetReview, gameMode, loadMoveTree, loadMoves, restoreRecordedResult, rootNodeId, setGameMetadata, setFenInput, clearFenError, setMoveLineInput, setMoveLineFileName, closeNewGameMenu, handleLoadFen, setNodeComments]);
 
+  // The reader's language for a link's notice, which may arrive after the catalogue loads.
+  const shareTranslateRef = useRef(t);
+  useEffect(() => { shareTranslateRef.current = t; }, [t]);
   useEffect(() => {
     if (shareLinkLoadedRef.current || typeof window === 'undefined') return;
     shareLinkLoadedRef.current = true;
-
-    /** Tell the recipient why the link failed; they cannot see the sender's console. */
-    const failShareLink = (failure: ShareLinkFailure) => {
-      setShareLinkNotice({
-        tone: 'warning',
-        text: shareLinkHeadline(failure),
-        detail: describeShareLinkFailure(failure),
-      });
-    };
-
+    // Most visits carry no shared game: the reader below loads only for one that does.
+    if (!mayHoldSharedGame(window.location)) return;
     const params = readShareParams(window.location);
-    const rawFen = params.get('fen')?.trim() || undefined;
-    const rawMoves = params.get('moves') || '';
-    const rawTree = params.get('tree');
-    const sharedMoveTree = decodeSavedMoveTreeParam(rawTree);
-    const rawMode = params.get('mode');
-    const sharedRootComment = normalizeMoveComment(params.get('note'));
-    const sharedRootResult = normalizeRecordedResult(params.get('rootResult'));
-    if (isMoveImportTextTooLarge(rawMoves)) {
-      failShareLink({ kind: 'too-long' });
-      logDiagnosticWarning('Ignored oversized shared Xiangqi line.');
-      return;
-    }
-    const moves = extractUciMoveLine(rawMoves);
-    const mode = isGameMode(rawMode) ? rawMode : 'PvP';
-    // Check the raw text: extraction stops at the cap, so its length cannot tell.
-    if (hasTooManyUciMoves(rawMoves)) {
-      failShareLink({ kind: 'too-many-moves' });
-      logDiagnosticWarning('Ignored oversized shared Xiangqi line.');
-      return;
-    }
-    // Share-link moves are machine-written UCI, so any non-move token means the link was
-    // damaged; refuse rather than silently drop moves. Commas and semicolons separate too,
-    // for hand-typed links.
-    const sharedMoveTokens = rawMoves.trim().split(/[\s,;|]+/).filter(Boolean);
-    const unreadableToken = sharedMoveTokens.find((token) => !/^[a-i][0-9][a-i][0-9]$/i.test(token));
-    if (unreadableToken !== undefined) {
-      failShareLink({ kind: 'unreadable-move', token: unreadableToken.slice(0, 12) });
-      logDiagnosticWarning('Ignored shared Xiangqi link with unreadable moves:', rawMoves.slice(0, 80));
-      return;
-    }
-    if (!rawFen && moves.length === 0 && !sharedMoveTree?.length && !sharedRootComment && !sharedRootResult) {
-      // Every token parsed, so only an undecodable `tree` parameter remains.
-      if (rawTree || rawMoves.trim()) {
-        failShareLink({ kind: 'variations-only' });
+    // `main.tsx` loaded the reader before the first render, so the link opens on mount; the
+    // fallback only runs if that load failed and a retry is worth it.
+    const openLink = ({ planSharedLink, sharedLinkNotice }: typeof SharedLinkPlan) => {
+      const plan = planSharedLink(params);
+      if (plan.kind === 'none') return;
+      if (plan.warning) logDiagnosticWarning(String(plan.warning[0]), ...plan.warning.slice(1));
+      // Tell the recipient why the link failed; they cannot see the sender's console.
+      setShareLinkNotice(plan.failure ? sharedLinkNotice(plan.failure, shareTranslateRef.current) : null);
+      if (plan.kind === 'refuse') return;
+      stopAnalysis();
+      handleCancelReview();
+      resetReview();
+      setAiMoveError(null);
+      setGameMode(plan.mode);
+      setLoadedSavedStudy(null);
+      if (plan.tree) {
+        loadMoveTree(plan.tree.nodes, plan.moves, plan.fen, undefined, plan.rootComment, plan.tree.mainLinePinned, undefined,
+          { saved: plan.tree.path });
+      } else if (plan.moves.length > 0) {
+        loadMoves(plan.moves, plan.fen, undefined, plan.rootComment);
+      } else {
+        loadFen(plan.fen || START_POSITION_FEN, plan.rootComment);
       }
-      return;
-    }
-
-    const validation = validateMoveSequence(moves, rawFen);
-    if (!validation.ok) {
-      failShareLink(validation.reason === 'Invalid start FEN'
-        ? { kind: 'bad-start-position', reason: describeFenProblem(rawFen ?? '') ?? undefined }
-        : { kind: 'illegal-move', moveNumber: (validation.failedIndex ?? 0) + 1, reason: validation.reason });
-      logDiagnosticWarning('Ignored invalid shared Xiangqi link:', validation);
-      return;
-    }
-
-    const treeValidation = sharedMoveTree?.length ? validateMoveTree(sharedMoveTree, rawFen) : null;
-    const sharedTreeContainsLine = sharedMoveTree?.length ? moveTreeContainsLine(sharedMoveTree, moves) : false;
-    const canLoadSharedTree = sharedMoveTree?.length ? treeValidation?.ok === true && sharedTreeContainsLine : false;
-    const sharedTreePath = decodeSavedTreePathParam(params.get('path'), sharedMoveTree ?? undefined, moves);
-    if (params.has('path') && (!canLoadSharedTree || !sharedTreePath)) {
-      failShareLink({ kind: 'study-location' });
-      return;
-    }
-    if (sharedMoveTree?.length && treeValidation && !treeValidation.ok && moves.length === 0 && !rawFen) {
-      failShareLink({ kind: 'variations-only' });
-      logDiagnosticWarning('Ignored invalid shared Xiangqi variation tree:', treeValidation);
-      return;
-    }
-
-    if (rawTree && !canLoadSharedTree) {
-      failShareLink({ kind: 'variations' });
-    } else {
-      setShareLinkNotice(null);
-    }
-    if (sharedMoveTree?.length && treeValidation && !treeValidation.ok) {
-      logDiagnosticWarning('Ignored invalid shared Xiangqi variation tree:', treeValidation);
-    } else if (sharedMoveTree?.length && treeValidation?.ok && !sharedTreeContainsLine) {
-      logDiagnosticWarning('Ignored shared Xiangqi variation tree whose main line is missing:', moves.join(' '));
-    }
-    stopAnalysis();
-    handleCancelReview();
-    resetReview();
-    setAiMoveError(null);
-    setGameMode(mode);
-    setLoadedSavedStudy(null);
-    if (sharedMoveTree?.length && canLoadSharedTree) {
-      loadMoveTree(sharedMoveTree, moves, rawFen, undefined, sharedRootComment, params.get('main') === '1', undefined,
-        { saved: sharedTreePath });
-    } else if (moves.length > 0) {
-      loadMoves(moves, rawFen, undefined, sharedRootComment);
-    } else if (rawFen || sharedRootComment || sharedRootResult) {
-      loadFen(rawFen || START_POSITION_FEN, sharedRootComment);
-    }
-    restoreRecordedResult(rootNodeId, sharedRootResult);
-    setWorkspaceMode('analysis');
-    setAnalysisTab('tree');
-    setMobileAnalysisTab('moves');
-    setMobileView('board');
-    setGraphLoadSweepToken((token) => token + 1);
-  }, [restoreRecordedResult, rootNodeId, handleCancelReview, loadFen, loadMoves, loadMoveTree, resetReview, stopAnalysis, validateMoveSequence, validateMoveTree]);
+      restoreRecordedResult(rootNodeId, plan.rootResult);
+      setWorkspaceMode('analysis');
+      setAnalysisTab('tree');
+      setMobileAnalysisTab('moves');
+      setMobileView('board');
+      setGraphLoadSweepToken((token) => token + 1);
+    };
+    const reader = sharedLinkPlanModule.get();
+    if (reader) { openLink(reader); return; }
+    void sharedLinkPlanModule.load().then(openLink, () => {
+      const translate = shareTranslateRef.current;
+      setShareLinkNotice({ tone: 'warning', text: translate('ut.share.linkHeadline'), detail: translate('ut.share.readerUnavailable') });
+    });
+  }, [restoreRecordedResult, rootNodeId, handleCancelReview, loadFen, loadMoves, loadMoveTree, resetReview, stopAnalysis]);
 
   const savedReviewSnapshot = useMemo(() => {
     if (!reviewSummary) return undefined;
@@ -4603,10 +4565,11 @@ function App() {
     }
   }, [analysisTab, canDeepDive, canShowThreat, isReady, readySessionId, runDeepDive, runThreatSearch]);
 
-  const reviewNarrativeTags = useMemo(
+  // The review panel reads its story tags from these; the reading loads with the panel.
+  const reviewNarrativeSource = useMemo(
     () => (reviewStatus === 'done'
-      ? narrativeTags(reviewedHistory.map(record => record.evalScore), gameResult ?? null)
-      : []),
+      ? { evalScores: reviewedHistory.map(record => record.evalScore), result: gameResult ?? null }
+      : null),
     [reviewStatus, reviewedHistory, gameResult],
   );
 
@@ -5192,7 +5155,7 @@ function App() {
           reviewTotalSteps={reviewTotalSteps}
           reviewMatchesActiveLine={reviewMatchesActiveLine}
           reviewSummary={reviewSummary}
-          reviewNarrativeTags={reviewNarrativeTags}
+          reviewNarrativeSource={reviewNarrativeSource}
           reviewPhaseAccuracy={reviewPhaseAccuracy}
           reviewPhaseByMoveIndex={reviewPhaseByMoveIndex}
           canStartReview={canStartReview}

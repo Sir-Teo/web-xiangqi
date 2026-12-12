@@ -5,7 +5,6 @@ import { I18nContext } from '../../i18n/react';
 import { catalogue as vi } from '../../i18n/vi';
 import { catalogue as zhHans } from '../../i18n/zh-Hans';
 import { catalogue as zhHant } from '../../i18n/zh-Hant';
-import { narrativeTags } from '../../utils/narrativeTags';
 import type { ReviewKeyMoment, ReviewSummary } from '../../utils/review';
 import { ReviewPanel } from './ReviewPanel';
 
@@ -41,7 +40,7 @@ function render(locale: Locale, catalogue: Catalogue, status: 'done' | 'running'
                 progressCompleted={4}
                 progressTotal={11}
                 summary={summary}
-                narrativeTags={narrativeTags([0, -100, -400, -700, -300, 200, 800], 'red-wins')}
+                narrativeSource={{ evalScores: [0, -100, -400, -700, -300, 200, 800], result: 'red-wins' }}
                 phaseAccuracy={[
                     { phase: 'opening', label: 'Opening', accuracy: 90, redAccuracy: 92, blackAccuracy: 88, moves: 6 },
                     { phase: 'endgame', label: 'Endgame', accuracy: 70, redAccuracy: 60, moves: 1 },

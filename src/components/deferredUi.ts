@@ -7,6 +7,8 @@ export const deferredUiLoaders = {
   practice: () => import('./StudyPracticeDialog'),
   actionMenu: () => import('./BoardActionMenu'),
   guide: () => import('./BeginnerGuide'),
+  mainLine: () => import('./Controls/StudyMainLineControls'),
+  studyAnalysis: () => import('./StudyAnalysisCard'),
 };
 
 let preloaded = false;

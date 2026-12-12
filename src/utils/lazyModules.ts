@@ -9,4 +9,13 @@ export const libraryActionsModule = deferredModule(() => import('./libraryAction
 /** Building a review from its searches; loaded when a review starts. */
 export const reviewArtifactsModule = deferredModule(() => import('./reviewArtifacts'));
 
-export const deferredUtilityModules = [gameExportModule, libraryActionsModule, reviewArtifactsModule];
+/** A review's searching: what to search next and how each result counts; loaded when a review starts. */
+export const reviewRunModule = deferredModule(() => import('./reviewRun'));
+
+/** Reading a shared link; `main.tsx` loads it before the first render of a visit that has one. */
+export const sharedLinkPlanModule = deferredModule(() => import('./sharedLinkPlan'));
+
+/** The import worker's client; loaded on idle so an import starts its worker at once. */
+export const directImportModule = deferredModule(() => import('./directImport'));
+
+export const deferredUtilityModules = [gameExportModule, libraryActionsModule, reviewArtifactsModule, reviewRunModule, directImportModule];

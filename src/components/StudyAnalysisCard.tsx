@@ -3,6 +3,7 @@ import { studyAnalysisEffort, studyAnalysisScore } from '../utils/studyAnalysis'
 import { useI18n } from '../i18n/react';
 import './StudyAnalysisCard.css';
 import '../i18n/messages/en/studyStartup';
+import '../i18n/messages/en/study';
 
 export function StudyAnalysisCard({ analysis, move, onSource }: { analysis: StudyAnalysis; move: string; onSource: () => void }) {
   const { t } = useI18n();

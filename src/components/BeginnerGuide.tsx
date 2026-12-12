@@ -1,6 +1,7 @@
 import './BeginnerGuide.css';
 import { IconCheck, IconX } from './icons';
 import { useI18n } from '../i18n/react';
+import '../i18n/messages/en/dialogs';
 
 export function BeginnerGuide({ letters, compact, onToggleLetters, onPlay, onImport, onLibrary, onLearn, onDismiss }: {
   letters: boolean;

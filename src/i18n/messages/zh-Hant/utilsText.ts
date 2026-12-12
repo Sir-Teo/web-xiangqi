@@ -121,4 +121,28 @@ export const utilsText: AreaTranslation<typeof source> = {
     'ut.lesson.stalemate.success': '黑方沒有被將軍，但無棋可走。在象棋中這算紅方獲勝。',
 
     // Opening names
+    // A shared link that did not open (`utils/shareLinkNotice.ts`).
+    'ut.share.variationsHeadline': '分享的變著未能載入',
+    'ut.share.tooLong': '連結中的著法超出本應用程式能讀取的數量。沒有載入任何內容。',
+    'ut.share.tooManyMoves': '連結中的著法超出一盤棋能容納的數量。沒有載入任何內容。',
+    'ut.share.unreadableToken': '著法列表中的「{token}」不是著法。連結在傳送中被截斷時會出現這種情況，請對方重新傳送。',
+    'ut.share.unreadable': '著法列表中有不是著法的內容。連結在傳送中被截斷時會出現這種情況，請對方重新傳送。',
+    'ut.share.badStartReason': '連結中的起始局面不是對局能形成的局面。{reason}',
+    'ut.share.badStart': '連結中的起始局面不是對局能形成的局面。',
+    'ut.share.illegalRed': '著法在紅方第 {move} 回合起無法繼續。{hint}',
+    'ut.share.illegalBlack': '著法在黑方第 {move} 回合起無法繼續。{hint}',
+    'ut.share.variations': '主線已載入。連結中的變著與主線不符，因此沒有載入。',
+    'ut.share.variationsOnly': '連結只帶有變著而沒有主線，而且變著無法讀取。連結在傳送中被截斷時會出現這種情況，請對方重新傳送。',
+    'ut.share.studyLocation': '無法確定所選的變著。沒有載入任何內容。請傳送者重新複製連結。',
+    'ut.narrative.draw': '和棋',
+    'ut.narrative.drawTitle': '本局以和棋結束。',
+    'ut.narrative.missedWin': '錯失勝局',
+    'ut.narrative.missedWinDrewTitle': '{side}曾取得勝勢，最終和棋。',
+    'ut.narrative.missedWinLostTitle': '{side}曾取得勝勢，最終落敗。',
+    'ut.narrative.comeback': '逆轉',
+    'ut.narrative.comebackTitle': '{side}從敗勢中逆轉取勝。',
+    'ut.narrative.wire': '一路領先',
+    'ut.narrative.wireTitle': '{side}從開局起一直領先。',
+    'ut.narrative.tight': '膠著',
+    'ut.narrative.tightTitle': '雙方始終咬得很緊，最終{side}獲勝。',
 };

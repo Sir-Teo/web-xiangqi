@@ -3,6 +3,7 @@ import type { Translate } from '../i18n/core';
 import { useI18n } from '../i18n/react';
 import { PuzzleSection } from './Puzzles/PuzzleSection';
 import type { PuzzleStart } from './Puzzles/puzzleStore';
+import '../i18n/messages/en/train';
 
 export interface TrainPanelProps {
     dueCount: number;

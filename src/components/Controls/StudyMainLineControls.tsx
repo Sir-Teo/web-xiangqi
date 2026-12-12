@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { useI18n } from '../../i18n/react';
 import './StudyMainLineControls.css';
 import '../../i18n/messages/en/studyStartup';
+import '../../i18n/messages/en/study';
 
 type Props = {
     pinned: boolean;
