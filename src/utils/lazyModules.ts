@@ -21,25 +21,22 @@ export const directImportModule = deferredModule(() => import('./directImport'))
 /** The engine's protocol (`useEngine` keeps the React state); loaded on idle or when the engine is first enabled. */
 export const engineSessionModule = deferredModule(() => import('./engineSession'));
 
-/** Loading an imported game (`useGameImports`); loaded on idle so an import runs in the click's task. */
+/** Loading an imported game (`useGameImports` fetches it after first paint, via `useLazyActions`). */
 export const gameImportActionsModule = deferredModule(() => import('../hooks/gameImportActions'));
 
-/** The engine panel's commands (`useEngineTools`); loaded on idle. */
+/** The engine panel's commands (`useEngineTools`, fetched after first paint). */
 export const engineToolsActionsModule = deferredModule(() => import('../hooks/engineToolsActions'));
 
-/** Copying and saving the game (`useExportActions`); loaded on idle so a copy keeps the click's activation. */
+/** Copying and saving the game (`useExportActions`, fetched after first paint so a copy keeps the click's activation). */
 export const exportActionsModule = deferredModule(() => import('../hooks/exportActions'));
 
-/** Starting and grading Train-tab sessions (`useTrainingQueue`); loaded on idle. */
+/** Starting and grading Train-tab sessions (`useTrainingQueue`, fetched after first paint). */
 export const trainingActionsModule = deferredModule(() => import('../hooks/trainingActions'));
 
-/** Restoring or discarding a recovery draft (`useAutoSaveRecovery`); loaded on idle. */
-export const recoveryActionsModule = deferredModule(() => import('../hooks/recoveryActions'));
-
-/** Preparing a large auto-save in a worker; loaded on idle, before the first debounced write is due. */
+/** Preparing a large auto-save in a worker; `useAutoSaveRecovery` loads it after first paint. */
 export const autoSaveWorkerModule = deferredModule(() => import('./autoSaveWorker'));
 
 /** chessdb.cn's book, line and ruling reads; loaded on idle, and a read waits out its debounce first. */
 export const cloudReadsModule = deferredModule(() => import('./cloudReads'));
 
-export const deferredUtilityModules = [gameImportActionsModule, cloudReadsModule, recoveryActionsModule, autoSaveWorkerModule, trainingActionsModule, exportActionsModule, engineToolsActionsModule, gameExportModule, libraryActionsModule, reviewArtifactsModule, reviewRunModule, directImportModule, engineSessionModule];
+export const deferredUtilityModules = [gameImportActionsModule, cloudReadsModule, autoSaveWorkerModule, trainingActionsModule, exportActionsModule, engineToolsActionsModule, gameExportModule, libraryActionsModule, reviewArtifactsModule, reviewRunModule, directImportModule, engineSessionModule];

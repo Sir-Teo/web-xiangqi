@@ -91,7 +91,7 @@ import {
 import { DeferredCommandPalette as CommandPaletteModal } from './components/DeferredDialogs';
 import type { PaletteHostContext } from './components/paletteCommands';
 import { SAVE_STUDY_ARIA_KEYSHORTCUTS, saveStudyShortcutLabel } from './utils/commandPalette';
-import { extractUciMoveLine } from './utils/moveImport';
+import { extractUciMoveLine } from './utils/uciMoveLine';
 import { detectDeviceProfile, detectSimdSupport, detectThreadSupport, hashChoicesForProfile, resolveDeepDiveBudget, resolveEngineBootConfig, resolveLiveAnalysisPolicy, resolveReviewPolicy, threadChoicesForProfile } from './utils/analysisProfile';
 import { classifyMoveQualityForEval, summarizeAccuracyByPhase, formatAverageCentipawnLoss, getEvalLossForMove, getReviewSideForRecord, makeReviewLineSignature, makeReviewLineSignatureFromMoves, remapReviewSummaryToLine, type ReviewMoveQuality, rebuildSummaryFromAnnotations, reviewSideFromStartFen } from './utils/review';
 import { createReviewController, reviewEngineSummaryForPolicy, startReviewController, type ReviewController } from './utils/reviewController';

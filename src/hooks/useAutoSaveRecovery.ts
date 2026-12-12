@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import '../i18n/messages/en/appStartup';
 import type React from 'react';
 import type * as AutoSaveWorker from '../utils/autoSaveWorker';
-import { autoSaveWorkerModule, recoveryActionsModule } from '../utils/lazyModules';
-import { useLazyActions } from './useLazyActions';
+import { autoSaveWorkerModule } from '../utils/lazyModules';
 import type { ShareLinkNotice } from '../utils/appUiTypes';
 import { isWorthAutoSaving, type AutoSavedGame, type AutoSaveInput } from '../utils/autoSave';
-import { commitPreparedAutoSaveDraft, currentDraftId, readRecoveryState, readAutoSaveDrafts, writeAutoSaveDraft, type RecoveryDraft } from '../utils/autoSaveDrafts';
+import { clearAutoSaveDraft, commitPreparedAutoSaveDraft, currentDraftId, readRecoveryState, readAutoSaveDrafts, writeAutoSaveDraft, type RecoveryDraft } from '../utils/autoSaveDrafts';
+import { librarySource, resolveLibrarySource } from '../utils/librarySource';
 import { useUndoTimeout } from './useUndoTimeout';
 import type { SavedGame } from '../utils/savedGameFormat';
 import { createSavedGameId } from '../utils/savedGameId';
 import type { Translate } from '../i18n/core';
 import type { useStudyStorage } from './useStudyStorage';
 import type { useGameClock } from './useGameClock';
-import type { RecoveryState } from '../utils/autoSaveDrafts';
 
 type StudyStorage = ReturnType<typeof useStudyStorage>;
 
@@ -39,19 +39,6 @@ export interface DiscardedAutoSave {
   downloadFailed?: boolean;
 }
 
-/** What the handlers in `recoveryActions.ts` read: the deps plus this hook's state. */
-export interface AutoSaveRecoveryContext extends AutoSaveRecoveryDeps {
-  autoSaveRecovery: RecoveryDraft | null;
-  setAutoSaveRecovery: React.Dispatch<React.SetStateAction<RecoveryDraft | null>>;
-  setRecoveryState: React.Dispatch<React.SetStateAction<RecoveryState>>;
-  setRecoveryError: React.Dispatch<React.SetStateAction<string | null>>;
-  discardedAutoSave: DiscardedAutoSave | null;
-  setDiscardedAutoSave: React.Dispatch<React.SetStateAction<DiscardedAutoSave | null>>;
-  discardedAutoSaveTimeout: ReturnType<typeof useUndoTimeout>;
-  dismissDiscardedAutoSave: () => void;
-  persistAutoSave: (snapshot: AutoSaveInput) => void;
-}
-
 /**
  * The recovery copy of the game in progress: the drafts offered once at startup (restore,
  * start fresh with an undo), the debounced auto-save (prepared in a worker when large), the
@@ -59,7 +46,8 @@ export interface AutoSaveRecoveryContext extends AutoSaveRecoveryDeps {
  * copy keeps a timed game's clock (`recoveryCopy`); restoring resumes it.
  */
 export function useAutoSaveRecovery(deps: AutoSaveRecoveryDeps) {
-  const { setShowSettings, setShowNewGameMenu, checkpointBeforeReplaceRef, recoveryCopy, currentGameSnapshot } = deps;
+  const { t, setShowSettings, setShowNewGameMenu, setLoadedSavedStudy, setShareLinkNotice, resumeGameClock,
+    checkpointBeforeReplaceRef, readLibraryGames, recoveryCopy, currentGameSnapshot, handleLoadGame } = deps;
   // Auto-save: offer the last draft once, before the first write, so a fresh board
   // cannot overwrite it.
   const autoSaveCheckedRef = useRef(false);
@@ -77,6 +65,7 @@ export function useAutoSaveRecovery(deps: AutoSaveRecoveryDeps) {
     if (recoveryDrafts.length && !isolatedPreview) setAutoSaveRecovery(recoveryDrafts[0]);
     setAutoSaveChecked(true);
   }, [recoveryDrafts]);
+  useEffect(() => { void autoSaveWorkerModule.load().catch(() => undefined); }, []);
   const [autoSaveIssue, setAutoSaveIssue] = useState<'failed' | 'too-large' | null>(null);
   const autoSaveJobRef = useRef<AbortController | null>(null);
   const persistAutoSave = useCallback((snapshot: AutoSaveInput) => {
@@ -102,7 +91,7 @@ export function useAutoSaveRecovery(deps: AutoSaveRecoveryDeps) {
         setAutoSaveIssue(result === 'failed' || result === 'too-large' ? result : null);
       }).catch(() => { /* Cancellation leaves the last durable snapshot intact. */ });
     };
-    // The worker's client loads on idle; a write due before then waits for it.
+    // The worker's client loads after first paint; a write due before then waits for it.
     const timeout = window.setTimeout(() => {
       const loaded = autoSaveWorkerModule.get();
       if (loaded) write(loaded);
@@ -171,9 +160,56 @@ export function useAutoSaveRecovery(deps: AutoSaveRecoveryDeps) {
     discardedAutoSaveTimeout.cancel();
     setDiscardedAutoSave(null);
   }, [discardedAutoSaveTimeout]);
-  const { dismissAutoSaveRecovery, undoDiscardedAutoSave, restoreAutoSavedGame } = useLazyActions(recoveryActionsModule,
-    () => ({ ...deps, autoSaveRecovery, setAutoSaveRecovery, setRecoveryState, setRecoveryError, discardedAutoSave,
-      setDiscardedAutoSave, discardedAutoSaveTimeout, dismissDiscardedAutoSave, persistAutoSave }));
+  const dismissAutoSaveRecovery = useCallback(() => {
+    const discarded = autoSaveRecovery;
+    if (discarded) clearAutoSaveDraft(discarded.draftId);
+    setRecoveryState(state => ({ ...state, drafts: state.drafts.filter(draft => draft.draftId !== discarded?.draftId) }));
+    setAutoSaveRecovery(null);
+    if (!discarded || !isWorthAutoSaving(discarded.game)) return;
+    setDiscardedAutoSave({ snapshot: discarded });
+    // Longer than the other undos: the loss may only sink in after a look at the board.
+    discardedAutoSaveTimeout.start();
+  }, [autoSaveRecovery, discardedAutoSaveTimeout]);
+  const undoDiscardedAutoSave = useCallback(() => {
+    if (!discardedAutoSave) return;
+    // Same path as Restore.
+    if (!handleLoadGame(discardedAutoSave.snapshot.game)) {
+      // Keep the toast; it is the only copy of the game.
+      discardedAutoSaveTimeout.cancel();
+      setDiscardedAutoSave({ snapshot: discardedAutoSave.snapshot, failed: true });
+      return;
+    }
+    resumeGameClock(discardedAutoSave.snapshot.clock ?? null);
+    // Write back immediately rather than after the debounce, so closing the tab cannot lose
+    // the game again; `persistAutoSave` reports storage failures as usual.
+    persistAutoSave({ ...discardedAutoSave.snapshot.game, sourceLibrary: discardedAutoSave.snapshot.sourceLibrary, clock: discardedAutoSave.snapshot.clock });
+    dismissDiscardedAutoSave();
+    const sourceLibrary = discardedAutoSave.snapshot.sourceLibrary;
+    void readLibraryGames().then(games => setLoadedSavedStudy(resolveLibrarySource(sourceLibrary, games)));
+  }, [discardedAutoSave, discardedAutoSaveTimeout, dismissDiscardedAutoSave, handleLoadGame, persistAutoSave, readLibraryGames, resumeGameClock, setLoadedSavedStudy]);
+  const restoreAutoSavedGame = useCallback(async () => {
+    if (!autoSaveRecovery) return;
+    // Read before loading the game, so the source is resolved against the library as it is.
+    const games = await readLibraryGames();
+    const restored = handleLoadGame(autoSaveRecovery.game);
+    if (!restored) {
+      setRecoveryError(t('app.recoveryLoadFailed'));
+      return;
+    }
+    setRecoveryError(null);
+    // A timed game comes back with the time each side had, stopped until play resumes.
+    resumeGameClock(autoSaveRecovery.clock ?? null);
+    const source = resolveLibrarySource(autoSaveRecovery.sourceLibrary, games);
+    setLoadedSavedStudy(source);
+    if (autoSaveRecovery.sourceLibrary && !source) {
+      setShareLinkNotice({ tone: 'warning', text: t('app.recoveredSeparate'), detail: t('app.recoveredSeparateDetail') });
+    }
+    if (restored && writeAutoSaveDraft({ ...autoSaveRecovery.game, sourceLibrary: source ? librarySource(source) : undefined, clock: autoSaveRecovery.clock }) === 'saved') {
+      clearAutoSaveDraft(autoSaveRecovery.draftId);
+      setRecoveryState(state => ({ ...state, drafts: state.drafts.filter(draft => draft.draftId !== autoSaveRecovery.draftId) }));
+    }
+    setAutoSaveRecovery(null);
+  }, [autoSaveRecovery, handleLoadGame, readLibraryGames, resumeGameClock, t, setLoadedSavedStudy, setShareLinkNotice]);
   return { setRecoveryState, recoveryDrafts, recoveryProblems, recoveryError, setRecoveryError,
     setRecoveryDownloadFailed, recoveryDownloadFailed, autoSaveRecovery, setAutoSaveRecovery, autoSaveChecked,
     autoSaveIssue, persistAutoSave, discardedAutoSave, setDiscardedAutoSave, discardedAutoSaveTimeout,

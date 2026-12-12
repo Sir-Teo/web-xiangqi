@@ -62,7 +62,7 @@ async function main() {
       const reviewArtifacts = await import(`${runtimeBasePath}src/utils/reviewArtifacts.ts`);
       const storage = await import(`${runtimeBasePath}src/utils/gameLibrary.ts`);
       const gameExport = await import(`${runtimeBasePath}src/utils/gameExport.ts`);
-      const engineHook = await import(`${runtimeBasePath}src/hooks/useEngine.ts`);
+      const engineHook = await import(`${runtimeBasePath}src/utils/engineSession.ts`);
 
       const thresholdCases = [
         [40, "best"],

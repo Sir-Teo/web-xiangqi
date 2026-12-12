@@ -1,5 +1,6 @@
 import { firstPgnGame as firstGameOnly, pgnMetadataSpans } from './pgnText';
-import { MAX_STUDY_LINE_MOVES, MAX_STUDY_TREE_NODES } from './studyLimits';
+import { MAX_MOVE_IMPORT_UCI_MOVES, stripParentheticalVariations, stripPgnMetadata, UCI_MOVE_PATTERN, UCI_SQUARE_PATTERN } from './uciMoveLine';
+import { MAX_STUDY_TREE_NODES } from './studyLimits';
 import { extractPgnHeaders } from './gameMetadata';
 import { readRecordedResultPgn, type RecordedResult } from './recordedResult';
 import { stripDelimited } from './stripDelimited';
@@ -10,47 +11,9 @@ import type { SavedMoveTreeNode } from './savedGameFormat';
 import { MAX_MOVE_COMMENT_LENGTH, normalizeMoveComment } from './moveComment';
 
 export const MAX_MOVE_IMPORT_TEXT_LENGTH = 200_000;
-export const MAX_MOVE_IMPORT_UCI_MOVES = MAX_STUDY_LINE_MOVES;
+export { MAX_MOVE_IMPORT_UCI_MOVES, extractUciMoveLine, stripRecordMetadata } from './uciMoveLine';
 export const MAX_MOVE_IMPORT_TREE_NODES = MAX_STUDY_TREE_NODES;
 
-function stripParentheticalVariations(text: string): string {
-    if (!text.includes('(')) return text;
-    let depth = 0;
-    let start = 0;
-    let result = '';
-    // Copy unchanged ranges rather than visiting every character.
-    for (const match of text.matchAll(/[()]/g)) {
-        if (match[0] === '(') {
-            if (depth === 0) result += text.slice(start, match.index);
-            depth += 1;
-            result += ' ';
-        } else if (depth > 0) {
-            depth -= 1;
-            result += ' ';
-            if (depth === 0) start = match.index + 1;
-        }
-    }
-    return depth === 0 ? result + text.slice(start) : result;
-}
-
-/** Removes tags, comments and remarks so only moves remain; the notation importer uses it too. */
-export function stripRecordMetadata(text: string): string {
-    return stripPgnMetadata(text);
-}
-
-function stripPgnMetadata(text: string): string {
-    const source = firstGameOnly(text).text;
-    let out = '';
-    let cursor = 0;
-    for (const span of pgnMetadataSpans(source)) {
-        out += source.slice(cursor, span.start) + ' ';
-        cursor = span.end;
-    }
-    return cursor === 0 ? source : out + source.slice(cursor);
-}
-
-const UCI_SQUARE_PATTERN = /[a-i][0-9]/i;
-const UCI_MOVE_PATTERN = /\b([a-i][0-9])([a-i][0-9])\b|\b([a-i][0-9])\s*(?:->|=>|[-x:→–—])\s*([a-i][0-9])\b/gi;
 const UCI_TREE_TOKEN_PATTERN = /\(|\)|\b([a-i][0-9])([a-i][0-9])\b|\b([a-i][0-9])\s*(?:->|=>|[-x:→–—])\s*([a-i][0-9])\b/gi;
 const UCI_ANNOTATED_TREE_TOKEN_PATTERN = new RegExp(`${UCI_TREE_TOKEN_PATTERN.source}|\\$\\d+|[!?]+`, 'gi');
 
@@ -82,20 +45,6 @@ export function hasTooManyUciMoves(text: string): boolean {
         if (seen > MAX_MOVE_IMPORT_UCI_MOVES) return true;
     }
     return false;
-}
-
-export function extractUciMoveLine(text: string): string[] {
-    if (!UCI_SQUARE_PATTERN.test(text)) return [];
-    const cleaned = stripParentheticalVariations(stripPgnMetadata(text));
-    const moves: string[] = [];
-    for (const match of cleaned.matchAll(UCI_MOVE_PATTERN)) {
-        // Before the push, so the result never exceeds the cap.
-        if (moves.length >= MAX_MOVE_IMPORT_UCI_MOVES) break;
-        const from = match[1] ?? match[3];
-        const to = match[2] ?? match[4];
-        moves.push(`${from}${to}`.toLowerCase());
-    }
-    return moves;
 }
 
 /** Read comments separately so their parentheses/coordinates cannot become moves. */
