@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shouldSuppressEngineRuntimeError, shouldSuppressEngineRuntimeRejection } from './useEngine';
+import { shouldSuppressEngineRuntimeError, shouldSuppressEngineRuntimeRejection } from '../utils/engineSession';
 
 /**
  * Pikafish's WASM core throws `memory access out of bounds` on heap exhaustion, which the

@@ -18,4 +18,7 @@ export const sharedLinkPlanModule = deferredModule(() => import('./sharedLinkPla
 /** The import worker's client; loaded on idle so an import starts its worker at once. */
 export const directImportModule = deferredModule(() => import('./directImport'));
 
-export const deferredUtilityModules = [gameExportModule, libraryActionsModule, reviewArtifactsModule, reviewRunModule, directImportModule];
+/** The engine's protocol (`useEngine` keeps the React state); loaded on idle or when the engine is first enabled. */
+export const engineSessionModule = deferredModule(() => import('./engineSession'));
+
+export const deferredUtilityModules = [gameExportModule, libraryActionsModule, reviewArtifactsModule, reviewRunModule, directImportModule, engineSessionModule];

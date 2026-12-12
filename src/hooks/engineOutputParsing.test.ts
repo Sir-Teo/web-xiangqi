@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseBestMoveUci, parsePvUciMoves } from './useEngine';
+import { parseBestMoveUci, parsePvUciMoves } from '../utils/engineSession';
 
 describe('reading a bestmove line', () => {
     it('takes the move', () => {

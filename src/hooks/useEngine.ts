@@ -1,21 +1,12 @@
-import { createWarmEngineSlot, warmEngineDuration } from '../utils/warmEngine';
-import { samePvReading } from '../utils/samePvReading';
-import { createSelectorStore, type StoreUpdate } from '../utils/selectorStore';
-import { createNavigationAnalysisCache, navigationAnalysisKey } from '../utils/navigationAnalysisCache';
+import { createSelectorStore } from '../utils/selectorStore';
 import { createEngineTelemetryStore, type EngineTelemetryStore } from '../utils/engineTelemetryStore';
 import type { EvaluationScoreKind } from '../utils/engineEvalReading';
-import { parseScoreBound, type ScoreBound } from '../utils/engineScore';
+import type { ScoreBound } from '../utils/engineScore';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { EngineRuntimeVariant } from '../utils/analysisProfile';
-import { detectCoarsePointer, detectEngineBootConfig } from '../utils/analysisProfile';
-import { MATE_SCORE_BASE, emptyEvalReading, takeEvalReading } from '../utils/engineEvalReading';
-import { shouldPublishAssetProgress, type EngineAssetProgress } from '../utils/engineAssetProgress';
-import { requestPersistentStorage } from '../utils/persistentStorage';
-
-const OUTPUT_LINE_LIMIT = 100;
-const INFO_FLUSH_MS = 200;
-const ENGINE_SCRIPT_LOAD_TIMEOUT_MS = 12000;
-const ENGINE_READY_TIMEOUT_MS = 90000;
+import type { EngineAssetProgress } from '../utils/engineAssetProgress';
+import type { EngineSession, EngineSessionHost } from '../utils/engineSession';
+import { engineSessionModule } from '../utils/lazyModules';
 
 export type PvLine = {
     depth: string;
@@ -47,15 +38,6 @@ export type EngineSearchStats = {
 
 export type EngineSearchEffort = Pick<EngineSearchStats, 'nodes' | 'timeMs' | 'seldepth'>;
 
-type SearchRequest = {
-    positionCmd: string;
-    goCmd: string;
-    signature: string;
-    tag?: string;
-};
-
-type WindowWithEngineQa = Window & { __WEB_XIANGQI_ENGINE_READY_TIMEOUT_MS?: number };
-
 export interface EngineInitOptions {
     enabled?: boolean;
     variant?: EngineRuntimeVariant;
@@ -68,118 +50,15 @@ export interface EngineInitOptions {
     restartToken?: number;
 }
 
-function detectSIMDSupport(): boolean {
-    try {
-        return WebAssembly.validate(new Uint8Array([
-            0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,
-            10,10,1,8,0,65,0,253,15,253,98,11
-        ]));
-    } catch (_) { return false; }
-}
+const NO_LINES: PvLine[] = [];
 
 /**
- * Fallback engine resources from the device tier (not the window size) when the caller
- * passes none.
+ * The engine as React sees it: its state, the stores its output streams into, and the
+ * commands App sends. The protocol itself (`utils/engineSession.ts`) loads the first time the
+ * engine is enabled; until then every command is a no-op, as it would be with no engine.
+ * Lines and search telemetry go to external stores, so only the views that show them
+ * re-render as they stream in.
  */
-function defaultEngineBootConfig() {
-    return detectEngineBootConfig();
-}
-
-function getEngineReadyTimeoutMs() {
-    if (typeof window === 'undefined') return ENGINE_READY_TIMEOUT_MS;
-    const override = Number((window as WindowWithEngineQa).__WEB_XIANGQI_ENGINE_READY_TIMEOUT_MS);
-    if (Number.isFinite(override) && override > 0) {
-        return Math.max(50, Math.trunc(override));
-    }
-    return ENGINE_READY_TIMEOUT_MS;
-}
-
-function getEngineAssetUrl(fileName = '') {
-    if (typeof window === 'undefined') return `${import.meta.env.BASE_URL}${fileName}`;
-    return new URL(fileName, new URL(import.meta.env.BASE_URL, window.location.href)).href;
-}
-
-function logEngineDiagnosticWarning(message: string, ...details: unknown[]) {
-    if (import.meta.env.DEV) {
-        console.warn(message, ...details);
-    }
-}
-
-function logEngineDiagnosticError(message: string, ...details: unknown[]) {
-    if (import.meta.env.DEV) {
-        console.error(message, ...details);
-    }
-}
-
-function hasPikafishRuntimeHint(value: string) {
-    const normalized = value.toLowerCase();
-    return normalized.includes('pikafish.js') ||
-        normalized.includes('pikafish-core') ||
-        normalized.includes('pikafishcore') ||
-        normalized.includes('pikafish worker') ||
-        normalized.includes('worker engine');
-}
-
-function hasMemoryAccessOutOfBounds(value: string) {
-    return value.toLowerCase().includes('memory access out of bounds');
-}
-
-function reasonToDiagnosticText(reason: unknown) {
-    if (!reason) return '';
-    if (reason instanceof Error) {
-        return [reason.name, reason.message, reason.stack].filter(Boolean).join('\n');
-    }
-    if (typeof reason === 'object') {
-        const record = reason as Record<string, unknown>;
-        return [record.name, record.message, record.stack, String(reason)].filter(Boolean).join('\n');
-    }
-    return String(reason);
-}
-
-export function shouldSuppressEngineRuntimeError(filename: string, message: string) {
-    const normalizedFilename = String(filename || '');
-    const normalizedMessage = String(message || '');
-    return hasMemoryAccessOutOfBounds(normalizedMessage) && hasPikafishRuntimeHint(normalizedFilename);
-}
-
-export function shouldSuppressEngineRuntimeRejection(reason: unknown) {
-    const diagnostic = reasonToDiagnosticText(reason);
-    return hasMemoryAccessOutOfBounds(diagnostic) && hasPikafishRuntimeHint(diagnostic);
-}
-
-/** `upperbound` / `lowerbound` on a UCI info line: the score is not exact. */
-export const BOUNDED_SCORE_PATTERN = /\b(?:upperbound|lowerbound)\b/;
-
-export function isBoundedScoreLine(line: string): boolean {
-    return BOUNDED_SCORE_PATTERN.test(line);
-}
-
-/**
- * Whether a new line replaces its multipv slot: yes, except a bound arriving after the
- * exact score at the same depth (aspiration re-search). A deeper bound still wins.
- */
-export function shouldReplacePvLine(previous: PvLine | undefined, next: PvLine): boolean {
-    if (!previous) return true;
-    if (!next.bounded) return true;
-    if (previous.bounded) return true;
-    return Number(next.depth) > Number(previous.depth);
-}
-
-export function parseBestMoveUci(message: string) {
-    const match = String(message).trim().match(/^bestmove\s+([a-i][0-9][a-i][0-9])(?:\s|$)/i);
-    return match?.[1].toLowerCase() ?? '';
-}
-
-export function parsePvUciMoves(value: string) {
-    const moves: string[] = [];
-    for (const token of String(value).trim().split(/\s+/)) {
-        if (!token) continue;
-        if (!/^[a-i][0-9][a-i][0-9]$/i.test(token)) break;
-        moves.push(token.toLowerCase());
-    }
-    return moves;
-}
-
 export function useEngine(options: EngineInitOptions = {}) {
     const [isReady, setIsReady] = useState(false);
     // A fast replacement can become ready within the same React batch that
@@ -191,70 +70,16 @@ export function useEngine(options: EngineInitOptions = {}) {
     const telemetryRef = useRef<EngineTelemetryStore | null>(null);
     if (!telemetryRef.current) telemetryRef.current = createEngineTelemetryStore();
     const [recommendations] = useState(() => createSelectorStore<PvLine[]>([]));
-    const setPvLines = useCallback((update: StoreUpdate<PvLine[]>) => recommendations.set(update), [recommendations]);
-    const wdlRef = useRef<WdlStats | null>(null);
     const [isSearchQueued, setIsSearchQueued] = useState(false);
     /** Download progress of the engine weights; null before the first byte and once ready. */
     const [assetProgress, setAssetProgress] = useState<EngineAssetProgress | null>(null);
     const enabled = options.enabled ?? true;
     const enabledRef = useRef(enabled);
     enabledRef.current = enabled;
-    const [warmEngine] = useState(createWarmEngineSlot);
-    const instanceKeys = useRef(new WeakMap<object, string>());
-    const instanceListeners = useRef(new WeakMap<object, (line: string) => void>());
-    const healthyInstances = useRef(new WeakSet<object>());
-    useEffect(() => {
-        const onHidden = () => { if (document.visibilityState === 'hidden') warmEngine.dispose(); };
-        document.addEventListener('visibilitychange', onHidden);
-        window.addEventListener('pagehide', warmEngine.dispose);
-        return () => {
-            document.removeEventListener('visibilitychange', onHidden);
-            window.removeEventListener('pagehide', warmEngine.dispose);
-            warmEngine.dispose();
-        };
-    }, [warmEngine]);
-
-    const engineRef = useRef<any>(null);
     const onBestMoveRef = useRef(options.onBestMove);
     const onWorkerErrorRef = useRef(options.onWorkerError);
-    const outputLinesRef = useRef<string[]>([]);
-    const pvLinesRef = useRef<PvLine[]>([]);
-    const getLatestPvLines = useCallback(() => pvLinesRef.current, []);
-    const pvSlotRef = useRef<Record<number, PvLine>>({});
-    /**
-     * Latest evaluation for the running search, passed to `onBestMove`. Reset to 0 per search;
-     * the callback separately reports whether a score arrived, so 0 is never read as an eval.
-     */
-    const latestEvalRef = useRef(0);
-    const pendingInfoLineRef = useRef<string | null>(null);
-    /** Buffered evaluation for the running search and whether it is exact or a bound. */
-    const pendingEvalRef = useRef(emptyEvalReading());
-    const pendingWdlRef = useRef<WdlStats | null>(null);
-    const pendingSearchStatsRef = useRef<EngineSearchStats | null>(null);
-    const pvDirtyRef = useRef(false);
     const captureInfoLinesRef = useRef(options.captureInfoLines ?? false);
-    const infoFlushTimerRef = useRef<number | null>(null);
-    const queuedSearchTimerRef = useRef<number | null>(null);
-    const engineBootTimerRef = useRef<number | null>(null);
-    const engineBootAbortRef = useRef<AbortController | null>(null);
-    const engineReadyTimerRef = useRef<number | null>(null);
-    const didConfigureSessionRef = useRef(false);
-    const initTokenRef = useRef(0);
-    const isSearchingRef = useRef(false);
-    const stopRequestedRef = useRef(false);
-    /** Last progress published to React; throttled so every chunk does not re-render the app. */
-    const publishedAssetProgressRef = useRef<EngineAssetProgress | null>(null);
-    const pendingSearchRef = useRef<SearchRequest | null>(null);
-    const pendingOptionCommandsRef = useRef<Map<string, string>>(new Map());
-    const activeSearchSignatureRef = useRef('');
-    const activeSearchTagRef = useRef<string | null>(null);
-    /** Touch devices only: the page is hidden, so searches wait (see the pause effect below). */
-    const pausedWhileHiddenRef = useRef(false);
-    /** The running search was stopped by that pause and will run again; its bestmove is not a result. */
-    const discardBestMoveRef = useRef(false);
-    const navigationCacheRef = useRef(createNavigationAnalysisCache());
-    const activeNavigationCacheKeyRef = useRef<string | null>(null);
-    const handleUciOutRef = useRef<(rawMsg: string) => void>(() => {});
+    const sessionRef = useRef<EngineSession | null>(null);
 
     useEffect(() => {
         onBestMoveRef.current = options.onBestMove;
@@ -268,867 +93,91 @@ export function useEngine(options: EngineInitOptions = {}) {
         captureInfoLinesRef.current = options.captureInfoLines ?? false;
     }, [options.captureInfoLines]);
 
+    const { variant: runtimeVariant, allowSIMD, threads, hashMB, restartToken } = options;
     useEffect(() => {
-        const handleWindowError = (event: ErrorEvent) => {
-            if (!shouldSuppressEngineRuntimeError(event.filename || '', event.message || '')) {
+        if (!enabled) {
+            if (sessionRef.current) {
+                sessionRef.current.disable();
                 return;
             }
-            event.preventDefault();
-        };
-
-        const handleUnhandledRejection = (event: PromiseRejectionEvent) => {
-            if (!shouldSuppressEngineRuntimeRejection(event.reason)) return;
-            event.preventDefault();
-        };
-
-        window.addEventListener('error', handleWindowError);
-        window.addEventListener('unhandledrejection', handleUnhandledRejection);
-        return () => {
-            window.removeEventListener('error', handleWindowError);
-            window.removeEventListener('unhandledrejection', handleUnhandledRejection);
-        };
-    }, []);
-
-    const terminateEngineInstance = useCallback((engineInstance: any) => {
-        if (!engineInstance || typeof engineInstance.terminate !== 'function') return;
-        const listener = instanceListeners.current.get(engineInstance);
-        if (listener) engineInstance.removeMessageListener?.(listener);
-        instanceListeners.current.delete(engineInstance);
-        healthyInstances.current.delete(engineInstance);
-        try {
-            const termination = engineInstance.terminate();
-            if (termination && typeof termination.catch === 'function') {
-                termination.catch(() => {});
+            // No session has run yet: report the state of an engine that is off.
+            setIsReady(false);
+            setIsSearching(false);
+            setVariant('disabled');
+            telemetryRef.current!.setOutput([]);
+            recommendations.set(NO_LINES);
+            setAssetProgress(null);
+            telemetryRef.current!.setStats(null);
+            return;
+        }
+        let live = true;
+        let stop: (() => void) | null = null;
+        const begin = ({ createEngineSession }: typeof import('../utils/engineSession')) => {
+            if (!live) return;
+            if (!sessionRef.current) {
+                const host: EngineSessionHost = {
+                    setIsReady, setReadySessionId, setEngineName, setIsSearching, setVariant, setIsSearchQueued, setAssetProgress,
+                    recommendations,
+                    telemetry: telemetryRef.current!,
+                    isEnabled: () => enabledRef.current,
+                    captureInfoLines: () => captureInfoLinesRef.current,
+                    onBestMove: (...args) => onBestMoveRef.current?.(...args),
+                    onWorkerError: (message) => onWorkerErrorRef.current?.(message),
+                };
+                sessionRef.current = createEngineSession(host);
             }
-        } catch (_) {}
+            stop = sessionRef.current.start({ variant: runtimeVariant, allowSIMD, threads, hashMB, restartToken });
+        };
+        const loaded = engineSessionModule.get();
+        if (loaded) begin(loaded);
+        else {
+            // Still loading: the engine is not ready yet, as while its script downloads.
+            setIsSearching(false);
+            engineSessionModule.load().then(begin, () => {
+                if (live) onWorkerErrorRef.current?.('[boot-error] The engine code could not be loaded.');
+            });
+        }
+        return () => {
+            live = false;
+            stop?.();
+        };
+    }, [enabled, runtimeVariant, allowSIMD, threads, hashMB, restartToken, recommendations]);
+
+    useEffect(() => () => {
+        sessionRef.current?.dispose();
+        sessionRef.current = null;
     }, []);
 
-    const commitOutputLines = useCallback((nextLines: string[]) => {
-        const trimmed = nextLines.slice(-OUTPUT_LINE_LIMIT);
-        outputLinesRef.current = trimmed;
-        telemetryRef.current!.setOutput(trimmed);
-    }, []);
-
-    const appendOutputLine = useCallback((line: string) => {
-        if (!captureInfoLinesRef.current) return;
-        commitOutputLines([...outputLinesRef.current, line]);
-    }, [commitOutputLines]);
-
-    const clearBufferedInfoState = useCallback(() => {
-        if (infoFlushTimerRef.current !== null) {
-            window.clearTimeout(infoFlushTimerRef.current);
-            infoFlushTimerRef.current = null;
-        }
-        pendingInfoLineRef.current = null;
-        pendingEvalRef.current = emptyEvalReading();
-        pendingWdlRef.current = null;
-        pendingSearchStatsRef.current = null;
-        pvDirtyRef.current = false;
-    }, []);
-
-    const flushBufferedInfo = useCallback(() => {
-        if (infoFlushTimerRef.current !== null) {
-            window.clearTimeout(infoFlushTimerRef.current);
-            infoFlushTimerRef.current = null;
-        }
-
-        if (pendingInfoLineRef.current && captureInfoLinesRef.current) {
-            commitOutputLines([...outputLinesRef.current, pendingInfoLineRef.current]);
-        }
-        pendingInfoLineRef.current = null;
-
-        const bufferedEval = pendingEvalRef.current.score;
-        if (bufferedEval !== null) {
-            latestEvalRef.current = bufferedEval;
-        }
-
-        if (pendingWdlRef.current !== null) {
-            wdlRef.current = pendingWdlRef.current;
-            pendingWdlRef.current = null;
-        }
-
-        if (pendingSearchStatsRef.current !== null) {
-            const update = pendingSearchStatsRef.current;
-            // Info lines may update only some counters; keep the rest until the next search.
-            telemetryRef.current!.setStats(previous => ({ ...previous, ...update }));
-            pendingSearchStatsRef.current = null;
-        }
-
-        if (pvDirtyRef.current) {
-            pvDirtyRef.current = false;
-            const sorted = Object.values(pvSlotRef.current).sort((a, b) => (a.multipv ?? 0) - (b.multipv ?? 0));
-            pvLinesRef.current = sorted;
-            setPvLines(previous => samePvReading(previous, sorted) ? previous : sorted);
-        }
-    }, [commitOutputLines, setPvLines]);
-
-    const scheduleInfoFlush = useCallback(() => {
-        if (infoFlushTimerRef.current !== null) return;
-        infoFlushTimerRef.current = window.setTimeout(() => {
-            flushBufferedInfo();
-        }, INFO_FLUSH_MS);
-    }, [flushBufferedInfo]);
-
-    const clearSearchStats = useCallback(() => {
-        pendingSearchStatsRef.current = null;
-        telemetryRef.current!.setStats(null);
-    }, []);
-
-    const clearEngineReadyTimer = useCallback(() => {
-        if (engineReadyTimerRef.current !== null) {
-            window.clearTimeout(engineReadyTimerRef.current);
-            engineReadyTimerRef.current = null;
-        }
-    }, []);
-
-    const clearEngineBootTimer = useCallback(() => {
-        if (engineBootTimerRef.current !== null) {
-            window.clearTimeout(engineBootTimerRef.current);
-            engineBootTimerRef.current = null;
-        }
-        engineBootAbortRef.current?.abort();
-        engineBootAbortRef.current = null;
-    }, []);
-
-    const clearPvLines = useCallback(() => {
-        pvSlotRef.current = {};
-        pvLinesRef.current = [];
-        pvDirtyRef.current = false;
-        setPvLines([]);
-        clearSearchStats();
-    }, [clearSearchStats, setPvLines]);
-
-    const trimPvLines = useCallback((maxLines = 1) => {
-        const limit = Math.max(0, Math.trunc(maxLines));
-        const sorted = Object.values(pvSlotRef.current).sort((a, b) => (a.multipv ?? 0) - (b.multipv ?? 0));
-        const trimmed = sorted.slice(0, limit);
-        pvSlotRef.current = Object.fromEntries(trimmed.map(pv => [pv.multipv ?? 0, pv]));
-        pvLinesRef.current = trimmed;
-        pvDirtyRef.current = false;
-        setPvLines(trimmed);
-        clearSearchStats();
-    }, [clearSearchStats, setPvLines]);
-
-    const clearWdl = useCallback(() => {
-        pendingWdlRef.current = null;
-        wdlRef.current = null;
-    }, []);
-
-    const sendCommand = useCallback((cmd: string) => {
-        if (engineRef.current) {
-            engineRef.current.postMessage(cmd);
-            appendOutputLine(`> ${cmd}`);
-        } else {
-            logEngineDiagnosticWarning("Engine not ready, ignoring command:", cmd);
-        }
-    }, [appendOutputLine]);
-
-    const setOption = useCallback((name: string, value?: string | number | boolean) => {
-        // A queued option changes the running search too; never cache across configurations.
-        navigationCacheRef.current.clear();
-        activeNavigationCacheKeyRef.current = null;
-        let suffix = '';
-        if (typeof value !== 'undefined') {
-            const normalizedValue = typeof value === 'boolean' ? (value ? 'true' : 'false') : value;
-            suffix = ` value ${normalizedValue}`;
-        }
-        const command = `setoption name ${name}${suffix}`;
-
-        if (!engineRef.current || isSearchingRef.current || stopRequestedRef.current) {
-            pendingOptionCommandsRef.current.set(name, command);
-            return;
-        }
-
-        sendCommand(command);
-    }, [sendCommand]);
-
-    const flushPendingOptions = useCallback(() => {
-        if (!engineRef.current || isSearchingRef.current || pendingOptionCommandsRef.current.size === 0) {
-            return;
-        }
-
-        const commands = Array.from(pendingOptionCommandsRef.current.values());
-        pendingOptionCommandsRef.current.clear();
-        commands.forEach((command) => sendCommand(command));
-    }, [sendCommand]);
-
-    // `isSearching` follows real search commands and stays true after `stop` until `bestmove`.
-    const startSearch = useCallback((cmd: string) => {
-        const normalized = cmd.trim().toLowerCase();
-        if (normalized.startsWith('go')) {
-            setIsSearching(true);
-            isSearchingRef.current = true;
-            stopRequestedRef.current = false;
-            discardBestMoveRef.current = false;
-        }
-        sendCommand(cmd);
-    }, [sendCommand]);
-
-    // Never send `stop` to an idle engine: it crashes the WASM build (signature mismatch).
-    const stopSearch = useCallback(() => {
-        if (!isSearchingRef.current || stopRequestedRef.current) return;
-        stopRequestedRef.current = true;
-        sendCommand('stop');
-    }, [sendCommand]);
-
+    const stopSearch = useCallback(() => sessionRef.current?.stopSearch(), []);
     /**
      * Tag of the running search, or null. A ref so callers' effects can tell whether the
      * running search is theirs to stop.
      */
-    const getActiveSearchTag = useCallback(() => activeSearchTagRef.current, []);
-
-    const clearQueuedSearch = useCallback(() => {
-        pendingSearchRef.current = null;
-        setIsSearchQueued(false);
-        if (queuedSearchTimerRef.current !== null) {
-            window.clearTimeout(queuedSearchTimerRef.current);
-            queuedSearchTimerRef.current = null;
-        }
-    }, []);
-
-    const dispatchQueuedSearch = useCallback(() => {
-        if (!engineRef.current || !pendingSearchRef.current || pausedWhileHiddenRef.current) return;
-        // A stale bestmove must not dispatch the next position before the debounce.
-        if (queuedSearchTimerRef.current !== null) return;
-
-        if (isSearchingRef.current) {
-            stopSearch();
-            return;
-        }
-
-        const nextRequest = pendingSearchRef.current;
-        pendingSearchRef.current = null;
-        setIsSearchQueued(false);
-        flushPendingOptions();
-        const cacheKey = navigationAnalysisKey(nextRequest.positionCmd, nextRequest.goCmd, nextRequest.tag);
-        const cached = navigationCacheRef.current.get(cacheKey);
-        if (cached) {
-            // Restore recommendations, not stale telemetry; complete like a UCI search.
-            activeNavigationCacheKeyRef.current = null;
-            activeSearchSignatureRef.current = nextRequest.signature;
-            activeSearchTagRef.current = null;
-            pendingInfoLineRef.current = null;
-            pendingSearchStatsRef.current = null;
-            pendingWdlRef.current = null;
-            pendingEvalRef.current = cached.reading;
-            latestEvalRef.current = cached.reading.score!;
-            pvLinesRef.current = cached.lines;
-            pvSlotRef.current = Object.fromEntries(cached.lines.map(line => [line.multipv ?? 1, line]));
-            pvDirtyRef.current = false;
-            wdlRef.current = cached.wdl;
-            setPvLines(cached.lines);
-            clearSearchStats();
-            onBestMoveRef.current?.(cached.bestMove, cached.reading.score!, nextRequest.tag ?? null,
-                cached.lines.slice(), true, true, cached.reading.kind);
-            return;
-        }
-        activeNavigationCacheKeyRef.current = cacheKey;
-        activeSearchSignatureRef.current = nextRequest.signature;
-        activeSearchTagRef.current = nextRequest.tag ?? null;
-        stopRequestedRef.current = false;
-        pendingInfoLineRef.current = null;
-        pendingEvalRef.current = emptyEvalReading();
-        pendingWdlRef.current = null;
-        latestEvalRef.current = 0;
-        pvSlotRef.current = {};
-        pvLinesRef.current = [];
-        pvDirtyRef.current = false;
-        setPvLines([]);
-        wdlRef.current = null;
-        clearSearchStats();
-        startSearch(nextRequest.positionCmd);
-        startSearch(nextRequest.goCmd);
-    }, [clearSearchStats, flushPendingOptions, setPvLines, startSearch, stopSearch]);
-
+    const getActiveSearchTag = useCallback(() => sessionRef.current?.getActiveSearchTag() ?? null, []);
     const queueSearch = useCallback((positionCmd: string, goCmd: string, debounceMs = 0, tag?: string) => {
-        const signature = `${positionCmd}\n${goCmd}\n${tag ?? ''}`;
-        if (activeSearchSignatureRef.current === signature && isSearchingRef.current && !stopRequestedRef.current && !pendingSearchRef.current) {
-            return;
-        }
-        if (
-            pendingSearchRef.current?.signature === signature &&
-            (queuedSearchTimerRef.current !== null || isSearchingRef.current || activeSearchSignatureRef.current === signature)
-        ) {
-            return;
-        }
-
-        pendingSearchRef.current = { positionCmd, goCmd, signature, tag };
-        setIsSearchQueued(true);
-
-        if (queuedSearchTimerRef.current !== null) {
-            window.clearTimeout(queuedSearchTimerRef.current);
-            queuedSearchTimerRef.current = null;
-        }
-
-        // Cached positions skip the engine and the debounce.
-        if (debounceMs <= 0 || navigationCacheRef.current.get(navigationAnalysisKey(positionCmd, goCmd, tag))) {
-            dispatchQueuedSearch();
-            return;
-        }
-
-        queuedSearchTimerRef.current = window.setTimeout(() => {
-            queuedSearchTimerRef.current = null;
-            dispatchQueuedSearch();
-        }, debounceMs);
-    }, [dispatchQueuedSearch]);
-
-    // Pause while hidden on touch devices, as Lichess does: a phone keeps a background tab's
-    // worker running on battery. The running search stops and is queued again unless something
-    // newer is waiting; the queue is held until the page is visible.
-    useEffect(() => {
-        if (!detectCoarsePointer()) return;
-        const onVisibilityChange = () => {
-            if (document.visibilityState === 'hidden') {
-                pausedWhileHiddenRef.current = true;
-                if (queuedSearchTimerRef.current !== null) {
-                    window.clearTimeout(queuedSearchTimerRef.current);
-                    queuedSearchTimerRef.current = null;
-                }
-                const signature = activeSearchSignatureRef.current;
-                if (!isSearchingRef.current || stopRequestedRef.current || !signature) return;
-                if (!pendingSearchRef.current) {
-                    // The signature is queueSearch's `position\ngo\ntag`.
-                    const [positionCmd, goCmd, tag] = signature.split('\n');
-                    pendingSearchRef.current = { positionCmd, goCmd, signature, tag: tag || undefined };
-                    setIsSearchQueued(true);
-                }
-                discardBestMoveRef.current = true;
-                stopSearch();
-            } else if (pausedWhileHiddenRef.current) {
-                pausedWhileHiddenRef.current = false;
-                dispatchQueuedSearch();
-            }
-        };
-        document.addEventListener('visibilitychange', onVisibilityChange);
-        return () => document.removeEventListener('visibilitychange', onVisibilityChange);
-    }, [dispatchQueuedSearch, stopSearch]);
-
-    const initializeEngine = useCallback((initToken: number) => {
-        navigationCacheRef.current.clear();
-        activeNavigationCacheKeyRef.current = null;
-        if (typeof (window as any).Pikafish !== 'function' || typeof (window as any).Pikafish.createWorkerEngine !== 'function') {
-            setIsReady(false);
-            setIsSearching(false);
-            isSearchingRef.current = false;
-            activeSearchSignatureRef.current = '';
-            clearQueuedSearch();
-            onWorkerErrorRef.current?.('[boot-error] Pikafish loader finished without the engine API.');
-            logEngineDiagnosticWarning('Pikafish loader finished without the engine API.');
-            return;
-        }
-
-        if (engineRef.current) {
-            terminateEngineInstance(engineRef.current);
-            engineRef.current = null;
-        }
-        clearEngineBootTimer();
-        clearEngineReadyTimer();
-        clearQueuedSearch();
-        clearBufferedInfoState();
-        activeSearchSignatureRef.current = '';
-        pendingOptionCommandsRef.current.clear();
-        stopRequestedRef.current = false;
-        isSearchingRef.current = false;
-
-        // Wait for the constructor; "auto" variant by default.
-        const pikafishFactory = (window as any).Pikafish;
-        const fallbackBootConfig = options.threads === undefined || options.hashMB === undefined
-            ? defaultEngineBootConfig()
-            : null;
-        const threads = options.threads ?? fallbackBootConfig!.threads;
-        const hashMB = options.hashMB ?? fallbackBootConfig!.hashMB;
-        const runtimeKey = JSON.stringify([options.variant || 'auto', options.allowSIMD ?? detectSIMDSupport(), threads, hashMB, options.restartToken]);
-        didConfigureSessionRef.current = false;
-        publishedAssetProgressRef.current = null;
-        setAssetProgress(null);
-        setIsReady(false);
-        setIsSearching(false);
-        telemetryRef.current!.setStats(null);
-        setVariant('unknown');
-        setEngineName(null);
-
-        const readyTimeoutMs = getEngineReadyTimeoutMs();
-        // Keep the boot watchdog alive while download bytes advance; UCI-ready has its own deadline.
-        const armBootTimeout = () => {
-            if (engineBootTimerRef.current !== null) window.clearTimeout(engineBootTimerRef.current);
-            engineBootTimerRef.current = window.setTimeout(() => {
-                if (initToken !== initTokenRef.current || engineRef.current) return;
-                engineBootTimerRef.current = null;
-                initTokenRef.current += 1;
-                clearEngineBootTimer();
-                setIsReady(false);
-                setIsSearching(false);
-                isSearchingRef.current = false;
-                activeSearchSignatureRef.current = '';
-                activeSearchTagRef.current = null;
-                clearQueuedSearch();
-                telemetryRef.current!.setStats(null);
-                stopRequestedRef.current = false;
-                onWorkerErrorRef.current?.(`[boot-error] Pikafish startup made no download progress for ${Math.ceil(readyTimeoutMs / 1000)}s.`);
-            }, readyTimeoutMs);
-        };
-        armBootTimeout();
-        let startupBytes = 0;
-
-        const handleAssetProgress = (progress: EngineAssetProgress) => {
-            if (initToken !== initTokenRef.current) return;
-            if (!engineRef.current && Number.isFinite(progress.loaded) && progress.loaded > startupBytes) {
-                startupBytes = progress.loaded;
-                armBootTimeout();
-            }
-            if (!shouldPublishAssetProgress(publishedAssetProgressRef.current, progress)) return;
-            publishedAssetProgressRef.current = progress;
-            setAssetProgress(progress);
-        };
-
-        let createEnginePromise: Promise<any>;
-        try {
-            const controller = new AbortController();
-            engineBootAbortRef.current = controller;
-            const engineBasePath = getEngineAssetUrl();
-            const retained = warmEngine.take(runtimeKey);
-            createEnginePromise = retained ? Promise.resolve(retained) : Promise.resolve(pikafishFactory.createWorkerEngine({
-                signal: controller.signal,
-                basePath: engineBasePath,
-                workerScript: getEngineAssetUrl('pikafish.js'),
-                nnuePath: getEngineAssetUrl('pikafish.nnue'),
-                assetManifest: true,
-                variant: options.variant || 'auto',
-                allowSIMD: options.allowSIMD ?? detectSIMDSupport(),
-                threads,
-                hashMB,
-                initTimeoutMs: readyTimeoutMs,
-                extendInitTimeoutOnProgress: true,
-                onAssetProgress: handleAssetProgress,
-            }));
-        } catch (err: any) {
-            clearEngineBootTimer();
-            clearEngineReadyTimer();
-            setIsReady(false);
-            setIsSearching(false);
-            isSearchingRef.current = false;
-            engineRef.current = null;
-            activeSearchSignatureRef.current = '';
-            clearQueuedSearch();
-            onWorkerErrorRef.current?.(`[boot-error] ${err?.message || String(err)}`);
-            logEngineDiagnosticError("Failed to boot Pikafish engine", err);
-            return;
-        }
-
-        createEnginePromise
-            .then((engineInstance: any) => {
-                if (initToken !== initTokenRef.current) {
-                    terminateEngineInstance(engineInstance);
-                    return;
-                }
-                // A late constructor must not clear the replacement attempt's watchdog.
-                clearEngineBootTimer();
-
-                engineRef.current = engineInstance;
-                instanceKeys.current.set(engineInstance, runtimeKey);
-                setVariant(String(engineInstance?.variant || options.variant || 'auto'));
-
-                const listener = (msg: string) => {
-                    if (initToken !== initTokenRef.current) return;
-                    handleUciOutRef.current(msg);
-                };
-                instanceListeners.current.set(engineInstance, listener);
-                engineInstance.addMessageListener(listener);
-
-                engineReadyTimerRef.current = window.setTimeout(() => {
-                    if (initToken !== initTokenRef.current || engineRef.current !== engineInstance) return;
-                    engineReadyTimerRef.current = null;
-                    terminateEngineInstance(engineInstance);
-                    engineRef.current = null;
-                    setIsReady(false);
-                    setIsSearching(false);
-                    isSearchingRef.current = false;
-                    activeSearchSignatureRef.current = '';
-                    activeSearchTagRef.current = null;
-                    clearQueuedSearch();
-                    telemetryRef.current!.setStats(null);
-                    stopRequestedRef.current = false;
-                    onWorkerErrorRef.current?.(`[worker-error] Pikafish did not become ready within ${Math.ceil(readyTimeoutMs / 1000)}s.`);
-                }, readyTimeoutMs);
-                engineInstance.postMessage('uci');
-            })
-            .catch((err: any) => {
-                if (initToken !== initTokenRef.current) return;
-                clearEngineBootTimer();
-                clearEngineReadyTimer();
-                setIsReady(false);
-                setIsSearching(false);
-                isSearchingRef.current = false;
-                engineRef.current = null;
-                activeSearchSignatureRef.current = '';
-                clearQueuedSearch();
-                onWorkerErrorRef.current?.(`[boot-error] ${err?.message || String(err)}`);
-                logEngineDiagnosticError("Failed to boot Pikafish engine", err);
-            });
-    }, [clearBufferedInfoState, clearEngineBootTimer, clearEngineReadyTimer, clearQueuedSearch, options.variant, options.threads, options.hashMB, options.allowSIMD, options.restartToken, terminateEngineInstance, warmEngine]);
-
-    useEffect(() => {
-        const resetInactiveEngineState = () => {
-            navigationCacheRef.current.clear();
-            activeNavigationCacheKeyRef.current = null;
-            clearQueuedSearch();
-            clearBufferedInfoState();
-            latestEvalRef.current = 0;
-            pvSlotRef.current = {};
-            pvLinesRef.current = [];
-            outputLinesRef.current = [];
-            activeSearchSignatureRef.current = '';
-            activeSearchTagRef.current = null;
-            pendingOptionCommandsRef.current.clear();
-            stopRequestedRef.current = false;
-            didConfigureSessionRef.current = false;
-            setIsReady(false);
-            setIsSearching(false);
-            isSearchingRef.current = false;
-            setVariant('disabled');
-            telemetryRef.current!.setOutput([]);
-            setPvLines([]);
-            wdlRef.current = null;
-            publishedAssetProgressRef.current = null;
-            setAssetProgress(null);
+        sessionRef.current?.queueSearch(positionCmd, goCmd, debounceMs, tag);
+    }, []);
+    const clearQueuedSearch = useCallback(() => {
+        if (sessionRef.current) sessionRef.current.clearQueuedSearch();
+        else setIsSearchQueued(false);
+    }, []);
+    const clearPvLines = useCallback(() => {
+        if (sessionRef.current) sessionRef.current.clearPvLines();
+        else {
+            recommendations.set(NO_LINES);
             telemetryRef.current!.setStats(null);
-        };
-
-        if (!enabled) {
-            initTokenRef.current += 1;
-            terminateEngineInstance(engineRef.current);
-            engineRef.current = null;
-            clearEngineBootTimer();
-            clearEngineReadyTimer();
-            resetInactiveEngineState();
-            return;
         }
-
-        // Use the script index.html declared; inject a loader only if missing.
-        const initToken = ++initTokenRef.current;
-        const engineScriptSrc = `${import.meta.env.BASE_URL}pikafish.js`;
-        let script: HTMLScriptElement | null = null;
-        let scriptLoadTimer: number | null = null;
-        let didReportScriptFailure = false;
-        clearBufferedInfoState();
-        isSearchingRef.current = false;
-        stopRequestedRef.current = false;
-        activeSearchSignatureRef.current = '';
-        activeSearchTagRef.current = null;
-        setIsSearching(false);
-
-        const clearScriptLoadWatch = () => {
-            if (scriptLoadTimer !== null) {
-                window.clearTimeout(scriptLoadTimer);
-                scriptLoadTimer = null;
-            }
-            if (script) {
-                script.removeEventListener('load', handleScriptLoad);
-                script.removeEventListener('error', handleScriptError);
-            }
-        };
-
-        const reportScriptFailure = (reason: string) => {
-            if (initToken !== initTokenRef.current || didReportScriptFailure) return;
-            didReportScriptFailure = true;
-            clearScriptLoadWatch();
-            setIsReady(false);
-            setIsSearching(false);
-            isSearchingRef.current = false;
-            activeSearchSignatureRef.current = '';
-            activeSearchTagRef.current = null;
-            clearQueuedSearch();
-            const message = `[boot-error] Pikafish loader failed: ${reason}.`;
-            onWorkerErrorRef.current?.(message);
-            logEngineDiagnosticWarning(message);
-        };
-
-        const start = () => {
-            if (initToken !== initTokenRef.current) return;
-            initializeEngine(initToken);
-        };
-
-        const handleScriptLoad = () => {
-            clearScriptLoadWatch();
-            if (typeof (window as any).Pikafish === 'function' && typeof (window as any).Pikafish.createWorkerEngine === 'function') {
-                start();
-                return;
-            }
-            reportScriptFailure('script loaded without registering the engine API');
-        };
-
-        const handleScriptError = () => {
-            reportScriptFailure(`could not download ${engineScriptSrc}`);
-        };
-
-        if (typeof (window as any).Pikafish === 'function' && typeof (window as any).Pikafish.createWorkerEngine === 'function') {
-            start();
-        } else {
-            const existingScript = Array.from(document.scripts).find((candidate) => {
-                const src = candidate.getAttribute('src') || '';
-                return src.includes('/pikafish.js');
-            }) as HTMLScriptElement | undefined;
-
-            script = existingScript ?? document.createElement('script');
-            if (!existingScript) {
-                script.id = 'pikafish-script';
-                script.src = engineScriptSrc;
-                script.async = true;
-            }
-            script.addEventListener('load', handleScriptLoad, { once: true });
-            script.addEventListener('error', handleScriptError, { once: true });
-            scriptLoadTimer = window.setTimeout(() => {
-                reportScriptFailure(`timed out loading ${engineScriptSrc}`);
-            }, ENGINE_SCRIPT_LOAD_TIMEOUT_MS);
-            if (!existingScript) {
-                document.body.appendChild(script);
-            }
-        }
-
-        const listeners = instanceListeners.current;
-        const healthy = healthyInstances.current;
-        const keys = instanceKeys.current;
-        return () => {
-            initTokenRef.current += 1;
-            clearScriptLoadWatch();
-            clearEngineBootTimer();
-            clearEngineReadyTimer();
-            clearQueuedSearch();
-            clearBufferedInfoState();
-            const instance = engineRef.current;
-            const searching = isSearchingRef.current;
-            const memoryGB = Number((navigator as Navigator & { deviceMemory?: number }).deviceMemory) || 0;
-            const mobileLike = window.matchMedia('(pointer: coarse)').matches;
-            const duration = warmEngineDuration(memoryGB, mobileLike, options.hashMB ?? defaultEngineBootConfig().hashMB);
-            const listener = instance && listeners.get(instance);
-            if (listener) instance.removeMessageListener?.(listener);
-            if (instance) listeners.delete(instance);
-            if (!enabledRef.current && document.visibilityState === 'visible' && instance && healthy.has(instance)
-                && typeof instance.removeMessageListener === 'function' && duration > 0) {
-                warmEngine.park(instance, keys.get(instance)!, searching, duration);
-            } else {
-                warmEngine.dispose();
-                terminateEngineInstance(instance);
-            }
-            isSearchingRef.current = false;
-            stopRequestedRef.current = false;
-            activeSearchSignatureRef.current = '';
-            engineRef.current = null;
-            activeSearchTagRef.current = null;
-        };
-    }, [clearBufferedInfoState, clearEngineBootTimer, clearEngineReadyTimer, clearQueuedSearch, enabled, initializeEngine, terminateEngineInstance, options.restartToken, options.hashMB, setPvLines, warmEngine]);
-
-    const handleUciOut = (rawMsg: string) => {
-        const msg = rawMsg.trim();
-        if (!msg) return;
-        if (msg.startsWith('id name ')) setEngineName(msg.slice(8).trim().slice(0, 120) || null);
-
-        if (msg === 'uciok') {
-            appendOutputLine(msg);
-            if (!didConfigureSessionRef.current) {
-                didConfigureSessionRef.current = true;
-                setOption('MultiPV', 1);
-                setOption('UCI_ShowWDL', false);
-                setOption('Ponder', false);
-                sendCommand('ucinewgame');
-            }
-            sendCommand('isready');
-        } else if (msg === 'readyok') {
-            if (engineRef.current) healthyInstances.current.add(engineRef.current);
-            setReadySessionId(initTokenRef.current);
-            clearEngineReadyTimer();
-            appendOutputLine(msg);
-            setIsReady(true);
-            void requestPersistentStorage();
-            if (publishedAssetProgressRef.current !== null) {
-                publishedAssetProgressRef.current = null;
-                setAssetProgress(null);
-            }
-        } else if (msg.startsWith('[worker-error]')) {
-            clearEngineReadyTimer();
-            flushBufferedInfo();
-            appendOutputLine(msg);
-            // Mark the engine unavailable so callers do not retry the same search in a loop.
-            terminateEngineInstance(engineRef.current);
-            setIsReady(false);
-            setIsSearching(false);
-            isSearchingRef.current = false;
-            engineRef.current = null;
-            activeSearchSignatureRef.current = '';
-            activeSearchTagRef.current = null;
-            clearQueuedSearch();
+    }, [recommendations]);
+    const trimPvLines = useCallback((maxLines = 1) => {
+        if (sessionRef.current) sessionRef.current.trimPvLines(maxLines);
+        else {
+            recommendations.set(NO_LINES);
             telemetryRef.current!.setStats(null);
-            stopRequestedRef.current = false;
-            onWorkerErrorRef.current?.(msg);
-        } else if (msg.startsWith('bestmove')) {
-            flushBufferedInfo();
-            appendOutputLine(msg);
-            setIsSearching(false);
-            isSearchingRef.current = false;
-            const searchWasStopped = stopRequestedRef.current;
-            stopRequestedRef.current = false;
-            const completedSearchTag = activeSearchTagRef.current;
-            activeSearchTagRef.current = null;
-            const uciMove = parseBestMoveUci(msg);
-            const cacheKey = activeNavigationCacheKeyRef.current;
-            activeNavigationCacheKeyRef.current = null;
-            if (cacheKey && !searchWasStopped && uciMove && pendingEvalRef.current.exact
-                && pendingEvalRef.current.score !== null && pvLinesRef.current.some(line => !line.bounded && line.moves[0] === uciMove)) {
-                navigationCacheRef.current.set(cacheKey, { bestMove: uciMove, reading: pendingEvalRef.current,
-                    lines: pvLinesRef.current.slice(), wdl: wdlRef.current });
-            }
-            const pausedSearch = discardBestMoveRef.current;
-            discardBestMoveRef.current = false;
-            if (!pausedSearch) {
-                onBestMoveRef.current?.(uciMove, latestEvalRef.current, completedSearchTag, pvLinesRef.current.slice(), pendingEvalRef.current.score !== null, pendingEvalRef.current.exact, pendingEvalRef.current.kind);
-            }
-            if (pendingSearchRef.current) {
-                dispatchQueuedSearch();
-            } else {
-                flushPendingOptions();
-            }
-        } else if (!msg.startsWith('info')) {
-            appendOutputLine(msg);
         }
-
-        if (msg.startsWith('info')) {
-            pendingInfoLineRef.current = msg;
-            const depthMatch = msg.match(/\bdepth (\d+)/);
-            const scoreMatch = msg.match(/\bscore cp ([+-]?\d+)/);
-            const mateMatch = msg.match(/\bscore mate ([+-]?\d+)/);
-            const multipvMatch = msg.match(/\bmultipv (\d+)/);
-            const wdlMatch = msg.match(/\bwdl (\d+) (\d+) (\d+)/);
-            const seldepthMatch = msg.match(/\bseldepth (\d+)/);
-            const nodesMatch = msg.match(/\bnodes (\d+)/);
-            const npsMatch = msg.match(/\bnps (\d+)/);
-            const hashfullMatch = msg.match(/\bhashfull (\d+)/);
-            const timeMatch = msg.match(/\btime (\d+)/);
-
-            const multipvIndex = multipvMatch ? parseInt(multipvMatch[1], 10) - 1 : 0;
-            const nextSearchStats: EngineSearchStats = {};
-            let hasSearchStats = false;
-            if (depthMatch) {
-                nextSearchStats.depth = parseInt(depthMatch[1], 10);
-                hasSearchStats = true;
-            }
-            if (seldepthMatch) {
-                nextSearchStats.seldepth = parseInt(seldepthMatch[1], 10);
-                hasSearchStats = true;
-            }
-            if (nodesMatch) {
-                nextSearchStats.nodes = parseInt(nodesMatch[1], 10);
-                hasSearchStats = true;
-            }
-            if (npsMatch) {
-                nextSearchStats.nps = parseInt(npsMatch[1], 10);
-                hasSearchStats = true;
-            }
-            if (hashfullMatch) {
-                nextSearchStats.hashfull = parseInt(hashfullMatch[1], 10);
-                hasSearchStats = true;
-            }
-            if (timeMatch) {
-                nextSearchStats.timeMs = parseInt(timeMatch[1], 10);
-                hasSearchStats = true;
-            }
-            if (hasSearchStats) {
-                pendingSearchStatsRef.current = {
-                    ...(pendingSearchStatsRef.current ?? {}),
-                    ...nextSearchStats,
-                };
-            }
-
-            let finalScore = 0;
-            if (scoreMatch) {
-                finalScore = parseInt(scoreMatch[1], 10);
-            } else if (mateMatch) {
-                const mateIn = parseInt(mateMatch[1], 10);
-                finalScore = mateIn > 0 ? MATE_SCORE_BASE - mateIn : -MATE_SCORE_BASE - mateIn;
-            }
-
-            if (multipvIndex === 0) {
-                if (scoreMatch || mateMatch) {
-                    // A bound is used only until an exact score arrives for this search.
-                    pendingEvalRef.current = takeEvalReading(
-                        pendingEvalRef.current,
-                        finalScore,
-                        BOUNDED_SCORE_PATTERN.test(msg),
-                        scoreMatch ? 'cp' : 'mate'
-                    );
-                }
-                if (wdlMatch) {
-                    pendingWdlRef.current = {
-                        win: parseInt(wdlMatch[1], 10),
-                        draw: parseInt(wdlMatch[2], 10),
-                        loss: parseInt(wdlMatch[3], 10),
-                    };
-                }
-            }
-
-            const pvMatch = msg.match(/\bpv (.*)/);
-            if (depthMatch && pvMatch && (scoreMatch || mateMatch)) {
-                const moves = parsePvUciMoves(pvMatch[1]);
-                if (moves.length === 0) {
-                    scheduleInfoFlush();
-                    return;
-                }
-
-                let scoreStr = '';
-                if (scoreMatch) {
-                    scoreStr = finalScore > 0 ? `+${finalScore}` : `${finalScore}`;
-                } else if (mateMatch) {
-                    const mateIn = parseInt(mateMatch![1], 10);
-                    scoreStr = mateIn > 0 ? `+M${mateIn}` : `-M${Math.abs(mateIn)}`;
-                }
-
-                const newPv: PvLine = {
-                    depth: depthMatch[1],
-                    score: finalScore,
-                    scoreStr,
-                    moves,
-                    multipv: multipvIndex,
-                    searchTag: activeSearchTagRef.current,
-                    bounded: BOUNDED_SCORE_PATTERN.test(msg),
-                    bound: parseScoreBound(msg),
-                    ...(nodesMatch || timeMatch || seldepthMatch ? { effort: {
-                        ...(nodesMatch ? { nodes: parseInt(nodesMatch[1], 10) } : {}),
-                        ...(timeMatch ? { timeMs: parseInt(timeMatch[1], 10) } : {}),
-                        ...(seldepthMatch ? { seldepth: parseInt(seldepthMatch[1], 10) } : {}),
-                    } } : {}),
-                    // Each line keeps its own WDL for candidate comparison; only the first feeds the bar.
-                    ...(wdlMatch ? { wdl: {
-                        win: parseInt(wdlMatch[1], 10),
-                        draw: parseInt(wdlMatch[2], 10),
-                        loss: parseInt(wdlMatch[3], 10),
-                    } } : {}),
-                };
-
-                // A bound may not displace the same-depth exact score (see shouldReplacePvLine).
-                const heldPv = pvSlotRef.current[multipvIndex];
-                const heldThisSearch = heldPv?.searchTag === activeSearchTagRef.current;
-                if (!heldThisSearch || shouldReplacePvLine(heldPv, newPv)) {
-                    pvSlotRef.current[multipvIndex] = newPv;
-                    pvDirtyRef.current = true;
-                }
-            }
-
-            scheduleInfoFlush();
-        }
-    };
-
-    handleUciOutRef.current = handleUciOut;
-
-    useEffect(() => {
-        return () => {
-            clearBufferedInfoState();
-            clearEngineBootTimer();
-            if (queuedSearchTimerRef.current !== null) {
-                window.clearTimeout(queuedSearchTimerRef.current);
-                queuedSearchTimerRef.current = null;
-            }
-            clearEngineReadyTimer();
-        };
-    }, [clearBufferedInfoState, clearEngineBootTimer, clearEngineReadyTimer]);
+    }, [recommendations]);
+    const clearWdl = useCallback(() => sessionRef.current?.clearWdl(), []);
+    const setOption = useCallback((name: string, value?: string | number | boolean) => sessionRef.current?.setOption(name, value), []);
+    const getLatestPvLines = useCallback(() => sessionRef.current?.getLatestPvLines() ?? NO_LINES, []);
 
     return {
         isReady,

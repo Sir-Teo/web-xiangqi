@@ -32,7 +32,11 @@ const TYPES = {
 const host = {
   /** Appended to the build id in coi-sw.js: a stand-in for a new deploy. */
   buildSuffix: "",
-  /** Answer 503 to the worker's own requests for assets/, so storing the build fails. */
+  /**
+   * Answer 503 to the worker's own requests for assets/, so storing the build fails. Requests
+   * the worker passes on for the page (a lazy chunk, the engine's code) name the page or a chunk
+   * as their referrer and still load, as they would when only storing fails.
+   */
   failWorkerAssetFetches: false,
 };
 
@@ -43,7 +47,8 @@ function serve() {
     let file = path.join(DIST, rel);
     if (!file.startsWith(DIST) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(DIST, "index.html");
     // The worker's own fetches have no destination; the page's scripts and styles do.
-    if (host.failWorkerAssetFetches && rel.startsWith("assets/") && req.headers["sec-fetch-dest"] === "empty") {
+    if (host.failWorkerAssetFetches && rel.startsWith("assets/") && req.headers["sec-fetch-dest"] === "empty"
+      && /\/coi-sw\.js$/.test(String(req.headers.referer || ""))) {
       res.writeHead(503);
       res.end();
       return;

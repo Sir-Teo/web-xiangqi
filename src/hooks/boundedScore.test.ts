@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BOUNDED_SCORE_PATTERN, isBoundedScoreLine, shouldReplacePvLine, type PvLine } from './useEngine';
+import { BOUNDED_SCORE_PATTERN, isBoundedScoreLine, shouldReplacePvLine } from '../utils/engineSession';
+import type { PvLine } from './useEngine';
 
 /**
  * `score cp 150 lowerbound` means "at least 150". A search stopped between an aspiration
