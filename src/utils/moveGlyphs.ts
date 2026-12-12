@@ -1,15 +1,14 @@
+import type { Translate } from '../i18n/core';
+import { utilsEnglishTranslate } from '../i18n/utilsEnglish';
+
 /** Supplied PGN annotations, independent of the engine's current move grade. */
 export type MoveGlyphs = { nags?: number[] };
 
 const suffixes: Record<string, number> = { '!': 1, '?': 2, '!!': 3, '??': 4, '!?': 5, '?!': 6 };
 const symbols: Record<number, string> = { 1: '!', 2: '?', 3: '!!', 4: '??', 5: '!?', 6: '?!', 10: '=', 13: '∞', 14: '+=', 15: '=+', 16: '±', 17: '∓', 18: '+−', 19: '−+' };
-const descriptions: Record<number, string> = {
-    0: 'Null annotation', 1: 'Good move', 2: 'Poor move', 3: 'Very good move', 4: 'Very poor move',
-    5: 'Speculative move', 6: 'Questionable move', 7: 'Forced move', 8: 'Only reasonable move', 9: 'Worst move',
-    10: 'Drawish position', 11: 'Equal chances, quiet position', 12: 'Equal chances, active position', 13: 'Unclear position',
-    14: 'Red has a slight advantage', 15: 'Black has a slight advantage', 16: 'Red has a moderate advantage',
-    17: 'Black has a moderate advantage', 18: 'Red has a decisive advantage', 19: 'Black has a decisive advantage',
-};
+/** Codes 0-19 are described (`ut.glyph.<code>`); other codes are named by number. */
+type DescribedGlyph = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19;
+const isDescribedGlyph = (code: number): code is DescribedGlyph => Number.isInteger(code) && code >= 0 && code <= 19;
 
 /** PGN defines the complete code space as integers 0–255; keep unknown codes. */
 export function normalizeMoveGlyphs(value: unknown): number[] | undefined {
@@ -39,9 +38,13 @@ export function appendPgnGlyph(target: MoveGlyphs, token: string): boolean {
 }
 
 export function glyphSymbol(code: number): string { return symbols[code] ?? `$${code}`; }
-export function describeGlyph(code: number): string { return descriptions[code] ?? `PGN annotation $${code}`; }
-export function describeMoveGlyphs(nags: number[] | undefined): string {
-    return nags?.length ? `Study annotations: ${nags.map(code => `${glyphSymbol(code)} (${describeGlyph(code)})`).join(', ')}` : '';
+export function describeGlyph(code: number, t: Translate = utilsEnglishTranslate): string {
+    return isDescribedGlyph(code) ? t(`ut.glyph.${code}`) : t('ut.glyph.other', { code });
+}
+export function describeMoveGlyphs(nags: number[] | undefined, t: Translate = utilsEnglishTranslate): string {
+    if (!nags?.length) return '';
+    const glyphs = nags.map(code => `${glyphSymbol(code)} (${describeGlyph(code, t)})`).join(t('ut.list.separator'));
+    return t('ut.glyph.summary', { glyphs });
 }
 
 /** Choosing a named judgement replaces its group, preserving unfamiliar codes. */

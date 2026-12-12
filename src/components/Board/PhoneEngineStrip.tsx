@@ -53,7 +53,7 @@ export const PhoneEngineStrip = React.memo(function PhoneEngineStrip({
             <div
                 className={`phone-eval${measured ? '' : ' phone-eval-idle'}`}
                 role="img"
-                aria-label={describeEvalBar(evalScore, evalText, boundText)}
+                aria-label={describeEvalBar(evalScore, evalText, boundText, t)}
                 data-testid="phone-eval-bar"
             >
                 <span

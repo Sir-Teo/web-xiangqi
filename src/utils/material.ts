@@ -1,3 +1,5 @@
+import type { Translate } from '../i18n/core';
+import { englishTranslate } from '../i18n/english';
 import type { BoardState } from './xiangqi';
 
 export type PieceCode = 'K' | 'A' | 'B' | 'N' | 'R' | 'C' | 'P' | 'k' | 'a' | 'b' | 'n' | 'r' | 'c' | 'p';
@@ -36,23 +38,15 @@ export interface MaterialSummary {
     deltaTenths: number;
 }
 
-/** Piece names with side, for accessible labels where a glyph alone is ambiguous. */
-export const PIECE_NAMES: Record<PieceCode, string> = {
-    K: 'Red general',
-    A: 'Red advisor',
-    B: 'Red elephant',
-    N: 'Red horse',
-    R: 'Red chariot',
-    C: 'Red cannon',
-    P: 'Red soldier',
-    k: 'Black general',
-    a: 'Black advisor',
-    b: 'Black elephant',
-    n: 'Black horse',
-    r: 'Black chariot',
-    c: 'Black cannon',
-    p: 'Black soldier',
-};
+/** A piece's name with its side ("Red horse"), for accessible labels where a glyph alone is ambiguous. */
+export function pieceName(piece: PieceCode, t: Translate = englishTranslate): string {
+    return t(`ut.piece.${piece}`);
+}
+
+/** English piece names; prefer `pieceName(piece, t)` for text on screen. */
+export const PIECE_NAMES = Object.fromEntries(
+    PIECE_CODES.map((piece) => [piece, pieceName(piece)]),
+) as Record<PieceCode, string>;
 
 /** Whole numbers plain, otherwise one decimal place. */
 export function formatMaterialValue(valueTenths: number) {
@@ -64,12 +58,14 @@ export function formatMaterialValue(valueTenths: number) {
 export function formatCapturedTrayLabel(
     side: 'Red' | 'Black',
     captured: Array<{ piece: PieceCode; count: number }>,
+    t: Translate = englishTranslate,
 ) {
-    if (captured.length === 0) return `Pieces captured by ${side}: none`;
+    const sideName = t(side === 'Red' ? 'side.red' : 'side.black');
+    if (captured.length === 0) return t('ut.captured.none', { side: sideName });
     const pieces = captured.map(({ piece, count }) => (
-        count > 1 ? `${count} ${PIECE_NAMES[piece]}s` : PIECE_NAMES[piece]
+        count > 1 ? t('ut.captured.count', { count, piece: pieceName(piece, t) }) : pieceName(piece, t)
     ));
-    return `Pieces captured by ${side}: ${pieces.join(', ')}`;
+    return t('ut.captured.list', { side: sideName, pieces: pieces.join(t('ut.list.separator')) });
 }
 
 export function isPieceCode(value: string): value is PieceCode {

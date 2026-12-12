@@ -1,3 +1,5 @@
+import type { Translate } from '../i18n/core';
+import { utilsEnglishTranslate } from '../i18n/utilsEnglish';
 import { boardToFen, type BoardState, type Side } from './xiangqi';
 
 /**
@@ -125,28 +127,28 @@ export function shouldReportRepetition(report: RepetitionReport): boolean {
     return report.occurrences >= REPETITION_REPORT_THRESHOLD;
 }
 
-export function formatRepetitionHeadline(report: RepetitionReport): string {
+export function formatRepetitionHeadline(report: RepetitionReport, t: Translate = utilsEnglishTranslate): string {
     switch (report.verdict) {
         case 'red-perpetual-check':
-            return 'Red is checking perpetually';
+            return t('ut.repetition.redHeadline');
         case 'black-perpetual-check':
-            return 'Black is checking perpetually';
+            return t('ut.repetition.blackHeadline');
         case 'mutual-perpetual-check':
-            return 'Both sides are checking perpetually';
+            return t('ut.repetition.mutualHeadline');
         default:
-            return `Position repeated ${report.occurrences} times`;
+            return t('ut.repetition.repeatedHeadline', { count: report.occurrences });
     }
 }
 
-export function formatRepetitionRule(report: RepetitionReport): string {
+export function formatRepetitionRule(report: RepetitionReport, t: Translate = utilsEnglishTranslate): string {
     switch (report.verdict) {
         case 'red-perpetual-check':
-            return 'Xiangqi rules a perpetual check a loss for the checking side. Red has to vary.';
+            return t('ut.repetition.redRule');
         case 'black-perpetual-check':
-            return 'Xiangqi rules a perpetual check a loss for the checking side. Black has to vary.';
+            return t('ut.repetition.blackRule');
         case 'mutual-perpetual-check':
-            return 'Both sides are forcing the repetition, which the rules leave as a draw.';
+            return t('ut.repetition.mutualRule');
         default:
-            return 'Neither side is checking, so this is a draw unless one side is perpetually chasing.';
+            return t('ut.repetition.unforcedRule');
     }
 }

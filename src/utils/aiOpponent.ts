@@ -1,3 +1,6 @@
+import type { Translate } from '../i18n/core';
+import { englishTranslate } from '../i18n/english';
+
 export type AiStrength = 1 | 2 | 3 | 4 | 5 | 6;
 
 export type AiCandidateLine = {
@@ -30,13 +33,19 @@ export const AI_MOVE_TIME_LIMIT: Record<AiStrength, number> = {
   1: 250, 2: 500, 3: 900, 4: 1500, 5: 2500, 6: FULL_STRENGTH_MOVE_TIME_MS,
 };
 
+/** A level's name ("Beginner" … "Full strength") in the reader's language. */
+export function aiStrengthLabel(strength: AiStrength, t: Translate = englishTranslate): string {
+  return t(`ai.level.${strength}`);
+}
+
+/** English level names; prefer `aiStrengthLabel(strength, t)` for text on screen. */
 export const AI_STRENGTH_LABELS: Record<AiStrength, string> = {
-  1: 'Beginner',
-  2: 'Easy',
-  3: 'Medium',
-  4: 'Hard',
-  5: 'Master',
-  6: 'Full strength',
+  1: aiStrengthLabel(1),
+  2: aiStrengthLabel(2),
+  3: aiStrengthLabel(3),
+  4: aiStrengthLabel(4),
+  5: aiStrengthLabel(5),
+  6: aiStrengthLabel(6),
 };
 
 export const AI_DEPTH_LIMIT: Record<AiStrength, number> = {
@@ -105,13 +114,16 @@ export function buildAiGoCommand(config: AiSearchConfig): string {
   return `go depth ${config.depth}${time}`;
 }
 
-export function describeAiStrength(strength: AiStrength) {
+export function describeAiStrength(strength: AiStrength, t: Translate = englishTranslate) {
   const config = getAiSearchConfig(strength, WORKER_SAFE_MAX_DEPTH);
-  const candidates = config.multiPv === 1 ? 'best move only' : `up to ${config.multiPv} candidate moves`;
+  const candidates = config.multiPv === 1 ? t('ut.ai.bestOnly') : t('ut.ai.candidates', { count: config.multiPv });
   const budget = typeof config.moveTimeMs === 'number'
-    ? `up to ${config.moveTimeMs < 1000 ? `${config.moveTimeMs}ms` : `${config.moveTimeMs / 1000}s`} a move, depth ${config.depth} at most`
-    : `depth ${config.depth}`;
-  return `${AI_STRENGTH_LABELS[strength]}: ${budget}, ${candidates}`;
+    ? t('ut.ai.budget', {
+      time: config.moveTimeMs < 1000 ? t('ut.ai.ms', { ms: config.moveTimeMs }) : t('ut.ai.seconds', { seconds: config.moveTimeMs / 1000 }),
+      depth: config.depth,
+    })
+    : t('ut.ai.depth', { depth: config.depth });
+  return t('ut.ai.describe', { level: aiStrengthLabel(strength, t), budget, candidates });
 }
 
 function isUciMove(move: string) {

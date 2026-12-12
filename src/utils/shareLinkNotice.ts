@@ -1,3 +1,5 @@
+import type { Translate } from '../i18n/core';
+import { englishTranslate } from '../i18n/english';
 import { formatMoveRuleHint } from './moveRuleHints';
 
 /** Why a shared link did not load, as a sentence the recipient can act on. */
@@ -16,42 +18,40 @@ export type ShareLinkFailure =
     /** The requested occurrence of a repeated move is not in this study. */
     | { kind: 'study-location' };
 
-export const SHARE_LINK_FAILED_HEADLINE = 'Shared link not loaded';
-export const SHARE_VARIATIONS_FAILED_HEADLINE = 'Shared variations not loaded';
+export const SHARE_LINK_FAILED_HEADLINE = englishTranslate('ut.share.linkHeadline');
+export const SHARE_VARIATIONS_FAILED_HEADLINE = englishTranslate('ut.share.variationsHeadline');
 
-export function shareLinkHeadline(failure: ShareLinkFailure): string {
-    return failure.kind === 'variations' ? SHARE_VARIATIONS_FAILED_HEADLINE : SHARE_LINK_FAILED_HEADLINE;
+export function shareLinkHeadline(failure: ShareLinkFailure, t: Translate = englishTranslate): string {
+    return t(failure.kind === 'variations' ? 'ut.share.variationsHeadline' : 'ut.share.linkHeadline');
 }
 
-/** `moveNumber` is a 1-based ply. */
-function moveOrdinal(moveNumber: number): string {
-    const ply = Math.max(1, Math.trunc(moveNumber));
-    const fullMove = Math.ceil(ply / 2);
-    return ply % 2 === 1 ? `move ${fullMove} for Red` : `move ${fullMove} for Black`;
-}
-
-export function describeShareLinkFailure(failure: ShareLinkFailure): string {
+export function describeShareLinkFailure(failure: ShareLinkFailure, t: Translate = englishTranslate): string {
     switch (failure.kind) {
         case 'too-long':
-            return 'The link carries more moves than this app will read. Nothing was loaded.';
+            return t('ut.share.tooLong');
         case 'too-many-moves':
-            return 'The link carries more moves than one game can hold. Nothing was loaded.';
+            return t('ut.share.tooManyMoves');
         case 'unreadable-move':
             return failure.token
-                ? `The move list reads "${failure.token}", which is not a move. A link cut short in transit looks like this — ask for it again.`
-                : 'The move list contains something that is not a move. A link cut short in transit looks like this — ask for it again.';
+                ? t('ut.share.unreadableToken', { token: failure.token })
+                : t('ut.share.unreadable');
         case 'bad-start-position':
             return failure.reason
-                ? `The starting position in the link is not one a game could reach. ${failure.reason}`
-                : 'The starting position in the link is not one a game could reach.';
-        case 'illegal-move':
-            return `The moves stop being playable at ${moveOrdinal(failure.moveNumber)}. ` +
-                `${formatMoveRuleHint(failure.reason)}`;
+                ? t('ut.share.badStartReason', { reason: failure.reason })
+                : t('ut.share.badStart');
+        case 'illegal-move': {
+            // `moveNumber` is a 1-based ply.
+            const ply = Math.max(1, Math.trunc(failure.moveNumber));
+            return t(ply % 2 === 1 ? 'ut.share.illegalRed' : 'ut.share.illegalBlack', {
+                move: Math.ceil(ply / 2),
+                hint: formatMoveRuleHint(failure.reason, t),
+            });
+        }
         case 'variations':
-            return 'The main line loaded. The variations in the link did not match it, so they were left out.';
+            return t('ut.share.variations');
         case 'variations-only':
-            return 'The link carried variations and no main line, and they could not be read. A link cut short in transit looks like this — ask for it again.';
+            return t('ut.share.variationsOnly');
         case 'study-location':
-            return 'The selected variation could not be identified. Nothing was loaded. Ask the sender to copy the link again.';
+            return t('ut.share.studyLocation');
     }
 }

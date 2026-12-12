@@ -1,3 +1,6 @@
+import type { Translate } from '../i18n/core';
+import { englishTranslate } from '../i18n/english';
+
 /** Pieces drawn as traditional characters or as WXF letters (matching the move list). */
 export type PieceStyle = 'traditional' | 'letters';
 
@@ -12,9 +15,15 @@ export const PIECE_STYLE_LABELS: Record<PieceStyle, string> = {
     letters: 'K A E',
 };
 
+/** What each style looks like, in the reader's language. */
+export function pieceStyleDescription(style: PieceStyle, t: Translate = englishTranslate): string {
+    return t(style === 'letters' ? 'ut.pieceStyle.letters' : 'ut.pieceStyle.traditional');
+}
+
+/** English descriptions; prefer `pieceStyleDescription(style, t)` for text on screen. */
 export const PIECE_STYLE_DESCRIPTIONS: Record<PieceStyle, string> = {
-    traditional: 'The characters on a real set, red and black as printed.',
-    letters: 'WXF letters, the ones the move list uses: K, A, E, H, R, C, P.',
+    traditional: pieceStyleDescription('traditional'),
+    letters: pieceStyleDescription('letters'),
 };
 
 const TRADITIONAL: Record<string, string> = {

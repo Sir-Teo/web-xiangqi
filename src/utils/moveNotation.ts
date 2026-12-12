@@ -1,3 +1,7 @@
+import type { Translate } from '../i18n/core';
+import { englishTranslate } from '../i18n/english';
+import { isPieceCode, pieceName } from './material';
+
 const PIECE_LABELS: Record<string, string> = {
     K: '帥',
     A: '仕',
@@ -13,23 +17,6 @@ const PIECE_LABELS: Record<string, string> = {
     r: '車',
     c: '砲',
     p: '卒',
-};
-
-const PIECE_NAMES: Record<string, string> = {
-    K: 'Red general',
-    A: 'Red advisor',
-    B: 'Red elephant',
-    N: 'Red horse',
-    R: 'Red chariot',
-    C: 'Red cannon',
-    P: 'Red soldier',
-    k: 'Black general',
-    a: 'Black advisor',
-    b: 'Black elephant',
-    n: 'Black horse',
-    r: 'Black chariot',
-    c: 'Black cannon',
-    p: 'Black soldier',
 };
 
 export interface MoveNotationRecord {
@@ -68,26 +55,30 @@ export function formatMoveRecordLabel(record: MoveNotationRecord): string {
     return `${piece} ${formatUciMove(record.uci, record.captured ? '×' : '→')}`;
 }
 
-export function formatMoveRecordTitle(record: MoveNotationRecord): string {
-    const piece = PIECE_NAMES[record.piece] ?? record.piece.toUpperCase();
+function namePiece(piece: string | undefined, t: Translate): string | undefined {
+    return piece && isPieceCode(piece) ? pieceName(piece, t) : undefined;
+}
+
+export function formatMoveRecordTitle(record: MoveNotationRecord, t: Translate = englishTranslate): string {
+    const piece = namePiece(record.piece, t) ?? record.piece.toUpperCase();
     const parts = splitUciMove(record.uci);
     if (!parts) return `${piece} ${record.uci.toUpperCase()}`;
 
     const from = parts.from.toUpperCase();
     const to = parts.to.toUpperCase();
-    if (!record.captured) return `${piece} from ${from} moves to ${to}`;
+    if (!record.captured) return t('ut.move.moves', { piece, from, to });
 
-    const captured = PIECE_NAMES[record.captured];
+    const captured = namePiece(record.captured, t);
     return captured
-        ? `${piece} from ${from} captures ${captured} on ${to}`
-        : `${piece} from ${from} captures on ${to}`;
+        ? t('ut.move.captures', { piece, from, captured, to })
+        : t('ut.move.capturesOn', { piece, from, to });
 }
 
 /**
  * The description plus a spoken check: WXF's `+` already means "advance", so check is said in
  * words. Separate from `formatMoveRecordTitle` because the live region adds its own `Check.`.
  */
-export function describeMoveWithCheck(record: MoveNotationRecord): string {
-    const title = formatMoveRecordTitle(record);
-    return record.inCheck ? `${title}, giving check` : title;
+export function describeMoveWithCheck(record: MoveNotationRecord, t: Translate = englishTranslate): string {
+    const title = formatMoveRecordTitle(record, t);
+    return record.inCheck ? t('ut.move.givingCheck', { move: title }) : title;
 }

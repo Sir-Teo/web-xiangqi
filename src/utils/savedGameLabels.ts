@@ -1,11 +1,13 @@
+import type { Translate } from '../i18n/core';
+import { englishTranslate } from '../i18n/english';
 import type { SavedGame } from './gameLibrary';
 import type { HistoricalGame } from './historicalGames';
 
 /** A saved game's `result` may be missing, so there is an explicit "No result". */
-export function resultLabel(result: HistoricalGame['result'] | SavedGame['result']): string {
-    if (result === 'red') return 'Red wins';
-    if (result === 'black') return 'Black wins';
-    if (result === 'draw') return 'Draw';
-    if (result === 'ongoing') return 'Ongoing';
-    return 'No result';
+export function resultLabel(result: HistoricalGame['result'] | SavedGame['result'], t: Translate = englishTranslate): string {
+    if (result === 'red') return t('ut.result.red');
+    if (result === 'black') return t('ut.result.black');
+    if (result === 'draw') return t('ut.result.draw');
+    if (result === 'ongoing') return t('ut.result.ongoing');
+    return t('ut.result.none');
 }

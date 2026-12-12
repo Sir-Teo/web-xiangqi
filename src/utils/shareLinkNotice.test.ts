@@ -30,7 +30,7 @@ describe('describeShareLinkFailure', () => {
     });
 
     it('says nothing twice: each failure reads differently', () => {
-        const seen = new Set(ALL.map(describeShareLinkFailure));
+        const seen = new Set(ALL.map((failure) => describeShareLinkFailure(failure)));
         // The two `unreadable-move` shapes differ only by the token.
         expect(seen.size).toBe(ALL.length);
     });

@@ -16,7 +16,7 @@ function runtimeRelativeImports(source) {
   return [...found];
 }
 
-/** Compiles a module and its relative imports, flat in tempDir under their basenames. */
+/** Compiles a module and its relative imports into tempDir, keeping their paths so nested imports resolve. */
 function compileTsModule(relativePath) {
   if (compiled.has(relativePath)) return;
   compiled.add(relativePath);
@@ -42,7 +42,8 @@ function compileTsModule(relativePath) {
     },
     fileName: sourcePath,
   });
-  const targetPath = path.join(tempDir, path.basename(relativePath).replace(/\.ts$/, ".js"));
+  const targetPath = path.join(tempDir, relativePath.replace(/\.ts$/, ".js"));
+  fs.mkdirSync(path.dirname(targetPath), { recursive: true });
   fs.writeFileSync(targetPath, output.outputText);
 }
 
@@ -84,8 +85,8 @@ try {
   compileTsModule("src/utils/xiangqi.ts");
   compileTsModule("src/utils/openings.ts");
 
-  const xiangqi = require(path.join(tempDir, "xiangqi.js"));
-  const openings = require(path.join(tempDir, "openings.js"));
+  const xiangqi = require(path.join(tempDir, "src", "utils", "xiangqi.js"));
+  const openings = require(path.join(tempDir, "src", "utils", "openings.js"));
 
   const illegalEntries = openings.OPENINGS.filter((entry) => !isPlayableOpening(entry, xiangqi));
   assert(
