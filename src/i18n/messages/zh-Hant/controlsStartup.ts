@@ -4,6 +4,8 @@ import type { controlsStartup as source } from '../en/controlsStartup';
 export const controlsStartup: AreaTranslation<typeof source> = {
     'bar.collapse': '收起底部命令列',
     'bar.expand': '展開底部命令列',
+    'bar.collapseTop': '收起頂部工具列',
+    'bar.expandTop': '展開頂部工具列',
     'bar.saveTitle': '將目前對局或自訂局面儲存到棋譜庫',
     'bar.saveWithoutReviewTitle': '將目前對局或自訂局面儲存到棋譜庫。復盤針對的是另一條變例，所以只儲存著法，不含復盤。',
     'bar.saveFailedTitle': '無法儲存到本機儲存空間',

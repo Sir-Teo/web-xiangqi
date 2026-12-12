@@ -4,6 +4,8 @@ import { registerEnglish } from '../../englishRegistry';
 export const controlsStartup = {
     'bar.collapse': 'Collapse bottom command bar',
     'bar.expand': 'Expand bottom command bar',
+    'bar.collapseTop': 'Collapse top toolbar',
+    'bar.expandTop': 'Expand top toolbar',
     'bar.saveTitle': 'Save current game or custom position to library',
     'bar.saveWithoutReviewTitle': 'Save current game or custom position to library. The review covers a different line, so the moves are saved without it.',
     'bar.saveFailedTitle': 'Could not save to local storage',

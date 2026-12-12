@@ -6,6 +6,7 @@ import type { EngineNotice } from '../../utils/appUiTypes';
 import type { ShareLinkNotice } from '../../utils/appUiTypes';
 import type { BoardOrientation } from '../Board/Board';
 import { useI18n } from '../../i18n/react';
+import '../../i18n/messages/en/controlsStartup';
 
 export interface TopBarProps {
   topPanelOpen: boolean;
@@ -229,8 +230,8 @@ export function TopBar({
           type="button"
           className="resize-handle resize-handle-bottom"
           onClick={() => setTopPanelOpen(o => !o)}
-          title={topPanelOpen ? 'Collapse top toolbar' : 'Expand top toolbar'}
-          aria-label={topPanelOpen ? 'Collapse top toolbar' : 'Expand top toolbar'}
+          title={topPanelOpen ? t('bar.collapseTop') : t('bar.expandTop')}
+          aria-label={topPanelOpen ? t('bar.collapseTop') : t('bar.expandTop')}
           aria-expanded={topPanelOpen}
           data-testid="top-bar-toggle-handle"
         >

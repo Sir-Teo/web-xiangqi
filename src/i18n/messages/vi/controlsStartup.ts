@@ -4,6 +4,8 @@ import type { controlsStartup as source } from '../en/controlsStartup';
 export const controlsStartup: AreaTranslation<typeof source> = {
     'bar.collapse': 'Thu gọn thanh lệnh dưới',
     'bar.expand': 'Mở rộng thanh lệnh dưới',
+    'bar.collapseTop': 'Thu gọn thanh công cụ trên',
+    'bar.expandTop': 'Mở rộng thanh công cụ trên',
     'bar.saveTitle': 'Lưu ván hiện tại hoặc thế cờ tự xếp vào thư viện',
     'bar.saveWithoutReviewTitle': 'Lưu ván hiện tại hoặc thế cờ tự xếp vào thư viện. Phần đánh giá thuộc về một biến khác, nên chỉ lưu các nước đi, không kèm đánh giá.',
     'bar.saveFailedTitle': 'Không lưu được vào bộ nhớ trình duyệt',
