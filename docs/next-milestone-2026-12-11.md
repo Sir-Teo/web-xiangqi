@@ -43,6 +43,25 @@ Screens checked:
 - **Phones:** about 260 px of height sits empty around the board.
 - **Two-player Play on one device:** still shows the graph, the opening book and the cloud book.
 
+## Status (Dec 12, branch `claude/clever-ritchie-m1ie1k`)
+
+Done:
+- **Bugs and guardrails.** The five confirmed bugs and the five suspected ones are fixed, each with a test. The docs now match the code. CI runs the browser smoke suites, offline checks and axe, and the live site is checked daily.
+- **Engine.** Rebuilt on Pikafish 908ef41 (Emscripten 7.0.5), with SIMD, popcnt and relaxed-SIMD cores. The net is cached by its SHA-256, and phones are tiered by what they report.
+- **Review.** Grades are reproducible and published in `docs/grading.md`, with labels and reasons.
+- **Practice.** 347 engine-checked puzzles, a daily puzzle, a streak, and the mistake deck in backups.
+- **Layout and play.** Two columns below 1,200 px, engine lines above the moves, phone strips, optional clocks, board themes and animation speed.
+- **Languages and reach.** The strict `scripts/test-no-english-browser.cjs` sweep passes in zh-Hans, zh-Hant and vi, and is now in the audit suite list. Shared and launched files open in the installed app; there are PNG export and language landing pages.
+- **Stretch:** CBR and CBL import.
+
+Not done:
+- **Foundation.**
+  - `App.tsx` is 5,410 lines; the target is under 3,000.
+  - Startup JS is 174,378 gzip bytes. That is under the 175,000 check, but the target is 150,000.
+  - Engine output and game state still live in hooks that `App` calls (`useEngine`, `useXiangqi`).
+- **Rule judgement (stretch).** The engine answers `rulejudge` and `utils/engineRuleJudge.ts` parses the reply (`docs/engine-build.md`). Nothing in the UI uses it yet: there is no “Asian rules (approximate)” ruling, and it has not been run against the 110 WXF cases.
+- **Engine speed.** The `bench:nps` gain over the old build is not recorded here.
+
 ## Exit criteria
 
 | Area | Done when |
