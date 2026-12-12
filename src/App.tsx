@@ -1,5 +1,5 @@
 import { prepareAutoSaveInWorker, shouldPrepareAutoSaveInWorker } from './utils/autoSaveWorker';
-import type { EngineNotice, EngineNoticeKind, EngineNoticeState, EngineHashFeedback, MistakeDrillState, ShareLinkNotice, WorkspaceMode } from './utils/appUiTypes';
+import type { EngineNotice, EngineNoticeKind, EngineNoticeState, MistakeDrillState, ShareLinkNotice, WorkspaceMode } from './utils/appUiTypes';
 import type { PuzzleStart } from './components/Puzzles/puzzleStore';
 import { createNewGameForm } from './utils/newGameForm';
 import type { GameMode } from './utils/gameModes';
@@ -39,7 +39,7 @@ import { IconRefresh} from './components/icons';
 import { useEngine } from './hooks/useEngine';
 import { useEngineErrorRecovery } from './hooks/useEngineErrorRecovery';
 import { useUndoTimeout } from './hooks/useUndoTimeout';
-import { candidateGoCommand, makeCandidateTag, parseCandidateTag, type CandidateSearch } from './utils/candidateSearch';
+import { parseCandidateTag, type CandidateSearch } from './utils/candidateSearch';
 import { formatEngineDownload, formatEngineDownloadShort } from './utils/engineAssetProgress';
 import { useXiangqi, type MoveRecord, type MoveTreeSnapshot } from './hooks/useXiangqi';
 import { START_FEN, START_POSITION_FEN, hasAnyLegalMove, parseFenBoard, pieceSide, squareToUci, uciToSquare, validateMoveStr, validatePieceMove, type BoardState, type Side } from './utils/xiangqi';
@@ -62,18 +62,7 @@ import {
   type AutoSavedGame,
   type AutoSaveInput
 } from './utils/autoSave';
-import {
-  makeAiTag,
-  makeAnalysisTag,
-  makeEnginePositionCommand,
-  makeHintTag,
-  makeReviewTag,
-  makeThreatTag,
-  parseAiTag,
-  parseAnalysisTag,
-  parseHintTag,
-  parseReviewTag,
-} from './utils/engineTags';
+import { makeAiTag, makeAnalysisTag, makeEnginePositionCommand, makeReviewTag, parseAiTag, parseAnalysisTag, parseHintTag, parseReviewTag } from './utils/engineTags';
 import { mayHoldSharedGame, moveTreeContainsLine, readShareParams } from './utils/shareUrl';
 import { distinctMoveTreePath } from './utils/moveTreePath';
 import { isSavedTreePath } from './utils/savedTreePath';
@@ -90,7 +79,6 @@ import type * as ReviewArtifacts from './utils/reviewArtifacts';
 import type * as SharedLinkPlan from './utils/sharedLinkPlan';
 import { formatMoveRecordTitle, formatUciMove } from './utils/moveNotation';
 import { normalizeMoveComment } from './utils/moveComment';
-import { passMoveFen } from './utils/threatPosition';
 import { isDrillSuccess, judgeCompletedDrillAttempt, judgeDrillAttempt, orderDrillMoments } from './utils/mistakeDrill';
 import type { XqfRecord } from './utils/xqf';
 import { BoardLookContext } from './components/Board/boardLookContext';
@@ -162,6 +150,7 @@ import { usePreferences } from './hooks/usePreferences';
 import { DEFAULT_LEFT_PANEL_WIDTH, DEFAULT_RIGHT_PANEL_WIDTH, usePanelLayout } from './hooks/usePanelLayout';
 import { useExportActions } from './hooks/useExportActions';
 import { useMoveCommentDraft } from './hooks/useMoveCommentDraft';
+import { useEngineTools } from './hooks/useEngineTools';
 
 const NO_OPENING_CANDIDATES: readonly { move: string }[] = [];
 
@@ -238,7 +227,6 @@ function logDiagnosticError(message: string, ...details: unknown[]) {
   }
 }
 
-const HINT_GO_CMD = 'go depth 14 movetime 900';
 
 function getQualityArrowColor(quality: ReviewMoveQuality) {
   switch (quality) {
@@ -1951,7 +1939,6 @@ function App() {
     hasStudyBranches, hasAnnotatedStudyMoves, shareNoticePositionKey, rootComment, rootResult, mainLinePinned,
     hasGameMetadata, canShareCurrentPosition, canExportCurrentLine, exportOpeningName
   });
-  const [engineHashFeedback, setEngineHashFeedback] = useState<EngineHashFeedback>(null);
   const [savedToast, setSavedToast] = useState(false);
   const [saveFailedToast, setSaveFailedToast] = useState(false);
   const savedToastTimerRef = useRef<number | null>(null);
@@ -1961,7 +1948,6 @@ function App() {
     setSavedToast(false);
     setSaveFailedToast(false);
   }, [gameIdentity]);
-  const clearedHashTimerRef = useRef<number | null>(null);
   /**
    * Short visible text plus a full label for screen readers; the slot fits about 25
    * characters.
@@ -2012,9 +1998,6 @@ function App() {
     return () => {
       if (savedToastTimerRef.current !== null) {
         window.clearTimeout(savedToastTimerRef.current);
-      }
-      if (clearedHashTimerRef.current !== null) {
-        window.clearTimeout(clearedHashTimerRef.current);
       }
       if (moveRuleHintTimerRef.current !== null) {
         window.clearTimeout(moveRuleHintTimerRef.current);
@@ -2254,231 +2237,22 @@ function App() {
   const rememberStudyNotesView = useCallback((identity: object, state: StudyNotesViewState) => {
     studyNotesViewRef.current = { identity, state };
   }, []);
-
-  /**
-   * Search this position as deep as a bounded wait allows. Shares the live searches' queue
-   * and tag, so changing position cancels it.
-   */
-  // Deep dive and threat are mutually exclusive (see `canShowThreat`): otherwise stopping
-  // the threat would queue a primary search over the deep one.
-  const canDeepDive = isReady && engineEnabled && !isAiTurn
-    && reviewStatus !== 'running' && !threatActive && (!candidatePickerOpen || candidateActive);
-
-  /**
-   * Pass the move and let the engine answer: what is the threat? Unavailable in check
-   * (`passMoveFen` refuses). Bare `position fen`: no move reaches this position, so there
-   * is no repetition history to send.
-   */
-  const threatFen = useMemo(() => passMoveFen(currentFen), [currentFen]);
-  // A background tab cancels searches, so hide the threat card rather than leave it on
-  // "Searching…".
-  const canShowThreat = isReady && engineEnabled && !isAiTurn && isPageVisible
-    && reviewStatus !== 'running' && !deepDiveActive && !candidatePickerOpen && Boolean(threatFen);
-
-  const stopThreat = useCallback(() => {
-    // Live analysis restarts only from `idle`; without this the eval bar and candidates
-    // stay blank after a threat. Kept outside the state updater (dev runs updaters twice).
-    analysisStageRef.current = 'idle';
-    setThreatActive(false);
-  }, []);
-
-  const runThreatSearch = useCallback(() => {
-    if (!canShowThreat || !threatFen) return;
-    analysisStageRef.current = 'settled';
-    setThreatActive(true);
-    queueSearch(
-      `position fen ${threatFen}`,
-      liveAnalysisPolicy.primary.goCmd,
-      0,
-      makeThreatTag(analysisRequestKey),
-    );
-  }, [analysisRequestKey, canShowThreat, liveAnalysisPolicy.primary.goCmd, queueSearch, threatFen]);
-
-  // Session identity too: a fast restart can skip the isReady=false render.
-  useEffect(() => {
-    setThreatActive(false);
-  }, [analysisRequestKey, engineBootKey, readySessionId]);
-
-  // Anything that takes the engine away also ends the threat, which lets live analysis
-  // restart.
-  useEffect(() => {
-    if (threatActive && !canShowThreat) stopThreat();
-  }, [canShowThreat, stopThreat, threatActive]);
-
-  const canCompareCandidates = isReady && engineEnabled && !isAiTurn && !gameResult && isPageVisible
-    && reviewStatus !== 'running' && !deepDiveActive && !threatActive;
-  const candidateBudgetLabel = t('app.budget.upTo', { seconds: liveAnalysisPolicy.primary.moveTimeMs / 1000, depth: liveAnalysisPolicy.primary.depth });
-
-  const leaveCandidateSearch = useCallback(() => {
-    if (!candidateActiveKeyRef.current) return;
-    candidateActiveKeyRef.current = '';
-    setCandidateSearch(null);
-    setDeepDiveActive(false);
-    analysisStageRef.current = 'idle';
-    activeAnalysisRequestRef.current = '';
-    clearAnalysisDeepenTimer();
-    clearQueuedSearch();
-    clearPvLines();
-    if (parseCandidateTag(getActiveSearchTag())) stopSearch();
-  }, [clearAnalysisDeepenTimer, clearPvLines, clearQueuedSearch, getActiveSearchTag, setDeepDiveActive, stopSearch]);
-
-  const closeCandidatePicker = useCallback(() => {
-    leaveCandidateSearch();
-    setCandidatePickerOpen(false);
-    candidateButtonRef.current?.focus({ preventScroll: true });
-  }, [leaveCandidateSearch]);
-
-  const openCandidatePicker = useCallback(() => {
-    if (!canCompareCandidates) return;
-    setAnalysisTab('engine');
-    setMobileAnalysisTab('engine');
-    setMobileView('analysis');
-    setCandidatePickerOpen(true);
-  }, [canCompareCandidates, setAnalysisTab, setMobileAnalysisTab, setMobileView]);
-
-  const compareCandidateMoves = useCallback((moves: string[], deep = false) => {
-    if (!canCompareCandidates) return;
-    const go = deep ? deepSearchMode === 'infinite' ? 'go infinite' : deepDiveBudget.goCmd : liveAnalysisPolicy.primary.goCmd;
-    const goCmd = candidateGoCommand(go, moves, board, sideToMove);
-    if (!goCmd) return;
-    const key = `${analysisRequestKey}::candidates:${moves.join(',')}::run:${++candidateRunRef.current}`;
-    candidateActiveKeyRef.current = key;
-    candidateRequestKeyRef.current = analysisRequestKey;
-    activeAnalysisRequestRef.current = '';
-    analysisStageRef.current = 'settled';
-    applyBestMoveRef.current = false;
-    clearAnalysisDeepenTimer();
-    clearPvLines();
-    clearWdl();
-    setDeepDiveActive(deep);
-    const budgetLabel = deep
-      ? deepSearchMode === 'infinite' ? t('app.budget.untilStopped') : t('app.budget.upTo', { seconds: deepDiveBudget.moveTimeMs / 1000, depth: deepDiveBudget.depth })
-      : candidateBudgetLabel;
-    setCandidateSearch({ requestKey: analysisRequestKey, key, moves: [...moves], completed: false, backgroundAllowed: deep, budgetLabel });
-    // Options before the search, so the predecessor stops before MultiPV changes.
-    currentMultiPvRef.current = moves.length;
-    currentShowWdlRef.current = false;
-    setOption('MultiPV', moves.length);
-    setOption('UCI_ShowWDL', false);
-    queueSearch(currentPositionCommand, goCmd, 0, makeCandidateTag(key));
-  }, [analysisRequestKey, board, canCompareCandidates, candidateBudgetLabel, clearAnalysisDeepenTimer, clearPvLines, clearWdl, t,
-    currentPositionCommand, deepDiveBudget, deepSearchMode, liveAnalysisPolicy.primary.goCmd, queueSearch, setDeepDiveActive, setOption, sideToMove]);
-
-  useEffect(() => {
-    candidateActiveKeyRef.current = '';
-    setCandidateSearch(null);
-  }, [analysisRequestKey, engineRestartToken, readySessionId]);
-  useEffect(() => { setCandidatePickerOpen(false); }, [currentPositionCommand]);
-  useEffect(() => {
-    if (!engineEnabled || !isReady || isAiTurn || gameResult || reviewStatus === 'running' || (!isPageVisible && !retainCandidateInBackground)) {
-      leaveCandidateSearch();
-    }
-  }, [engineEnabled, gameResult, isAiTurn, isPageVisible, isReady, leaveCandidateSearch, retainCandidateInBackground, reviewStatus]);
-
-  const stopDeepDive = useCallback(() => {
-    // Also cancel a search still waiting on its predecessor's bestmove.
-    clearQueuedSearch();
-    stopSearch();
-    setDeepDiveActive(false);
-    analysisStageRef.current = 'settled';
-    setCandidateSearch(previous => previous ? { ...previous, completed: true } : previous);
-  }, [clearQueuedSearch, setDeepDiveActive, stopSearch]);
-
-  const runDeepDive = useCallback(() => {
-    if (!isReady || !engineEnabled || isAiTurn || reviewControllerRef.current.active) return;
-    if (candidateActive && candidateSearch) {
-      compareCandidateMoves(candidateSearch.moves, true);
-      return;
-    }
-    analysisStageRef.current = 'deep-pending';
-    setDeepDiveActive(true);
-    queueSearch(
-      currentPositionCommand,
-      deepSearchMode === 'infinite' ? 'go infinite' : deepDiveBudget.goCmd,
-      0,
-      makeAnalysisTag('deep', analysisRequestKey),
-    );
-  }, [analysisRequestKey, candidateActive, candidateSearch, compareCandidateMoves, currentPositionCommand, deepDiveBudget.goCmd, deepSearchMode, engineEnabled, isAiTurn, isReady, queueSearch, setDeepDiveActive]);
-  const deepSearchLimitText = deepSearchMode === 'infinite'
-    ? 'until stopped'
-    : `for up to ${Math.round(deepDiveBudget.moveTimeMs / 1000)}s`;
-
-  /**
-   * Ask the engine for the human's move in an AI game. Shares the opponent's queue, and
-   * it is the human's turn, so they cannot collide.
-   */
-  const canHint = aiPlayActive && !isAiTurn && !gameResult && isReady && !paused
-    && !isSearching && !isSearchQueued && !hintPending;
-  const runHint = useCallback(() => {
-    if (!canHint) return;
-    setHintMove(null);
-    setHintUnavailable(false);
-    setHintPending(true);
-    queueSearch(currentPositionCommand, HINT_GO_CMD, 0, makeHintTag(currentPositionCommand));
-  }, [canHint, currentPositionCommand, queueSearch]);
-
-  useEffect(() => {
-    // Hints belong to this position and engine session; a dead worker never clears
-    // hintPending.
-    setHintMove(null);
-    setHintPending(false);
-    setHintUnavailable(false);
-  }, [currentNodeId, aiPlayActive, engineBootKey, readySessionId, isReady]);
-
-  const hintText = useMemo(() => {
-    if (hintPending) return t('app.hint.thinking');
-    if (hintUnavailable) return t('app.hint.none');
-    if (!hintMove) return null;
-    return t('app.hint.move', { move: formatLineInStyle(board, [hintMove], notationStyle, 1) });
-  }, [board, hintMove, hintPending, hintUnavailable, notationStyle, t]);
-
-  const handleClearEngineHash = useCallback(() => {
-    if (clearedHashTimerRef.current !== null) {
-      window.clearTimeout(clearedHashTimerRef.current);
-      clearedHashTimerRef.current = null;
-    }
-    if (isSearching || isSearchQueued) {
-      setEngineHashFeedback('queued');
-      return;
-    }
-    setOption('Clear Hash');
-    setEngineHashFeedback('cleared');
-    clearedHashTimerRef.current = window.setTimeout(() => {
-      clearedHashTimerRef.current = null;
-      setEngineHashFeedback(null);
-    }, 1800);
-  }, [isSearchQueued, isSearching, setOption]);
-
-  useEffect(() => {
-    if (engineHashFeedback !== 'queued') return;
-    if (!isReady) {
-      setEngineHashFeedback(null);
-      return;
-    }
-    if (isSearching || isSearchQueued) return;
-
-    if (clearedHashTimerRef.current !== null) {
-      window.clearTimeout(clearedHashTimerRef.current);
-    }
-    setOption('Clear Hash');
-    setEngineHashFeedback('cleared');
-    clearedHashTimerRef.current = window.setTimeout(() => {
-      clearedHashTimerRef.current = null;
-      setEngineHashFeedback(null);
-    }, 1800);
-  }, [engineHashFeedback, isReady, isSearchQueued, isSearching, setOption]);
-
-  const handleRestartEngine = useCallback(() => {
-    applyBestMoveRef.current = false;
-    activeAnalysisRequestRef.current = '';
-    analysisStageRef.current = 'idle';
-    engineRecoveryTimestampsRef.current = [];
-    clearAnalysisDeepenTimer();
-    clearQueuedSearch();
-    setEngineSafetyBootLevel(0);
-    setEngineNotice({ tone: 'warning', kind: 'restarting' });
-    restartEngine();
-  }, [clearAnalysisDeepenTimer, clearQueuedSearch, restartEngine]);
+  const { canDeepDive, threatFen, canShowThreat, stopThreat, runThreatSearch, canCompareCandidates,
+    candidateBudgetLabel, leaveCandidateSearch, closeCandidatePicker, openCandidatePicker, compareCandidateMoves,
+    stopDeepDive, runDeepDive, deepSearchLimitText, canHint, runHint, hintText, handleClearEngineHash,
+    handleRestartEngine, engineHashFeedback } = useEngineTools({
+    t, notationStyle, deepSearchMode, setAnalysisTab, setMobileView, setMobileAnalysisTab, isPageVisible,
+    engineRestartToken, deepDiveActive, setDeepDiveActive, threatActive, setThreatActive, candidatePickerOpen,
+    setCandidatePickerOpen, setCandidateSearch, candidateSearch, candidateRunRef, candidateActiveKeyRef,
+    candidateRequestKeyRef, candidateButtonRef, setHintMove, hintMove, hintPending, setHintPending,
+    setHintUnavailable, hintUnavailable, setEngineSafetyBootLevel, setEngineNotice, paused, board, currentNodeId,
+    currentFen, gameResult, sideToMove, currentPositionCommand, engineEnabled, aiPlayActive, isAiTurn, reviewStatus,
+    applyBestMoveRef, analysisStageRef, activeAnalysisRequestRef, currentMultiPvRef, currentShowWdlRef,
+    reviewControllerRef, engineRecoveryTimestampsRef, restartEngine, liveAnalysisPolicy, analysisRequestKey,
+    candidateActive, retainCandidateInBackground, clearAnalysisDeepenTimer, engineBootKey, isReady, readySessionId,
+    isSearching, isSearchQueued, stopSearch, getActiveSearchTag, queueSearch, clearQueuedSearch, clearPvLines,
+    clearWdl, setOption, deepDiveBudget
+  });
 
   const handlePlayPvMove = useCallback((uci: string | undefined) => {
     if (!uci || gameResult) return;
