@@ -1,3 +1,5 @@
+import { workspaceForNewGame, orientationForHuman } from './utils/newGameSetup';
+import { logDiagnosticError, logDiagnosticWarning } from './utils/diagnostics';
 import { prepareAutoSaveInWorker, shouldPrepareAutoSaveInWorker } from './utils/autoSaveWorker';
 import type { EngineNotice, EngineNoticeKind, EngineNoticeState, ShareLinkNotice, WorkspaceMode } from './utils/appUiTypes';
 import { createNewGameForm } from './utils/newGameForm';
@@ -28,7 +30,6 @@ import './i18n/messages/en/controlsStartup';
 import './i18n/messages/en/studyStartup';
 import './i18n/messages/en/shell';
 import { I18nContext } from './i18n/react';
-import type { BoardOrientation } from './components/Board/Board';
 import type { AiSpeed } from './components/Controls/WatchControls';
 import { getStudyMainLine } from './utils/studyMainLine';
 import { IconRefresh} from './components/icons';
@@ -40,7 +41,6 @@ import { formatEngineDownload, formatEngineDownloadShort } from './utils/engineA
 import { useXiangqi, type MoveRecord, type MoveTreeSnapshot } from './hooks/useXiangqi';
 import { START_FEN, START_POSITION_FEN, hasAnyLegalMove, parseFenBoard, pieceSide, squareToUci, uciToSquare, validateMoveStr, validatePieceMove, type BoardState, type Side } from './utils/xiangqi';
 import { findFenProblem, setupProblemText } from './utils/positionSetup';
-import { importErrorText, importProblemText } from './utils/importProblem';
 import { playMoveSound, playCaptureSound, playCheckSound } from './utils/sounds';
 import { formatMoveRuleHint } from './utils/moveRuleHints';
 import { reviewEngineDetailText, reviewQualityCountText } from './utils/reviewSummaryText';
@@ -59,7 +59,7 @@ import {
   type AutoSaveInput
 } from './utils/autoSave';
 import { makeAiTag, makeAnalysisTag, makeEnginePositionCommand, makeReviewTag, parseAiTag, parseAnalysisTag, parseHintTag, parseReviewTag } from './utils/engineTags';
-import { mayHoldSharedGame, moveTreeContainsLine, readShareParams } from './utils/shareUrl';
+import { moveTreeContainsLine, readShareParams } from './utils/shareUrl';
 import { distinctMoveTreePath } from './utils/moveTreePath';
 import { isSavedTreePath } from './utils/savedTreePath';
 import { normalizeEvalForSide } from './utils/engineScore';
@@ -70,12 +70,10 @@ import { AutoSaveRecoveryModal } from './components/AutoSaveRecoveryModal';
 import { LazyBeginnerGuide, LazyGameOverModal as GameOverModal, LazyNoticeStack as NoticeStack, LazyStudyPracticeDialog as StudyPracticeDialog } from './components/LazyComponents';
 import { preloadDeferredUi } from './components/deferredUi';
 import { downloadTextFile } from './utils/fileOutput';
-import { sharedLinkPlanModule, gameExportModule, reviewArtifactsModule, reviewRunModule, directImportModule } from './utils/lazyModules';
+import { gameExportModule, reviewArtifactsModule, reviewRunModule } from './utils/lazyModules';
 import type * as ReviewArtifacts from './utils/reviewArtifacts';
-import type * as SharedLinkPlan from './utils/sharedLinkPlan';
 import { formatMoveRecordTitle, formatUciMove } from './utils/moveNotation';
 import { normalizeMoveComment } from './utils/moveComment';
-import type { XqfRecord } from './utils/xqf';
 import { BoardLookContext } from './components/Board/boardLookContext';
 import { useGameClock } from './hooks/useGameClock';
 import { formatPgnTimeControl, parseTimeControl } from './utils/timeControl';
@@ -89,7 +87,6 @@ import type { BoardArrow, BoardSquare } from './utils/boardArrows';
 import type { BoardArrowContext } from './components/shell/LiveAnalysisViews';
 import { peekLiveAnalysis, type LiveAnalysisSource } from './hooks/useLiveAnalysis';
 import { readSnapshotEval, type EvalDisplayContext } from './utils/liveAnalysis';
-import type { DirectImportRequest, DirectImportResponse } from './utils/directImport';
 import {
   createRepetitionAnalyzer,
   shouldReportRepetition
@@ -106,11 +103,7 @@ import {
 import { DeferredCommandPalette as CommandPaletteModal } from './components/DeferredDialogs';
 import type { PaletteHostContext } from './components/paletteCommands';
 import { SAVE_STUDY_ARIA_KEYSHORTCUTS, saveStudyShortcutLabel } from './utils/commandPalette';
-import {
-  extractUciMoveLine,
-  isMoveImportTextTooLarge,
-  MAX_MOVE_IMPORT_TEXT_LENGTH
-  } from './utils/moveImport';
+import { extractUciMoveLine } from './utils/moveImport';
 import { detectDeviceProfile, detectSimdSupport, detectThreadSupport, hashChoicesForProfile, resolveDeepDiveBudget, resolveEngineBootConfig, resolveLiveAnalysisPolicy, resolveReviewPolicy, threadChoicesForProfile } from './utils/analysisProfile';
 import { classifyMoveQualityForEval, summarizeAccuracyByPhase, formatAverageCentipawnLoss, getEvalLossForMove, getReviewSideForRecord, makeReviewLineSignature, makeReviewLineSignatureFromMoves, remapReviewSummaryToLine, type ReviewMoveQuality, rebuildSummaryFromAnnotations, reviewSideFromStartFen } from './utils/review';
 import { createReviewController, reviewEngineSummaryForPolicy, startReviewController, type ReviewController } from './utils/reviewController';
@@ -134,6 +127,7 @@ import { useMoveCommentDraft } from './hooks/useMoveCommentDraft';
 import { useEngineTools } from './hooks/useEngineTools';
 import { useMistakeDrill } from './hooks/useMistakeDrill';
 import { useTrainingQueue } from './hooks/useTrainingQueue';
+import { useGameImports } from './hooks/useGameImports';
 
 const NO_OPENING_CANDIDATES: readonly { move: string }[] = [];
 
@@ -161,52 +155,13 @@ const PIECE_MOVE_HINTS: Record<PieceCode, MessageKey> = {
 
 
 
-function isAiGameModeValue(mode: GameMode) {
-  return mode !== 'PvP';
-}
-
-/**
- * The workspace a newly started game belongs in, or null to leave it alone. AI games
- * take Play; a local game leaves Play only if the app put the reader there.
- */
-function workspaceForNewGame(nextMode: GameMode, previousMode: GameMode): WorkspaceMode | null {
-  if (isAiGameModeValue(nextMode)) return 'play';
-  return isAiGameModeValue(previousMode) ? 'analysis' : null;
-}
-
-/** Board orientation facing the human player; null when there is no single human side. */
-function orientationForHuman(mode: GameMode): BoardOrientation | null {
-  if (mode === 'PvAI-Black') return 'red';
-  if (mode === 'PvAI-Red') return 'black';
-  return null;
-}
 
 
 
 
 
 
-/**
- * The import worker's client stays out of startup; once the idle preload has it, the worker
- * starts in the same task as the click.
- */
-function readDirectImport(request: DirectImportRequest, signal: AbortSignal): Promise<DirectImportResponse> {
-  const loaded = directImportModule.get();
-  if (loaded) return loaded.readDirectImport(request, signal);
-  return directImportModule.load().then(({ readDirectImport: read }) => read(request, signal));
-}
 
-function logDiagnosticWarning(message: string, ...details: unknown[]) {
-  if (import.meta.env.DEV) {
-    console.warn(message, ...details);
-  }
-}
-
-function logDiagnosticError(message: string, ...details: unknown[]) {
-  if (import.meta.env.DEV) {
-    console.error(message, ...details);
-  }
-}
 
 
 function getQualityArrowColor(quality: ReviewMoveQuality) {
@@ -1957,8 +1912,6 @@ function App() {
     notice: showImportNotice,
   }), [currentFen, orientation, pieceStyle, notationStyle, lastMoveFrom, lastMoveTo, lastMoveArrowColor, showImportNotice]);
   const fenErrorTimerRef = useRef<number | null>(null);
-  const moveLineFileInputRef = useRef<HTMLInputElement | null>(null);
-  const shareLinkLoadedRef = useRef(false);
   const directImportGenerationRef = useRef(0);
   const directImportControllerRef = useRef<AbortController | null>(null);
   const directImportFocusRef = useRef<HTMLElement | null>(null);
@@ -2063,146 +2016,6 @@ function App() {
     if (applyMode(mode)) armForNewGame(mode === 'AIvAI' ? null : parseTimeControl(timeControlChoice));
     closeNewGameMenu();
   }, [applyMode, armForNewGame, closeNewGameMenu, newGameForm, timeControlChoice]);
-
-  const handlePickMoveLineFile = useCallback(() => {
-    moveLineFileInputRef.current?.click();
-  }, []);
-
-  /** An already-read XQF file, loaded straight onto the board with variations and notes. */
-  const handleImportXqf = useCallback((record: XqfRecord, nextGameMode: GameMode = newGameForm.getSnapshot().pendingGameMode) => {
-    showImportNotice(null);
-    const recordedResult = record.mainLineComplete && record.result !== 'unknown'
-      ? recordedResultFromSavedResult(record.result) ?? null : null;
-    const metadata = normalizeGameMetadata(record);
-    const reportRecovery = () => {
-      if (!record.mainLineComplete) {
-        showImportNotice(t('app.import.xqfIncomplete'), t('app.import.xqfIncompleteDetail'));
-      } else if (record.refused > 0) {
-        showImportNotice(
-          t(record.refused === 1 ? 'app.import.skippedOne' : 'app.import.skippedMany', { count: record.refused }),
-          t(record.refused === 1 ? 'app.import.skippedDetailOne' : 'app.import.skippedDetailMany', { count: record.refused })
-        );
-      }
-    };
-    if (record.moves.length === 0 && !record.startFen && !normalizeMoveComment(record.rootComment) && !recordedResult) {
-      setMoveLineError(t('app.import.xqfEmpty'));
-      return;
-    }
-    if (record.moves.length === 0) {
-      if (handleLoadFenRef.current?.(record.startFen || START_POSITION_FEN, nextGameMode, record.rootComment)) {
-        restoreRecordedResult(rootNodeId, recordedResult);
-        setGameMetadata(metadata);
-        reportRecovery();
-      }
-      return;
-    }
-
-    if (!checkpointBeforeReplaceRef.current()) return;
-    stopAnalysis();
-    handleCancelReview();
-    resetReview();
-    setAiMoveError(null);
-    const nextWorkspace = workspaceForNewGame(nextGameMode, gameMode);
-    if (nextWorkspace) setWorkspaceMode(nextWorkspace);
-    setGameMode(nextGameMode);
-    const facing = orientationForHuman(nextGameMode);
-    if (facing) setOrientation(facing);
-
-    setLoadedSavedStudy(null);
-    const loadedNodeIds = loadMoveTree(record.moveTree, record.moves, record.startFen, undefined, record.rootComment);
-    restoreRecordedResult(loadedNodeIds[record.moves.length - 1] ?? rootNodeId, recordedResult);
-    setGameMetadata(metadata);
-    reportRecovery();
-    setFenInput('');
-    clearFenError();
-    setMoveLineInput('');
-    setMoveLineFileName('');
-    setMoveLineError(null);
-    setGraphLoadSweepToken((token) => token + 1);
-    closeNewGameMenu();
-  }, [newGameForm, showImportNotice, stopAnalysis, handleCancelReview, resetReview, gameMode, loadMoveTree, restoreRecordedResult, rootNodeId, setGameMetadata, setFenInput, clearFenError, setMoveLineInput, setMoveLineFileName, setMoveLineError, closeNewGameMenu, t, setOrientation]);
-
-  const readMoveLineFile = useCallback(async (file: File) => {
-    cancelDirectImport();
-    const generation = directImportGenerationRef.current;
-    const { moveLineInput, moveLineFileName } = newGameForm.getSnapshot();
-    const previous = { text: moveLineInput, name: moveLineFileName };
-
-    if (file.size > MAX_MOVE_IMPORT_TEXT_LENGTH) {
-      setMoveLineError(t('app.import.fileTooLarge'));
-      return;
-    }
-
-    try {
-      setMoveLineError(null);
-      setDirectImportBusy(true);
-      const bytes = await file.arrayBuffer();
-      if (generation !== directImportGenerationRef.current) return;
-      const controller = new AbortController();
-      directImportControllerRef.current = controller;
-      const response = await readDirectImport({ kind: 'file', bytes, name: file.name }, controller.signal);
-      if (generation !== directImportGenerationRef.current) return;
-      setDirectImportBusy(false);
-      if (response.kind === 'xqf') {
-        handleImportXqf(response.record);
-        return;
-      }
-      if (response.kind !== 'text') return;
-      const text = response.text;
-      if (!text.trim()) throw new Error(t('app.import.fileEmpty'));
-      if (isMoveImportTextTooLarge(text)) {
-        setMoveLineError(t('app.import.fileTooLarge'));
-        return;
-      }
-      setMoveLineInput(text);
-      setMoveLineFileName(file.name);
-      if (text !== previous.text || file.name !== previous.name) setMoveLineFileUndo(previous);
-      setMoveLineError(null);
-    } catch (error) {
-      if (generation !== directImportGenerationRef.current) return;
-      setDirectImportBusy(false);
-      setMoveLineError(importErrorText(error, t('app.import.couldNotReadFile'), t, locale));
-    }
-  }, [cancelDirectImport, newGameForm, setMoveLineError, setDirectImportBusy, setMoveLineInput, setMoveLineFileName, setMoveLineFileUndo, handleImportXqf, t, locale]);
-
-  const handleUndoMoveLineFile = useCallback(() => {
-    const { moveLineFileUndo } = newGameForm.getSnapshot();
-    if (!moveLineFileUndo) return;
-    const source = document.activeElement;
-    directImportFocusRef.current = document.getElementById('new-game-line-input');
-    cancelDirectImport();
-    const generation = directImportGenerationRef.current;
-    setMoveLineInput(moveLineFileUndo.text);
-    setMoveLineFileName(moveLineFileUndo.name);
-    setMoveLineError(null);
-    setMoveLineFileUndo(null);
-    // The Undo button leaves the DOM; refocus after layout unless superseded.
-    requestAnimationFrame(() => {
-      if (generation !== directImportGenerationRef.current) return;
-      const input = document.getElementById('new-game-line-input');
-      if (document.activeElement === document.body || document.activeElement === input || document.activeElement === source) input?.focus();
-    });
-  }, [cancelDirectImport, newGameForm, setMoveLineError, setMoveLineFileName, setMoveLineFileUndo, setMoveLineInput]);
-
-  const handleMoveLineFileChange = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.currentTarget.files?.[0];
-    event.currentTarget.value = '';
-    if (file) void readMoveLineFile(file);
-  }, [readMoveLineFile]);
-
-  const handleMoveLineFileDrop = useCallback((event: React.DragEvent<HTMLTextAreaElement>) => {
-    setMoveLineFileDragActive(false);
-    if (!event.dataTransfer.types.includes('Files')) return;
-    event.preventDefault();
-    event.currentTarget.focus();
-    const file = event.dataTransfer.files[0];
-    if (event.dataTransfer.files.length !== 1 || !file) {
-      cancelDirectImport();
-      setMoveLineError(t('app.import.dropOne'));
-      return;
-    }
-    void readMoveLineFile(file);
-  }, [cancelDirectImport, readMoveLineFile, setMoveLineError, setMoveLineFileDragActive, t]);
 
   // The numbered record is formatted on Copy, not on every navigation step.
   const canCopyRecord = currentMoveIndex >= 0 && moveHistory.length > 0;
@@ -2368,133 +2181,16 @@ function App() {
     setPuzzleSession, drill, puzzleSession, handleLoadFen
   });
   useSideColumnReveal(isTwoColumn, mobileAnalysisTab, leftPanelTab, setRightWidth, DEFAULT_RIGHT_PANEL_WIDTH);
-
-  const handleImportMoveLine = useCallback(async (text: string, nextGameMode: GameMode = newGameForm.getSnapshot().pendingGameMode) => {
-    cancelDirectImport();
-    showImportNotice(null);
-    setMoveLineError(null);
-    const generation = directImportGenerationRef.current;
-    const controller = new AbortController();
-    directImportControllerRef.current = controller;
-    setDirectImportBusy(true);
-    let response;
-    try { response = await readDirectImport({ kind: 'plan', text, fen: newGameForm.getSnapshot().fenInput }, controller.signal); }
-    catch (error) {
-      if (generation !== directImportGenerationRef.current) return;
-      setDirectImportBusy(false);
-      setMoveLineError(importErrorText(error, t('app.import.couldNotReadGame'), t, locale));
-      return;
-    }
-    if (generation !== directImportGenerationRef.current || response.kind !== 'plan') return;
-    setDirectImportBusy(false);
-    const { plan, metadata } = response;
-    if (plan.kind === 'error') {
-      setMoveLineError(importProblemText(plan.problem, t, locale));
-      return;
-    }
-    if (plan.kind === 'diagram') {
-      if (handleLoadFen(plan.startFen, nextGameMode, plan.rootComment)) {
-        restoreRecordedResult(rootNodeId, plan.rootResult);
-        setGameMetadata(metadata);
-      }
-      return;
-    }
-    const { moves, startFen, importedFromNotation, notationRejected } = plan;
-
-    if (!checkpointBeforeReplaceRef.current()) return;
-    stopAnalysis();
-    handleCancelReview();
-    resetReview();
-    setAiMoveError(null);
-    const nextWorkspace = workspaceForNewGame(nextGameMode, gameMode);
-    if (nextWorkspace) setWorkspaceMode(nextWorkspace);
-    setGameMode(nextGameMode);
-    const facing = orientationForHuman(nextGameMode);
-    if (facing) setOrientation(facing);
-    setLoadedSavedStudy(null);
-    const loadedNodeIds = (!importedFromNotation && plan.moveTree.length > 0)
-      ? loadMoveTree(plan.moveTree, moves, startFen, undefined, plan.rootComment, plan.mainLinePinned)
-      : loadMoves(moves, startFen, undefined, plan.rootComment, plan.mainLinePinned);
-    restoreRecordedResult(rootNodeId, plan.rootResult);
-    restoreRecordedResult(loadedNodeIds[moves.length - 1] ?? rootNodeId, plan.recordedResult, true);
-    setGameMetadata(metadata);
-    if (notationRejected.length > 0) {
-      // Takes precedence over the first-game notice.
-      showImportNotice(
-        t('app.import.stoppedAt', { token: notationRejected[0] }),
-        t(moves.length === 1 ? 'app.import.stoppedAtDetailOne' : 'app.import.stoppedAtDetailMany', { count: moves.length, token: notationRejected[0] })
-      );
-    } else if (plan.hadMoreGames) {
-      showImportNotice(
-        t('app.import.firstGame'),
-        t('app.import.firstGameDetail')
-      );
-    }
-
-    // PGN annotations already arrived with plan.moveTree; DhtmlXQ notes are move-indexed.
-    if (plan.dhtmlComments.length > 0) {
-      const comments = plan.dhtmlComments
-        .map(([moveNumber, comment]) => {
-          const nodeId = loadedNodeIds[moveNumber - 1];
-          return moveNumber >= 1 && nodeId ? { nodeId, comment } : null;
-        })
-        .filter((update): update is { nodeId: string; comment: string } => Boolean(update));
-      if (comments.length > 0) setNodeComments(comments);
-    }
-
-    setFenInput('');
-    clearFenError();
-    setMoveLineInput('');
-    setMoveLineFileName('');
-    setMoveLineError(null);
-    setGraphLoadSweepToken((token) => token + 1);
-    closeNewGameMenu();
-  }, [newGameForm, cancelDirectImport, showImportNotice, setMoveLineError, setDirectImportBusy, stopAnalysis, handleCancelReview, resetReview, gameMode, loadMoveTree, loadMoves, restoreRecordedResult, rootNodeId, setGameMetadata, setFenInput, clearFenError, setMoveLineInput, setMoveLineFileName, closeNewGameMenu, handleLoadFen, setNodeComments, t, locale, setOrientation]);
-
-  // The reader's language for a link's notice, which may arrive after the catalogue loads.
-  useEffect(() => {
-    if (shareLinkLoadedRef.current || typeof window === 'undefined') return;
-    shareLinkLoadedRef.current = true;
-    // Most visits carry no shared game: the reader below loads only for one that does.
-    if (!mayHoldSharedGame(window.location)) return;
-    const params = readShareParams(window.location);
-    // `main.tsx` loaded the reader before the first render, so the link opens on mount; the
-    // fallback only runs if that load failed and a retry is worth it.
-    const openLink = ({ planSharedLink, sharedLinkNotice }: typeof SharedLinkPlan) => {
-      const plan = planSharedLink(params);
-      if (plan.kind === 'none') return;
-      if (plan.warning) logDiagnosticWarning(String(plan.warning[0]), ...plan.warning.slice(1));
-      // Tell the recipient why the link failed; they cannot see the sender's console.
-      setShareLinkNotice(plan.failure ? sharedLinkNotice(plan.failure, translateRef.current) : null);
-      if (plan.kind === 'refuse') return;
-      stopAnalysis();
-      handleCancelReview();
-      resetReview();
-      setAiMoveError(null);
-      setGameMode(plan.mode);
-      setLoadedSavedStudy(null);
-      if (plan.tree) {
-        loadMoveTree(plan.tree.nodes, plan.moves, plan.fen, undefined, plan.rootComment, plan.tree.mainLinePinned, undefined,
-          { saved: plan.tree.path });
-      } else if (plan.moves.length > 0) {
-        loadMoves(plan.moves, plan.fen, undefined, plan.rootComment);
-      } else {
-        loadFen(plan.fen || START_POSITION_FEN, plan.rootComment);
-      }
-      restoreRecordedResult(rootNodeId, plan.rootResult);
-      setWorkspaceMode('analysis');
-      setAnalysisTab('tree');
-      setMobileAnalysisTab('moves');
-      setMobileView('board');
-      setGraphLoadSweepToken((token) => token + 1);
-    };
-    const reader = sharedLinkPlanModule.get();
-    if (reader) { openLink(reader); return; }
-    void sharedLinkPlanModule.load().then(openLink, () => {
-      const translate = translateRef.current;
-      setShareLinkNotice({ tone: 'warning', text: translate('ut.share.linkHeadline'), detail: translate('ut.share.readerUnavailable') });
-    });
-  }, [restoreRecordedResult, rootNodeId, handleCancelReview, loadFen, loadMoves, loadMoveTree, resetReview, stopAnalysis, translateRef, setAnalysisTab, setMobileAnalysisTab, setMobileView]);
+  const { moveLineFileInputRef, handlePickMoveLineFile, readMoveLineFile, handleUndoMoveLineFile,
+    handleMoveLineFileChange, handleMoveLineFileDrop, handleImportMoveLine } = useGameImports({
+    newGameForm, setFenInput, setDirectImportBusy, setMoveLineFileDragActive, setMoveLineInput, setMoveLineFileName,
+    setMoveLineError, setMoveLineFileUndo, t, setOrientation, locale, translateRef, gameMode, setGameMode,
+    setWorkspaceMode, setAnalysisTab, setMobileView, setMobileAnalysisTab, setLoadedSavedStudy,
+    setGraphLoadSweepToken, setShareLinkNotice, setAiMoveError, rootNodeId, setGameMetadata, loadMoves, loadMoveTree,
+    loadFen, restoreRecordedResult, setNodeComments, resetReview, stopAnalysis, handleCancelReview,
+    checkpointBeforeReplaceRef, showImportNotice, directImportGenerationRef, directImportControllerRef,
+    directImportFocusRef, cancelDirectImport, clearFenError, closeNewGameMenu, handleLoadFen, handleLoadFenRef
+  });
 
   const savedReviewSnapshot = useMemo(() => {
     if (!reviewSummary) return undefined;
