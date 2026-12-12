@@ -244,6 +244,18 @@ async function visitThenGoOffline(browser, list) {
     // A share link is the same page with a query: it opens offline too.
     await page.goto(`${URL}?fen=${encodeURIComponent("4k4/9/9/9/9/9/9/9/9/R2K5 w - - 0 1")}`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
+    // The language pages are pages of their own, not the app under another address.
+    const landing = [];
+    for (const [folder, lang] of [["zh/", "zh-Hans"], ["zh-hant/", "zh-Hant"], ["vi/", "vi"]]) {
+      if (!list.files.includes(`${folder}index.html`)) continue;
+      await page.goto(`${URL}${folder}`, { waitUntil: "domcontentloaded" });
+      assert.equal(await page.evaluate(() => document.documentElement.lang), lang, `offline, ${folder} did not open its own page`);
+      assert.equal(await page.locator(".xiangqi-board").count(), 0);
+      landing.push(folder);
+    }
+    if (landing.length) console.log(`  offline: the language pages ${landing.join(", ")} open as themselves`);
+    await page.goto(URL, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
     await context.setOffline(false);
     offline = false;
 

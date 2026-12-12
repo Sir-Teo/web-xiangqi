@@ -203,6 +203,8 @@ import { RightPanel } from './components/shell/RightPanel';
 import { MobileAnalysisNav } from './components/shell/MobileAnalysisNav';
 import { BoardStage } from './components/shell/BoardStage';
 import { LeftPanel } from './components/shell/LeftPanel';
+import { useIncomingFiles } from './hooks/useIncomingFiles';
+import type { BoardImageRequest } from './utils/boardImageCommand';
 
 /**
  * The app's single mobile breakpoint, shared with the CSS mobile queries. Short
@@ -2405,6 +2407,12 @@ function App() {
   useEffect(() => () => {
     if (importNoticeTimerRef.current !== null) window.clearTimeout(importNoticeTimerRef.current);
   }, []);
+  // A PNG of the board as shown: orientation, piece style, coordinates and the last move.
+  const boardImage = useMemo<BoardImageRequest>(() => ({
+    fen: currentFen, orientation, pieceStyle, notation: notationStyle,
+    lastMove: lastMoveFrom && lastMoveTo ? { from: lastMoveFrom, to: lastMoveTo } : null, lastMoveColor: lastMoveArrowColor,
+    notice: showImportNotice,
+  }), [currentFen, orientation, pieceStyle, notationStyle, lastMoveFrom, lastMoveTo, lastMoveArrowColor, showImportNotice]);
   const copiedPvTimerRef = useRef<number | null>(null);
   const exportFailureTimerRef = useRef<number | null>(null);
   const fenErrorTimerRef = useRef<number | null>(null);
@@ -4291,6 +4299,18 @@ function App() {
     setAutoSaveChecked(true);
   }, [recoveryDrafts]);
 
+  // Files opened with the installed app and items shared to it, once the recovery prompt is answered.
+  useIncomingFiles({
+    t,
+    openImportBox: () => { openNewGameMenu(); newGameInitialFocus.current = 'import'; },
+    readFile: readMoveLineFile,
+    setImportText: setMoveLineInput,
+    setImportError: setMoveLineError,
+    loadFen: (fen) => { openNewGameMenu(); setFenInput(fen); handleLoadFen(fen); },
+    openLibrary: openLibraryPanel,
+    notice: showImportNotice,
+  }, autoSaveChecked && !autoSaveRecovery);
+
   const [autoSaveIssue, setAutoSaveIssue] = useState<'failed' | 'too-large' | null>(null);
   const autoSaveJobRef = useRef<AbortController | null>(null);
   const persistAutoSave = useCallback((snapshot: AutoSaveInput) => {
@@ -4674,7 +4694,7 @@ function App() {
     openCandidatePicker, stopThreat, runThreatSearch, runHint, handlePlayPvLine, setAnalysisTab, startMistakeDrill,
     handleTakeBack, playFromHere, setCloudBookEnabled, setOrientation, setShowArrows, clearBoardMarkers,
     setNotationStyle, setPieceStyle, handleSoundToggle, handleCopyFen, handleRestartEngine, handleClearEngineHash,
-    handleDeleteNode, openGraphPanel, goToFirstMove, goToLatestMove,
+    handleDeleteNode, openGraphPanel, goToFirstMove, goToLatestMove, boardImage,
   } : null;
   const studySaveControl = <button type="button" className={isMobile ? 'mobile-tab-bar-btn study-save-control' : 'gc-pill study-save-control'}
     data-testid="study-save-status" disabled={!canSaveCurrentPosition}
@@ -4970,6 +4990,7 @@ function App() {
           canShareCurrentPosition={canShareCurrentPosition}
           copiedFenToast={copiedFenToast}
           handleCopyFen={handleCopyFen}
+          boardImage={boardImage}
           showArrows={showArrows}
           setShowArrows={setShowArrows}
           setOrientation={setOrientation}

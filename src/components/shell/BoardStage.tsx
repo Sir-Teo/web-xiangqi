@@ -29,6 +29,13 @@ import type { RepetitionReport } from '../../utils/repetition';
 import type { CloudRuleState } from '../../utils/cloudRule';
 import type { CaptureFreeReport } from '../../utils/captureFreeRule';
 import { useI18n } from '../../i18n/react';
+import { lazy, Suspense, useEffect } from 'react';
+import type { BoardImageRequest } from '../../utils/boardImageCommand';
+import { LazyPanelBoundary } from '../LazyPanelBoundary';
+
+// The menu's picture items, out of the startup bundle; phones fetch them once the board is up.
+const loadImageItems = () => import('./BoardImageMenuItems');
+const BoardImageMenuItems = lazy(() => loadImageItems().then(module => ({ default: module.BoardImageMenuItems })));
 
 export interface BoardStageProps {
   isMobile: boolean;
@@ -91,6 +98,8 @@ export interface BoardStageProps {
   canShareCurrentPosition: boolean;
   copiedFenToast: boolean;
   handleCopyFen: () => Promise<void>;
+  /** The board as shown, for a PNG saved or copied from the menu. */
+  boardImage: BoardImageRequest;
   showArrows: boolean;
   setShowArrows: Dispatch<SetStateAction<boolean>>;
   setOrientation: Dispatch<SetStateAction<BoardOrientation>>;
@@ -222,6 +231,7 @@ export function BoardStage({
   canShareCurrentPosition,
   copiedFenToast,
   handleCopyFen,
+  boardImage,
   showArrows,
   setShowArrows,
   setOrientation,
@@ -291,6 +301,9 @@ export function BoardStage({
   goToLatestMove,
 }: BoardStageProps) {
   const { t } = useI18n();
+  useEffect(() => {
+    if (isMobile) loadImageItems().catch(() => undefined);
+  }, [isMobile]);
   return (
     <>
       {/* Board stage */}
@@ -419,7 +432,8 @@ export function BoardStage({
           </div>
         )}
         {isMobile && mobileView === 'board' && showMobileBoardActionMenu ? (
-          <>
+          // One boundary for the whole menu, so it opens with its picture items in place.
+          <Suspense fallback={null}>
             <div
               className="mobile-board-action-backdrop"
               onClick={() => setShowMobileBoardActionMenu(false)}
@@ -550,6 +564,7 @@ export function BoardStage({
                 {exportFailureKey === 'copy-fen' ? <IconX /> : copiedFenToast ? <IconCheck /> : <IconCopy />}
                 <span>{exportFailureKey === 'copy-fen' ? 'Copy failed' : copiedFenToast ? 'Copied FEN' : 'Copy FEN'}</span>
               </button>
+              <LazyPanelBoundary><BoardImageMenuItems request={boardImage} /></LazyPanelBoundary>
               <button
                 className={`mobile-action-menu-btn ${showArrows ? 'mobile-action-menu-btn-active' : ''}`}
                 type="button"
@@ -606,7 +621,7 @@ export function BoardStage({
                 <span>Settings</span>
               </button>
             </BoardActionMenu>
-          </>
+          </Suspense>
         ) : null}
         {isMobile && beginnerGuide}
         <div className="mobile-board-center">

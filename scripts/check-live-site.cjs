@@ -4,8 +4,9 @@
 /**
  * Is the live site serving a whole build? Run daily and after each deploy (.github/workflows/live-site.yml).
  * Fails when the page, a file it references, an engine file listed in engine-assets.json (or its
- * size), coi-sw.js, or a file in build-files.json is missing or wrong, or when the page does not
- * boot in Chromium, become cross-origin isolated, or stay free of console errors.
+ * size), coi-sw.js, a file in build-files.json or a language page (zh/, zh-hant/, vi/) is missing
+ * or wrong, or when the page does not boot in Chromium, become cross-origin isolated, or stay free
+ * of console errors.
  *
  *   node scripts/check-live-site.cjs [https://teozeng.dev/web-xiangqi/] [--attempts 3] [--interval 30]
  *
@@ -126,6 +127,14 @@ async function checkFiles(base, nonce) {
         expectOk(path, response);
       }
       if (workerSource && !workerSource.includes(`"build":"${list.build}"`)) problems.push(`coi-sw.js does not carry build ${list.build} from build-files.json`);
+      // The language pages (public/zh/, zh-hant/, vi/), at the folder address they are linked by.
+      for (const folder of list.files.filter((file) => /^[^/]+\/index\.html$/.test(file)).map((file) => file.slice(0, -"index.html".length))) {
+        const response = await request(folder);
+        if (!expectOk(folder, response, TYPES[".html"])) continue;
+        const text = await response.text();
+        if (!/<link rel="canonical" href="[^"]+" \/>/.test(text) || !text.includes('hreflang="x-default"')) problems.push(`${folder} names no canonical address or language alternates`);
+        if (!/href="\.\.\/\?lang=[^"]+"/.test(text)) problems.push(`${folder} has no link that opens the app in its language`);
+      }
     }
   }
   return { problems, warnings, assets: referenced };

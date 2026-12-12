@@ -41,6 +41,7 @@ export const dialogs: AreaTranslation<typeof source> = {
     'dlg.settings.proTitle': '专业界面：分析更紧凑，教学提示更少。',
     'dlg.settings.coach': '教练',
     'dlg.settings.pro': '专业',
+    'dlg.settings.translationIssues': '在 GitHub 上报告不准确或不自然的译文',
     'dlg.settings.guide': '新手引导',
     'dlg.settings.guideHint': '教练模式下，在尚未走棋的本地棋盘上显示。',
     'dlg.settings.notationLabel': '记谱法：{style}。{description}',

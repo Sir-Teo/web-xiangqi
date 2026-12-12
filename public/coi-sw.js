@@ -59,9 +59,22 @@ function scopeUrl(path) {
 
 function offlineKey(request) {
     const url = new URL(request.url);
-    // One copy of the page, whatever a share link put after it.
-    if (request.mode === 'navigate') return scopeUrl('./');
+    if (request.mode === 'navigate') return pageKey(url);
     return url.href;
+}
+
+/**
+ * A page's one stored copy. The app is the page at the scope root, whatever a share link put
+ * after it; the landing pages under it (zh/, zh-hant/, vi/) are their own index.html, as listed
+ * in the build.
+ */
+function pageKey(url) {
+    const scope = self.registration.scope;
+    const path = url.origin + url.pathname;
+    const rest = path.startsWith(scope) ? path.slice(scope.length) : '';
+    if (rest === '' || rest === 'index.html') return scopeUrl('./');
+    if (rest.endsWith('/')) return scopeUrl(rest + 'index.html');
+    return scopeUrl(/\.[a-z0-9]+$/i.test(rest) ? rest : rest + '/index.html');
 }
 
 /** Where a listed file is stored: the page under the scope root, as navigations look it up. */
@@ -205,6 +218,45 @@ async function networkFirst(event) {
 }
 const WEIGHTS_PATTERN = /\/pikafish\.nnue$/;
 
+/**
+ * The manifest's share target: what another app shares arrives as a multipart POST, which GitHub
+ * Pages cannot answer. The files and text fields are stored here, one share at a time, and the app
+ * opened with `?share-target=<id>`; the page reads them once and clears them. src/utils/shareStash.ts
+ * reads this layout and names the same cache and parameter.
+ */
+const SHARE_CACHE = 'web-xiangqi-share-target';
+const SHARE_PARAM = 'share-target';
+const SHARE_FILE_LIMIT = 8;
+
+function isShare(request, url) {
+    return request.method === 'POST' && url.searchParams.has(SHARE_PARAM) && url.href.split('?')[0] === scopeUrl('./');
+}
+
+function shareKey(id, part) {
+    return scopeUrl('share-target/' + id + '/' + part);
+}
+
+/** Stores the share and sends the page to the app; `failed` tells it nothing was stored. */
+async function receiveShare(request) {
+    let id = 'failed';
+    try {
+        const form = await request.formData();
+        const field = (name) => {
+            const value = form.get(name);
+            return typeof value === 'string' ? value : undefined;
+        };
+        const files = form.getAll('files').filter((file) => typeof file !== 'string').slice(0, SHARE_FILE_LIMIT);
+        const stamp = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+        await caches.delete(SHARE_CACHE);
+        const cache = await caches.open(SHARE_CACHE);
+        for (const [index, file] of files.entries()) await cache.put(shareKey(stamp, index), new Response(file));
+        const meta = { title: field('title'), text: field('text'), url: field('url'), files: files.map((file) => ({ name: file.name, type: file.type })) };
+        await cache.put(shareKey(stamp, 'meta'), new Response(JSON.stringify(meta), { headers: { 'Content-Type': 'application/json' } }));
+        id = stamp;
+    } catch (_) { /* unreadable or over quota: the page reports that the share did not arrive */ }
+    return Response.redirect(scopeUrl('./?' + SHARE_PARAM + '=' + id), 303);
+}
+
 function isolated(response) {
     const headers = new Headers(response.headers);
     headers.set('Cross-Origin-Embedder-Policy', 'require-corp');
@@ -250,10 +302,16 @@ async function serveWeights(request) {
 
 self.addEventListener('fetch', (event) => {
     const request = event.request;
+    const url = new URL(request.url);
+
+    if (isShare(request, url)) {
+        event.respondWith(receiveShare(request));
+        return;
+    }
 
     // Only same-origin GETs need the headers; leave everything else to the browser.
     if (request.method !== 'GET') return;
-    if (new URL(request.url).origin !== self.location.origin) return;
+    if (url.origin !== self.location.origin) return;
 
     // `only-if-cached` outside same-origin mode throws if passed to fetch().
     if (request.cache === 'only-if-cached' && request.mode !== 'same-origin') return;
@@ -262,7 +320,7 @@ self.addEventListener('fetch', (event) => {
     if (precaching) event.waitUntil(precaching);
 
     // Versioned (`pikafish-sha256`) requests are cached by the wrapper; revalidate the rest here.
-    if (WEIGHTS_PATTERN.test(new URL(request.url).pathname) && !new URL(request.url).searchParams.has('pikafish-sha256')) {
+    if (WEIGHTS_PATTERN.test(url.pathname) && !url.searchParams.has('pikafish-sha256')) {
         event.respondWith(serveWeights(request));
         return;
     }

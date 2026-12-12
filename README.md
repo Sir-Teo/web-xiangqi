@@ -24,14 +24,18 @@ browser, and your games stay in your browser.
   library, an opening explorer over your own games, and practice of saved lines.
 - **Import and export** PGN collections, XQF (XQStudio), DhtmlXQ (东萍), FEN,
   and share links; import 象棋桥 (CCBridge) CBR games and CBL libraries; read
-  and write WXF or Chinese notation.
+  and write WXF or Chinese notation; save or copy a picture of the position as
+  a PNG.
 - **Cloud book** (象棋云库, chessdb.cn), off until you turn it on: database
   moves, its main line, endgame tablebase results and repetition rulings.
 - **In your language**: English, 简体中文, 繁體中文 or Tiếng Việt for the menus
-  and main controls (longer explanations are still in English), in a dark or
-  light theme.
-- Works with a keyboard, a mouse or a touch screen, installs as an app, and
-  opens offline after your first visit.
+  and main controls, in a dark or light theme. The translations are
+  machine-drafted and not yet checked by native speakers, and longer
+  explanations are still in English; corrections are welcome as
+  [issues](https://github.com/Sir-Teo/web-xiangqi/issues).
+- Works with a keyboard, a mouse or a touch screen, installs as an app that
+  opens game files and games shared to it, and opens offline after your first
+  visit.
 
 The only thing that ever leaves your machine is what the cloud book sends to
 chessdb.cn when you turn it on: the position, and for a repetition ruling the

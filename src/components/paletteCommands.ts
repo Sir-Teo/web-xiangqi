@@ -10,6 +10,8 @@ import type { BoardOrientation } from './Board/Board';
 import type { LibrarySearchFocusRequest } from './Library/LibraryPanel';
 import { saveStudyShortcutLabel, type Command } from '../utils/commandPalette';
 import { CLOUD_BOOK_SITE_NAME } from '../utils/cloudBook';
+import type { BoardImageRequest } from '../utils/boardImageCommand';
+import { boardImageCommands } from '../utils/boardImagePalette';
 import type { GameMode } from '../utils/gameModes';
 import { pieceStyleDescription, type PieceStyle } from '../utils/pieceStyle';
 import type { BoardState, Side } from '../utils/xiangqi';
@@ -125,6 +127,8 @@ export interface PaletteContext {
   openGraphPanel: () => void;
   goToFirstMove: () => void;
   goToLatestMove: () => void;
+  /** The board as shown, for a PNG saved or copied from the palette. */
+  boardImage: BoardImageRequest;
 }
 
 /** Opens the move tree and focuses the study-notes search once nothing else has taken focus. */
@@ -422,6 +426,7 @@ export function buildPaletteCommands(c: PaletteContext, t: Translate): Command[]
       keywords: ['position', 'clipboard', 'export'],
       run: () => { void c.handleCopyFen(); },
     },
+    ...boardImageCommands(t, c.boardImage),
     {
       id: 'restart-engine',
       label: t('palette.restartEngine'),
