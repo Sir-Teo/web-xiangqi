@@ -2,7 +2,9 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { dailyPuzzle, localDateKey, matchesFilter, mateLength, nextPuzzle, PUZZLE_FILTERS, type PuzzleFilter, type PuzzleSet } from '../../utils/puzzles';
 import { dailyRecordFor, puzzleStats } from '../../utils/puzzleProgress';
 import { loadPuzzleSet, setPuzzleFilter, usePuzzleFilter, usePuzzleProgress, type PuzzleStart } from './puzzleStore';
-import { PUZZLE_TEXT as T } from './puzzleText';
+import { PUZZLE_FILTER_KEYS, puzzleDailyText, puzzleStreakText, puzzleSummaryText } from './puzzleText';
+import { useI18n } from '../../i18n/react';
+import '../../i18n/messages/en/train';
 import './Puzzles.css';
 
 /**
@@ -10,6 +12,7 @@ import './Puzzles.css';
  * set when it first renders.
  */
 export function PuzzleSection({ now, onStart }: { now: number; onStart: (puzzle: PuzzleStart) => void }) {
+    const { t, locale } = useI18n();
     const [set, setSet] = useState<PuzzleSet | null>(null);
     const [failed, setFailed] = useState(false);
     const progress = usePuzzleProgress();
@@ -38,18 +41,18 @@ export function PuzzleSection({ now, onStart }: { now: number; onStart: (puzzle:
 
     return (
         <section className="train-section" aria-labelledby="train-puzzles-heading" data-testid="train-puzzles">
-            <h3 id="train-puzzles-heading">{T.heading}</h3>
-            <p className="train-copy">{T.intro}</p>
-            {failed ? <p className="train-copy" role="alert">{T.loadFailed}</p>
-                : !set ? <p className="train-copy" role="status">{T.loading}</p>
+            <h3 id="train-puzzles-heading">{t('train.puzzle.heading')}</h3>
+            <p className="train-copy">{t('train.puzzle.intro')}</p>
+            {failed ? <p className="train-copy" role="alert">{t('train.puzzle.loadFailed')}</p>
+                : !set ? <p className="train-copy" role="status">{t('train.puzzle.loading')}</p>
                 : (
                     <>
                         {daily ? (
                             <div className="train-endgame train-puzzle-daily" data-testid="train-daily-puzzle" data-puzzle-id={daily.id} data-state={dailyDone ? 'solved' : dailyRevealed ? 'revealed' : 'open'}>
                                 <div className="train-endgame-copy">
-                                    <strong>{T.dailyHeading(today)}</strong>
-                                    <span>{T.summary(daily.side, mateLength(daily), daily.rating)}</span>
-                                    <span>{dailyDone ? T.dailySolved : dailyRevealed ? T.dailyRevealed : T.dailyPending}</span>
+                                    <strong>{puzzleDailyText(today, t, locale)}</strong>
+                                    <span>{puzzleSummaryText(daily.side, mateLength(daily), daily.rating, t)}</span>
+                                    <span>{t(dailyDone ? 'train.puzzle.dailySolved' : dailyRevealed ? 'train.puzzle.dailyRevealed' : 'train.puzzle.dailyPending')}</span>
                                 </div>
                                 <button
                                     type="button"
@@ -57,17 +60,17 @@ export function PuzzleSection({ now, onStart }: { now: number; onStart: (puzzle:
                                     onClick={() => onStart({ ...daily, daily: today })}
                                     data-testid="train-daily-btn"
                                 >
-                                    {dailyDone || dailyRevealed ? T.replayDaily : T.solveDaily}
+                                    {t(dailyDone || dailyRevealed ? 'train.puzzle.playAgain' : 'train.puzzle.solve')}
                                 </button>
                             </div>
                         ) : null}
                         <p className="train-copy" data-testid="train-puzzle-stats">
-                            <strong>{T.streak(stats.streak)}</strong>
-                            {stats.bestStreak > 0 ? <> ({T.bestStreak(stats.bestStreak)})</> : null}
-                            {' · '}{T.stats(stats.solved, set.puzzles.length, stats.clean)}
+                            <strong>{puzzleStreakText(stats.streak, t)}</strong>
+                            {stats.bestStreak > 0 ? t('train.puzzle.bestStreak', { count: stats.bestStreak }) : null}
+                            {' · '}{t('train.puzzle.stats', { solved: stats.solved, total: set.puzzles.length, clean: stats.clean })}
                         </p>
                         <div className="train-puzzle-practice">
-                            <label htmlFor={filterId}>{T.practiceLabel}</label>
+                            <label htmlFor={filterId}>{t('train.puzzle.theme')}</label>
                             <select
                                 id={filterId}
                                 className="app-select"
@@ -75,13 +78,13 @@ export function PuzzleSection({ now, onStart }: { now: number; onStart: (puzzle:
                                 onChange={(event) => setPuzzleFilter(event.target.value as PuzzleFilter)}
                                 data-testid="train-puzzle-filter"
                             >
-                                {PUZZLE_FILTERS.map((name) => <option key={name} value={name}>{T.filters[name]}</option>)}
+                                {PUZZLE_FILTERS.map((name) => <option key={name} value={name}>{t(PUZZLE_FILTER_KEYS[name])}</option>)}
                             </select>
                             <button type="button" className="chip-btn" onClick={startNext} disabled={filterEmpty} data-testid="train-next-puzzle-btn">
-                                {T.nextPuzzle}
+                                {t('train.puzzle.next')}
                             </button>
                         </div>
-                        {filterEmpty ? <p className="train-copy">{T.noneLeft}</p> : null}
+                        {filterEmpty ? <p className="train-copy">{t('train.puzzle.noneLeft')}</p> : null}
                     </>
                 )}
         </section>

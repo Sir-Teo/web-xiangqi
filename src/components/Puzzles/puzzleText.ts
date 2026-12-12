@@ -1,74 +1,74 @@
 /**
- * Every string the puzzle section and runner show, in one place for translation (to move into
- * src/i18n with the rest of the app).
+ * The sentences the puzzle section and runner build from figures, in the reader's language
+ * (`messages/<locale>/train.ts`). Each takes the `t` from `useI18n()` and defaults to English.
  */
+import type { Locale, MessageKey, Translate } from '../../i18n/core';
+import { englishTranslate } from '../../i18n/english';
 import type { PuzzleFilter } from '../../utils/puzzles';
+import '../../i18n/messages/en/train';
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
-/** 'Dec 11' for a local 'YYYY-MM-DD'. */
-export function formatPuzzleDay(dateKey: string): string {
+/** 'Dec 11' for a local 'YYYY-MM-DD', in the reader's language ('12月11日'). */
+export function formatPuzzleDay(dateKey: string, locale: Locale = 'en'): string {
     const [y, m, d] = dateKey.split('-').map(Number);
-    return new Date(y, m - 1, d).toLocaleDateString('en', { month: 'short', day: 'numeric' });
+    return new Date(y, m - 1, d).toLocaleDateString(locale, { month: 'short', day: 'numeric' });
 }
 
-export const PUZZLE_TEXT = {
-    heading: 'Puzzles',
-    intro: 'Find the one move that wins. Each puzzle was checked by the engine: every move you play is the only good one.',
-    loading: 'Loading puzzles…',
-    loadFailed: 'Puzzles could not be loaded. Reload to try again.',
-    dailyHeading: (dateKey: string) => `Daily puzzle · ${formatPuzzleDay(dateKey)}`,
-    dailySolved: 'Solved today',
-    dailyRevealed: 'Solution shown today; tomorrow brings a new one.',
-    dailyPending: 'A new puzzle each day, the same for everyone.',
-    solveDaily: 'Solve',
-    replayDaily: 'Play again',
-    streak: (n: number) => (n === 0 ? 'No streak yet' : `Streak: ${plural(n, 'day', 'days')}`),
-    bestStreak: (n: number) => `best ${n}`,
-    stats: (solved: number, total: number, clean: number) => `Solved ${solved} of ${total} · ${clean} on the first try`,
-    practiceLabel: 'Theme',
-    filters: {
-        all: 'All themes',
-        mateInOne: 'Mate in 1',
-        longerMate: 'Mate in 2 or more',
-        winMaterial: 'Win material',
-        endgame: 'Endgames',
-    } satisfies Record<PuzzleFilter, string>,
-    nextPuzzle: 'Next puzzle',
-    noneLeft: 'No puzzles match this theme.',
-    summary: (side: 'red' | 'black', mateIn: number | null, rating: number) =>
-        `${side === 'red' ? 'Red' : 'Black'} to move · ${mateIn ? `mate in ${mateIn}` : 'win material'} · rated ~${rating}`,
+export const PUZZLE_FILTER_KEYS: Record<PuzzleFilter, MessageKey> = {
+    all: 'train.puzzle.filter.all',
+    mateInOne: 'train.puzzle.filter.mateInOne',
+    longerMate: 'train.puzzle.filter.longerMate',
+    winMaterial: 'train.puzzle.filter.winMaterial',
+    endgame: 'train.puzzle.filter.endgame',
+};
 
-    // Runner
-    kickerDaily: (dateKey: string) => `Daily puzzle · ${formatPuzzleDay(dateKey)}`,
-    kicker: (rating: number) => `Puzzle · rated ~${rating}`,
-    ask: (side: 'red' | 'black', mateIn: number | null) =>
-        `${side === 'red' ? 'Red' : 'Black'} to move: ${mateIn ? `mate in ${mateIn}` : 'win material'}.`,
-    askDetail: 'Play the move on the board.',
-    keepGoing: 'Correct. Keep going.',
-    replied: (move: string) => `The reply was ${move}. Your move.`,
-    replying: 'Correct…',
-    wrong: (move: string) => `${move} is not it. Try again.`,
-    wrongDetail: 'The board goes back to the puzzle position.',
-    hint: (piece: string, prefix: string) => `Hint: move the ${piece} (${prefix}…).`,
-    solved: 'Solved!',
-    solvedClean: 'Solved on the first try.',
-    solvedSlips: (slips: number, hinted: boolean) =>
-        [slips > 0 ? `${plural(slips, 'wrong move', 'wrong moves')}` : '', hinted ? 'with a hint' : ''].filter(Boolean).join(', ') + '.',
-    streakNow: (n: number) => `Daily streak: ${plural(n, 'day', 'days')}.`,
-    revealed: 'Solution shown.',
-    revealedDetail: 'Play it through, or try another puzzle.',
-    offLine: 'The board has left the puzzle.',
-    offLineDetail: 'Go back to carry on.',
-    unplayable: 'This puzzle could not be played here.',
-    hintButton: 'Hint',
-    showSolution: 'Show solution',
-    backToPuzzle: 'Back to puzzle',
-    retry: 'Try again',
-    next: 'Next puzzle',
-    close: 'Close',
-    closeLabel: 'Close the puzzle',
-    pieces: {
-        R: 'chariot', N: 'horse', C: 'cannon', A: 'advisor', B: 'elephant', K: 'general', P: 'soldier',
-    } as Record<string, string>,
-} as const;
+const PIECE_KEYS: Record<string, MessageKey> = {
+    R: 'train.puzzle.piece.R',
+    N: 'train.puzzle.piece.N',
+    C: 'train.puzzle.piece.C',
+    A: 'train.puzzle.piece.A',
+    B: 'train.puzzle.piece.B',
+    K: 'train.puzzle.piece.K',
+    P: 'train.puzzle.piece.P',
+};
+
+const sideText = (side: 'red' | 'black', t: Translate) => t(side === 'red' ? 'side.red' : 'side.black');
+
+const goalText = (mateIn: number | null, t: Translate) =>
+    mateIn ? t('train.puzzle.goalMate', { count: mateIn }) : t('train.puzzle.goalMaterial');
+
+/** "Daily puzzle · Dec 11". */
+export function puzzleDailyText(dateKey: string, t: Translate = englishTranslate, locale: Locale = 'en'): string {
+    return t('train.puzzle.daily', { date: formatPuzzleDay(dateKey, locale) });
+}
+
+/** "Red to move · mate in 2 · rated ~1400". */
+export function puzzleSummaryText(side: 'red' | 'black', mateIn: number | null, rating: number, t: Translate = englishTranslate): string {
+    return t('train.puzzle.summary', { side: sideText(side, t), goal: goalText(mateIn, t), rating });
+}
+
+/** "Red to move: mate in 2." */
+export function puzzleAskText(side: 'red' | 'black', mateIn: number | null, t: Translate = englishTranslate): string {
+    return t('train.puzzle.ask', { side: sideText(side, t), goal: goalText(mateIn, t) });
+}
+
+export function puzzleStreakText(days: number, t: Translate = englishTranslate): string {
+    if (days === 0) return t('train.puzzle.streakNone');
+    return t(days === 1 ? 'train.puzzle.streakOne' : 'train.puzzle.streakMany', { count: days });
+}
+
+export function puzzleStreakNowText(days: number, t: Translate = englishTranslate): string {
+    return t(days === 1 ? 'train.puzzle.streakNowOne' : 'train.puzzle.streakNowMany', { count: days });
+}
+
+/** How a solve went when it was not clean: wrong moves, a hint, or both. */
+export function puzzleSlipsText(slips: number, hinted: boolean, t: Translate = englishTranslate): string {
+    if (slips <= 0) return hinted ? t('train.puzzle.hintOnly') : t('train.puzzle.solvedClean');
+    if (hinted) return t(slips === 1 ? 'train.puzzle.slipsOneHint' : 'train.puzzle.slipsManyHint', { count: slips });
+    return t(slips === 1 ? 'train.puzzle.slipsOne' : 'train.puzzle.slipsMany', { count: slips });
+}
+
+/** "Hint: move the cannon (C2…)." for a piece letter on the board, either case. */
+export function puzzleHintText(piece: string, prefix: string, t: Translate = englishTranslate): string {
+    const key = PIECE_KEYS[piece.toUpperCase()];
+    return t('train.puzzle.hint', { piece: t(key ?? 'train.puzzle.piece.unknown'), prefix });
+}
