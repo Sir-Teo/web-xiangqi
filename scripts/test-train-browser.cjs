@@ -73,7 +73,7 @@ const stored = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(
       await page.getByTestId('mobile-view-analysis').click();
       // The phone's Train tab counts due cards too, and says so to a screen reader.
       assert.match(await page.getByTestId('mobile-analysis-tab-train').innerText(), /Train\s*1/);
-      await page.getByRole('tab', { name: /^Train\s*, 1 due$/ }).waitFor();
+      await page.getByRole('tab', { name: 'Train, 1 due', exact: true }).waitFor();
       await page.getByTestId('mobile-analysis-tab-train').click();
       await page.getByTestId('train-practise-btn').click();
       await page.locator('.drill-banner').waitFor();
@@ -96,7 +96,7 @@ const stored = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(
       const page = await openWithQueue(browser, due, { width, height: 768 });
       const tab = page.getByTestId('mobile-analysis-tab-train');
       assert.match(await tab.innerText(), /Train\s*12/, `The side column's Train tab counts due cards at ${width}px`);
-      await page.getByRole('tab', { name: /^Train\s*, 12 due$/ }).waitFor();
+      await page.getByRole('tab', { name: 'Train, 12 due', exact: true }).waitFor();
       const fit = await tab.evaluate((button) => {
         const box = button.getBoundingClientRect();
         const count = button.querySelector('.tab-count').getBoundingClientRect();

@@ -26,12 +26,13 @@ function render(overrides: Partial<Parameters<typeof MobileAnalysisNav>[0]> = {}
     );
 }
 
-const trainTab = (html: string) => /<button[^>]*data-testid="mobile-analysis-tab-train"[^>]*>(.*?)<\/button>/.exec(html)?.[1] ?? '';
+const trainTab = (html: string) => /<button[^>]*data-testid="mobile-analysis-tab-train"[^>]*>.*?<\/button>/.exec(html)?.[0] ?? '';
 
 describe('MobileAnalysisNav', () => {
     it('counts the due mistakes on the Train tab, as the left panel does', () => {
-        expect(trainTab(render({ dueMistakeCount: 3 }))).toContain('<span class="tab-count" aria-label=", 3 due">3</span>');
-        expect(trainTab(render({ dueMistakeCount: 3, sideColumn: true, isMobile: false }))).toContain('aria-label=", 3 due">3</span>');
+        expect(trainTab(render({ dueMistakeCount: 3 }))).toContain('aria-label="Train, 3 due"');
+        expect(trainTab(render({ dueMistakeCount: 3 }))).toContain('<span class="tab-count" aria-hidden="true">3</span>');
+        expect(trainTab(render({ dueMistakeCount: 3, sideColumn: true, isMobile: false }))).toContain('aria-label="Train, 3 due"');
     });
 
     it('shows no count when nothing is due', () => {
