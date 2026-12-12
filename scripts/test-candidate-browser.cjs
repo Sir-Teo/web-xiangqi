@@ -114,7 +114,9 @@ async function compare(browser, width, real = false) {
       await page.getByRole('combobox', { name: 'Search commands' }).fill('Evaluation graph');
       await page.keyboard.press('Enter');
       await page.locator('.graph-wrap').waitFor();
-      assert.equal(await page.locator('.graph-legend strong').textContent(), 'Red POV -0.30', 'Restricted score changed historical evaluation');
+      // Coach mode shows the bare number under the graph; the position card keeps the Red POV reading in its title.
+      assert.equal(await page.locator('.graph-legend strong').textContent(), '-0.30', 'Restricted score changed historical evaluation');
+      assert.equal(await page.getByTestId('graph-plain-position').locator('strong').getAttribute('title'), 'Red POV -0.30', 'Restricted score changed historical evaluation');
       await page.keyboard.press('e');
       for (const size of [16, 32, 16]) {
         await page.evaluate(size => { document.documentElement.style.fontSize = size + 'px'; }, size);

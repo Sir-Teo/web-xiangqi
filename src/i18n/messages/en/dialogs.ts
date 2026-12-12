@@ -216,6 +216,13 @@ export const dialogs = {
     'dlg.gameOver.stalemate': 'No legal moves - Xiangqi counts this as a loss',
     'dlg.gameOver.result': 'Game result',
     'dlg.gameOver.timeout': 'Won on time',
+    'dlg.gameOver.perpetualCheck': 'Perpetual check loses · Asian rules (approximate)',
+    'dlg.gameOver.perpetualChase': 'Perpetual chase loses · Asian rules (approximate)',
+    'dlg.gameOver.ruled': 'Decided by the rules · Asian rules (approximate)',
+    'dlg.gameOver.repetition': 'Drawn by repetition · Asian rules (approximate)',
+    'dlg.gameOver.mutualCheck': 'Both sides checked perpetually · Asian rules (approximate)',
+    'dlg.gameOver.rule60': 'Sixty moves without a capture · Asian rules (approximate)',
+    'dlg.gameOver.material': 'Neither side can mate · Asian rules (approximate)',
     // The phone's board menu (shell/MobileBoardMenuItems).
     'dlg.mobileMenu.writeNote': 'Write note',
     'dlg.mobileMenu.noteOn': 'Write a note on {target}',

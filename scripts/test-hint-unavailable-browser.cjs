@@ -10,7 +10,7 @@ const command = async (page, label) => {
 (async () => {
   const browser = await browserType.launch();
   try {
-    for (const [width, height] of [[1440, 900], [390, 844], [320, 480], [844, 390]]) {
+    for (const [width, height] of [[1440, 900], [1024, 768], [390, 844], [320, 480], [844, 390]]) {
       const mobile = width < 900;
       const page = await browser.newPage({ viewport: { width, height }, hasTouch: mobile, reducedMotion: 'reduce' });
       const errors = []; page.on('pageerror', error => errors.push(error.message));

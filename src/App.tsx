@@ -1012,7 +1012,9 @@ function App() {
   }, [isMobile, mobileView, showMobileBoardActionMenu, setShowMobileBoardActionMenu]);
 
   useEffect(() => {
-    if (gameResult) {
+    // Not a review's search: stepping back onto the final position while it runs would cut
+    // that search short and stop the review ("no evaluation") or grade from a shallow reading.
+    if (gameResult && !reviewControllerRef.current.active) {
       stopAnalysis();
     }
   }, [gameResult, stopAnalysis]);
@@ -1356,7 +1358,9 @@ function App() {
     queueSearch(positionCommand, next.goCmd, 0, makeReviewTag(next.phase, next.nodeId));
   }, [finalizeReview, getNodeMoves, isReady, readySessionId, isSearchQueued, isSearching, queueSearch, reviewPolicy, reviewCompletedSteps, reviewStatus, rootFen, setOption, reviewCodeLoads, resetReviewController, cancelReview, translateRef]);
 
-  const startGameReview = useCallback(() => {
+  /** `showReview`: open the Review panel. The game-over hand-off opened it already, and a reader
+   * who moved to another panel while the engine got ready stays there. */
+  const beginGameReview = useCallback((showReview: boolean) => {
     if (applyBestMoveRef.current) return;
     if (!engineEnabled || !isReady || reviewControllerRef.current.active) return;
     if (isAiMode) {
@@ -1372,9 +1376,11 @@ function App() {
     currentShowWdlRef.current = false;
     setOption('MultiPV', 1);
     setOption('UCI_ShowWDL', false);
-    setAnalysisTab('review');
-    setMobileAnalysisTab('review');
-    setMobileView('analysis');
+    if (showReview) {
+      setAnalysisTab('review');
+      setMobileAnalysisTab('review');
+      setMobileView('analysis');
+    }
     reviewLineSignatureRef.current = currentLineSignature;
 
     const totalSteps = activeLineNodeIds.length + 1;
@@ -1391,6 +1397,7 @@ function App() {
 
     reviewControllerRef.current = startReviewController([rootNodeId, ...activeLineNodeIds]);
   }, [activeLineNodeIds, applyBestMoveRef, clearPvLines, clearWdl, completeReview, currentLineSignature, engineEnabled, isAiMode, isReady, resetReviewController, reviewEngineSummary, rootNodeId, setOption, startReview, stopAnalysis, treeNodes, setAnalysisTab, setMobileAnalysisTab, setMobileView]);
+  const startGameReview = useCallback(() => beginGameReview(true), [beginGameReview]);
 
   const clearBoardMarkers = useCallback(() => {
     setUserHighlights((prev) => prev.length ? [] : prev);
@@ -2794,8 +2801,8 @@ function App() {
     }
     if (!canStartReview || reviewStatus !== 'idle') return;
     setReviewHandoffPending(false);
-    startGameReview();
-  }, [canStartReview, engineRequested, moveHistory.length, reviewHandoffPending, reviewStatus, startGameReview, workspaceMode]);
+    beginGameReview(false);
+  }, [beginGameReview, canStartReview, engineRequested, moveHistory.length, reviewHandoffPending, reviewStatus, workspaceMode]);
 
   /** What the board's arrows depend on besides the engine's lines, which the board reads itself. */
   const boardArrowContext: BoardArrowContext = useMemo(() => ({

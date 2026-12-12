@@ -10,6 +10,8 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5174/web-xiangqi/';
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
         try {
+          // The exact standings ("0.5 behind", "No mate shown") are Pro's; Coach words them plainly.
+          await page.addInitScript(() => localStorage.setItem('xiangqi:preferences:v1', JSON.stringify({ assistMode: 'pro' })));
           await page.route('**/pikafish.js', route => route.fulfill({ contentType: 'application/javascript', body: `
             window.Pikafish = function() {};
             window.Pikafish.createWorkerEngine = async () => {

@@ -4,14 +4,15 @@ import type { GameResult } from '../hooks/useXiangqi';
 import { focusDialogStart, keepTabWithin } from '../utils/focusTrap';
 import { isComposingKey } from '../utils/keyboard';
 import type { MessageKey, Translate } from '../i18n/core';
+import type { RulingGameOverReason } from '../utils/engineRuling';
 import { useI18n } from '../i18n/react';
 import '../i18n/messages/en/dialogsStartup';
 import '../i18n/messages/en/dialogs';
 
 interface GameOverModalProps {
   result: GameResult;
-  /** `timeout`: the loser's flag fell. */
-  reason?: 'checkmate' | 'stalemate' | 'timeout' | 'result';
+  /** `timeout`: the loser's flag fell. A ruling reason: the engine ruled on a repetition. */
+  reason?: 'checkmate' | 'stalemate' | 'timeout' | 'result' | RulingGameOverReason;
   onNewGame: () => void;
   onReview: () => void;
 }
@@ -23,7 +24,18 @@ const RESULT_CONFIG: Record<NonNullable<GameResult>, { title: MessageKey; tone: 
   'draw':       { title: 'dlg.gameOver.draw',      tone: 'draw' },
 };
 
+const RULING_SUBTITLES: Record<RulingGameOverReason, MessageKey> = {
+  'perpetual-check': 'dlg.gameOver.perpetualCheck',
+  'perpetual-chase': 'dlg.gameOver.perpetualChase',
+  ruled: 'dlg.gameOver.ruled',
+  repetition: 'dlg.gameOver.repetition',
+  'mutual-check': 'dlg.gameOver.mutualCheck',
+  rule60: 'dlg.gameOver.rule60',
+  material: 'dlg.gameOver.material',
+};
+
 function resultSubtitle(result: NonNullable<GameResult>, reason: GameOverModalProps['reason'], t: Translate) {
+  if (reason && reason in RULING_SUBTITLES) return t(RULING_SUBTITLES[reason as RulingGameOverReason]);
   if (result === 'draw') return t('dlg.gameOver.drawn');
   if (reason === 'checkmate') return t('dlg.gameOver.checkmate');
   if (reason === 'stalemate') return t('dlg.gameOver.stalemate');
