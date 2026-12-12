@@ -80,6 +80,22 @@ cards in `utils/mistakeQueue.ts` (five-box Leitner schedule);
 `utils/classicEndgames.ts` holds eleven positions whose results
 `npm run check:endgames` reproduces with the shipped engine.
 
+Puzzles live in `src/data/puzzles.json`, a lazy chunk loaded when the Train
+tab's puzzle section opens. They come from self-play by the shipped engine
+(`scripts/mine-puzzles.cjs`, collected by `scripts/build-puzzle-set.cjs`):
+a line is kept only if, at every solver move, a MultiPV search finds the best
+move clearly ahead of the second (win chance `tanh(cp/500)`, mates ±1). The
+last move of a mate puzzle may be any mate; otherwise a puzzle with a second
+mating path is dropped. `npm run check:puzzles` replays every line through the
+rules and re-verifies a spread sample deeper (`--all` for the whole set).
+`utils/puzzles.ts` judges moves and picks the daily puzzle: local dates map to
+day numbers, and each cycle through the set is a fixed shuffle, so everyone
+gets the same puzzle on the same local date and none repeats within a cycle.
+`components/Puzzles/` holds the Train section and the runner, which drives
+the main board; its strings are in `puzzleText.ts`. `utils/puzzleProgress.ts`
+keeps the daily records (a streak counts consecutive local dates, and today's
+or yesterday's must be solved), results and the best streak.
+
 ## Storage
 
 | What | Key | Module |
@@ -88,11 +104,15 @@ cards in `utils/mistakeQueue.ts` (five-box Leitner schedule);
 | Game in progress | `xiangqi:auto-saved-game:v1` | `utils/autoSave.ts`, `autoSaveDrafts.ts` |
 | Preferences | `xiangqi:preferences:v1` | `utils/preferences.ts` |
 | Mistake cards | `xiangqi:mistake-queue:v1` | `utils/mistakeQueue.ts` |
+| Puzzle progress | `xiangqi:puzzles:v1` | `utils/puzzleProgress.ts` |
 
 All localStorage and size-capped. Writes to the library take a cross-tab lock
 in IndexedDB (`utils/libraryMutation.ts`). Every reader validates and drops bad
 records instead of throwing; a saved start position must be legal. Old
-unversioned keys are migrated on first read (`utils/storageKeys.ts`).
+unversioned keys are migrated on first read (`utils/storageKeys.ts`). A
+library backup also carries the mistake cards and puzzle progress
+(`utils/trainingBackup.ts`); restoring merges them into what is stored, and
+backups without them restore games as before.
 
 ## Formats
 
