@@ -7700,6 +7700,79 @@ summary:active {
   }
 }
 
+/* === Engine lines above the move list (Panels/EngineLinesStrip) ===
+   Score, standing and the first moves of each line on one row; long lines wrap under the moves. */
+.engine-lines-strip {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  flex-shrink: 0;
+}
+
+.engine-lines-strip-loading {
+  /* One line's height while the code loads, so the move list does not jump. */
+  min-height: 2.25rem;
+}
+
+.engine-strip-line {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 0.45rem;
+  min-width: 0;
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.engine-strip-score {
+  min-width: 2.6rem;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.engine-strip-score-positive {
+  color: var(--quality-best);
+}
+
+.engine-strip-score-negative {
+  color: var(--quality-blunder);
+}
+
+.engine-strip-score-even {
+  color: var(--text-secondary);
+}
+
+.engine-strip-standing {
+  color: var(--text-tertiary);
+  font-size: 0.66rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.engine-strip-standing-best {
+  color: var(--accent);
+}
+
+.engine-strip-moves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.3rem;
+  min-width: 0;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+}
+
+.engine-lines-empty {
+  margin: 0;
+  color: var(--text-tertiary);
+  font-size: 0.74rem;
+}
+
 /* Coach mode's folded engine diagnostics (see EngineDiagnosticsFrame). */
 .engine-diagnostics-disclosure {
   margin-top: 0.5rem;

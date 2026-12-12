@@ -5,6 +5,7 @@ import type { EnginePanelProps } from './EnginePanel';
 import type { TrainPanelProps } from './TrainPanel';
 import type { PlayOpponentCardProps } from './PlayOpponentCard';
 import type { PhoneEngineStripProps } from './Board/PhoneEngineStrip';
+import type { EngineLinesStripProps } from './Panels/EngineLinesStrip';
 import type { ImportedGlyphs } from './ImportedGlyphs';
 import { LazyPanelBoundary } from './LazyPanelBoundary';
 import { useI18n } from '../i18n/react';
@@ -18,6 +19,7 @@ const Train = lazy(() => import('./TrainPanel').then(module => ({ default: modul
 const PlayCard = lazy(() => import('./PlayOpponentCard').then(module => ({ default: module.PlayOpponentCard })));
 const Glyphs = lazy(() => import('./ImportedGlyphs').then(module => ({ default: module.ImportedGlyphs })));
 const PhoneStrip = lazy(() => import('./Board/PhoneEngineStrip').then(module => ({ default: module.PhoneEngineStrip })));
+const LinesStrip = lazy(() => import('./Panels/EngineLinesStrip').then(module => ({ default: module.EngineLinesStrip })));
 
 export const DeferredEvalGraph = memo(function DeferredEvalGraph(props: ComponentProps<typeof EvalGraph>) {
   const { t } = useI18n();
@@ -38,6 +40,10 @@ export function DeferredPlayOpponentCard(props: PlayOpponentCardProps) {
 // Shown once the engine is on; the placeholder keeps the strip's height.
 export function DeferredPhoneEngineStrip(props: PhoneEngineStripProps) {
   return <LazyPanelBoundary><Suspense fallback={<div className="phone-engine-strip phone-engine-strip-loading" aria-hidden="true" />}><PhoneStrip {...props} /></Suspense></LazyPanelBoundary>;
+}
+// Lines arrive after load anyway; the placeholder holds one line's height so the move list does not jump.
+export function DeferredEngineLinesStrip(props: EngineLinesStripProps) {
+  return <LazyPanelBoundary><Suspense fallback={<div className="engine-lines-strip engine-lines-strip-loading" aria-hidden="true" />}><LinesStrip {...props} /></Suspense></LazyPanelBoundary>;
 }
 // The editor's closed <details> is visible from the start, so its styles load eagerly and
 // the placeholder matches it; otherwise the tree shrinks after scrolling to the move.

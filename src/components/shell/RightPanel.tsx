@@ -25,7 +25,7 @@ import { StudyMainLineControls } from '../Controls/StudyMainLineControls';
 import { GameMetadataEditor } from '../GameMetadataEditor';
 import { PositionResultEditor } from '../PositionResultEditor';
 import { StudyNotes } from '../StudyNotes';
-import { DeferredImportedGlyphs as ImportedGlyphs, DeferredEnginePanel as EnginePanel } from '../DeferredAnalysisPanels';
+import { DeferredImportedGlyphs as ImportedGlyphs, DeferredEnginePanel as EnginePanel, DeferredEngineLinesStrip } from '../DeferredAnalysisPanels';
 import { StudyAnalysisCard } from '../StudyAnalysisCard';
 import { isComposingKey } from '../../utils/keyboard';
 import { MAX_MOVE_COMMENT_LENGTH } from '../../utils/moveComment';
@@ -432,6 +432,12 @@ export function RightPanel({
           >
             {analysisTab === 'tree' ? (
               <>
+                {/* The top engine lines above the moves, both in view (phones have the strip under the board). */}
+                {!isMobile && moveTreeVisible && workspaceMode === 'analysis' && engineEnabled ? <DeferredEngineLinesStrip
+                  recommendations={recommendations} analysisRequestKey={analysisRequestKey}
+                  board={board} sideToMove={sideToMove} notationStyle={notationStyle} assistMode={assistMode}
+                  searching={isSearching || isSearchQueued} disabled={Boolean(gameResult) || isAiTurn}
+                  onPlayLine={handlePlayPvLine} onSpotlight={setSpotlightPvIndex} /> : null}
                 {/* One tab stop with arrow keys inside, like the board; the list grows with the game. */}
                 {breadcrumbVisible && <TreeBreadcrumb treeNodes={treeNodes} rootNodeId={rootNodeId}
                   rootFen={rootFen} currentNodeId={currentNodeId} currentMoveIndex={currentMoveIndex}
