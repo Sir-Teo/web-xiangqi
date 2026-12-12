@@ -205,15 +205,15 @@ export function dailyPuzzle(puzzles: readonly Puzzle[], dateKey: string): Puzzle
     return order[day - cycle * puzzles.length];
 }
 
-export type PuzzleFilter = 'all' | 'mateShort' | 'mateLong' | 'winMaterial' | 'endgame';
+export type PuzzleFilter = 'all' | 'mateInOne' | 'longerMate' | 'winMaterial' | 'endgame';
 
-export const PUZZLE_FILTERS: readonly PuzzleFilter[] = ['all', 'mateShort', 'mateLong', 'winMaterial', 'endgame'];
+export const PUZZLE_FILTERS: readonly PuzzleFilter[] = ['all', 'mateInOne', 'longerMate', 'winMaterial', 'endgame'];
 
 export function matchesFilter(puzzle: Puzzle, filter: PuzzleFilter): boolean {
     switch (filter) {
         case 'all': return true;
-        case 'mateShort': return puzzle.themes.includes('mateIn1') || puzzle.themes.includes('mateIn2');
-        case 'mateLong': return puzzle.themes.includes('mate') && !puzzle.themes.includes('mateIn1') && !puzzle.themes.includes('mateIn2');
+        case 'mateInOne': return puzzle.themes.includes('mateIn1');
+        case 'longerMate': return puzzle.themes.includes('mate') && !puzzle.themes.includes('mateIn1');
         case 'winMaterial': return puzzle.themes.includes('winMaterial');
         case 'endgame': return puzzle.themes.includes('endgame');
     }
