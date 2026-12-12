@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { computeReviewArtifacts, rebuildSummaryFromAnnotations, reviewSideFromStartFen } from './review';
+import { rebuildSummaryFromAnnotations, reviewSideFromStartFen } from './review';
+import { computeReviewArtifacts } from './reviewArtifacts';
 import type { ReviewAnnotation, ReviewSummary, ReviewTreeNodeLike } from './review';
 
 /** A stored review summary must be rebuildable from the per-move annotations saved beside it. */

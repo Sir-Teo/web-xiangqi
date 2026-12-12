@@ -5,7 +5,8 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { detectDeviceTier, resolveEngineBootConfig, resolveReviewPolicy, type DeviceProfileInput } from './analysisProfile';
 import { MATE_SCORE_BASE, type EvaluationScoreKind } from './engineEvalReading';
 import { makeEnginePositionCommand } from './engineTags';
-import { computeReviewArtifacts, type ReviewTreeNodeLike } from './review';
+import { type ReviewTreeNodeLike } from './review';
+import { computeReviewArtifacts } from './reviewArtifacts';
 import { recordReviewSearch, reviewEngineSummaryForPolicy, startReviewController, takeNextReviewSearch } from './reviewRun';
 import { START_POSITION_FEN, boardToFen, parseFenBoard, validateMoveStr, type BoardState, type Side } from './xiangqi';
 

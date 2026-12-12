@@ -97,7 +97,8 @@ import { AutoSaveRecoveryModal } from './components/AutoSaveRecoveryModal';
 import { LazyGameOverModal as GameOverModal, LazyNoticeStack as NoticeStack, LazyStudyPracticeDialog as StudyPracticeDialog } from './components/LazyComponents';
 import { preloadDeferredUi } from './components/deferredUi';
 import { copyToClipboard, downloadTextFile } from './utils/fileOutput';
-import { gameExportModule } from './utils/lazyModules';
+import { gameExportModule, reviewArtifactsModule } from './utils/lazyModules';
+import type * as ReviewArtifacts from './utils/reviewArtifacts';
 import { formatMoveRecordTitle, formatUciMove } from './utils/moveNotation';
 import { normalizeMoveComment } from './utils/moveComment';
 import { passMoveFen } from './utils/threatPosition';
@@ -171,7 +172,6 @@ import {
 import {
   classifyMoveQualityForEval,
   summarizeAccuracyByPhase,
-  computeReviewArtifacts,
   describeReviewEngineSummary,
   formatAverageCentipawnLoss,
   formatWinPercentLoss,
@@ -773,6 +773,8 @@ function App() {
     && activeAnalysisRequestRef.current === currentAnalysisRequestKeyRef.current, []);
   const currentMultiPvRef = useRef(1);
   const currentShowWdlRef = useRef(false);
+  /** Counts loads of the review's building code, so the review effect runs again once it arrives. */
+  const [reviewCodeLoads, setReviewCodeLoads] = useState(0);
   const reviewControllerRef = useRef<ReviewController>(createReviewController());
   const reviewLineSignatureRef = useRef('');
   const engineRecoveryTimestampsRef = useRef<number[]>([]);
@@ -855,7 +857,7 @@ function App() {
     reviewControllerRef.current = createReviewController();
   }, []);
 
-  const finalizeReview = useCallback(() => {
+  const finalizeReview = useCallback(({ computeReviewArtifacts }: typeof ReviewArtifacts) => {
     const controller = reviewControllerRef.current;
     // Keep all in-flight results private until the entire line is reviewed.
     // Cancel/error must not leave mixed-depth scores or erase study annotations.
@@ -1631,7 +1633,13 @@ function App() {
 
     const next = takeNextReviewSearch(controller, reviewPolicy);
     if (!next) {
-      finalizeReview();
+      const artifacts = reviewArtifactsModule.get();
+      if (artifacts) finalizeReview(artifacts);
+      // Loaded when the review started; finish once it arrives (this effect runs again).
+      else void reviewArtifactsModule.load().then(() => setReviewCodeLoads((count) => count + 1), () => {
+        resetReviewController();
+        cancelReview('Review stopped: part of the app could not load. Existing scores were kept. Check your connection and try again.');
+      });
       return;
     }
     // A cleared table makes each reading depend on the position alone, not on the one before.
@@ -1640,7 +1648,7 @@ function App() {
     // (perpetual check/chase lose in xiangqi), which a bare FEN hides.
     const positionCommand = makeEnginePositionCommand(rootFen, getNodeMoves(next.nodeId));
     queueSearch(positionCommand, next.goCmd, 0, makeReviewTag(next.phase, next.nodeId));
-  }, [finalizeReview, getNodeMoves, isReady, readySessionId, isSearchQueued, isSearching, queueSearch, reviewPolicy, reviewCompletedSteps, reviewStatus, rootFen, setOption]);
+  }, [finalizeReview, getNodeMoves, isReady, readySessionId, isSearchQueued, isSearching, queueSearch, reviewPolicy, reviewCompletedSteps, reviewStatus, rootFen, setOption, reviewCodeLoads, resetReviewController, cancelReview]);
 
   const startGameReview = useCallback(() => {
     if (applyBestMoveRef.current) return;
@@ -1664,9 +1672,13 @@ function App() {
     reviewLineSignatureRef.current = currentLineSignature;
 
     const totalSteps = activeLineNodeIds.length + 1;
+    const artifacts = reviewArtifactsModule.load();
     if (!startReview(totalSteps)) {
-      const { summary } = computeReviewArtifacts(activeLineNodeIds, treeNodes, undefined, Date.now(), reviewEngineSummary);
-      completeReview(summary);
+      const lineNodeIds = activeLineNodeIds;
+      const nodes = treeNodes;
+      void artifacts.then(({ computeReviewArtifacts }) => {
+        completeReview(computeReviewArtifacts(lineNodeIds, nodes, undefined, Date.now(), reviewEngineSummary).summary);
+      }, () => undefined);
       return;
     }
 

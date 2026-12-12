@@ -1,4 +1,4 @@
-import { computeReviewArtifacts } from './review';
+import { computeReviewArtifacts } from './reviewArtifacts';
 import { describe, expect, it } from 'vitest';
 import { normalizeMoveEvaluation, replaceMoveEvaluation } from './moveEvaluation';
 import { extractUciMoveTree } from './moveImport';

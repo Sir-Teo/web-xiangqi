@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_REPORTED_CENTIPAWN_LOSS, buildReviewNote, formatReviewNoteForDisplay } from './review';
+import { MAX_REPORTED_CENTIPAWN_LOSS, formatReviewNoteForDisplay } from './review';
+import { buildReviewNote } from './reviewArtifacts';
 
 const note = (over: Partial<Parameters<typeof buildReviewNote>[0]> = {}) =>
     buildReviewNote({ quality: 'good', playedMove: 'h2e2', swing: 40, ...over });

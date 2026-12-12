@@ -59,6 +59,7 @@ async function main() {
 
     const result = await page.evaluate(async (runtimeBasePath) => {
       const review = await import(`${runtimeBasePath}src/utils/review.ts`);
+      const reviewArtifacts = await import(`${runtimeBasePath}src/utils/reviewArtifacts.ts`);
       const storage = await import(`${runtimeBasePath}src/utils/gameLibrary.ts`);
       const gameExport = await import(`${runtimeBasePath}src/utils/gameExport.ts`);
       const engineHook = await import(`${runtimeBasePath}src/hooks/useEngine.ts`);
@@ -170,7 +171,7 @@ async function main() {
         n4: { parentId: "n3", record: { uci: "b9c7", piece: "n", ply: 4, evalScore: 300, bestMove: "i0i1" } },
       };
 
-      const { summary, annotations } = review.computeReviewArtifacts(
+      const { summary, annotations } = reviewArtifacts.computeReviewArtifacts(
         ["n1", "n2", "n3", "n4"],
         treeNodes,
         { root: 0 },
@@ -218,7 +219,7 @@ async function main() {
         root: { parentId: null },
         n1: { parentId: "root", record: { uci: "b2e2", piece: "C", ply: 1, evalScore: 650, bestMove: "b0c2" } },
       };
-      const decisiveReview = review.computeReviewArtifacts(
+      const decisiveReview = reviewArtifacts.computeReviewArtifacts(
         ["n1"],
         decisiveTreeNodes,
         { root: 1000 },

@@ -3,6 +3,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardE
 import { rovingIndexForKey, rovingTabStopIndex } from '../../utils/rovingFocus';
 import type { ReviewStatus } from '../../hooks/useGameReview';
 import type { PhaseAccuracySummary, ReviewKeyMoment, ReviewSide, ReviewSummary } from '../../utils/review';
+import { filterKeyMoments } from '../../utils/reviewArtifacts';
 import type { GamePhase } from '../../utils/gamePhase';
 import { type NarrativeTag, narrativeTagToneClass } from '../../utils/narrativeTags';
 import {
@@ -11,7 +12,6 @@ import {
     formatWinPercentLossLabel,
     formatReviewNoteForDisplay,
     formatReviewEngineSummary,
-    filterKeyMoments,
     formatReviewQuality,
     formatReviewQualityCount,
     formatAverageCentipawnLoss,

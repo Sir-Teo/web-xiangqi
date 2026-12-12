@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { filterKeyMoments } from './review';
-import type { KeyMomentFilters, ReviewKeyMoment } from './review';
+import { filterKeyMoments } from './reviewArtifacts';
+import type { ReviewKeyMoment } from './review';
+import type { KeyMomentFilters } from './reviewArtifacts';
 import type { GamePhase } from './gamePhase';
 
 const moment = (over: Partial<ReviewKeyMoment>): ReviewKeyMoment => ({

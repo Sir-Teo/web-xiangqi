@@ -6,4 +6,7 @@ export const gameExportModule = deferredModule(() => import('./gameExport'));
 /** The saved library's reading and writing; `useGameLibrary` loads it right after first paint. */
 export const libraryActionsModule = deferredModule(() => import('./libraryActions'));
 
-export const deferredUtilityModules = [gameExportModule, libraryActionsModule];
+/** Building a review from its searches; loaded when a review starts. */
+export const reviewArtifactsModule = deferredModule(() => import('./reviewArtifacts'));
+
+export const deferredUtilityModules = [gameExportModule, libraryActionsModule, reviewArtifactsModule];

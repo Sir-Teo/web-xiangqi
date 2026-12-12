@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_REPORTED_CENTIPAWN_LOSS, computeReviewArtifacts } from './review';
+import { MAX_REPORTED_CENTIPAWN_LOSS } from './review';
+import { computeReviewArtifacts } from './reviewArtifacts';
 import type { ReviewTreeNodeLike } from './review';
 
 /** Mates are stored as `MATE_SCORE_BASE - mateIn` (30000), as `useEngine.ts` encodes them. */

@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { parseFenBoard, START_FEN } from './xiangqi';
 import { plyOffsetFromRootFen } from './gamePhase';
-import {
-    computeReviewArtifacts,
-    summarizeAccuracyByPhase,
-    type PhaseAccuracyRecordLike,
-    type ReviewTreeNodeLike,
-} from './review';
+import { summarizeAccuracyByPhase, type PhaseAccuracyRecordLike, type ReviewTreeNodeLike } from './review';
+import { computeReviewArtifacts } from './reviewArtifacts';
 
 /** End to end: review, write annotations onto the records, then read the phase breakdown off those records. */
 

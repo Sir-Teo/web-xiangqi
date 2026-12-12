@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { computeReviewArtifacts, type ReviewTreeNodeLike } from './review';
+import { type ReviewTreeNodeLike } from './review';
+import { computeReviewArtifacts } from './reviewArtifacts';
 import {
     REVIEW_LABEL_THRESHOLDS,
     classifyReviewLabel,

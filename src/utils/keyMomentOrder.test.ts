@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeReviewArtifacts } from './review';
+import { computeReviewArtifacts } from './reviewArtifacts';
 import type { ReviewTreeNodeLike } from './review';
 
 /** Key moments rank worst-first: by grade, then swing, then position in the game. */
