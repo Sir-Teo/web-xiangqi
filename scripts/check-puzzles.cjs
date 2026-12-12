@@ -7,7 +7,7 @@
  *
  * Every puzzle is replayed under the app's rules (ids, sides, themes, mates).
  * The engine then checks a sample, by default 30 spread across the set, or
- * every puzzle with --all (about an hour in one process; --shard i/n checks
+ * every puzzle with --all (about 20 minutes in one process; --shard i/n checks
  * every n-th puzzle from the i-th, so n processes can share the work). For
  * each solver move it searches with MultiPV 2 and needs the move to be best by
  * 0.4 in win chance (tanh(cp / 500), mate = 1) over the second; the set was
