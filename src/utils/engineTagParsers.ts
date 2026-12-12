@@ -1,6 +1,11 @@
 import { isAiStrength } from './aiOpponent';
 import { AI_TAG_PREFIX, REVIEW_TAG_PREFIX, HINT_TAG_PREFIX, THREAT_TAG_PREFIX, type ReviewPhase } from './engineTags';
 
+/**
+ * Reading the tags of review, hint and computer-move searches, and making hint and threat tags.
+ * Only the engine's answers and tools need them, so they load after first paint.
+ */
+
 export function parseReviewTag(tag: string | null) {
   if (!tag || !tag.startsWith(`${REVIEW_TAG_PREFIX}|`)) return null;
   const [, phase, ...rest] = tag.split('|');

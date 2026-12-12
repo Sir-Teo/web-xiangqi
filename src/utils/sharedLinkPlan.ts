@@ -10,7 +10,7 @@ import { normalizeMoveComment } from './moveComment';
 import { normalizeRecordedResult, type RecordedResult } from './recordedResult';
 import { extractUciMoveLine, hasTooManyUciMoves, isMoveImportTextTooLarge } from './moveImport';
 import { decodeSavedMoveTreeParam } from './shareTree';
-import { decodeSavedTreePathParam } from './savedTreePath';
+import { decodeSavedTreePathParam } from './savedTreePathDecode';
 import { moveTreeContainsLine } from './shareUrl';
 import { validateMoveSequence, validateMoveTree } from './moveValidation';
 import { findFenProblem } from './positionSetup';

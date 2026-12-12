@@ -3,6 +3,11 @@ import { englishTranslate } from '../i18n/english';
 import '../i18n/messages/en/utilsTextStartup';
 import { AI_MULTI_PV_LIMIT, getAiSearchConfig, WORKER_SAFE_MAX_DEPTH, aiStrengthLabel, type AiCandidateLine, type AiStrength, type AiMoveChoice } from './aiOpponent';
 
+/**
+ * Picking the computer's move from its search lines, and describing a strength. Used once the
+ * engine answers or the New Game dialog opens, so it stays out of the startup aiOpponent.ts.
+ */
+
 const AI_MAX_SCORE_DROP: Record<AiStrength, number> = {
   1: 500,
   2: 300,

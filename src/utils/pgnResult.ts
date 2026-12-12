@@ -1,6 +1,7 @@
 import { firstPgnGame } from './pgnText';
 import { extractPgnHeaders } from './pgnMetadata';
-import { parseResultTag, type RecordedResult } from './recordedResult';
+import { type RecordedResult } from './recordedResult';
+import { parseResultTag } from './recordedResultPgn';
 
 /** Read only the first game's top-level result, excluding notes and variations. */
 export function extractPgnResult(text: string): { result?: RecordedResult; error?: 'resultInvalid' | 'resultDisagrees'; source?: string; hadMoreGames?: boolean } {

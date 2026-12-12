@@ -1,4 +1,5 @@
-import { parseResultTag, readRecordedResultPgn, type RecordedResult } from './recordedResult';
+import { type RecordedResult } from './recordedResult';
+import { parseResultTag, readRecordedResultPgn } from './recordedResultPgn';
 import { MAX_STUDY_LINE_MOVES, MAX_STUDY_TREE_NODES } from './studyLimits';
 import { stripDelimited } from './stripDelimited';
 import { atPgnLineStart, pgnLineEnd } from './pgnText';

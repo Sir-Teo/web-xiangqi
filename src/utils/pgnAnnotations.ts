@@ -1,4 +1,5 @@
-import { recordedResultPgn, type RecordedResult } from './recordedResult';
+import { type RecordedResult } from './recordedResult';
+import { recordedResultPgn } from './recordedResultPgn';
 import { type StudyAnalysis } from './studyAnalysis';
 import { studyAnalysisPgn } from './studyAnalysisText';
 import { mateDistanceFromScore, type EvaluationScoreKind } from './engineEvalReading';

@@ -7,6 +7,11 @@ import type { GameMode } from './gameModes';
 import { normalizeSavedTreePath } from './savedTreePath';
 import { MAX_SHARE_QUERY_LENGTH, SHARE_FRAGMENT_PREFIX, MAX_SHARE_URL_LENGTH, type ShareUrlBuildResult } from './shareUrl';
 
+/**
+ * Building a share link. Copying one is an export action, so it loads after first paint while
+ * shareUrl.ts reads incoming links at startup.
+ */
+
 export function buildShareUrl(
   currentHref: string,
   rootFen: string,

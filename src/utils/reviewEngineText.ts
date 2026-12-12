@@ -4,6 +4,10 @@ import type { ReviewEngineSummary } from './review';
 import '../i18n/messages/en/reviewStartup';
 import { engineTier, engineTime } from './reviewSummaryText';
 
+/**
+ * The engine line of a review summary, for the panels that show it.
+ */
+
 /** `formatReviewEngineSummary` in the reader's language. */
 export function reviewEngineSummaryText(engine: ReviewEngineSummary | undefined, t: Translate = englishTranslate): string {
     if (!engine) return t('review.engine.previous');

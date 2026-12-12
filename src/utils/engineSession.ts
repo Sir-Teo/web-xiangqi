@@ -12,7 +12,8 @@ import { parseScoreBound } from './engineScore';
 import { detectCoarsePointer, detectEngineBootConfig } from './analysisProfile';
 import { MATE_SCORE_BASE } from './engineEvalReading';
 import { emptyEvalReading, takeEvalReading } from './evalReadingCompare';
-import { shouldPublishAssetProgress, type EngineAssetProgress } from './engineAssetProgress';
+import { type EngineAssetProgress } from './engineAssetProgress';
+import { shouldPublishAssetProgress } from './engineAssetPublish';
 import { requestPersistentStorage } from './persistentStorage';
 import type { EngineInitOptions, EngineSearchStats, PvLine, WdlStats } from '../hooks/useEngine';
 

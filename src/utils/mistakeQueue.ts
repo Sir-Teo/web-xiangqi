@@ -93,21 +93,6 @@ export function nextDueAt(cards: readonly MistakeCard[]): number | null {
     return cards.reduce<number | null>((soonest, card) => (soonest === null || card.dueAt < soonest ? card.dueAt : soonest), null);
 }
 
-export function gradeMistake(card: MistakeCard, found: boolean, now: number): MistakeCard {
-    const box = found ? Math.min(LEITNER_BOXES, card.box + 1) : 1;
-    return {
-        ...card,
-        box,
-        dueAt: now + LEITNER_INTERVAL_MS[box],
-        reps: card.reps + 1,
-        lapses: card.lapses + (found ? 0 : 1),
-    };
-}
-
-export function replaceCard(cards: readonly MistakeCard[], next: MistakeCard): MistakeCard[] {
-    return cards.map((card) => (card.id === next.id ? next : card));
-}
-
 function finite(value: unknown): value is number {
     return typeof value === 'number' && Number.isFinite(value);
 }

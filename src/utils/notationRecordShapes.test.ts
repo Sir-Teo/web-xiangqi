@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { canonicaliseNotationToken, parseNotationRecord } from './xiangqiNotation';
+import { canonicaliseNotationToken } from './xiangqiNotation';
+import { parseNotationRecord } from './notationRecordParse';
 
 /**
  * Common ways a record is written, all naming one game. Skipping a token that carries a

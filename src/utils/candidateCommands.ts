@@ -1,5 +1,9 @@
 import { legalMovesFrom, pieceSide, squareToUci, validateMoveStr, type BoardState, type Side } from './xiangqi';
 
+/**
+ * The candidate comparison's moves, search command and tag; loaded with the engine tools.
+ */
+
 export const MAX_CANDIDATE_MOVES = 5;
 
 export function legalCandidateMoves(board: BoardState, side: Side): string[] {

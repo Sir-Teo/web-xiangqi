@@ -3,6 +3,10 @@ import { englishTranslate } from '../i18n/english';
 import '../i18n/messages/en/utilsTextStartup';
 import type { CloudForcedResult } from './cloudBook';
 
+/**
+ * The cloud book card's score and forced-result wording, loaded with the card.
+ */
+
 const TABLEBASE_NOTE = /\(([WDL])-([A-Z])-(\d{1,5})\)/;
 
 export function readCloudForcedResult(score: number, note = ''): CloudForcedResult | null {

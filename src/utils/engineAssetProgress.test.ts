@@ -4,8 +4,8 @@ import {
     engineDownloadPercent,
     formatEngineDownload,
     formatEngineDownloadShort,
-    shouldPublishAssetProgress,
 } from './engineAssetProgress';
+import { shouldPublishAssetProgress } from './engineAssetPublish';
 
 const MB = 1024 * 1024;
 const at = (loadedMb: number, totalMb = 53, done = false) => ({

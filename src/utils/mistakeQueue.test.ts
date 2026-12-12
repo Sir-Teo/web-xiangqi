@@ -4,12 +4,12 @@ import {
     MAX_MISTAKE_CARDS,
     addMistakes,
     dueMistakes,
-    gradeMistake,
     mistakeCardId,
     nextDueAt,
     parseMistakeQueue,
     type NewMistake,
 } from './mistakeQueue';
+import { gradeMistake } from './mistakeGrading';
 
 const START = 'rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1';
 const mistake = (overrides: Partial<NewMistake> = {}): NewMistake => ({

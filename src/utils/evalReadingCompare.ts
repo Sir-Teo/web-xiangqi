@@ -1,5 +1,9 @@
 import { mateDistanceFromScore, evaluationKindOverride, type EvaluationScoreKind, type EvalReading } from './engineEvalReading';
 
+/**
+ * Comparing and keeping evaluation readings, for the engine session and the graph.
+ */
+
 /** Compare finite, Red-positive readings: losing mate < cp < winning mate. */
 export function compareEvaluationScores(left: number, right: number, leftKind?: EvaluationScoreKind, rightKind?: EvaluationScoreKind): number {
     const leftClass = mateDistanceFromScore(left, leftKind) === null ? 0 : Math.sign(left);

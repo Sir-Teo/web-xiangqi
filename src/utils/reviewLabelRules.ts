@@ -1,6 +1,11 @@
 import type { ReviewMoveQuality } from './review';
 import type { MoverReading, ReviewStanding, ReviewLabelFacts, ReviewMoveLabel } from './reviewLabels';
 
+/**
+ * How a review decides its labels and standings. Only the review's own code grades, so these
+ * stay out of reviewLabels.ts, whose label names first paint shows.
+ */
+
 /** Every label threshold, in the mover's winning chances (0–100, the grades' curve). */
 export const REVIEW_LABEL_THRESHOLDS = {
     /** Winning at or above this; a forced mate for the mover is winning at any distance. */

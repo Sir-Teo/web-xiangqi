@@ -1,6 +1,10 @@
 import { pgnTokens } from './pgnText';
 import { normalizeGameMetadata, type GameMetadata } from './gameMetadata';
 
+/**
+ * Reading PGN headers into game details, for imports and the library.
+ */
+
 /** Read the leading PGN headers only; comments and later games cannot supply tags. */
 export function extractPgnHeaders(text: string): Record<string, string> {
   const tags: Record<string, string> = {};

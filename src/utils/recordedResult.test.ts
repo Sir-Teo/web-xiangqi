@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { extractPgnResult } from './pgnResult';
-import { readRecordedResultPgn, normalizeRecordedResult, recordedResultFromSavedResult } from './recordedResult';
+import { normalizeRecordedResult, recordedResultFromSavedResult } from './recordedResult';
+import { readRecordedResultPgn } from './recordedResultPgn';
 import { planMoveLineImport } from './moveLineImportPlan';
 import { parsePgnCollection } from './pgnCollection';
 import { exportPgnFromMoveTree, exportPgnFromUci } from './gameExport';

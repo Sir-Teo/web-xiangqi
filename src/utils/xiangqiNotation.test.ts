@@ -14,8 +14,8 @@ import {
     canonicaliseNotationToken,
     parseMoveInNotation,
     parseMoveLineInNotation,
-    parseNotationRecord,
 } from './xiangqiNotation';
+import { parseNotationRecord } from './notationRecordParse';
 import { START_FEN, legalMovesFrom, parseFenBoard, pieceSide, squareToUci, type BoardState, type Side } from './xiangqi';
 
 const start = () => parseFenBoard(START_FEN);

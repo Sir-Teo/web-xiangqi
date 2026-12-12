@@ -2,6 +2,10 @@ import { toSearchTerms, toSearchText } from './searchTerms';
 import { readStorage, writeStorage } from './storage';
 import { commandMatches, RECENT_COMMANDS_STORAGE_KEY, MAX_RECENT_COMMANDS, type Command } from './commandPalette';
 
+/**
+ * Ranking palette commands and remembering recent ones; loaded with the palette.
+ */
+
 export function rankCommands(commands: Command[], query: string, recentIds: string[] = []): Command[] {
     const terms = toSearchTerms(query);
     const matched = commands.filter((command) => commandMatches(command, terms));

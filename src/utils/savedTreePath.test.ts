@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { normalizeSavedGame, type SavedGame, type SavedMoveTreeNode } from './gameLibrary';
-import { decodeSavedTreePathParam, findSavedTreePath, isSavedTreePath, normalizeSavedTreePath, savedNodeAtPath } from './savedTreePath';
+import { findSavedTreePath, isSavedTreePath, normalizeSavedTreePath, savedNodeAtPath } from './savedTreePath';
+import { decodeSavedTreePathParam } from './savedTreePathDecode';
 import { buildSavedGamePgn, savedGamePgnInput } from './savedGamePgn';
 import { savedGameLine, savedGamePositionResult } from './savedGameLine';
 import { buildShareUrl } from './shareLink';

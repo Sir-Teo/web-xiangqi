@@ -1,4 +1,5 @@
-import { recordedResultPgn, RESULT_TAG, type RecordedResult } from './recordedResult';
+import { RESULT_TAG, type RecordedResult } from './recordedResult';
+import { recordedResultPgn } from './recordedResultPgn';
 import { normalizeMoveComment } from './moveComment';
 import { normalizeGameMetadata, type GameMetadata } from './gameMetadata';
 import { normalizeMoveEvaluation } from './moveEvaluation';
@@ -13,7 +14,8 @@ import { annotationTokensForMove, type MoveAnnotationInput } from './pgnAnnotati
 import { formatPgnDate } from './pgnDate';
 
 export { formatPgnDate } from './pgnDate';
-export { copyToClipboard, downloadTextFile } from './fileOutput';
+export { downloadTextFile } from './fileOutput';
+export { copyToClipboard } from './clipboard';
 
 function rootCommentText(comment?: string, result?: RecordedResult): string {
     const note = [recordedResultPgn(result), normalizeMoveComment(comment)].filter(Boolean).join(' ');

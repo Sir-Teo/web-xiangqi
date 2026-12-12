@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { START_FEN, parseFenBoard, uciToSquare, type BoardState } from './xiangqi';
-import { formatLineInStyle, parseNotationRecord } from './xiangqiNotation';
+import { formatLineInStyle } from './xiangqiNotation';
+import { parseNotationRecord } from './notationRecordParse';
 
 /**
  * A whole 120-ply game written in Chinese and WXF, then read back: this threads the board

@@ -1,6 +1,7 @@
 /** Starting and grading Train-tab sessions (saved mistakes, puzzles, endgames); bound by `useTrainingQueue`. */
 import type { PuzzleStart } from '../components/Puzzles/puzzleStore';
-import { dueMistakes, gradeMistake, replaceCard, type MistakeCard } from '../utils/mistakeQueue';
+import { dueMistakes, type MistakeCard } from '../utils/mistakeQueue';
+import { gradeMistake, replaceCard } from '../utils/mistakeGrading';
 import type { ClassicEndgame } from '../utils/classicEndgames';
 import { isDrillSuccess } from '../utils/mistakeDrill';
 import type { ReviewKeyMoment } from '../utils/review';

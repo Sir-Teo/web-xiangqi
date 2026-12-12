@@ -23,13 +23,6 @@ export function normalizeSavedTreePath(path: unknown, nodes: SavedMoveTreeNode[]
     return isSavedTreePath(nodes, moves, path) && path.length ? path.slice() : undefined;
 }
 
-export function decodeSavedTreePathParam(raw: string | null, nodes: SavedMoveTreeNode[] | undefined, moves: readonly string[]): number[] | undefined {
-    if (!raw || raw.length > MAX_STUDY_LINE_MOVES * 5) return undefined;
-    const parts = raw.split('.');
-    if (parts.some(part => !/^\d{1,4}$/.test(part))) return undefined;
-    return normalizeSavedTreePath(parts.map(Number), nodes, moves);
-}
-
 function findPath(nodes: SavedMoveTreeNode[] | undefined, moves: readonly string[], offset: number): number[] | null {
     if (offset === moves.length) return [];
     const stack = [{ nodes: nodes ?? [], index: 0 }];

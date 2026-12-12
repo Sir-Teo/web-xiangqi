@@ -4,6 +4,10 @@ import { englishTranslate } from '../i18n/english';
 import '../i18n/messages/en/studyStartup';
 import { normalizeStudyAnalysis, type StudyAnalysis } from './studyAnalysis';
 
+/**
+ * Writing and reading saved analysis as text, for PGN, the library and the analysis card.
+ */
+
 export function studyAnalysisScore(a: StudyAnalysis) {
   const scoreStr = a.scoreKind === 'mate' ? `${a.score < 0 ? '-' : '+'}M${30000 - Math.abs(a.score)}` : String(a.score);
   return formatRedPovEngineScore({ score: a.score, scoreStr }, 'w', 2);

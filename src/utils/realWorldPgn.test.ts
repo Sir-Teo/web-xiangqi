@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { extractUciMoveTree, extractFenTag, stripRecordMetadata } from './moveImport';
-import { parseNotationRecord } from './xiangqiNotation';
+import { parseNotationRecord } from './notationRecordParse';
 import { START_FEN } from './xiangqi';
 
 /** Records as pasted from real software: CRLF, a BOM, full-width punctuation, NAGs, results, several games per file. */

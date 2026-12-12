@@ -14,7 +14,7 @@ import { START_POSITION_FEN } from './xiangqi';
 import { findFenProblem } from './positionSetup';
 import { importProblemText, type ImportProblem } from './importProblem';
 import { parseDhtmlXqRecord } from './dhtmlxq';
-import { parseNotationRecord } from './xiangqiNotation';
+import { parseNotationRecord } from './notationRecordParse';
 import type { SavedMoveTreeNode } from './savedGameFormat';
 
 export type MoveLineImportPlan =

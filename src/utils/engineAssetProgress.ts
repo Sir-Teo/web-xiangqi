@@ -24,17 +24,6 @@ const BYTES_PER_MB = 1024 * 1024;
  */
 export const ASSET_PROGRESS_STEP_BYTES = BYTES_PER_MB;
 
-export function shouldPublishAssetProgress(
-    published: EngineAssetProgress | null,
-    next: EngineAssetProgress
-): boolean {
-    if (!published) return true;
-    if (next.done !== published.done) return true;
-    // A restart goes backwards, which is a change.
-    if (next.loaded < published.loaded) return true;
-    return next.loaded - published.loaded >= ASSET_PROGRESS_STEP_BYTES;
-}
-
 /** Whole percent downloaded, or null when the size was never declared. */
 export function engineDownloadPercent(progress: EngineAssetProgress | null): number | null {
     if (!progress || !Number.isFinite(progress.total) || progress.total <= 0) return null;
