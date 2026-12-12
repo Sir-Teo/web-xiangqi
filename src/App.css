@@ -7790,6 +7790,52 @@ summary:active {
   margin-bottom: 0.4rem;
 }
 
+/* Coach mode folds the graph's State and Position cards and the cloud book's
+   explanation into disclosures; Pro mode shows them outright. */
+.graph-summary-disclosure,
+.cloud-book-about {
+  margin: 0.25rem 0 0;
+}
+
+.graph-summary-disclosure > summary,
+.cloud-book-about > summary {
+  cursor: pointer;
+  width: fit-content;
+  min-height: 24px;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.74rem;
+  color: var(--text-tertiary);
+}
+
+.graph-summary-disclosure > summary::before,
+.cloud-book-about > summary::before {
+  content: "\25B8";
+  font-size: 0.7em;
+  transition: transform 120ms ease;
+}
+
+.graph-summary-disclosure[open] > summary::before,
+.cloud-book-about[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.graph-summary-disclosure > summary::-webkit-details-marker,
+.cloud-book-about > summary::-webkit-details-marker {
+  display: none;
+}
+
+.graph-summary-disclosure > summary,
+.cloud-book-about > summary {
+  list-style: none;
+}
+
+.graph-summary-disclosure[open] > summary,
+.cloud-book-about[open] > summary {
+  margin-bottom: 0.4rem;
+}
+
 /* The WASM core name is a diagnostic; Coach mode keeps it in the engine tab's details. */
 [data-assist-mode="coach"] .top-engine-state .engine-variant {
   display: none;

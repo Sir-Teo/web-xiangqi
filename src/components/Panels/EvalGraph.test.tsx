@@ -230,4 +230,24 @@ describe('Coach mode reads the position in words', () => {
         const html = render({ history: [], currentMoveIndex: -1, currentEval: null, plain: true });
         expect(html).toContain('Not evaluated yet');
     });
+
+    it('folds the State and Position cards under the graph', () => {
+        const plain = render({ history, currentMoveIndex: 1, currentEval: null, plain: true });
+        const disclosure = plain.indexOf('data-testid="graph-summary-disclosure"');
+        expect(disclosure).toBeGreaterThan(plain.indexOf('winrate-graph'));
+        expect(plain.indexOf('graph-plain-position')).toBeGreaterThan(disclosure);
+        expect(plain.slice(disclosure)).toContain('>State<');
+        expect(plain).not.toMatch(/<details[^>]* open/);
+        // Pro keeps its cards above the graph.
+        const pro = render({ history, currentMoveIndex: 1, currentEval: null });
+        expect(pro).not.toContain('graph-summary-disclosure');
+        expect(pro.indexOf('>State<')).toBeLessThan(pro.indexOf('winrate-graph'));
+    });
+
+    it('keeps a paused search in view', () => {
+        const plain = render({ history, currentMoveIndex: 1, currentEval: null, plain: true, activity: 'background' });
+        expect(plain.indexOf('graph-summary-card-stalled')).toBeGreaterThan(-1);
+        expect(plain.indexOf('graph-summary-card-stalled')).toBeLessThan(plain.indexOf('winrate-graph'));
+        expect(plain.match(/>State</g)).toHaveLength(1);
+    });
 });

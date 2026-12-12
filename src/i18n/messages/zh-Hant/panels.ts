@@ -179,6 +179,7 @@ export const panels: AreaTranslation<typeof source> = {
     'panels.strip.playUpToTitle': '沿最佳變例走到 {move}',
     'panels.strip.playUpToLabel': '沿引擎最佳變例走到第 {index} 步：{move}',
     'panels.lines.label': '引擎變例',
+    'panels.graph.summaryDisclosure': '分析狀態與局面',
 
 
     'panels.graph.state': '狀態',

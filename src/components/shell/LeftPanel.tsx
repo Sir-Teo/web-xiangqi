@@ -33,6 +33,7 @@ import type { CloudPvState } from '../../hooks/useCloudPv';
 import type { LibraryPositionReport } from '../../utils/positionExplorer';
 import type { LibraryState } from '../../utils/gameLibrary';
 import { useI18n } from '../../i18n/react';
+import '../../i18n/messages/en/shell';
 import { DEFAULT_PANEL_WIDTH } from '../../utils/panelWidth';
 
 const LazyLibraryPanel = React.lazy(() =>
@@ -385,13 +386,23 @@ export function LeftPanel({
                   </div>
                   {!cloudBookEnabled ? (
                     <>
-                      <p className="library-explorer-note">
-                        What is played here, from the {CLOUD_BOOK_SITE_NAME} database, and its ruling on a repetition. Sends this position -- and, once a position repeats, the moves that led to it -- and nothing else, to {CLOUD_BOOK_SITE_NAME}.
-                      </p>
+                      {/* Coach folds the explanation into a disclosure; the button still carries it. */}
+                      {(() => {
+                        const about = <p className="library-explorer-note" id="cloud-book-about">
+                          What is played here, from the {CLOUD_BOOK_SITE_NAME} database, and its ruling on a repetition. Sends this position -- and, once a position repeats, the moves that led to it -- and nothing else, to {CLOUD_BOOK_SITE_NAME}.
+                        </p>;
+                        return assistMode === 'pro' ? about : (
+                          <details className="cloud-book-about" data-testid="cloud-book-about">
+                            <summary>{t('shell.cloudBookAbout')}</summary>
+                            {about}
+                          </details>
+                        );
+                      })()}
                       <button
                         type="button"
                         className="chip-btn cloud-book-toggle"
                         onClick={() => setCloudBookEnabled(true)}
+                        aria-describedby="cloud-book-about"
                         data-testid="cloud-book-enable"
                       >
                         Turn on

@@ -179,6 +179,7 @@ export const panels = {
     'panels.strip.playUpToTitle': 'Play the best line up to {move}',
     'panels.strip.playUpToLabel': 'Play the engine\'s best line up to move {index}, {move}',
     'panels.lines.label': 'Engine lines',
+    'panels.graph.summaryDisclosure': 'Analysis state and position',
 
 
     'panels.graph.state': 'State',

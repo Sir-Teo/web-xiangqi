@@ -495,43 +495,42 @@ export const EvalGraph = React.memo(function EvalGraph({
         return () => observer.disconnect();
     }, [tooltipVisible]);
 
+    const stalled = isAnalysisActivityStalled(activity);
+    // A backgrounded tab pauses search; say so, since nothing else on screen shows it.
+    const stateCard = (
+        <div
+            className={`graph-summary-card${stalled ? ' graph-summary-card-stalled' : ''}`}
+            title={describeAnalysisActivity(activity, t)}
+        >
+            <span>{t('panels.graph.state')}</span>
+            <strong>{formatAnalysisActivity(activity, t)}</strong>
+            {stalled ? (
+                <em className="graph-summary-hint">{t('panels.graph.tabInBackground')}</em>
+            ) : null}
+        </div>
+    );
     return (
         <div className="graph-wrap">
-            <div className={`graph-summary${plain ? ' graph-summary-plain' : ''}`}>
-                {/* A backgrounded tab pauses search; say so, since nothing else on screen shows it. */}
-                <div
-                    className={`graph-summary-card${isAnalysisActivityStalled(activity) ? ' graph-summary-card-stalled' : ''}`}
-                    title={describeAnalysisActivity(activity, t)}
-                >
-                    <span>{t('panels.graph.state')}</span>
-                    <strong>{formatAnalysisActivity(activity, t)}</strong>
-                    {isAnalysisActivityStalled(activity) ? (
-                        <em className="graph-summary-hint">{t('panels.graph.tabInBackground')}</em>
-                    ) : null}
-                </div>
-                {plain ? (
-                    <div className="graph-summary-card" data-testid="graph-plain-position">
-                        <span>{t('panels.graph.position')}</span>
-                        <strong title={currentPoint?.boundText ?? currentPerspectiveDisplay}>{currentPlainDisplay}</strong>
-                        {currentPlainNumber && currentAdvantage ? <em className="graph-summary-number">{currentPlainNumber}</em> : null}
+            {/* Coach keeps the graph first: its State and Position cards fold under it, except a stall. */}
+            {plain && stalled ? <div className="graph-summary graph-summary-plain">{stateCard}</div> : null}
+            {plain ? null : (
+                <div className="graph-summary">
+                    {stateCard}
+                    <div className="graph-summary-card">
+                        <span>{t('panels.graph.current')}</span>
+                        <strong title={currentPoint?.boundText}>{currentPerspectiveDisplay}</strong>
                     </div>
-                ) : null}
-                {plain ? null : <>
-                <div className="graph-summary-card">
-                    <span>{t('panels.graph.current')}</span>
-                    <strong title={currentPoint?.boundText}>{currentPerspectiveDisplay}</strong>
+                    <div className="graph-summary-card">
+                        <span>{t('panels.graph.swing')}</span>
+                        <strong>{formatEval(swing, t, 'cp')}</strong>
+                    </div>
+                    <div className="graph-summary-card">
+                        <span>{t('panels.graph.branches')}</span>
+                        {/* Continuations leaving the current move, not whether it is the main line. */}
+                        <strong>{currentBranchCount > 1 ? t('panels.graph.branchLines', { count: currentBranchCount }) : t('panels.graph.none')}</strong>
+                    </div>
                 </div>
-                <div className="graph-summary-card">
-                    <span>{t('panels.graph.swing')}</span>
-                    <strong>{formatEval(swing, t, 'cp')}</strong>
-                </div>
-                <div className="graph-summary-card">
-                    <span>{t('panels.graph.branches')}</span>
-                    {/* Continuations leaving the current move, not whether it is the main line. */}
-                    <strong>{currentBranchCount > 1 ? t('panels.graph.branchLines', { count: currentBranchCount }) : t('panels.graph.none')}</strong>
-                </div>
-                </>}
-            </div>
+            )}
             <div className="graph-scroll" ref={viewportRef}>
                 <div className="graph-scroll-inner">
                     <div className={`graph-svg-stage ${isSweepingLoad ? 'graph-svg-stage-sweeping' : ''}`}>
@@ -737,7 +736,19 @@ export const EvalGraph = React.memo(function EvalGraph({
                 <span data-testid="graph-current-point">{currentPoint?.moveIndex === -1 ? t('panels.graph.startPosition') : t('panels.graph.pointPly', { point: formatPointLabel(currentPoint, t), ply: currentPoint?.ply ?? 0 })}</span>
                 <strong title={currentPoint?.boundText}>{plain ? currentPlainNumber ?? t('panels.graph.notEvaluated') : currentPerspectiveDisplay}</strong>
             </div>
-            {plain ? null : (
+            {plain ? (
+                <details className="graph-summary-disclosure" data-testid="graph-summary-disclosure">
+                    <summary>{t('panels.graph.summaryDisclosure')}</summary>
+                    <div className="graph-summary graph-summary-plain">
+                        {stalled ? null : stateCard}
+                        <div className="graph-summary-card" data-testid="graph-plain-position">
+                            <span>{t('panels.graph.position')}</span>
+                            <strong title={currentPoint?.boundText ?? currentPerspectiveDisplay}>{currentPlainDisplay}</strong>
+                            {currentPlainNumber && currentAdvantage ? <em className="graph-summary-number">{currentPlainNumber}</em> : null}
+                        </div>
+                    </div>
+                </details>
+            ) : (
                 <div className="graph-extrema">
                     <span>{t('panels.graph.peakRed', { eval: formatEval(highestEval, t, highestKind) })}</span>
                     <span>{t('panels.graph.peakBlack', { eval: formatEval(lowestEval === null ? null : -lowestEval, t, lowestKind) })}</span>
