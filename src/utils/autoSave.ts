@@ -15,8 +15,13 @@ export const AUTO_SAVE_MAX_BYTES = 2 * 1024 * 1024;
 /** Fixed, because there is only ever one auto-save. */
 export const AUTO_SAVE_ID = 'auto-save';
 
-export type AutoSaveInput = Omit<SavedGame, 'id' | 'savedAt'> & { sourceLibrary?: LibrarySource };
-export type AutoSavedGame = { version: 1; savedAt: number; game: SavedGame; sourceLibrary?: LibrarySource };
+/**
+ * `clock` is a timed game's clock (`savedClock.ts`). It stays in the recovery copy, never
+ * reaches the library, and is checked only when it is resumed, which keeps the check off the
+ * startup path: a damaged clock then costs only the clock.
+ */
+export type AutoSaveInput = Omit<SavedGame, 'id' | 'savedAt'> & { sourceLibrary?: LibrarySource; clock?: unknown };
+export type AutoSavedGame = { version: 1; savedAt: number; game: SavedGame; sourceLibrary?: LibrarySource; clock?: object };
 export type AutoSaveWriteResult = 'saved' | 'too-large' | 'empty' | 'failed';
 
 type AutoSaveStorage = KeyValueStorage;
@@ -70,7 +75,8 @@ export function parseAutoSaveEnvelope(raw: string): { snapshot: AutoSavedGame | 
         const game = normalizeSavedGame(parsed.game);
         if (!game) return { snapshot: null };
         const sourceLibrary = normalizeLibrarySource(parsed.sourceLibrary);
-        return { snapshot: { version: 1, savedAt: parsed.savedAt, game, ...(sourceLibrary ? { sourceLibrary } : {}) },
+        const clock = parsed.clock && typeof parsed.clock === 'object' ? parsed.clock : null;
+        return { snapshot: { version: 1, savedAt: parsed.savedAt, game, ...(sourceLibrary ? { sourceLibrary } : {}), ...(clock ? { clock } : {}) },
             ...(typeof parsed.draftId === 'string' && parsed.draftId ? { draftId: parsed.draftId } : {}) };
     } catch {
         return { snapshot: null };
@@ -105,12 +111,13 @@ export function prepareAutoSavedGame(game: AutoSaveInput, savedAt = Date.now(), 
         if (exceedsRecoveryMoveLimit(game)) {
             return { result: 'too-large' };
         }
-        const { sourceLibrary, ...gameData } = game;
+        const { sourceLibrary, clock, ...gameData } = game;
         const snapshot: AutoSavedGame = {
             version: 1,
             savedAt,
             game: { ...gameData, id: AUTO_SAVE_ID, savedAt },
             sourceLibrary: normalizeLibrarySource(sourceLibrary),
+            ...(clock && typeof clock === 'object' ? { clock } : {}),
         };
         const serialized = JSON.stringify(snapshot);
         if (getSerializedByteLength(serialized) > AUTO_SAVE_MAX_BYTES) {

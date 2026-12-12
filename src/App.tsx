@@ -765,7 +765,7 @@ function App() {
       setGameMetadata((metadata) => ({ ...metadata, termination: 'time forfeit' }));
     },
   });
-  const { armForNewGame, fitAiDelay: fitClockAiDelay, fitAiSearch: fitClockAiSearch } = gameClock;
+  const { armForNewGame, resumeForNewGame: resumeGameClock, save: saveGameClock, fitAiDelay: fitClockAiDelay, fitAiSearch: fitClockAiSearch } = gameClock;
 
   const {
     status: reviewStatus,
@@ -3910,6 +3910,10 @@ function App() {
     }
     return stored;
   }, [gameIdentity, rootNodeId]);
+  /** The recovery copy also keeps a timed game's clock; a library save never does. */
+  const recoveryCopy = useCallback(
+    (snapshot: typeof currentGameSnapshot) => ({ ...snapshotForStorage(snapshot), clock: saveGameClock() }),
+    [saveGameClock, snapshotForStorage]);
 
   const reportSaveResult = useCallback((saved: SavedGame | null) => {
     if (saved) setLoadedSavedStudy(saved);
@@ -4319,7 +4323,7 @@ function App() {
     if (!autoSaveChecked || autoSaveRecovery) return;
     const controller = new AbortController();
     const timeout = window.setTimeout(() => {
-      const snapshot = snapshotForStorage(currentGameSnapshot);
+      const snapshot = recoveryCopy(currentGameSnapshot);
       if (!shouldPrepareAutoSaveInWorker(snapshot)) { persistAutoSave(snapshot); return; }
       autoSaveJobRef.current?.abort();
       autoSaveJobRef.current = controller;
@@ -4335,7 +4339,7 @@ function App() {
       controller.abort();
       if (autoSaveJobRef.current === controller) autoSaveJobRef.current = null;
     };
-  }, [autoSaveChecked, autoSaveRecovery, currentGameSnapshot, persistAutoSave, snapshotForStorage]);
+  }, [autoSaveChecked, autoSaveRecovery, currentGameSnapshot, persistAutoSave, recoveryCopy]);
 
   const currentGameSnapshotRef = useRef(currentGameSnapshot);
   useLayoutEffect(() => {
@@ -4346,7 +4350,7 @@ function App() {
    * Also flush on `pagehide`: mobile browsers can discard a background tab before the
    * debounce fires. The note draft is merged in since it has not reached the tree yet.
    */
-  const recoverySnapshot = useCallback(() => snapshotForStorage(currentGameSnapshotRef.current), [snapshotForStorage]);
+  const recoverySnapshot = useCallback(() => recoveryCopy(currentGameSnapshotRef.current), [recoveryCopy]);
 
   const lastCheckpointRef = useRef<{ signature: string; id: string } | null>(null);
   useLayoutEffect(() => {
@@ -4355,7 +4359,9 @@ function App() {
       autoSaveJobRef.current = null;
       const snapshot = recoverySnapshot();
       if (!isWorthAutoSaving(snapshot)) return true;
-      const signature = JSON.stringify(snapshot);
+      // The same game checkpointed twice is one copy, however its clock has moved.
+      const { clock: _clock, ...game } = snapshot;
+      const signature = JSON.stringify(game);
       if (signature === lastCheckpointRef.current?.signature && readAutoSaveDrafts().some(draft => draft.draftId === lastCheckpointRef.current?.id)) return true;
       const id = `checkpoint-${createSavedGameId()}`;
       const result = writeAutoSaveDraft(snapshot, undefined, Date.now(), id);
@@ -4419,13 +4425,14 @@ function App() {
       setDiscardedAutoSave({ snapshot: discardedAutoSave.snapshot, failed: true });
       return;
     }
+    resumeGameClock(discardedAutoSave.snapshot.clock ?? null);
     // Write back immediately rather than after the debounce, so closing the tab cannot lose
     // the game again; `persistAutoSave` reports storage failures as usual.
-    persistAutoSave({ ...discardedAutoSave.snapshot.game, sourceLibrary: discardedAutoSave.snapshot.sourceLibrary });
+    persistAutoSave({ ...discardedAutoSave.snapshot.game, sourceLibrary: discardedAutoSave.snapshot.sourceLibrary, clock: discardedAutoSave.snapshot.clock });
     dismissDiscardedAutoSave();
     const sourceLibrary = discardedAutoSave.snapshot.sourceLibrary;
     void readLibraryGames().then(games => setLoadedSavedStudy(resolveLibrarySource(sourceLibrary, games)));
-  }, [discardedAutoSave, discardedAutoSaveTimeout, dismissDiscardedAutoSave, handleLoadGame, persistAutoSave, readLibraryGames]);
+  }, [discardedAutoSave, discardedAutoSaveTimeout, dismissDiscardedAutoSave, handleLoadGame, persistAutoSave, readLibraryGames, resumeGameClock]);
 
   const restoreAutoSavedGame = useCallback(async () => {
     if (!autoSaveRecovery) return;
@@ -4437,17 +4444,19 @@ function App() {
       return;
     }
     setRecoveryError(null);
+    // A timed game comes back with the time each side had, stopped until play resumes.
+    resumeGameClock(autoSaveRecovery.clock ?? null);
     const source = resolveLibrarySource(autoSaveRecovery.sourceLibrary, games);
     setLoadedSavedStudy(source);
     if (autoSaveRecovery.sourceLibrary && !source) {
       setShareLinkNotice({ tone: 'warning', text: t('app.recoveredSeparate'), detail: t('app.recoveredSeparateDetail') });
     }
-    if (restored && writeAutoSaveDraft({ ...autoSaveRecovery.game, sourceLibrary: source ? librarySource(source) : undefined }) === 'saved') {
+    if (restored && writeAutoSaveDraft({ ...autoSaveRecovery.game, sourceLibrary: source ? librarySource(source) : undefined, clock: autoSaveRecovery.clock }) === 'saved') {
       clearAutoSaveDraft(autoSaveRecovery.draftId);
       setRecoveryState(state => ({ ...state, drafts: state.drafts.filter(draft => draft.draftId !== autoSaveRecovery.draftId) }));
     }
     setAutoSaveRecovery(null);
-  }, [autoSaveRecovery, handleLoadGame, readLibraryGames, t]);
+  }, [autoSaveRecovery, handleLoadGame, readLibraryGames, resumeGameClock, t]);
 
   useEffect(() => {
     const onSaveShortcut = (event: KeyboardEvent) => {
@@ -5264,7 +5273,7 @@ function App() {
           autoSaveIssue={autoSaveIssue}
           handleDownloadPgn={handleDownloadPgn}
           exportFailureKey={exportFailureKey}
-          retryAutoSave={() => persistAutoSave(snapshotForStorage(currentGameSnapshot))}
+          retryAutoSave={() => persistAutoSave(recoveryCopy(currentGameSnapshot))}
           emptySavedStudy={emptySavedStudy}
         />
       </div>

@@ -2,10 +2,12 @@
  * A timed game's clock, driven by the board: `useGameClock` creates one when a timed game
  * starts (this module loads only then) and feeds it the position after every change.
  */
-import { budgetAiMoveTime, createClockStore, remainingAt, TIMED_AI_DELAY_MS, type ClockStore } from './gameClock';
+import { budgetAiMoveTime, createClockStore, remainingAt, saveClock, TIMED_AI_DELAY_MS, type ClockStore, type SavedClock } from './gameClock';
 import type { AiSearchConfig } from './aiOpponent';
 import type { ClockSide, TimeControl } from './timeControl';
 import type { MoveTreeStructure } from '../hooks/useXiangqi';
+
+export { normalizeSavedClock } from './savedClock';
 
 export interface ClockSessionInput {
     nodeId: string;
@@ -21,6 +23,8 @@ export interface ClockSession {
     sync: (input: ClockSessionInput) => void;
     subscribe: (listener: () => void) => () => void;
     flagged: () => ClockSide | null;
+    /** Each side's time now, for the recovery copy. */
+    save: () => SavedClock | null;
     fitAiSearch: (config: AiSearchConfig) => AiSearchConfig;
     fitAiDelay: (delayMs: number) => number;
     dispose: () => void;
@@ -29,14 +33,18 @@ export interface ClockSession {
 /**
  * `onFlag` runs when a flag falls, with the node the board was on, and again whenever the
  * board comes back to that node while the game reads as unfinished, so the result stays.
+ * `saved` resumes a clock from the recovery copy, stopped, with the time each side had; a
+ * flag that fell before the copy was written is not reported again (the game keeps its result).
  */
 export function createClockSession(
     control: TimeControl,
     onFlag: (loser: ClockSide, nodeId: string) => void,
     now?: () => number,
+    saved?: SavedClock,
 ): ClockSession {
     const store = createClockStore(now);
-    store.start(control);
+    if (saved) store.restore(saved);
+    else store.start(control);
     let previous: { nodeId: string; structure: MoveTreeStructure } | null = null;
     let flag: { side: ClockSide; nodeId: string } | null = null;
 
@@ -63,6 +71,10 @@ export function createClockSession(
         },
         subscribe: store.subscribe,
         flagged: () => store.getState()?.flagged ?? null,
+        save() {
+            const state = store.getState();
+            return state ? saveClock(state, store.now()) : null;
+        },
         fitAiSearch(config) {
             const state = store.getState();
             if (!state?.running || state.flagged) return config;

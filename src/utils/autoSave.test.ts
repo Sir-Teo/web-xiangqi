@@ -234,3 +234,39 @@ describe('unchanged autosave flushes', () => {
         expect(readAutoSavedGame(storage)?.savedAt).toBe(2);
     });
 });
+
+describe('a timed game\'s clock', () => {
+    const clock = { control: { initialMs: 300_000, incrementMs: 3_000 }, remaining: { w: 251_000, b: 288_500 }, started: true, flagged: null };
+
+    it('is kept beside the game, never inside it', () => {
+        const { storage, entries } = stubStorage();
+        expect(writeAutoSavedGame({ ...GAME, clock }, storage, 10)).toBe('saved');
+        const restored = readAutoSavedGame(storage);
+        expect(restored?.clock).toEqual(clock);
+        expect(restored?.game).not.toHaveProperty('clock');
+        expect(JSON.parse(entries.get(AUTO_SAVED_GAME_KEY)!).game).not.toHaveProperty('clock');
+    });
+
+    it('is rewritten when only the time changed', () => {
+        const { storage } = stubStorage();
+        writeAutoSavedGame({ ...GAME, clock }, storage, 10);
+        writeAutoSavedGame({ ...GAME, clock: { ...clock, remaining: { w: 250_000, b: 288_500 } } }, storage, 11);
+        expect(readAutoSavedGame(storage)?.clock).toMatchObject({ remaining: { w: 250_000 } });
+    });
+
+    it('is left out for an untimed game; anything but an object is dropped on reading', () => {
+        const { storage, entries } = stubStorage();
+        writeAutoSavedGame({ ...GAME, clock: null }, storage, 10);
+        expect(readAutoSavedGame(storage)).not.toHaveProperty('clock');
+        const raw = JSON.parse(entries.get(AUTO_SAVED_GAME_KEY)!);
+        for (const damaged of ['5+3', 42, true]) {
+            entries.set(AUTO_SAVED_GAME_KEY, JSON.stringify({ ...raw, clock: damaged }));
+            const restored = readAutoSavedGame(storage);
+            expect(restored?.game.moves).toEqual(GAME.moves);
+            expect(restored).not.toHaveProperty('clock');
+        }
+        // An object is checked when the clock resumes (normalizeSavedClock), not at startup.
+        entries.set(AUTO_SAVED_GAME_KEY, JSON.stringify({ ...raw, clock: { remaining: -5 } }));
+        expect(readAutoSavedGame(storage)?.clock).toEqual({ remaining: -5 });
+    });
+});

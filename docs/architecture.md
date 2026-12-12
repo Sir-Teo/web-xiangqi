@@ -262,9 +262,13 @@ against the engine; never engine against engine) gets a clock per side.
   increment). Loading the engine counts against its clock.
 - Rematch from the game-over dialog keeps the time control. Starting from a
   FEN, an import or a saved game is untimed.
-- Clocks are not autosaved: a restored game opens as a study in Analysis,
-  where a clock would not run, and its TimeControl, Termination and result
-  survive in the record.
+- The recovery copy keeps the clock beside the game (`utils/savedClock.ts`),
+  never in the library: each side's time as of the last move, or of the moment
+  the page was hidden, and the flag. A restored game opens in Analysis with
+  its clock stopped; back in Play, the side to move's clock runs again from
+  the saved time. The clock is checked only when it resumes (`normalizeSavedClock`,
+  loaded with the clock), so the check stays off the startup path; a damaged
+  clock costs only the clock, and the game comes back untimed.
 
 ## Invariants
 
