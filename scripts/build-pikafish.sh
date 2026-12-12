@@ -6,7 +6,7 @@ UPSTREAM_DIR="${PIKAFISH_UPSTREAM_DIR:-$ROOT/.deps/pikafish}"
 UPSTREAM_URL="${PIKAFISH_UPSTREAM_URL:-https://github.com/official-pikafish/Pikafish}"
 # Keep CI/CD reproducible. Update this only after refreshing
 # patches/pikafish-wasm.patch and public/pikafish.nnue together.
-UPSTREAM_REF="${PIKAFISH_UPSTREAM_REF:-beeca5cc785ceb2026c5f9248f6e057573b12906}"
+UPSTREAM_REF="${PIKAFISH_UPSTREAM_REF:-908ef41bfba45b56c3379cbf8e4d88058fcb02aa}"
 EMSDK_DIR="${EMSDK_DIR:-$ROOT/.deps/emsdk}"
 DIST_DIR="$ROOT/dist"
 PUBLIC_DIR="$ROOT/public"
@@ -14,8 +14,8 @@ PATCH_FILE="$ROOT/patches/pikafish-wasm.patch"
 WASM_PROFILE="${WASM_PROFILE-release}"
 WASM_ALLOW_MEMORY_GROWTH="${WASM_ALLOW_MEMORY_GROWTH-yes}"
 WASM_INITIAL_MEMORY="${WASM_INITIAL_MEMORY:-134217728}"
-WASM_MAXIMUM_MEMORY="${WASM_MAXIMUM_MEMORY:-2147483648}"
-WASM_STACK_SIZE="${WASM_STACK_SIZE:-8388608}"
+WASM_MAXIMUM_MEMORY="${WASM_MAXIMUM_MEMORY:-1073741824}"
+WASM_STACK_SIZE="${WASM_STACK_SIZE:-3145728}"
 WASM_DEFAULT_PTHREAD_STACK_SIZE="${WASM_DEFAULT_PTHREAD_STACK_SIZE:-$WASM_STACK_SIZE}"
 WASM_PTHREAD_POOL_SIZE="${WASM_PTHREAD_POOL_SIZE:-12}"
 WASM_ENABLE_LTO="${WASM_ENABLE_LTO-yes}"
@@ -150,6 +150,8 @@ copy_flavor_artifacts pikafish-core
 if [ "$WASM_BUILD_SIMD" = "yes" ]; then
   build_flavor threaded yes
   copy_flavor_artifacts pikafish-core-simd
+  build_flavor threaded relaxed
+  copy_flavor_artifacts pikafish-core-relaxed-simd
 fi
 
 build_flavor single no
@@ -158,6 +160,8 @@ copy_flavor_artifacts pikafish-core-single
 if [ "$WASM_BUILD_SIMD" = "yes" ]; then
   build_flavor single yes
   copy_flavor_artifacts pikafish-core-single-simd
+  build_flavor single relaxed
+  copy_flavor_artifacts pikafish-core-single-relaxed-simd
 fi
 
 if ! has_text 'const BUILD_HAS_SIMD = true;' "$ROOT/templates/pikafish.js"; then
@@ -195,7 +199,7 @@ cp "$STAGED_PUBLIC_DIR/"* "$PUBLIC_DIR/"
 # Remove skipped outputs only after a successful publish; the scalar wrapper never requests them.
 if [ "$WASM_BUILD_SIMD" = "no" ]; then
   for target_dir in "$DIST_DIR" "$PUBLIC_DIR"; do
-    for base in pikafish-core-simd pikafish-core-single-simd; do
+    for base in pikafish-core-simd pikafish-core-relaxed-simd pikafish-core-single-simd pikafish-core-single-relaxed-simd; do
       rm -f "$target_dir/$base.js" "$target_dir/$base.wasm" "$target_dir/$base.worker.js"
     done
   done

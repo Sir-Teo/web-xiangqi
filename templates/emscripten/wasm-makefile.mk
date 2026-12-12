@@ -1,36 +1,43 @@
-# Emscripten build override for Pikafish -> threaded/single + SIMD/non-SIMD WASM flavors
+# Emscripten build override for Pikafish -> threaded/single x scalar/SIMD/relaxed-SIMD WASM flavors
+WASM_SIMD ?= no
+ifeq ($(filter $(WASM_SIMD),no yes relaxed),)
+$(error WASM_SIMD must be no, yes or relaxed)
+endif
+
+WASM_SIMD_SUFFIX = $(if $(filter yes,$(WASM_SIMD)),-simd,$(if $(filter relaxed,$(WASM_SIMD)),-relaxed-simd,))
+WASM_SIMD_NAME = $(if $(filter yes,$(WASM_SIMD)),Simd,$(if $(filter relaxed,$(WASM_SIMD)),RelaxedSimd,))
 ifeq ($(WASM_SINGLE_THREADED),yes)
-ifeq ($(WASM_SIMD),yes)
-EXE = pikafish-core-single-simd.js
-WASM_EXPORT_NAME = PikafishCoreSingleSimd
+EXE = pikafish-core-single$(WASM_SIMD_SUFFIX).js
+WASM_EXPORT_NAME = PikafishCoreSingle$(WASM_SIMD_NAME)
 else
-EXE = pikafish-core-single.js
-WASM_EXPORT_NAME = PikafishCoreSingle
-endif
-else
-ifeq ($(WASM_SIMD),yes)
-EXE = pikafish-core-simd.js
-WASM_EXPORT_NAME = PikafishCoreSimd
-else
-EXE = pikafish-core.js
-WASM_EXPORT_NAME = PikafishCore
-endif
+EXE = pikafish-core$(WASM_SIMD_SUFFIX).js
+WASM_EXPORT_NAME = PikafishCore$(WASM_SIMD_NAME)
 endif
 
 COMP = em++
 CXX = em++
-comp = mingw
+comp = clang
 KERNEL = Emscripten
 OS = Emscripten
+# Not upstream's `wasm32`: its block adds -pthread and its own memory flags to every flavor.
 arch = any
 bits = 64
-SUPPORTED_ARCH=true
+SUPPORTED_ARCH = true
+
+# The SIMD flavors take upstream's wasm32 code paths: SSE4.1 through Emscripten's x86
+# intrinsic headers, plus the wasm-specific NNUE sequences guarded by __wasm__.
+ifneq ($(WASM_SIMD),no)
+sse = yes
+sse2 = yes
+ssse3 = yes
+sse41 = yes
+endif
 
 WASM_PROFILE ?= release
 WASM_ALLOW_MEMORY_GROWTH ?= yes
 WASM_INITIAL_MEMORY ?= 134217728
-WASM_MAXIMUM_MEMORY ?= 2147483648
-WASM_STACK_SIZE ?= 8388608
+WASM_MAXIMUM_MEMORY ?= 1073741824
+WASM_STACK_SIZE ?= 3145728
 WASM_DEFAULT_PTHREAD_STACK_SIZE ?= $(WASM_STACK_SIZE)
 WASM_PTHREAD_POOL_SIZE ?= 12
 WASM_ENABLE_LTO ?= yes
@@ -47,10 +54,11 @@ validate_wasm_boolean = $(if $(and $(filter 1,$(words $($(1)))),$(filter yes no 
 $(foreach setting,WASM_ALLOW_MEMORY_GROWTH WASM_ENABLE_LTO WASM_DISABLE_RTTI,$(call validate_wasm_boolean,$(setting)))
 
 # zstd ships an x86_64 asm file that cannot be assembled for wasm.
-SRCS := $(filter-out ./external/decompress/huf_decompress_amd64.S, $(SRCS))
+SRCS := $(filter-out ./external/decompress/huf_decompress_amd64.S external/decompress/huf_decompress_amd64.S, $(SRCS))
 OBJS := $(filter-out huf_decompress_amd64.o, $(OBJS))
 
-EM_CXXFLAGS += -DPOSIXALIGNEDALLOC
+# popcnt is a core wasm instruction, so every flavor gets it.
+EM_CXXFLAGS += -DUSE_POPCNT -DUSE_SLOPPY_ATOMICS -DPOSIXALIGNEDALLOC -funroll-loops
 ifneq ($(filter 1 yes true,$(WASM_DISABLE_RTTI)),)
 EM_CXXFLAGS += -fno-rtti
 endif
@@ -70,20 +78,27 @@ EM_LDFLAGS += -s MODULARIZE=1
 EM_LDFLAGS += -s EXPORT_NAME=\"$(WASM_EXPORT_NAME)\"
 EM_LDFLAGS += -sEXPORTED_RUNTIME_METHODS=['ccall','FS']
 EM_LDFLAGS += -sEXPORTED_FUNCTIONS=['_main','_command']
+# Emscripten's default list (src/settings.js) plus the two templates/pikafish.js passes, which
+# 6.0.2 dropped from it. Without mainScriptUrlOrBlob pthread workers load `undefined` and the
+# threaded core never answers `readyok`.
+EM_LDFLAGS += -sINCOMING_MODULE_JS_API=['ENVIRONMENT','arguments','canvas','dynamicLibraries','elementPointerLock','instantiateWasm','locateFile','monitorRunDependencies','noExitRuntime','noInitialRun','onAbort','onExit','onRuntimeInitialized','postRun','preInit','preRun','print','printErr','setStatus','statusMessage','stderr','stdin','stdout','thisProgram','wasm','websocket','mainScriptUrlOrBlob','wasmBinary']
 
 ifeq ($(WASM_SIMD),yes)
 EM_CXXFLAGS += -msimd128
 EM_LDFLAGS += -msimd128
 endif
+ifeq ($(WASM_SIMD),relaxed)
+# No contraction: relaxed SIMD would fuse multiply-adds (f64x2.relaxed_madd) only where the
+# CPU has FMA, so the WDL model behind reported centipawns would differ between machines.
+EM_CXXFLAGS += -msimd128 -mrelaxed-simd -ffp-contract=off
+EM_LDFLAGS += -msimd128 -mrelaxed-simd
+endif
 
 ifeq ($(WASM_SINGLE_THREADED),yes)
 EM_CXXFLAGS += -D__EMSCRIPTEN_SINGLE_THREADED__
-EM_LDFLAGS += -s USE_PTHREADS=0
 else
-EM_CXXFLAGS += -pthread
-EM_CXXFLAGS += -Wno-pthreads-mem-growth
-EM_LDFLAGS += -pthread
-EM_LDFLAGS += -s USE_PTHREADS=1
+EM_CXXFLAGS += -pthread -Wno-pthreads-mem-growth
+EM_LDFLAGS += -pthread -Wno-pthreads-mem-growth
 EM_LDFLAGS += -s DEFAULT_PTHREAD_STACK_SIZE=$(WASM_DEFAULT_PTHREAD_STACK_SIZE)
 EM_LDFLAGS += -s PTHREAD_POOL_SIZE=$(WASM_PTHREAD_POOL_SIZE)
 endif

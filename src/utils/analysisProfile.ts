@@ -176,7 +176,7 @@ export function detectDeviceTier(input: DeviceProfileInput = {}): DeviceProfile 
 
 /**
  * The hash sizes a tier may be asked for, smallest first. Ceilings leave room under the
- * core's 2GB `MAXIMUM_MEMORY` for the engine and NNUE.
+ * core's 1GB `MAXIMUM_MEMORY` for the engine, its threads and NNUE.
  */
 const HASH_CHOICES_BY_TIER: Record<DeviceTier, readonly number[]> = {
     low: [16, 24, 48],

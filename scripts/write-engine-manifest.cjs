@@ -4,7 +4,7 @@ const { createHash } = require('node:crypto');
 
 function writeEngineManifest(directory) {
   const assets = {};
-  const files = fs.readdirSync(directory).filter(name => /^pikafish-core(?:-single)?(?:-simd)?\.(?:js|wasm)$/.test(name) || name === 'pikafish.nnue').sort();
+  const files = fs.readdirSync(directory).filter(name => /^pikafish-core(?:-single)?(?:-simd|-relaxed-simd)?\.(?:js|wasm)$/.test(name) || name === 'pikafish.nnue').sort();
   for (const name of files) {
     const bytes = fs.readFileSync(path.join(directory, name));
     assets[name] = { sha256: createHash('sha256').update(bytes).digest('hex'), size: bytes.length };

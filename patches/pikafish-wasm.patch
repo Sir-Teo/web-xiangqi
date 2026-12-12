@@ -1,21 +1,11 @@
 diff --git a/src/Makefile b/src/Makefile
-index 6f209a2..157b045 100644
+index 9f2f241e..e9241e6d 100644
 --- a/src/Makefile
 +++ b/src/Makefile
-@@ -135,7 +135,7 @@ ifeq ($(ARCH), $(filter $(ARCH), \
-                  x86-64-avx512icl x86-64-vnni512 x86-64-avx512 x86-64-avxvnni \
-                  x86-64-bmi2 x86-64-avx2 x86-64-sse41-popcnt x86-64-modern x86-64-ssse3 x86-64-sse3-popcnt \
-                  x86-64 x86-32-sse41-popcnt x86-32-sse2 x86-32 ppc-64 ppc-64-altivec ppc-64-vsx ppc-32 e2k \
--                 armv7 armv7-neon armv8 armv8-dotprod apple-silicon general-64 general-32 riscv64 \
-+                 armv7 armv7-neon armv8 armv8-dotprod apple-silicon general-64 general-32 riscv64 wasm \
-                  loongarch64 loongarch64-lsx loongarch64-lasx))
-    SUPPORTED_ARCH=true
- else
-@@ -417,6 +417,11 @@ endif
+@@ -469,6 +469,10 @@ endif
  endif
  endif
  
-+# WASM
 +ifeq ($(ARCH),wasm)
 +include emscripten/wasm-makefile.mk
 +endif
@@ -23,27 +13,16 @@ index 6f209a2..157b045 100644
  
  ### ==========================================================================
  ### Section 3. Low-level Configuration
-@@ -618,7 +623,7 @@ ifeq ($(COMP),gcc)
- endif
- 
- ### On mingw use Windows threads, otherwise POSIX
--ifneq ($(comp),mingw)
-+ifneq ($(if $(filter wasm,$(ARCH)),mingw,$(comp)),mingw)
- 	CXXFLAGS += -DUSE_PTHREADS
- 	# On Android Bionic's C library comes with its own pthread implementation bundled in
- 	ifneq ($(OS),Android)
 diff --git a/src/engine.cpp b/src/engine.cpp
-index 18ee617..c5f1e11 100644
+index d7a27372..c3a418d1 100644
 --- a/src/engine.cpp
 +++ b/src/engine.cpp
-@@ -77,10 +77,21 @@ Engine::Engine(std::optional<std::string> path) :
+@@ -77,10 +77,19 @@ Engine::Engine(std::optional<std::filesystem::path> path) :
        }));
  
      options.add(  //
 +#ifdef __EMSCRIPTEN_SINGLE_THREADED__
-+      "Threads", Option(1, 1, 1, [](const Option&) {
-+          return std::nullopt;
-+      }));
++      "Threads", Option(1, 1, 1, [](const Option&) { return std::nullopt; }));
 +#elif defined(__EMSCRIPTEN__)
 +      "Threads", Option(1, 1, 32, [this](const Option&) {
 +          resize_threads();
@@ -58,13 +37,14 @@ index 18ee617..c5f1e11 100644
  
      options.add(  //
        "Hash", Option(16, 1, MaxHashMB, [this](const Option& o) {
-@@ -302,6 +313,33 @@ std::string Engine::visualize() const {
+@@ -294,6 +303,52 @@ std::string Engine::visualize() const {
      return ss.str();
  }
  
 +std::string Engine::rule_judge_report() {
-+    Value result = VALUE_DRAW;
-+    bool  claim  = pos.rule_judge(result, 0);
++    Value      result = VALUE_DRAW;
++    RuleReason reason = RuleReason::Repetition;
++    bool       claim  = pos.rule_judge(result, 0, &reason);
 +
 +    std::stringstream ss;
 +    ss << "rulejudge ";
@@ -85,80 +65,196 @@ index 18ee617..c5f1e11 100644
 +    else
 +        ss << "other";
 +
-+    ss << " value " << int(result);
++    ss << " value " << int(result) << " reason ";
++    switch (reason)
++    {
++    case RuleReason::Repetition :
++        ss << "repetition";
++        break;
++    case RuleReason::PerpetualCheck :
++        ss << "perpetual-check";
++        break;
++    case RuleReason::PerpetualChase :
++        ss << "perpetual-chase";
++        break;
++    case RuleReason::Rule60 :
++        ss << "rule60";
++        break;
++    case RuleReason::Material :
++        ss << "material";
++        break;
++    }
 +    return ss.str();
 +}
 +
  int Engine::get_hashfull(int maxAge) const { return tt.hashfull(maxAge); }
  
- std::vector<std::pair<size_t, size_t>> Engine::get_bound_thread_count_by_numa_node() const {
+ std::vector<std::pair<usize, usize>> Engine::get_bound_thread_count_by_numa_node() const {
 diff --git a/src/engine.h b/src/engine.h
-index b230829..7b1f3be 100644
+index d8a89f8f..65ffb47e 100644
 --- a/src/engine.h
 +++ b/src/engine.h
-@@ -103,6 +103,7 @@ class Engine {
-     std::string                            fen() const;
-     void                                   flip();
-     std::string                            visualize() const;
-+    std::string                            rule_judge_report();
-     std::vector<std::pair<size_t, size_t>> get_bound_thread_count_by_numa_node() const;
-     std::string                            get_numa_config_as_string() const;
-     std::string                            numa_config_information_as_string() const;
+@@ -110,6 +110,7 @@ class Engine {
+     std::string                          fen() const;
+     std::optional<PositionSetError>      flip();
+     std::string                          visualize() const;
++    std::string                          rule_judge_report();
+     std::vector<std::pair<usize, usize>> get_bound_thread_count_by_numa_node() const;
+     std::string                          get_numa_config_as_string() const;
+     std::string                          numa_config_information_as_string() const;
 diff --git a/src/main.cpp b/src/main.cpp
-index 0367e41..b621176 100644
+index e3bcb3bd..f9ff7614 100644
 --- a/src/main.cpp
 +++ b/src/main.cpp
-@@ -28,17 +28,41 @@
- 
- using namespace Stockfish;
+@@ -34,19 +34,33 @@ int main(int argc, char* argv[]);  // silence 'no previous declaration'
+ __attribute__((used))  // keep main alive
+ #endif
  
 +#ifdef __EMSCRIPTEN__
-+UCIEngine* uciP;
-+#ifndef __EMSCRIPTEN_SINGLE_THREADED__
-+bool ready = false;
-+#endif
++// Outlives main(): the page drives the engine through command().
++static UCIEngine* uciEngine = nullptr;
 +#endif
 +
  int main(int argc, char* argv[]) {
      std::cout << engine_info() << std::endl;
  
-     Bitboards::init();
-     Position::init();
- 
-+#ifndef __EMSCRIPTEN__
-     auto uci = std::make_unique<UCIEngine>(argc, argv);
--
-     Tune::init(uci->engine_options());
--
-     uci->loop();
+     auto cli = CommandLine(argc, argv);
++#ifdef __EMSCRIPTEN__
++    uciEngine = new UCIEngine(std::move(cli));
++    Tune::init(uciEngine->engine_options());
 +#else
-+    uciP = new UCIEngine(argc, argv);
-+    Tune::init(uciP->engine_options());
-+#ifndef __EMSCRIPTEN_SINGLE_THREADED__
-+    ready = true;
-+#endif
+     auto uci = std::make_unique<UCIEngine>(std::move(cli));
+ 
+     Tune::init(uci->engine_options());
+ 
+     uci->loop();
 +#endif
  
      return 0;
  }
-+
+ 
 +#ifdef __EMSCRIPTEN__
-+extern "C" void command(const char* cmd) {
-+    uciP->process_command(cmd);
-+}
-+#ifndef __EMSCRIPTEN_SINGLE_THREADED__
-+extern "C" bool isReady() {
-+    return ready;
-+}
++extern "C" void command(const char* cmd) { uciEngine->process_command(cmd); }
 +#endif
-+#endif
++
+ #ifdef UNIVERSAL_BINARY
+ }  // namespace Stockfish
+ 
+diff --git a/src/position.cpp b/src/position.cpp
+index 35e4290a..5ce45b12 100644
+--- a/src/position.cpp
++++ b/src/position.cpp
+@@ -1280,7 +1280,7 @@ Value Position::detect_chases(int d, int ply) {
+ 
+ // Tests whether the position may end the game by rule 60, insufficient material, draw repetition,
+ // perpetual check repetition or perpetual chase repetition that allows a player to claim a game result.
+-bool Position::rule_judge(Value& result, int ply) {
++bool Position::rule_judge(Value& result, int ply, RuleReason* reason) {
+ 
+     const auto previous = [this](int d) -> const StateInfo& {
+         return stateInfos[(stateIdx - d) & (MAX_HIST - 1)];
+@@ -1313,11 +1313,20 @@ bool Position::rule_judge(Value& result, int ply) {
+ 
+                     std::memcpy((void*) this, saved, sizeof(saved));
+                     st = &stateInfos[stateIdx];
++
++                    if (reason)
++                        *reason =
++                          result == VALUE_DRAW ? RuleReason::Repetition : RuleReason::PerpetualChase;
+                 }
+                 else
++                {
+                     // Checking detection
+                     result = !checkUs ? mate_in(ply) : !checkThem ? mated_in(ply) : VALUE_DRAW;
+ 
++                    if (reason)
++                        *reason = RuleReason::PerpetualCheck;
++                }
++
+                 // 3 folds and 2 fold draws can be judged immediately
+                 if (result == VALUE_DRAW || cnt == 2)
+                     return true;
+@@ -1350,6 +1359,8 @@ bool Position::rule_judge(Value& result, int ply) {
+     if (st->rule60 >= 120)
+     {
+         result = MoveList<ALL>(*this).size() ? VALUE_DRAW : mated_in(ply);
++        if (reason)
++            *reason = RuleReason::Rule60;
+         return true;
+     }
+ 
+@@ -1404,6 +1415,8 @@ bool Position::rule_judge(Value& result, int ply) {
+                 if (moves.size() == 0)
+                 {
+                     result = mated_in(ply);
++                    if (reason)
++                        *reason = RuleReason::Material;
+                     return true;
+                 }
+                 for (const auto& move : moves)
+@@ -1416,6 +1429,8 @@ bool Position::rule_judge(Value& result, int ply) {
+                 }
+             }
+             result = VALUE_DRAW;
++            if (reason)
++                *reason = RuleReason::Material;
+             return true;
+         }
+     }
+diff --git a/src/position.h b/src/position.h
+index bec2f191..43e5267d 100644
+--- a/src/position.h
++++ b/src/position.h
+@@ -71,6 +71,15 @@ struct PositionSetError: std::runtime_error {
+     using std::runtime_error::runtime_error;
+ };
+ 
++// Why rule_judge() ended the game, for callers that report it
++enum class RuleReason {
++    Repetition,
++    PerpetualCheck,
++    PerpetualChase,
++    Rule60,
++    Material
++};
++
+ // Position class stores information regarding the board representation as
+ // pieces, side to move, hash keys, etc. Important methods are
+ // do_move() and undo_move(), used by the search to update node info when
+@@ -148,7 +157,7 @@ class Position {
+     // Other properties of the position
+     Color side_to_move() const;
+     int   game_ply() const;
+-    bool  rule_judge(Value& result, int ply = 0);
++    bool  rule_judge(Value& result, int ply = 0, RuleReason* reason = nullptr);
+     int   rule60_count() const;
+     u16   chased(Color c);
+     Value major_material(Color c) const;
 diff --git a/src/thread.cpp b/src/thread.cpp
-index 6d32fb6..08804ca 100644
+index 2acff09d..699ac530 100644
 --- a/src/thread.cpp
 +++ b/src/thread.cpp
-@@ -53,18 +53,22 @@ Thread::Thread(Search::SharedState&                    sharedState,
-     nthreads(sharedState.options["Threads"]),
-     stdThread(&Thread::idle_loop, this) {
+@@ -53,28 +53,38 @@ Thread::Thread(Search::SharedState&                   sharedState,
+                OptionalThreadToNumaNodeBinder         binder) :
+     idx(n),
+     idxInNuma(numaN),
+-    totalNuma(totalNumaCount),
++    totalNuma(totalNumaCount)
++#ifndef __EMSCRIPTEN_SINGLE_THREADED__
++    ,
+     stdThread(
+-      create_native_thread(NativeThreadOptions{}.setLargeStack(true), &Thread::idle_loop, this)) {
++      create_native_thread(NativeThreadOptions{}.setLargeStack(true), &Thread::idle_loop, this))
++#endif
++{
+ 
++#ifndef __EMSCRIPTEN_SINGLE_THREADED__
+     if (!stdThread.joinable())
+     {
+         std::cerr << "Failed to create search thread\n";
+         std::exit(EXIT_FAILURE);
+     }
++#endif
  
 +#ifndef __EMSCRIPTEN__
      wait_for_search_finished();
@@ -179,17 +275,18 @@ index 6d32fb6..08804ca 100644
  }
  
  
-@@ -76,7 +80,9 @@ Thread::~Thread() {
+@@ -85,8 +95,10 @@ Thread::~Thread() {
+     assert(!searching);
  
      exit = true;
-     start_searching();
 +#ifndef __EMSCRIPTEN_SINGLE_THREADED__
+     start_searching();
      stdThread.join();
 +#endif
  }
  
  // Wakes up the thread that will start the search
-@@ -88,18 +94,24 @@ void Thread::start_searching() {
+@@ -98,18 +110,24 @@ void Thread::start_searching() {
  // Clears the histories for the thread worker (usually before a new game)
  void Thread::clear_worker() {
      assert(worker != nullptr);
@@ -215,7 +312,7 @@ index 6d32fb6..08804ca 100644
      {
          std::unique_lock<std::mutex> lk(mutex);
          cv.wait(lk, [&] { return !searching; });
-@@ -107,6 +119,9 @@ void Thread::run_custom_job(std::function<void()> f) {
+@@ -117,6 +135,9 @@ void Thread::run_custom_job(std::function<void()> f) {
          searching = true;
      }
      cv.notify_one();
@@ -225,7 +322,7 @@ index 6d32fb6..08804ca 100644
  }
  
  void Thread::ensure_network_replicated() { worker->ensure_network_replicated(); }
-@@ -167,6 +182,7 @@ void ThreadPool::set(const NumaConfig&                           numaConfig,
+@@ -177,6 +198,7 @@ void ThreadPool::set(const NumaConfig&                           numaConfig,
          // This is undesirable, and so the default behaviour (i.e. when the user does not
          // change the NumaConfig UCI setting) is to not bind the threads to processors
          // unless we know for sure that we span NUMA nodes and replication is required.
@@ -233,7 +330,7 @@ index 6d32fb6..08804ca 100644
          const std::string numaPolicy(sharedState.options["NumaPolicy"]);
          const bool        doBindThreads = [&]() {
              if (numaPolicy == "none")
-@@ -178,6 +194,9 @@ void ThreadPool::set(const NumaConfig&                           numaConfig,
+@@ -188,6 +210,9 @@ void ThreadPool::set(const NumaConfig&                           numaConfig,
              // numaPolicy == "system", or explicitly set by the user
              return true;
          }();
@@ -241,70 +338,82 @@ index 6d32fb6..08804ca 100644
 +        const bool doBindThreads = false;
 +#endif
  
-         std::map<NumaIndex, size_t> counts;
+         std::map<NumaIndex, usize> counts;
          boundThreadToNumaNode = doBindThreads
-diff --git a/src/thread_win32_osx.h b/src/thread_win32_osx.h
-index 5a8d43a..670214e 100644
---- a/src/thread_win32_osx.h
-+++ b/src/thread_win32_osx.h
-@@ -27,7 +27,21 @@
- // The implementation calls pthread_create() with the stack size parameter
- // equal to the Linux 8MB default, on platforms that support it.
+diff --git a/src/thread_native.h b/src/thread_native.h
+index f280ca22..cee80ccc 100644
+--- a/src/thread_native.h
++++ b/src/thread_native.h
+@@ -44,7 +44,28 @@ struct NativeThreadOptions {
+     }
+ };
  
--#if defined(__APPLE__) || defined(__MINGW32__) || defined(__MINGW64__) || defined(USE_PTHREADS)
+-#ifdef _MSC_VER
 +#if defined(__EMSCRIPTEN_SINGLE_THREADED__)
 +
-+namespace Stockfish {
-+
++// No threads: a "thread" runs its function to completion when created.
 +class NativeThread {
-+   public:
-+    template<class Function, class... Args>
-+    explicit NativeThread(Function&&, Args&&...) {}
++    bool ran_ = false;
 +
-+    void join() {}
++   public:
++    NativeThread() = default;
++    explicit NativeThread(bool ran) :
++        ran_(ran) {}
++
++    bool joinable() const { return ran_; }
++    void join() { ran_ = false; }
 +};
 +
-+}  // namespace Stockfish
++template<class Function, class... Args>
++NativeThread create_native_thread(NativeThreadOptions, Function&& fun, Args&&... args) {
++    std::invoke(std::forward<Function>(fun), std::forward<Args>(args)...);
++    return NativeThread(true);
++}
 +
-+#elif defined(__APPLE__) || defined(__MINGW32__) || defined(__MINGW64__) || defined(USE_PTHREADS)
++#elif defined(_MSC_VER)
  
-     #include <pthread.h>
-     #include <functional>
+ // MSVC-compatible toolchains use std::thread because they do not provide
+ // pthreads by default. On all other platforms, pthreads is required and used.
+@@ -90,8 +111,13 @@ class NativeThread {
+     void start(NativeThreadOptions options, ThreadCallableBase* func) {
+         pthread_attr_t attr_storage, *attr = &attr_storage;
+         pthread_attr_init(attr);
++#ifdef __EMSCRIPTEN__
++        // Emscripten takes the stack size from -sDEFAULT_PTHREAD_STACK_SIZE.
++        (void) options;
++#else
+         if (options.largeStack)
+             pthread_attr_setstacksize(attr, TH_STACK_SIZE);
++#endif
+ 
+         auto start_routine = [](void* ptr) -> void* {
+             auto f = reinterpret_cast<ThreadCallableBase*>(ptr);
 diff --git a/src/uci.cpp b/src/uci.cpp
-index 19f55f0..7bbe17d 100644
+index 91155c00..03f02b51 100644
 --- a/src/uci.cpp
 +++ b/src/uci.cpp
-@@ -84,14 +84,20 @@ void UCIEngine::init_search_update_listeners() {
-     engine.set_on_verify_networks([](const auto& s) { print_info_string(s); });
+@@ -88,6 +88,12 @@ void UCIEngine::init_search_update_listeners() {
+     engine.set_on_verify_network([](const auto& s) { print_info_string(s); });
  }
  
 +#ifdef __EMSCRIPTEN__
-+void UCIEngine::process_command(std::string cmd) {
++// One command per call: a browser worker cannot block on stdin.
++void UCIEngine::process_command(const std::string& cmd) {
 +    std::string token;
-+    std::istringstream is(cmd);
++    {
 +#else
  void UCIEngine::loop() {
+     set_console_utf8();
      std::string token, cmd;
- 
-     for (int i = 1; i < cli.argc; ++i)
-         cmd += std::string(cli.argv[i]) + " ";
--
-     do
-     {
-+#endif
-+#ifndef __EMSCRIPTEN__
+@@ -100,6 +106,7 @@ void UCIEngine::loop() {
          if (cli.argc == 1
              && !getline(std::cin, cmd))  // Wait for an input or an end-of-file (EOF) indication
              cmd = "quit";
-@@ -99,6 +105,7 @@ void UCIEngine::loop() {
-         std::istringstream is(cmd);
- 
-         token.clear();  // Avoid a stale if getline() returns nothing or a blank line
 +#endif
-         is >> std::skipws >> token;
  
-         if (token == "quit" || token == "stop")
-@@ -147,6 +154,8 @@ void UCIEngine::loop() {
+         currentCmd = cmd;
+         std::istringstream is(cmd);
+@@ -153,6 +160,8 @@ void UCIEngine::loop() {
              benchmark(is);
          else if (token == "d")
              sync_cout << engine.visualize() << sync_endl;
@@ -313,28 +422,29 @@ index 19f55f0..7bbe17d 100644
          else if (token == "eval")
              engine.trace_eval();
          else if (token == "compiler")
-@@ -172,8 +181,9 @@ void UCIEngine::loop() {
-         else if (!token.empty() && token[0] != '#')
+@@ -180,7 +189,11 @@ void UCIEngine::loop() {
              sync_cout << "Unknown command: '" << cmd << "'. Type help for more information."
                        << sync_endl;
--
-+#ifndef __EMSCRIPTEN__
-     } while (token != "quit" && cli.argc == 1);  // The command-line arguments are one-shot
+ 
++#ifdef __EMSCRIPTEN__
++    }
++#else
+     } while (token != "quit" && cli.argc <= 1);  // The command-line arguments are one-shot
 +#endif
  }
  
  Search::LimitsType UCIEngine::parse_limits(std::istream& is) {
 diff --git a/src/uci.h b/src/uci.h
-index 74500c5..a7d9a8b 100644
+index bef8a6aa..7d175c81 100644
 --- a/src/uci.h
 +++ b/src/uci.h
-@@ -40,6 +40,9 @@ class UCIEngine {
-    public:
-     UCIEngine(int argc, char** argv);
+@@ -43,6 +43,9 @@ class UCIEngine {
+     UCIEngine(CommandLine cli);
  
-+#ifdef __EMSCRIPTEN__
-+    void process_command(std::string cmd);
-+#endif
      void loop();
++#ifdef __EMSCRIPTEN__
++    void process_command(const std::string& cmd);
++#endif
  
      static int         to_cp(Value v, const Position& pos);
+     static std::string format_score(const Score& s);
