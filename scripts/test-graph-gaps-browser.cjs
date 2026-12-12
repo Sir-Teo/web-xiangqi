@@ -8,6 +8,8 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5174/web-xiangqi/';
       const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: width < 900 });
       const errors = []; page.on('pageerror', error => errors.push(error.message));
       try {
+        // Peaks and Red POV scores are Pro diagnostics; Coach, the default, shows the position in words.
+        await page.addInitScript(() => localStorage.setItem('xiangqi:preferences:v1', JSON.stringify({ assistMode: 'pro' })));
         await page.route('**/pikafish.js', route => route.fulfill({ contentType: 'application/javascript', body: `
           window.Pikafish = function() {};
           window.Pikafish.createWorkerEngine = async () => {

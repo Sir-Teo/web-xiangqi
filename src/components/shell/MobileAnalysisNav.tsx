@@ -27,6 +27,8 @@ export interface MobileAnalysisNavProps {
   workspaceMode: WorkspaceMode;
   startEngineAnalysis: () => void;
   setLeftPanelTab: Dispatch<SetStateAction<"graph" | "library" | "train">>;
+  /** Saved mistakes due now; the Train tab counts them, as the left panel's tab does. */
+  dueMistakeCount?: number;
 }
 
 export function MobileAnalysisNav({
@@ -46,6 +48,7 @@ export function MobileAnalysisNav({
   workspaceMode,
   startEngineAnalysis,
   setLeftPanelTab,
+  dueMistakeCount = 0,
 }: MobileAnalysisNavProps) {
   const { t } = useI18n();
   return (
@@ -150,8 +153,11 @@ export function MobileAnalysisNav({
             aria-selected={mobileAnalysisTab === 'train'}
             aria-controls="left-panel-content"
             data-testid="mobile-analysis-tab-train"
+            // One name for the tab and its count, so it reads "Train, 3 due".
+            aria-label={dueMistakeCount > 0 ? t('tab.train') + t('tab.trainDue', { count: dueMistakeCount }) : undefined}
           >
             <IconTarget /> {t('tab.train')}
+            {dueMistakeCount > 0 ? <span className="tab-count" aria-hidden="true">{dueMistakeCount}</span> : null}
           </button>
         </div>
       )}
