@@ -8,9 +8,13 @@ import { attemptPracticeMove, nextPracticeLine, playPracticeReply, practiceCompl
 import { Board } from './Board/Board';
 import { IconCheck } from './icons';
 import { PracticeLinePicker } from './PracticeLinePicker';
+import { useI18n } from '../i18n/react';
+import '../i18n/messages/en/study';
+import '../i18n/messages/en/studyStartup';
 
 export function StudyPractice({ game, pieceStyle, notationStyle = 'wxf' }: { game: SavedGame; pieceStyle: PieceStyle; notationStyle?: XiangqiNotationStyle }) {
-  const prepared = useMemo(() => preparePracticeStudy(game), [game]);
+  const { t } = useI18n();
+  const prepared = useMemo(() => preparePracticeStudy(game, t), [game, t]);
   const study = prepared.study;
   const sideLines = useMemo(() => ({
     w: study ? practiceLineIndices(study, 'w') : [],
@@ -84,8 +88,8 @@ export function StudyPractice({ game, pieceStyle, notationStyle = 'wxf' }: { gam
       return;
     }
     revealFeedbackRef.current = true;
-    if (!selected) { setMessage(`Select a ${side === 'w' ? 'red' : 'black'} piece first.`); return; }
-    const result = attemptPracticeMove(study, session, side, squareToUci(selected.file, selected.rank) + squareToUci(file, rank));
+    if (!selected) { setMessage(t(side === 'w' ? 'studyUi.practice.selectRed' : 'studyUi.practice.selectBlack')); return; }
+    const result = attemptPracticeMove(study, session, side, squareToUci(selected.file, selected.rank) + squareToUci(file, rank), t);
     setSession(result.session); setMessage(result.message);
     if (result.matched) {
       setResetUndo(null);
@@ -100,33 +104,34 @@ export function StudyPractice({ game, pieceStyle, notationStyle = 'wxf' }: { gam
   const nextMove = study.lines[session.line]?.[session.moves.length];
   const completedNotes = complete ? study.notes[session.line] : [];
   const noteTokens = notesOpen && complete ? formatLineTokensInStyle(study.board, study.lines[session.line], notationStyle, study.lineLengths[session.line]).tokens : [];
-  const turnMessage = complete ? 'Line complete.' : asking ? `${side === 'w' ? 'Red' : 'Black'} to move.` : 'Play the saved reply to continue.';
+  const sideName = t(side === 'w' ? 'side.red' : 'side.black');
+  const turnMessage = complete ? t('studyUi.practice.lineComplete') : asking ? t('studyUi.practice.toMove', { side: sideName }) : t('studyUi.practice.playReplyToContinue');
   return <div className="study-practice-layout">
     <div className="study-practice-controls">
-      <label>Practice as<select className="app-select app-select-roomy" value={side} onChange={event => {
+      <label>{t('studyUi.practice.practiceAs')}<select className="app-select app-select-roomy" value={side} onChange={event => {
         const chosen = event.target.value as Side;
         setResetUndo(null);
         setSide(chosen);
         const first = sideLines[chosen][0];
         if (first !== undefined) setSession(readPracticeProgress(game, study, chosen)?.session ?? startPracticeLine(study, first));
         setSelected(null); setHint(false); setMessage(''); setNotesOpen(false);
-      }}><option value="w" disabled={!sideLines.w.length}>Red{!sideLines.w.length ? ' (no saved moves)' : ''}</option>
-        <option value="b" disabled={!sideLines.b.length}>Black{!sideLines.b.length ? ' (no saved moves)' : ''}</option></select></label>
+      }}><option value="w" disabled={!sideLines.w.length}>{sideLines.w.length ? t('side.red') : t('studyUi.practice.sideNoMoves', { side: t('side.red') })}</option>
+        <option value="b" disabled={!sideLines.b.length}>{sideLines.b.length ? t('side.black') : t('studyUi.practice.sideNoMoves', { side: t('side.black') })}</option></select></label>
       <button type="button" onClick={() => {
         setResetUndo(previous => previous?.side === side ? previous : { side, session });
         reset(eligible[0] ?? 0, false);
         // Keep focus on Reset so Tab can reach Undo before practice resumes.
         focusBoardRef.current = false;
-        setMessage(`Progress reset for ${side === 'w' ? 'Red' : 'Black'}.`);
-      }}>Reset progress for this side</button>
+        setMessage(t('studyUi.practice.resetDone', { side: sideName }));
+      }}>{t('studyUi.practice.reset')}</button>
       {resetUndo?.side === side && <button type="button" onClick={() => {
         setSession(resetUndo.session); setResetUndo(null);
-        setSelected(null); setHint(false); setNotesOpen(false); setMessage('Reset undone.');
+        setSelected(null); setHint(false); setNotesOpen(false); setMessage(t('studyUi.practice.resetUndone'));
         focusBoardRef.current = true;
-      }}>Undo reset</button>}
-      <button type="button" className="letter-pieces-toggle" onClick={() => setLetters(value => !value)} aria-pressed={letters}><IconCheck className="letter-pieces-check" />Letter pieces</button>
+      }}>{t('studyUi.practice.undoReset')}</button>}
+      <button type="button" className="letter-pieces-toggle" onClick={() => setLetters(value => !value)} aria-pressed={letters}><IconCheck className="letter-pieces-check" />{t('guide.letters')}</button>
     </div>
-    {eligible.length === 0 ? <p role="status">This study has no moves for {side === 'w' ? 'Red' : 'Black'}. Choose the other side.</p> : <>
+    {eligible.length === 0 ? <p role="status">{t('studyUi.practice.noMovesForSide', { side: sideName })}</p> : <>
       <div className="study-practice-board" ref={boardRef}>
         <Board board={session.board} orientation={side === 'w' ? 'red' : 'black'} selected={selected} validTargets={validTargets}
           draggableSide={asking ? side : null} onSquareClick={clickSquare} inCheck={isInCheck(session.board, session.side)}
@@ -134,60 +139,63 @@ export function StudyPractice({ game, pieceStyle, notationStyle = 'wxf' }: { gam
           pieceStyle={letters ? 'letters' : pieceStyle === 'letters' ? 'traditional' : pieceStyle}
           highlights={hint && nextMove ? [uciToSquare(nextMove.slice(0, 2))!, uciToSquare(nextMove.slice(2))!] : []} />
       </div>
-      <section className="study-practice-feedback" aria-label="Practice feedback">
+      <section className="study-practice-feedback" aria-label={t('studyUi.practice.feedbackLabel')}>
         <p id={feedbackId} role="status" aria-atomic="true" ref={feedbackRef} data-testid="study-practice-status">
           <span className="study-practice-line-position" data-testid="study-practice-line-position">
-            Line {eligible.indexOf(session.line) + 1} of {eligible.length} · {session.moves.length} of {lineLength} {lineLength === 1 ? 'move' : 'moves'} played
+            {t(lineLength === 1 ? 'studyUi.practice.positionOne' : 'studyUi.practice.positionMany', {
+              line: eligible.indexOf(session.line) + 1, lines: eligible.length, played: session.moves.length, length: lineLength })}
           </span>{' '}
-          {message ? `${message} ${turnMessage}` : asking
-          ? `${turnMessage} Choose a piece, then its destination. You can also use the board’s arrow keys and Enter.` : turnMessage}
-          {hint && nextMove && <span className="study-practice-hint" data-testid="study-practice-hint"> One saved move: {formatMoveInStyle(session.board, nextMove, notationStyle)}</span>}
+          {message ? t('studyUi.practice.messageAndTurn', { message, turn: turnMessage }) : asking
+          ? t('studyUi.practice.askHelp', { turn: turnMessage }) : turnMessage}
+          {hint && nextMove && <span className="study-practice-hint" data-testid="study-practice-hint"> {t('studyUi.practice.oneSavedMove', { move: formatMoveInStyle(session.board, nextMove, notationStyle) })}</span>}
         </p>
         <div className="study-practice-actions">
           {asking && <button type="button" aria-expanded={hint} aria-controls={feedbackId} onClick={() => {
             revealFeedbackRef.current = !hint; setHint(!hint);
             if (!hint) setSession({ ...session, assisted: true });
-          }}>{hint ? 'Hide saved move' : 'Show a saved move'}</button>}
+          }}>{t(hint ? 'studyUi.practice.hideSavedMove' : 'studyUi.practice.showSavedMove')}</button>}
           {!asking && !complete && <button type="button" ref={replyRef} onClick={() => {
             setResetUndo(null);
             setSession(playPracticeReply(study, session, side)); setSelected(null); setHint(false);
-            setMessage(`${session.side === 'w' ? 'Red' : 'Black'} played ${formatMoveInStyle(session.board, nextMove, notationStyle)}.`);
+            setMessage(t('drill.played', { side: t(session.side === 'w' ? 'side.red' : 'side.black'), move: formatMoveInStyle(session.board, nextMove, notationStyle) }));
             focusBoardRef.current = true;
-          }}>Play saved reply</button>}
+          }}>{t('studyUi.practice.playReply')}</button>}
           {complete && next !== undefined && <button type="button" ref={nextRef} onClick={() => reset(next, true)}>
-            {session.completed.filter(line => eligible.includes(line)).length === eligible.length ? 'Practice again' : 'Next line'}
+            {t(session.completed.filter(line => eligible.includes(line)).length === eligible.length ? 'studyUi.practice.again' : 'studyUi.practice.nextLine')}
           </button>}
-          <button type="button" onClick={() => reset(session.line, true)}>Restart line</button>
+          <button type="button" onClick={() => reset(session.line, true)}>{t('studyUi.practice.restartLine')}</button>
         </div>
         {eligible.length > 1 && <PracticeLinePicker key={`${side}:${session.line}`}
           current={eligible.indexOf(session.line) + 1} total={eligible.length}
           onStart={ordinal => reset(eligible[ordinal - 1], true)} />}
-        <p data-testid="study-practice-progress">{session.completed.filter(line => eligible.includes(line)).length} of {eligible.length} {eligible.length === 1 ? 'line' : 'lines'} practiced</p>
-        {session.answered > 0 && <p data-testid="study-practice-recall">{session.recalled} of {session.answered} {session.answered === 1 ? 'move' : 'moves'} recalled without help</p>}
+        <p data-testid="study-practice-progress">{t(eligible.length === 1 ? 'studyUi.practice.linesOne' : 'studyUi.practice.linesMany', {
+          done: session.completed.filter(line => eligible.includes(line)).length, total: eligible.length })}</p>
+        {session.answered > 0 && <p data-testid="study-practice-recall">{t(session.answered === 1 ? 'studyUi.practice.recallOne' : 'studyUi.practice.recallMany', {
+          recalled: session.recalled, answered: session.answered })}</p>}
         {(!progressSaved || saveRetryResult === 'saved') && <div className="study-practice-save-notice" data-testid="practice-progress-save">
-          <p role="status">{progressSaved ? 'Practice progress saved in this browser.' : saveRetryResult === 'failed'
-            ? 'Practice continues, but browser storage still could not save your progress.'
-            : 'Practice continues, but browser storage could not save your progress.'}</p>
+          <p role="status">{progressSaved ? t('studyUi.practice.progressSaved') : saveRetryResult === 'failed'
+            ? t('studyUi.practice.saveStillFailed')
+            : t('studyUi.practice.saveFailed')}</p>
           {!progressSaved && <button type="button" onClick={event => {
             const saved = writePracticeProgress(game, side, session);
             setProgressSaved(saved); setSaveRetryResult(saved ? 'saved' : 'failed');
             if (saved && document.activeElement === event.currentTarget) focusBoardRef.current = true;
-          }}>Retry saving progress</button>}
+          }}>{t('studyUi.practice.retrySave')}</button>}
         </div>}
         {completedNotes.length > 0 && <details className="study-practice-note study-practice-line-notes" data-testid="study-practice-line-notes"
           onToggle={event => setNotesOpen(event.currentTarget.open)}>
-          <summary>Study notes for this line ({completedNotes.length})</summary>
+          <summary>{t('studyUi.practice.lineNotes', { count: completedNotes.length })}</summary>
           {notesOpen && <ul>{completedNotes.map((note, index) => <li key={index}>
-            <strong>{note.move ? `Ply ${note.ply} · ${noteTokens[note.ply - 1] ?? note.move}` : 'Start position'}</strong>
+            <strong>{note.move ? t('studyUi.practice.notePly', { ply: note.ply, move: noteTokens[note.ply - 1] ?? note.move }) : t('studyUi.startPosition')}</strong>
             <p>{note.comment}</p>
           </li>)}</ul>}
         </details>}
-        <details className="study-practice-note"><summary>How practice works</summary>
-          <p>Recall moves from your saved study. Any stored continuation is accepted; other legal moves may also be good.</p>
-          <p>Complete a line to read any notes saved with it.</p>
-          <p>Use Choose a line to start any line for this side while keeping your scores and completed lines.</p>
-          <p>Progress is saved in this browser for your 50 most recent studies, separately for each side. Changing the saved moves, study notes or the starting position starts fresh practice.</p>
-          <p>Use Undo reset to recover the position and scores from before a progress reset.</p>
+        <details className="study-practice-note"><summary>{t('studyUi.practice.howTitle')}</summary>
+          <p>{t('studyUi.practice.howRecall')}</p>
+          <p>{t('studyUi.practice.howNotes')}</p>
+          <p>{t('studyUi.practice.howChoose')}</p>
+          <p>{t('studyUi.practice.howProgress')}</p>
+          <p>{t('studyUi.practice.howUndo')}</p>
         </details>
       </section>
     </>}

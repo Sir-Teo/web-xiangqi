@@ -3,6 +3,8 @@ import type { MoveRecord } from '../../hooks/useXiangqi';
 import { formatBreadcrumbLabel } from '../../utils/moveBreadcrumb';
 import { describeMoveWithCheck } from '../../utils/moveNotation';
 import type { XiangqiNotationStyle } from '../../utils/xiangqiNotation';
+import { useI18n } from '../../i18n/react';
+import '../../i18n/messages/en/studyStartup';
 
 type Props = {
     nodeId: string;
@@ -20,8 +22,10 @@ type Props = {
 
 export const BreadcrumbChip = memo(function BreadcrumbChip({ nodeId, index, record, rootFen, notationStyle, isRoot,
     isCurrent, isTabStop, hasNext, onFocusIndex, onKeyDown }: Props) {
-    const label = formatBreadcrumbLabel(record, rootFen, notationStyle, isRoot);
-    const title = isRoot ? 'Start position' : record ? `Ply ${record.ply}: ${describeMoveWithCheck(record)}` : 'Move node';
+    const { t } = useI18n();
+    const label = formatBreadcrumbLabel(record, rootFen, notationStyle, isRoot, t);
+    const title = isRoot ? t('studyUi.startPosition') : record
+        ? t('studyUi.breadcrumb.plyTitle', { ply: record.ply, move: describeMoveWithCheck(record) }) : t('studyUi.breadcrumb.moveNode');
     return <button
         type="button"
         className={`tree-breadcrumb-chip ${isCurrent ? 'tree-breadcrumb-chip-active' : ''}`}
@@ -31,7 +35,7 @@ export const BreadcrumbChip = memo(function BreadcrumbChip({ nodeId, index, reco
         data-breadcrumb-index={index}
         data-breadcrumb-node-id={nodeId}
         title={title}
-        aria-label={isRoot ? title : `${label}: ${title}`}
+        aria-label={isRoot ? title : t('studyUi.breadcrumb.chipLabel', { label, title })}
         aria-current={isCurrent ? 'true' : undefined}
     >
         {label}

@@ -1,21 +1,25 @@
 import type { StudyAnalysis } from '../utils/studyAnalysis';
 import { studyAnalysisEffort, studyAnalysisScore } from '../utils/studyAnalysis';
+import { useI18n } from '../i18n/react';
 import './StudyAnalysisCard.css';
+import '../i18n/messages/en/studyStartup';
 
 export function StudyAnalysisCard({ analysis, move, onSource }: { analysis: StudyAnalysis; move: string; onSource: () => void }) {
-  const boundLabel = analysis.bound === 'lower' ? 'Lower bound' : analysis.bound === 'upper' ? 'Upper bound' : 'Bound';
+  const { t } = useI18n();
+  const boundLabel = t(analysis.bound === 'lower' ? 'studyUi.analysis.lowerBound' : analysis.bound === 'upper' ? 'studyUi.analysis.upperBound' : 'studyUi.analysis.bound');
+  const score = studyAnalysisScore(analysis);
   return <details className="study-analysis-card" data-testid="saved-analysis-card">
-    <summary>Saved analysis · {move} · {studyAnalysisScore(analysis)} Red POV · D{analysis.depth}{analysis.bounded ? ` · ${boundLabel}, not exact` : ''}</summary>
-    <p>Captured before this move on {new Date(analysis.savedAt).toLocaleString()}. This snapshot stays as saved when live analysis changes.</p>
+    <summary>{t('studyUi.analysis.summary', { move, score, depth: analysis.depth })}{analysis.bounded ? ` · ${t('studyUi.analysis.notExact', { bound: boundLabel })}` : ''}</summary>
+    <p>{t('studyUi.analysis.captured', { date: new Date(analysis.savedAt).toLocaleString() })}</p>
     <dl>
-      <div><dt>Search</dt><dd>{analysis.candidates ? `Selected candidates: ${analysis.candidates.join(', ')}` : 'All legal moves'} · MultiPV {analysis.multiPv}</dd></div>
-      <div><dt>Search effort</dt><dd>{studyAnalysisEffort(analysis)}</dd></div>
-      <div><dt>Score</dt><dd>{studyAnalysisScore(analysis)} Red POV · {analysis.bounded ? `${boundLabel}, not an exact score` : 'Exact search score'}</dd></div>
-      <div><dt>Engine</dt><dd>{analysis.engine.name}</dd></div>
-      <div><dt>Resources</dt><dd>{analysis.engine.variant} · {analysis.engine.threads} thread{analysis.engine.threads === 1 ? '' : 's'} · {analysis.engine.hashMB} MB hash</dd></div>
+      <div><dt>{t('studyUi.analysis.search')}</dt><dd>{analysis.candidates ? t('studyUi.analysis.candidates', { moves: analysis.candidates.join(', ') }) : t('studyUi.analysis.allMoves')} · MultiPV {analysis.multiPv}</dd></div>
+      <div><dt>{t('studyUi.analysis.effort')}</dt><dd>{studyAnalysisEffort(analysis, t)}</dd></div>
+      <div><dt>{t('studyUi.analysis.score')}</dt><dd>{t('studyUi.analysis.redPov', { score })} · {analysis.bounded ? t('studyUi.analysis.notExactScore', { bound: boundLabel }) : t('studyUi.analysis.exactScore')}</dd></div>
+      <div><dt>{t('studyUi.analysis.engine')}</dt><dd>{analysis.engine.name}</dd></div>
+      <div><dt>{t('studyUi.analysis.resources')}</dt><dd>{analysis.engine.variant} · {t(analysis.engine.threads === 1 ? 'studyUi.analysis.threadOne' : 'studyUi.analysis.threadMany', { count: analysis.engine.threads })} · {t('studyUi.analysis.hash', { size: analysis.engine.hashMB })}</dd></div>
     </dl>
-    {analysis.effort && <p>Node count and time cover the whole search at this reading.</p>}
-    <details><summary>Source position and move history</summary><code>{analysis.position}</code></details>
-    <button type="button" onClick={onSource}>View source position</button>
+    {analysis.effort && <p>{t('studyUi.analysis.effortNote')}</p>}
+    <details><summary>{t('studyUi.analysis.source')}</summary><code>{analysis.position}</code></details>
+    <button type="button" onClick={onSource}>{t('studyUi.analysis.viewSource')}</button>
   </details>;
 }

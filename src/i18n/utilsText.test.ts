@@ -143,13 +143,13 @@ function runtimeImports(entry: string): Set<string> {
 }
 
 describe('web workers', () => {
-    it('never load the full English catalogue, which a bundle keeps whole once imported', () => {
+    it('never load the translator or the other languages, only the English their helpers use', () => {
         const src = resolve(dirname(fileURLToPath(import.meta.url)), '..');
         const workers = readdirSync(join(src, 'workers')).filter((name) => /\.worker\.ts$/.test(name));
         expect(workers.length).toBeGreaterThan(0);
         for (const worker of workers) {
             const loaded = [...runtimeImports(join(src, 'workers', worker))].map((file) => relative(src, file));
-            expect(loaded.filter((file) => /^i18n[\\/](en|core|english)\.ts$/.test(file)), worker).toEqual([]);
+            expect(loaded.filter((file) => /^i18n[\\/](core|react)\.tsx?$/.test(file)), worker).toEqual([]);
         }
     });
 });

@@ -6,6 +6,7 @@ import {
     IconSkipBack, IconChevronLeft, IconChevronRight, IconSkipForward,
     IconPlay, IconPause, IconStepForward
 } from '../icons';
+import '../../i18n/messages/en/studyStartup';
 
 export type AiSpeed = 'slow' | 'normal' | 'fast' | 'step';
 
@@ -62,16 +63,16 @@ export const WatchControls = memo(function WatchControls({
     const currentPly = Math.max(0, Math.min(currentMoveIndex + 1, totalMoveCount));
     const scrubberValue = currentPly;
     const scrubberMax = Math.max(totalMoveCount, 1);
-    const moveCountNoun = totalMoveCount === 1 ? 'move' : 'moves';
+    const one = totalMoveCount === 1;
     const scrubberValueText = totalMoveCount === 0
-        ? 'No moves'
+        ? t('watch.noMoves')
         : currentPly <= 0
-            ? `Start position, 0 of ${totalMoveCount} ${moveCountNoun}`
-            : `Move ${currentPly} of ${totalMoveCount} ${moveCountNoun}`;
+            ? t(one ? 'studyUi.watch.startOfOne' : 'studyUi.watch.startOfMany', { total: totalMoveCount })
+            : t(one ? 'studyUi.watch.moveOfOne' : 'studyUi.watch.moveOfMany', { current: currentPly, total: totalMoveCount });
     const timelineText = totalMoveCount === 0
         ? t('watch.noMoves')
         : currentPly <= 0
-            ? `Start / ${totalMoveCount}`
+            ? t('timeline.start', { total: totalMoveCount })
             : `${currentPly} / ${totalMoveCount}`;
 
     useEffect(() => {
@@ -102,14 +103,14 @@ export const WatchControls = memo(function WatchControls({
     return (
         <div className="watch-controls">
             {/* Navigation */}
-            <div className="wc-nav" role="group" aria-label="Move navigation">
+            <div className="wc-nav" role="group" aria-label={t('studyUi.watch.navLabel')}>
                 <button
                     type="button"
                     className="wc-btn"
                     onClick={onFirst}
                     disabled={!canGoBack}
-                    title="First position (↑)"
-                    aria-label="Go to first position"
+                    title={t('studyUi.watch.firstTitle')}
+                    aria-label={t('studyUi.watch.firstLabel')}
                 >
                     <IconSkipBack />
                 </button>
@@ -118,8 +119,8 @@ export const WatchControls = memo(function WatchControls({
                     className="wc-btn"
                     onClick={onPrev}
                     disabled={!canGoBack}
-                    title="Previous move (←)"
-                    aria-label="Go to previous move"
+                    title={t('studyUi.watch.previousTitle')}
+                    aria-label={t('studyUi.watch.previousLabel')}
                 >
                     <IconChevronLeft />
                 </button>
@@ -128,8 +129,8 @@ export const WatchControls = memo(function WatchControls({
                     className="wc-btn"
                     onClick={onNext}
                     disabled={!canGoForward}
-                    title="Next move (→)"
-                    aria-label="Go to next move"
+                    title={t('studyUi.watch.nextTitle')}
+                    aria-label={t('studyUi.watch.nextLabel')}
                 >
                     <IconChevronRight />
                 </button>
@@ -138,8 +139,8 @@ export const WatchControls = memo(function WatchControls({
                     className="wc-btn"
                     onClick={onLast}
                     disabled={!canGoForward}
-                    title="Latest move (↓)"
-                    aria-label="Go to latest move"
+                    title={t('studyUi.watch.latestTitle')}
+                    aria-label={t('studyUi.watch.latestLabel')}
                 >
                     <IconSkipForward />
                 </button>
@@ -147,7 +148,7 @@ export const WatchControls = memo(function WatchControls({
 
             {/* Play / Pause / Step (AI modes only) */}
             {aiActive && (
-                <div className="wc-play" role="group" aria-label="AI playback controls">
+                <div className="wc-play" role="group" aria-label={t('studyUi.watch.playbackLabel')}>
                     {stepMode && paused ? (
                         <button
                             type="button"
@@ -163,7 +164,7 @@ export const WatchControls = memo(function WatchControls({
                             type="button"
                             className="wc-btn wc-btn-resume"
                             onClick={onResume}
-                            title="Resume AI"
+                            title={t('studyUi.watch.resumeTitle')}
                             aria-label={t('watch.resumeLabel')}
                         >
                             <IconPlay /> {t('watch.resume')}
@@ -173,7 +174,7 @@ export const WatchControls = memo(function WatchControls({
                             type="button"
                             className="wc-btn wc-btn-pause"
                             onClick={onPause}
-                            title="Pause & analyze"
+                            title={t('studyUi.watch.pauseTitle')}
                             aria-label={t('watch.pauseLabel')}
                         >
                             <IconPause /> {t('watch.pause')}
@@ -226,7 +227,7 @@ export const WatchControls = memo(function WatchControls({
                     disabled={totalMoveCount === 0}
                     /* The name says what the control is; `aria-valuetext` says where it is (repeating the
                        position in the name re-announced it on every arrow press). */
-                    aria-label="Jump to move"
+                    aria-label={t('studyUi.watch.scrubLabel')}
                     aria-valuetext={scrubberValueText}
                 />
             </div>

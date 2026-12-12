@@ -1,6 +1,10 @@
 import type { EngineSearchEffort, PvLine } from '../hooks/useEngine';
 import { normalizeEvalForSide, formatRedPovEngineScore, normalizeScoreBoundForSide, type ScoreBound } from './engineScore';
 import type { Side } from './xiangqi';
+import type { Translate } from '../i18n/core';
+import { englishTranslate } from '../i18n/english';
+import '../i18n/messages/en/studyStartup';
+
 
 /** A saved observation of the position BEFORE the attached move, never a move grade. */
 export type StudyAnalysis = {
@@ -85,12 +89,12 @@ export function studyAnalysisScore(a: StudyAnalysis) {
   return formatRedPovEngineScore({ score: a.score, scoreStr }, 'w', 2);
 }
 
-export function studyAnalysisEffort(a: StudyAnalysis): string {
+export function studyAnalysisEffort(a: StudyAnalysis, t: Translate = englishTranslate): string {
   const parts: string[] = [];
-  if (a.effort?.nodes !== undefined) parts.push(`${a.effort.nodes.toLocaleString()} nodes`);
+  if (a.effort?.nodes !== undefined) parts.push(t('studyUi.analysis.nodes', { count: a.effort.nodes.toLocaleString() }));
   if (a.effort?.timeMs !== undefined) parts.push(`${a.effort.timeMs.toLocaleString()} ms`);
-  if (a.effort?.seldepth !== undefined) parts.push(`selective depth ${a.effort.seldepth}`);
-  return parts.join(' · ') || 'Not recorded';
+  if (a.effort?.seldepth !== undefined) parts.push(t('studyUi.analysis.selectiveDepth', { depth: a.effort.seldepth }));
+  return parts.join(' · ') || t('studyUi.analysis.notRecorded');
 }
 
 export function studyAnalysisPgn(a: StudyAnalysis | undefined): string | undefined {

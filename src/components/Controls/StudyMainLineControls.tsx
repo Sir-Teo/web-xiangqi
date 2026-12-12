@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
+import { useI18n } from '../../i18n/react';
 import './StudyMainLineControls.css';
+import '../../i18n/messages/en/studyStartup';
 
 type Props = {
     pinned: boolean;
@@ -11,6 +13,7 @@ type Props = {
 };
 
 export function StudyMainLineControls({ pinned, viewingMainLine, disabled, onPin, onOpen, onUnpin }: Props) {
+    const { t } = useI18n();
     const summaryRef = useRef<HTMLElement>(null);
     const pendingActionRef = useRef<HTMLButtonElement | null>(null);
     const activate = (button: HTMLButtonElement, action: () => void) => {
@@ -31,19 +34,19 @@ export function StudyMainLineControls({ pinned, viewingMainLine, disabled, onPin
         }
     }, [disabled, pinned, viewingMainLine]);
     return <details className="study-main-line" data-testid="study-main-line">
-        <summary ref={summaryRef}>{pinned ? 'Study main line set' : 'Choose a study main line'}</summary>
+        <summary ref={summaryRef}>{t(pinned ? 'studyUi.mainLine.pinned' : 'studyUi.mainLine.choose')}</summary>
         <p role="status">{pinned
-            ? `${viewingMainLine ? 'Viewing the main line.' : 'Exploring a variation.'} Your main line stays fixed in saved studies and PGN.`
-            : 'Set the line shown above as your main line. You can explore other variations without changing it.'}</p>
-        {disabled && <p>Pause play to change the study main line.</p>}
+            ? t(viewingMainLine ? 'studyUi.mainLine.viewing' : 'studyUi.mainLine.exploring')
+            : t('studyUi.mainLine.intro')}</p>
+        {disabled && <p>{t('studyUi.mainLine.paused')}</p>}
         <div className="study-main-line-actions">
             <button type="button" className="chip-btn" disabled={disabled || viewingMainLine} onClick={event => activate(event.currentTarget, onPin)}
-                data-testid="pin-study-main-line">Set this as main line</button>
+                data-testid="pin-study-main-line">{t('studyUi.mainLine.pin')}</button>
             {pinned && <>
                 <button type="button" className="chip-btn" disabled={disabled || viewingMainLine} onClick={event => activate(event.currentTarget, onOpen)}
-                    data-testid="open-study-main-line">Go to main line</button>
+                    data-testid="open-study-main-line">{t('studyUi.mainLine.open')}</button>
                 <button type="button" className="chip-btn" disabled={disabled} onClick={event => activate(event.currentTarget, onUnpin)}
-                    data-testid="unpin-study-main-line" title="Let PGN export follow whichever line you are viewing">Follow selection instead</button>
+                    data-testid="unpin-study-main-line" title={t('studyUi.mainLine.unpinTitle')}>{t('studyUi.mainLine.unpin')}</button>
             </>}
         </div>
     </details>;
