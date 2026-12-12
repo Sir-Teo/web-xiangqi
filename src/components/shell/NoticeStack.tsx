@@ -9,6 +9,8 @@ import type { SavedGame } from '../../utils/savedGameFormat';
 import type { MoveTreeSnapshot } from '../../hooks/useXiangqi';
 import type { RecoveryDraft } from '../../utils/autoSaveDrafts';
 import type { ExportFailureKey } from '../../utils/appUiTypes';
+import { useI18n } from '../../i18n/react';
+import '../../i18n/messages/en/notices';
 
 export interface NoticeStackProps {
   discardedAutoSave: { snapshot: AutoSavedGame; failed?: boolean; downloadFailed?: boolean; } | null;
@@ -78,6 +80,8 @@ export function NoticeStack({
   retryAutoSave,
   emptySavedStudy,
 }: NoticeStackProps) {
+  const { t } = useI18n();
+  const discardedMoves = discardedAutoSave?.snapshot.game.moves.length ?? 0;
   return (
     <>
       {/* Notices take their own row so a persistent warning leaves the board usable. */}
@@ -86,22 +90,21 @@ export function NoticeStack({
           <div {...discardedAutoSaveTimeout.bindings} className={`undo-toast ${discardedAutoSave.failed ? 'undo-toast-failed' : ''}`} role="status" data-testid="discard-undo-toast">
             <span>
               {discardedAutoSave.failed
-                ? 'Could not put the game back on the board. Download its data for repair.'
-                : `Discarded the unfinished game${discardedAutoSave.snapshot.game.moves.length === 1
-                  ? ' (1 move)' : ` (${discardedAutoSave.snapshot.game.moves.length} moves)`}`}
+                ? t('notices.discardFailed')
+                : t(discardedMoves === 1 ? 'notices.discardedOne' : 'notices.discardedMany', { count: discardedMoves })}
             </span>
             {discardedAutoSave.failed ? (
               <button type="button" className="undo-toast-btn" data-testid="discard-undo-download"
-                aria-label={discardedAutoSave.downloadFailed ? 'Download failed — retry for unfinished game' : 'Download data for unfinished game'}
+                aria-label={t(discardedAutoSave.downloadFailed ? 'notices.downloadFailedRetryUnfinished' : 'notices.downloadDataUnfinished')}
                 onClick={() => {
                   const snapshot = discardedAutoSave.snapshot;
                   const ok = downloadRecoveryGame(snapshot.game, 'xiangqi-unfinished-game.json');
                   setDiscardedAutoSave(current => current?.snapshot === snapshot ? { ...current, downloadFailed: !ok } : current);
-                }}>{discardedAutoSave.downloadFailed ? 'Download failed — retry' : 'Download data'}</button>
+                }}>{t(discardedAutoSave.downloadFailed ? 'notices.downloadFailedRetry' : 'notices.downloadData')}</button>
             ) : (
-              <button type="button" className="undo-toast-btn" onClick={undoDiscardedAutoSave} data-testid="discard-undo-btn">Undo</button>
+              <button type="button" className="undo-toast-btn" onClick={undoDiscardedAutoSave} data-testid="discard-undo-btn">{t('notices.undo')}</button>
             )}
-            <button type="button" className="undo-toast-dismiss" onClick={dismissDiscardedAutoSave} aria-label="Dismiss">
+            <button type="button" className="undo-toast-dismiss" onClick={dismissDiscardedAutoSave} aria-label={t('notices.dismiss')}>
               <IconX />
             </button>
           </div>
@@ -109,33 +112,33 @@ export function NoticeStack({
         {libraryUndo ? (
           <div {...libraryUndoTimeout.bindings} className={`undo-toast ${libraryUndo.failed ? 'undo-toast-failed' : ''}`} role="status" data-testid="library-undo-toast">
             <span>
-              {libraryUndo.pending ? 'Restoring the saved game…' : libraryUndo.failed
-                ? 'Could not put it back. Browser storage may be full, blocked, or busy. Retry when it is available, or download its data.'
+              {libraryUndo.pending ? t('notices.restoring') : libraryUndo.failed
+                ? t('notices.restoreFailed')
                 : libraryUndo.game.label
-                  ? `Deleted “${libraryUndo.game.label}”`
-                  : 'Deleted that saved game'}
+                  ? t('notices.deletedNamed', { name: libraryUndo.game.label })
+                  : t('notices.deleted')}
             </span>
             <button type="button" className="undo-toast-btn" ref={libraryUndoButtonRef} onClick={handleUndoLibraryDelete}
               disabled={libraryUndo.pending} data-testid={libraryUndo.failed ? 'library-retry-undo-btn' : 'library-undo-btn'}>
-              {libraryUndo.pending ? 'Restoring…' : libraryUndo.failed ? 'Retry restore' : 'Undo'}
+              {t(libraryUndo.pending ? 'notices.restoringShort' : libraryUndo.failed ? 'notices.retryRestore' : 'notices.undo')}
             </button>
             {libraryUndo.failed && <button type="button" className="undo-toast-btn" data-testid="library-undo-download"
-              aria-label={libraryUndo.downloadFailed ? 'Download failed — retry for deleted game' : 'Download data for deleted game'}
+              aria-label={t(libraryUndo.downloadFailed ? 'notices.downloadFailedRetryDeleted' : 'notices.downloadDataDeleted')}
               onClick={() => {
                 const game = libraryUndo.game;
                 const ok = downloadRecoveryGame(game, 'xiangqi-deleted-game.json');
                 setLibraryUndo(current => current?.game === game ? { ...current, downloadFailed: !ok } : current);
-              }}>{libraryUndo.downloadFailed ? 'Download failed — retry' : 'Download data'}</button>}
-            <button type="button" className="undo-toast-dismiss" onClick={dismissLibraryUndo} aria-label="Dismiss">
+              }}>{t(libraryUndo.downloadFailed ? 'notices.downloadFailedRetry' : 'notices.downloadData')}</button>}
+            <button type="button" className="undo-toast-dismiss" onClick={dismissLibraryUndo} aria-label={t('notices.dismiss')}>
               <IconX />
             </button>
           </div>
         ) : null}
         {deleteUndo ? (
           <div {...deleteUndoTimeout.bindings} className="undo-toast" role="status" data-testid="delete-undo-toast">
-            <span>Removed {deleteUndo.removed === 1 ? '1 move' : `${deleteUndo.removed} moves`}</span>
-            <button type="button" className="undo-toast-btn" onClick={handleUndoDelete} data-testid="delete-undo-btn">Undo</button>
-            <button type="button" className="undo-toast-dismiss" onClick={dismissDeleteUndo} aria-label="Dismiss">
+            <span>{t(deleteUndo.removed === 1 ? 'notices.removedOne' : 'notices.removedMany', { count: deleteUndo.removed })}</span>
+            <button type="button" className="undo-toast-btn" onClick={handleUndoDelete} data-testid="delete-undo-btn">{t('notices.undo')}</button>
+            <button type="button" className="undo-toast-dismiss" onClick={dismissDeleteUndo} aria-label={t('notices.dismiss')}>
               <IconX />
             </button>
           </div>
@@ -144,43 +147,41 @@ export function NoticeStack({
         {moveCapacityError && (
           <div className="save-error-notice" role="alert" data-testid="study-capacity-error">
             <span>{moveCapacityError}</span>
-            <button type="button" className="undo-toast-dismiss" onClick={dismissMoveCapacityError} aria-label="Dismiss study limit"><IconX /></button>
+            <button type="button" className="undo-toast-dismiss" onClick={dismissMoveCapacityError} aria-label={t('notices.dismissStudyLimit')}><IconX /></button>
           </div>
         )}
 
         {saveFailedToast && librarySaveError ? (
           <div className="save-error-notice" role="alert" data-testid="save-game-error">
             <span>{librarySaveError}</span>
-            <button type="button" className="undo-toast-btn" onClick={() => { setSaveFailedToast(false); openLibraryPanel(); }}>Open library</button>
-            <button type="button" className="undo-toast-dismiss" onClick={() => setSaveFailedToast(false)} aria-label="Dismiss save error"><IconX /></button>
+            <button type="button" className="undo-toast-btn" onClick={() => { setSaveFailedToast(false); openLibraryPanel(); }}>{t('notices.openLibrary')}</button>
+            <button type="button" className="undo-toast-dismiss" onClick={() => setSaveFailedToast(false)} aria-label={t('notices.dismissSaveError')}><IconX /></button>
           </div>
         ) : null}
 
         {recoveryProblems.length > 0 && !autoSaveRecovery && (
           <div className="save-error-notice" role="alert" data-testid="recovery-data-error">
-            <span>{recoveryProblems.length} unreadable recovery {recoveryProblems.length === 1 ? 'copy is' : 'copies are'} preserved. Download the original data for repair.</span>
+            <span>{t(recoveryProblems.length === 1 ? 'notices.recoveryProblemsOne' : 'notices.recoveryProblemsMany', { count: recoveryProblems.length })}</span>
             <button type="button" className="undo-toast-btn" onClick={() => {
               const ok = downloadTextFile('xiangqi-recovery-data.json', JSON.stringify(recoveryProblems, null, 2), 'application/json');
               setRecoveryDownloadFailed(!ok);
-            }}>{recoveryDownloadFailed ? 'Download failed — retry' : 'Download recovery data'}</button>
-            <button type="button" className="undo-toast-dismiss" onClick={() => setRecoveryState(state => ({ ...state, problems: [] }))} aria-label="Dismiss recovery data notice"><IconX /></button>
+            }}>{t(recoveryDownloadFailed ? 'notices.downloadFailedRetry' : 'notices.downloadRecoveryData')}</button>
+            <button type="button" className="undo-toast-dismiss" onClick={() => setRecoveryState(state => ({ ...state, problems: [] }))} aria-label={t('notices.dismissRecovery')}><IconX /></button>
           </div>
         )}
 
         {autoSaveIssue && !(saveFailedToast && librarySaveError) ? (
           <div className="save-error-notice" role="alert" data-testid="auto-save-error">
-            <span>{autoSaveIssue === 'too-large'
-              ? 'This study is too large for automatic recovery. Your last successful snapshot is kept. Download a PGN for your latest changes.'
-              : 'Automatic recovery could not save your latest changes. Your last successful snapshot is kept. Download a PGN before leaving.'}</span>
+            <span>{t(autoSaveIssue === 'too-large' ? 'notices.autoSaveTooLarge' : 'notices.autoSaveFailed')}</span>
             <button type="button" className="undo-toast-btn" onClick={handleDownloadPgn}>
-              {exportFailureKey === 'download-pgn' ? 'Download failed — try again' : 'Download PGN'}
+              {t(exportFailureKey === 'download-pgn' ? 'notices.downloadFailedTryAgain' : 'notices.downloadPgn')}
             </button>
-            <button type="button" className="undo-toast-btn" onClick={retryAutoSave}>Retry autosave</button>
+            <button type="button" className="undo-toast-btn" onClick={retryAutoSave}>{t('notices.retryAutoSave')}</button>
           </div>
         ) : null}
         {emptySavedStudy && <div className="study-empty-notice" role="status" data-testid="empty-study-save-notice">
-          <span id="empty-study-save-help">Add content to update the saved copy.</span>
-          <button type="button" className="chip-btn" onClick={openLibraryPanel}>Open library</button>
+          <span id="empty-study-save-help">{t('notices.emptyStudy')}</span>
+          <button type="button" className="chip-btn" onClick={openLibraryPanel}>{t('notices.openLibrary')}</button>
         </div>}
       </div>
     </>
