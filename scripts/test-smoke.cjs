@@ -38,7 +38,8 @@ async function main() {
     nnuePath: path.join(distDir, "pikafish.nnue"),
     variant: pikafish.variant,
     coreFactory: pikafish.coreFactory,
-    allowSIMD: pikafish.variant.includes("simd"),
+    allowSIMD: pikafish.allowSIMD,
+    allowRelaxedSIMD: pikafish.allowRelaxedSIMD,
   });
 
   const lines = [];

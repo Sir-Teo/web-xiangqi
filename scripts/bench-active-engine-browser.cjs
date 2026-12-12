@@ -35,7 +35,7 @@ const percentile = (values, p) => [...values].sort((a, b) => a - b)[Math.floor((
           engine.postMessage('position startpos'); engine.postMessage('go infinite');
           return { variant: engine.variant, readyMs: performance.now() - started };
         }, { threadCount, base });
-        assert.equal(startup.variant, 'threaded-simd', 'Use a host with cross-origin isolation to compare thread counts');
+        assert.match(startup.variant, /^threaded-(relaxed-)?simd$/, 'Use a host with cross-origin isolation to compare thread counts');
         await page.waitForFunction(() => window.__lastSearchNodes > 0);
         const beforeNodes = await page.evaluate(() => window.__lastSearchNodes);
         const input = [], navigation = [];

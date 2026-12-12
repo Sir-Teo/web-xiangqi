@@ -5,25 +5,23 @@ const path = require("path");
 function exactVariantForNode(requestedVariant) {
   const requested = String(requestedVariant || "threaded").trim();
   if (requested === "auto") return "threaded-simd";
-  if (requested === "single" || requested === "single-simd" || requested === "threaded" || requested === "threaded-simd") {
-    return requested;
-  }
+  if (coreJsFileForVariant(requested, true)) return requested;
   throw new Error(`Unsupported Pikafish variant: ${requested}`);
 }
 
-function coreJsFileForVariant(variant) {
-  switch (variant) {
-    case "single":
-      return "pikafish-core-single.js";
-    case "single-simd":
-      return "pikafish-core-single-simd.js";
-    case "threaded-simd":
-      return "pikafish-core-simd.js";
-    case "threaded":
-      return "pikafish-core.js";
-    default:
-      throw new Error(`Unsupported Pikafish variant: ${variant}`);
-  }
+const CORE_FILES = {
+  "single": "pikafish-core-single.js",
+  "single-simd": "pikafish-core-single-simd.js",
+  "single-relaxed-simd": "pikafish-core-single-relaxed-simd.js",
+  "threaded": "pikafish-core.js",
+  "threaded-simd": "pikafish-core-simd.js",
+  "threaded-relaxed-simd": "pikafish-core-relaxed-simd.js",
+};
+
+function coreJsFileForVariant(variant, quiet) {
+  if (Object.hasOwn(CORE_FILES, variant)) return CORE_FILES[variant];
+  if (quiet) return null;
+  throw new Error(`Unsupported Pikafish variant: ${variant}`);
 }
 
 function copyAsCjs(srcPath, label) {
@@ -43,6 +41,9 @@ function loadPikafishNode(distDir, requestedVariant, label = "pikafish-node") {
     variant,
     createPikafish: require(wrapperPath),
     coreFactory: require(corePath),
+    // Pass both so the wrapper reports the core that was actually loaded.
+    allowSIMD: variant.includes("simd"),
+    allowRelaxedSIMD: variant.includes("relaxed"),
   };
 }
 
