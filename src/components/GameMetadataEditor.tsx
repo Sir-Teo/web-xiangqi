@@ -10,11 +10,13 @@ const labels: Record<keyof GameMetadata, MessageKey> = {
   site: 'studyUi.metadata.site', date: 'studyUi.metadata.date', round: 'studyUi.metadata.round',
   redRating: 'studyUi.metadata.redRating', blackRating: 'studyUi.metadata.blackRating',
   timeControl: 'studyUi.metadata.timeControl', annotator: 'studyUi.metadata.annotator',
+  termination: 'studyUi.metadata.termination',
 };
 const placeholders: Partial<Record<keyof GameMetadata, MessageKey>> = {
   date: 'studyUi.metadata.datePlaceholder',
   redRating: 'studyUi.metadata.ratingPlaceholder', blackRating: 'studyUi.metadata.ratingPlaceholder',
   timeControl: 'studyUi.metadata.timeControlPlaceholder', annotator: 'studyUi.metadata.annotatorPlaceholder',
+  termination: 'studyUi.metadata.terminationPlaceholder',
 };
 
 export function GameMetadataEditor({ metadata, onChange, children }: {

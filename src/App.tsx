@@ -105,6 +105,10 @@ import { passMoveFen } from './utils/threatPosition';
 import { isDrillSuccess, judgeCompletedDrillAttempt, judgeDrillAttempt, orderDrillMoments } from './utils/mistakeDrill';
 import type { XqfRecord } from './utils/xqf';
 import type { PieceStyle } from './utils/pieceStyle';
+import { BoardLookContext } from './components/Board/boardLookContext';
+import { boardLookFrom, type BoardLook } from './utils/boardLook';
+import { useGameClock } from './hooks/useGameClock';
+import { formatPgnTimeControl, parseTimeControl } from './utils/timeControl';
 import { formatRecordText } from './utils/recordText';
 import { useCloudBook } from './hooks/useCloudBook';
 import { useCloudRule } from './hooks/useCloudRule';
@@ -405,6 +409,10 @@ function App() {
   );
   const [uiDensity, setUiDensity] = useState<'comfortable' | 'compact'>(storedPreferences.uiDensity ?? 'compact');
   const [pieceStyle, setPieceStyle] = useState<PieceStyle>(storedPreferences.pieceStyle ?? 'traditional');
+  const [boardLook, setBoardLookState] = useState<BoardLook>(() => boardLookFrom(storedPreferences));
+  const setBoardLook = useCallback((change: Partial<BoardLook>) => setBoardLookState((look) => ({ ...look, ...change })), []);
+  /** The New Game dialog's clock: 'none' or PGN form. */
+  const [timeControlChoice, setTimeControlChoice] = useState(storedPreferences.timeControl ?? 'none');
   const [viewportSize, setViewportSize] = useState(() => ({
     width: typeof window === 'undefined' ? 1280 : window.innerWidth,
     height: typeof window === 'undefined' ? 800 : window.innerHeight,
@@ -507,6 +515,8 @@ function App() {
     setThemeChoice(preferences.theme);
     setNotationStyle(preferences.notationStyle ?? (detectLocale(navigator.languages).startsWith('zh') ? 'chinese' : 'wxf'));
     setPieceStyle(preferences.pieceStyle ?? 'traditional');
+    setBoardLookState(boardLookFrom({ boardTheme: preferences.boardTheme, pieceSet: preferences.pieceSet, moveAnimation: preferences.moveAnimation }));
+    setTimeControlChoice(preferences.timeControl ?? 'none');
     setDeepSearchMode(preferences.deepSearchMode ?? 'bounded');
     setCloudBookEnabled(preferences.cloudBookEnabled ?? false);
     handleSpeedChange(preferences.aiSpeed ?? 'normal');
@@ -539,8 +549,14 @@ function App() {
       cloudBookEnabled,
       locale: localeChoice,
       theme: themeChoice,
+      boardTheme: boardLook.boardTheme,
+      pieceSet: boardLook.pieceSet,
+      moveAnimation: boardLook.moveAnimation,
+      timeControl: timeControlChoice,
     });
   }, [
+    boardLook,
+    timeControlChoice,
     localeChoice,
     themeChoice,
     uiDensity,
@@ -712,6 +728,29 @@ function App() {
   const focusedPlay = aiPlayActive && gameMode !== 'AIvAI';
   const playerSide: 'red' | 'black' = gameMode === 'PvAI-Red' ? 'black' : 'red';
   const studyControlsDisabled = isAiTurn && !paused;
+
+  // Clocks for a game started with a time control (New Game dialog); see useGameClock.
+  const gameClock = useGameClock({
+    gameIdentity,
+    currentNodeId,
+    moveStructure,
+    sideToMove,
+    playing: workspaceMode === 'play' && isPageVisible && !paused,
+    gameOver: Boolean(gameResult),
+    // Both are read through refs, so they need not be stable.
+    onStart: (control) => {
+      // A clocked game is played, even two people on one board, so it opens in Play.
+      setWorkspaceMode('play');
+      setGameMetadata((metadata) => ({ ...metadata, timeControl: formatPgnTimeControl(control) }));
+    },
+    onFlag: (loser, nodeId) => {
+      const winner = loser === 'w' ? 'black-wins' : 'red-wins';
+      setGameResult(winner);
+      setNodeRecordedResult(nodeId, winner);
+      setGameMetadata((metadata) => ({ ...metadata, termination: 'time forfeit' }));
+    },
+  });
+  const { armForNewGame, fitAiDelay: fitClockAiDelay, fitAiSearch: fitClockAiSearch } = gameClock;
 
   const {
     status: reviewStatus,
@@ -1154,6 +1193,9 @@ function App() {
   const rootGraphBranchCount = moveStructure[rootNodeId]?.childrenIds.length ?? 0;
   const graphVisible = isSideTabShown('graph', sideTabState);
   const cloudPanelVisible = isPageVisible && graphVisible && leftPanelTab === 'graph';
+  // A person is playing: no book moves, cloud book or library explorer, and nothing sent to
+  // the cloud book. Analysis and watching two engines keep them.
+  const bookHelpHidden = workspaceMode === 'play' && gameMode !== 'AIvAI';
 
   // Panel widths go to CSS custom properties before first paint, so the panels do
   // not animate from the 320px fallback on load.
@@ -1214,8 +1256,9 @@ function App() {
 
   const checkpointBeforeReplaceRef = useRef<() => boolean>(() => true);
 
-  const resetGame = useCallback(() => {
-    if (!checkpointBeforeReplaceRef.current()) return;
+  /** False when the current game could not be kept first, so nothing was replaced. */
+  const resetGame = useCallback((): boolean => {
+    if (!checkpointBeforeReplaceRef.current()) return false;
     setLoadedSavedStudy(null);
     stopAnalysis();
     handleCancelReview();
@@ -1224,6 +1267,7 @@ function App() {
     setAiMoveError(null);
     resetReview();
     resetBoard();
+    return true;
   }, [handleCancelReview, resetBoard, resetReview, stopAnalysis]);
 
   useEffect(() => {
@@ -1577,9 +1621,10 @@ function App() {
       return undefined;
     }
 
-    const delayMs = aiSpeedRef.current === 'step'
+    // On a clock the pause before thinking is the computer's own time, so it is kept short.
+    const delayMs = fitClockAiDelay(aiSpeedRef.current === 'step'
       ? 0
-      : (AI_SPEED_MS[aiSpeedRef.current as Exclude<AiSpeed, 'step'>] ?? 800);
+      : (AI_SPEED_MS[aiSpeedRef.current as Exclude<AiSpeed, 'step'>] ?? 800));
     const aiSearchDepth = aiSearchConfig.depth;
 
     const timer = setTimeout(() => {
@@ -1593,14 +1638,14 @@ function App() {
       applyBestMoveRef.current = true;
       queueSearch(
         currentPositionCommand,
-        buildAiGoCommand(aiSearchConfig),
+        buildAiGoCommand(fitClockAiSearch(aiSearchConfig)),
         0,
         makeAiTag(currentPositionCommand, aiSearchDepth, aiStrength),
       );
     }, delayMs);
 
     return () => clearTimeout(timer);
-  }, [aiSearchConfig, aiSpeed, aiStrength, currentPositionCommand, gameResult, isAiTurn, isPageVisible, isReady, readySessionId, isSearchQueued, isSearching, paused, queueSearch, reviewStatus]);
+  }, [aiSearchConfig, aiSpeed, aiStrength, currentPositionCommand, fitClockAiDelay, fitClockAiSearch, gameResult, isAiTurn, isPageVisible, isReady, readySessionId, isSearchQueued, isSearching, paused, queueSearch, reviewStatus]);
 
   // One thread and a fixed table while a review runs (docs/grading.md); must run before the queue below.
   useReviewEngineRegime({ isReady, readySessionId, running: reviewStatus === 'running', setOption,
@@ -1783,7 +1828,7 @@ function App() {
     setGameMode(mode);
     const facing = orientationForHuman(mode);
     if (facing) setOrientation(facing);
-    resetGame();
+    return resetGame();
   }, [gameMode, resetGame]);
 
   /**
@@ -2026,7 +2071,7 @@ function App() {
     ? currentNodeRecord.evalScore : null;
   // Cloud PV: also requested while the local engine is still downloading (see below).
   const engineStillLoading = engineEnabled && !isReady;
-  const cloudPvReading = useCloudPv(currentFen, cloudBookEnabled && (cloudPanelVisible || (engineStillLoading && isPageVisible)));
+  const cloudPvReading = useCloudPv(currentFen, cloudBookEnabled && !bookHelpHidden && (cloudPanelVisible || (engineStillLoading && isPageVisible)));
   const cloudPv = cloudPvReading.fen === currentFen || cloudPvReading.status === 'off'
     ? cloudPvReading
     : { status: 'loading' as const, line: null, fen: currentFen };
@@ -2154,9 +2199,10 @@ function App() {
   }, [aiPlayActive, gameMode, gameResult, isAiTurn]);
   const visibleGameOverReason = useMemo(() => {
     if (!visibleGameResult || visibleGameResult === 'draw') return undefined;
+    if (gameClock.flagged && visibleGameResult === (gameClock.flagged === 'w' ? 'black-wins' : 'red-wins')) return 'timeout';
     if (hasAnyLegalMove(board, sideToMove)) return 'result';
     return inCheck ? 'checkmate' : 'stalemate';
-  }, [board, inCheck, sideToMove, visibleGameResult]);
+  }, [board, gameClock.flagged, inCheck, sideToMove, visibleGameResult]);
   const aiMoveSearchActive = isAiTurn && (isSearching || isSearchQueued);
   const boardAiStatusText = aiMoveError
     ?? (paused
@@ -2326,7 +2372,7 @@ function App() {
     return getOpeningCandidates(currentLineMoves, assistMode === 'pro' ? 6 : 4, rootFen);
   }, [assistMode, currentLineMoves, rootFen]);
 
-  const cloudBookReading = useCloudBook(currentFen, cloudBookEnabled && cloudPanelVisible);
+  const cloudBookReading = useCloudBook(currentFen, cloudBookEnabled && !bookHelpHidden && cloudPanelVisible);
   // Treat a reply for another position (the frame after navigation) as loading.
   const cloudBook = cloudBookReading.fen === currentFen || cloudBookReading.status === 'off'
     ? cloudBookReading
@@ -2340,7 +2386,7 @@ function App() {
   const { games: savedGames, loading: libraryLoading, save: saveGameToLibrary, update: updateGameInLibrary, saveError: librarySaveError, libraryState, refresh: refreshGameLibrary, readGames: readLibraryGames, remove: deleteGameFromLibrary, restore: restoreGameToLibrary, rename: renameGameInLibrary } = useGameLibrary();
 
   const { report: libraryPositionReport, status: loadedLibraryExplorerStatus, skipped: libraryExplorerSkipped, retry: retryLibraryExplorer } =
-    useLibraryExplorer(savedGames, board, sideToMove, !libraryLoading && graphVisible && leftPanelTab === 'graph');
+    useLibraryExplorer(savedGames, board, sideToMove, !libraryLoading && !bookHelpHidden && graphVisible && leftPanelTab === 'graph');
   const libraryExplorerStatus = libraryLoading ? 'loading' : loadedLibraryExplorerStatus;
 
   const [copiedToast, setCopiedToast] = useState(false);
@@ -2551,9 +2597,10 @@ function App() {
   }, [closeNewGameMenu, openNewGameMenu, showNewGameMenu]);
 
   const startNewGameFromMenu = useCallback(() => {
-    applyMode(newGameForm.getSnapshot().pendingGameMode);
+    const mode = newGameForm.getSnapshot().pendingGameMode;
+    if (applyMode(mode)) armForNewGame(mode === 'AIvAI' ? null : parseTimeControl(timeControlChoice));
     closeNewGameMenu();
-  }, [applyMode, closeNewGameMenu, newGameForm]);
+  }, [applyMode, armForNewGame, closeNewGameMenu, newGameForm, timeControlChoice]);
 
   /** The PGN, `null` when there is nothing to export, `false` when the exporter failed to load. */
   const buildCurrentPgn = useCallback(async (): Promise<string | null | false> => {
@@ -2920,7 +2967,10 @@ function App() {
     if (moveCommentTimerRef.current !== null) window.clearTimeout(moveCommentTimerRef.current);
   }, []);
 
-  const moveCommentTarget = currentNodeId === rootNodeId ? 'starting position'
+  // While a game is being played, notes, game details and the result editor wait until it
+  // ends or the reader switches to Analysis; no target means no note can be opened.
+  const noteEditorsHidden = workspaceMode === 'play' && !gameResult;
+  const moveCommentTarget = noteEditorsHidden ? null : currentNodeId === rootNodeId ? 'starting position'
     : currentNodeId ? nodeLabel(currentNodeId, rootNodeId, treeNodes, notationStyle, rootFen) : null;
   const canSaveCurrentPosition = !libraryWritePending && (moveHistory.length > 0 || rootFen !== START_POSITION_FEN
     || hasMoveTreeMoves || Boolean(rootResult || (currentNodeId === rootNodeId ? normalizeMoveComment(moveCommentDraft) : rootComment)) || hasGameMetadata);
@@ -4627,10 +4677,10 @@ function App() {
     spotlightPvIndex,
     spotlightPvLine,
     // No book arrows in a game against the engine; hints are opt-in there.
-    openingCandidates: aiPlayActive ? NO_OPENING_CANDIDATES : openingCandidates,
+    openingCandidates: aiPlayActive || bookHelpHidden ? NO_OPENING_CANDIDATES : openingCandidates,
     assistMode,
     userArrows,
-  }), [selectBoardArrows, candidateActive, candidatePvLines, assistMode, drillAsking, puzzle, hintMove, lastMoveFrom, lastMoveTo, lastMoveArrowColor, currentAnalysisPvLines, engineEnabled, openingCandidates, aiPlayActive, showArrows, spotlightPvIndex, spotlightPvLine, threatMove, userArrows]);
+  }), [selectBoardArrows, candidateActive, candidatePvLines, assistMode, drillAsking, puzzle, hintMove, lastMoveFrom, lastMoveTo, lastMoveArrowColor, currentAnalysisPvLines, engineEnabled, openingCandidates, aiPlayActive, bookHelpHidden, showArrows, spotlightPvIndex, spotlightPvLine, threatMove, userArrows]);
   const boardArrows = useMemo(() => selected
     ? allBoardArrows?.filter((arrow) => arrow.kind === 'last' || arrow.kind === 'user')
     : allBoardArrows, [allBoardArrows, selected]);
@@ -4675,7 +4725,7 @@ function App() {
     openCandidatePicker, stopThreat, runThreatSearch, runHint, handlePlayPvLine, setAnalysisTab, startMistakeDrill,
     handleTakeBack, playFromHere, setCloudBookEnabled, setOrientation, setShowArrows, clearBoardMarkers,
     setNotationStyle, setPieceStyle, handleSoundToggle, handleCopyFen, handleRestartEngine, handleClearEngineHash,
-    handleDeleteNode, openGraphPanel, goToFirstMove, goToLatestMove, boardImage,
+    handleDeleteNode, openGraphPanel, goToFirstMove, goToLatestMove, boardImage, noteEditorsHidden,
   } : null;
   const studySaveControl = <button type="button" className={isMobile ? 'mobile-tab-bar-btn study-save-control' : 'gc-pill study-save-control'}
     data-testid="study-save-status" disabled={!canSaveCurrentPosition}
@@ -4692,6 +4742,7 @@ function App() {
 
   return (
     <I18nContext.Provider value={i18n}>
+    <BoardLookContext.Provider value={boardLook}>
     <main
       className="app-shell"
       data-mobile-view={isMobile ? mobileView : undefined}
@@ -4761,6 +4812,8 @@ function App() {
         setNotationStyle={setNotationStyle}
         pieceStyle={pieceStyle}
         setPieceStyle={setPieceStyle}
+        boardLook={boardLook}
+        setBoardLook={setBoardLook}
         gameMode={gameMode}
         applyMode={applyMode}
         orientation={orientation}
@@ -4813,6 +4866,8 @@ function App() {
         startNewGameFromMenu={startNewGameFromMenu}
         form={newGameForm}
         initialFocus={newGameInitialFocus.current}
+        timeControlChoice={timeControlChoice}
+        setTimeControlChoice={setTimeControlChoice}
       />}
 
       <div className="main-container" data-mobile-tab={isMobile || isTwoColumn ? mobileAnalysisTab : undefined}>
@@ -4828,6 +4883,7 @@ function App() {
           leftPanelTab={leftPanelTab}
           setLeftPanelTab={setLeftPanelTab}
           focusedPlay={focusedPlay}
+          bookHelpHidden={bookHelpHidden}
           dueMistakeCount={dueMistakeCount}
           mistakeCards={mistakeCards}
           nextMistakeDueAt={nextMistakeDueAt}
@@ -5027,6 +5083,7 @@ function App() {
           rootFen={rootFen}
           jumpToMove={jumpToMove}
           gameMode={gameMode}
+          gameClock={workspaceMode === 'play' ? gameClock.view : null}
           selectedPiece={selectedPiece}
           selectedSquareText={selectedSquareText}
           selectedPieceText={selectedPieceText}
@@ -5113,6 +5170,7 @@ function App() {
           selectedRecordedResult={selectedRecordedResult}
           automaticPositionResult={automaticPositionResult}
           moveCommentTarget={moveCommentTarget}
+          noteEditorsHidden={noteEditorsHidden}
           setNodeRecordedResult={setNodeRecordedResult}
           setGameResult={setGameResult}
           studyNotes={studyNotes}
@@ -5343,7 +5401,7 @@ function App() {
         <GameOverModal
           result={visibleGameResult}
           reason={visibleGameOverReason}
-          onNewGame={() => { resetGame(); }}
+          onNewGame={() => { if (resetGame()) armForNewGame(gameClock.view?.control ?? null); }}
           onReview={dismissGameOverForReview}
         />
       )}
@@ -5382,6 +5440,7 @@ function App() {
         />
       )}
     </main>
+    </BoardLookContext.Provider>
     </I18nContext.Provider>
   );
 }

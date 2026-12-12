@@ -27,6 +27,11 @@ export const shell = {
     'shell.image.failedLabel': 'The picture of this position could not be made.',
     'shell.sideTabs': 'Side panels',
     'shell.cloudBookAbout': 'What it is and what it sends',
+    'shell.clock.label': '{side} clock',
+    'shell.clock.player': '{side} · {player}',
+    'shell.clock.outOfTime': 'Out of time',
+    'shell.book.hiddenInTwoPlayer': 'Book moves, the cloud book and your library stay hidden while two people play. Switch to Analysis to see them.',
+    'shell.notes.hiddenInPlay': 'Notes and game details open when the game ends, or in Analysis.',
 } as const;
 
 registerEnglish(shell);

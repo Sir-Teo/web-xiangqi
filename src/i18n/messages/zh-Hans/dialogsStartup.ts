@@ -13,6 +13,7 @@ export const dialogsStartup: AreaTranslation<typeof source> = {
     'dlg.gameOver.checkmate': '将死',
     'dlg.gameOver.stalemate': '困毙：无着可走，按象棋规则判负',
     'dlg.gameOver.result': '对局结果',
+    'dlg.gameOver.timeout': '对方超时',
     'dlg.recovery.recently': '不久前',
     'dlg.recovery.momentsAgo': '刚刚',
     'dlg.recovery.minuteAgo': '{n} 分钟前',

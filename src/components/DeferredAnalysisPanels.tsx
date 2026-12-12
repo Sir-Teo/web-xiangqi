@@ -8,6 +8,7 @@ import type { PhoneEngineStripProps } from './Board/PhoneEngineStrip';
 import type { PuzzleRunnerProps } from './Puzzles/PuzzleRunner';
 import type { EngineLinesStripProps } from './Panels/EngineLinesStrip';
 import type { PhoneMoveStripProps } from './Board/PhoneMoveStrip';
+import type { BoardClockProps } from './BoardClock';
 import type { ImportedGlyphs } from './ImportedGlyphs';
 import { LazyPanelBoundary } from './LazyPanelBoundary';
 import { useI18n } from '../i18n/react';
@@ -21,6 +22,7 @@ const Train = lazy(() => import('./TrainPanel').then(module => ({ default: modul
 const PlayCard = lazy(() => import('./PlayOpponentCard').then(module => ({ default: module.PlayOpponentCard })));
 const Glyphs = lazy(() => import('./ImportedGlyphs').then(module => ({ default: module.ImportedGlyphs })));
 const Puzzle = lazy(() => import('./Puzzles/PuzzleRunner').then(module => ({ default: module.PuzzleRunner })));
+const Clock = lazy(() => import('./BoardClock').then(module => ({ default: module.BoardClock })));
 const PhoneStrip = lazy(() => import('./Board/PhoneEngineStrip').then(module => ({ default: module.PhoneEngineStrip })));
 const LinesStrip = lazy(() => import('./Panels/EngineLinesStrip').then(module => ({ default: module.EngineLinesStrip })));
 const MoveStrip = lazy(() => import('./Board/PhoneMoveStrip').then(module => ({ default: module.PhoneMoveStrip })));
@@ -43,6 +45,10 @@ export function DeferredPuzzleRunner(props: PuzzleRunnerProps) {
 }
 export function DeferredPlayOpponentCard(props: PlayOpponentCardProps) {
   return <LazyPanelBoundary><Suspense fallback={<p role="status">…</p>}><PlayCard {...props} /></Suspense></LazyPanelBoundary>;
+}
+// Only in a timed game; the board keeps its full size until the clocks arrive.
+export function DeferredBoardClock(props: BoardClockProps) {
+  return <LazyPanelBoundary><Suspense fallback={null}><Clock {...props} /></Suspense></LazyPanelBoundary>;
 }
 // Shown once the engine is on; the placeholder keeps the strip's height.
 export function DeferredPhoneEngineStrip(props: PhoneEngineStripProps) {

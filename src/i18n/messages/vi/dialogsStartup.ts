@@ -13,6 +13,7 @@ export const dialogsStartup: AreaTranslation<typeof source> = {
     'dlg.gameOver.checkmate': 'Chiếu bí',
     'dlg.gameOver.stalemate': 'Hết nước đi - Cờ Tướng tính là thua',
     'dlg.gameOver.result': 'Kết quả ván cờ',
+    'dlg.gameOver.timeout': 'Thắng vì đối phương hết giờ',
     'dlg.recovery.recently': 'gần đây',
     'dlg.recovery.momentsAgo': 'vừa xong',
     'dlg.recovery.minuteAgo': '{n} phút trước',

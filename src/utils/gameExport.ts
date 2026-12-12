@@ -74,7 +74,7 @@ function tagLine(name: string, value: string): string {
 }
 
 function additionalMetadataTags(metadata: GameMetadata | undefined): string[] {
-    return ([['WhiteElo', 'redRating'], ['BlackElo', 'blackRating'], ['TimeControl', 'timeControl'], ['Annotator', 'annotator']] as const)
+    return ([['WhiteElo', 'redRating'], ['BlackElo', 'blackRating'], ['TimeControl', 'timeControl'], ['Annotator', 'annotator'], ['Termination', 'termination']] as const)
         .flatMap(([tag, field]) => {
             const value = metadata?.[field];
             return value ? [tagLine(tag, value)] : [];

@@ -31,6 +31,7 @@ export const palette: AreaTranslation<typeof source> = {
     'palette.writeNote': 'Ghi chú cho nước này',
     'palette.writeNoteHint': 'Ghi chú riêng của bạn cho {move}, tách khỏi phần phân tích lại',
     'palette.writeNoteNone': 'Hãy chọn một nước trước',
+    'palette.writeNoteHidden': 'Ghi chú mở khi ván đấu kết thúc, hoặc trong chế độ Phân tích',
     'palette.findNotes': 'Tìm ghi chú nghiên cứu',
     'palette.findNotesHint': 'Tìm ghi chú trong mọi biến và chuyển tới thế cờ đó',
     'palette.findNotesNone': 'Hãy viết hoặc nhập một ghi chú trước',

@@ -60,28 +60,37 @@ async function installEngine(page) {
         await page.locator('#settings-workspace-mode').selectOption('play');
         await page.getByRole('button', { name: 'Close settings', exact: true }).click();
         await page.waitForFunction(() => window.__goCount > 0);
-        await command(page, 'Move tree');
+        // While the game is played the note editor waits; the entry points say why.
         const input = page.getByTestId('move-comment-input');
+        await page.getByTestId('note-editors-hidden').waitFor({ state: 'attached' });
+        assert.equal(await input.count(), 0, 'The note editor must wait until the game ends');
+        await page.keyboard.press('ControlOrMeta+k');
+        await page.getByRole('combobox', { name: 'Search commands' }).fill('Write a note');
+        assert.equal(await page.getByRole('option').filter({ hasText: 'Write a note on this move' }).getAttribute('aria-disabled'), 'true');
+        await page.keyboard.press('Escape');
+        if (mobile) {
+          await page.getByTestId('mobile-view-board').click();
+          await page.getByTestId('mobile-more-actions-btn').click();
+          const blocked = page.getByRole('menuitem', { name: 'Write note', exact: true });
+          assert.equal(await blocked.isDisabled(), true, 'Write note must be off during play');
+          assert.match(await blocked.getAttribute('title'), /game ends.*Analysis/);
+          await page.keyboard.press('Escape');
+          await page.getByRole('menu', { name: 'More board actions' }).waitFor({ state: 'detached' });
+        }
+        // Analysis opens the notes; an answer the engine sends late must not move the board.
         const fen = await page.locator('.bottombar-fen').getAttribute('title');
-        const initialStops = await page.evaluate(() => window.__stopCount);
-        await input.fill('Manual note while the opponent was thinking');
-        await page.waitForFunction(before => window.__stopCount > before, initialStops, { timeout: 2000 });
-        await editorFocused(page);
+        await command(page, 'Settings');
+        await page.locator('#settings-workspace-mode').selectOption('analysis');
+        await page.getByRole('button', { name: 'Close settings', exact: true }).click();
         await page.evaluate(() => window.__finishMove());
         await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-        assert.equal(await page.locator('.bottombar-fen').getAttribute('title'), fen, 'Writing must keep the note on its original position despite a late AI answer');
-        await page.keyboard.press('ControlOrMeta+s');
-        await page.waitForFunction(() => JSON.parse(localStorage.getItem('xiangqi:library:v1'))[0]?.moveTree[0].comment === 'Manual note while the opponent was thinking');
-        const searches = await page.evaluate(() => window.__goCount);
-        if (mobile) await page.getByTestId('mobile-view-board').click();
-        await page.getByRole('button', { name: mobile ? 'Resume AI' : 'Resume AI game', exact: true }).click();
-        await page.waitForFunction(before => window.__goCount > before, searches);
-        const entryStops = await page.evaluate(() => window.__stopCount);
+        assert.equal(await page.locator('.bottombar-fen').getAttribute('title'), fen, 'A late AI answer must not move the board in Analysis');
+        assert.equal(await page.getByTestId('note-editors-hidden').count(), 0);
         if (mobile) {
           const menuButton = page.getByTestId('mobile-more-actions-btn');
           await menuButton.click();
           const action = page.getByRole('menuitem', { name: 'Write note', exact: true });
-          assert.match(await action.getAttribute('title'), /Pause/i);
+          assert.match(await action.getAttribute('title'), /^Write a note on /);
           for (const font of [16, 32]) {
             await page.evaluate(font => document.documentElement.style.fontSize = font + 'px', font);
             await action.scrollIntoViewIfNeeded();
@@ -121,11 +130,8 @@ async function installEngine(page) {
         } else {
           await command(page, 'Write a note'); await editorFocused(page);
         }
-        await page.waitForFunction(before => window.__stopCount > before, entryStops, { timeout: 2000 });
-        await page.evaluate(() => window.__finishMove());
-        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-        assert.equal(await page.locator('.bottombar-fen').getAttribute('title'), fen, 'The explicit note action must pause before opening the editor');
-        assert.equal(await input.inputValue(), 'Manual note while the opponent was thinking');
+        assert.equal(await page.locator('.bottombar-fen').getAttribute('title'), fen, 'Opening the editor must keep the board where it was');
+        assert.equal(await input.inputValue(), 'Original plan');
         await input.fill('A complete annotation on the selected cannon move');
         await page.keyboard.press('ControlOrMeta+s');
         await page.waitForFunction(() => JSON.parse(localStorage.getItem('xiangqi:library:v1'))[0]?.moveTree[0].comment === 'A complete annotation on the selected cannon move');
@@ -134,7 +140,7 @@ async function installEngine(page) {
         assert.equal(saved[0].rootComment, 'Opening overview');
         assert.equal(saved[0].moveTree[1].comment, 'Other cannon');
         assert.deepEqual(errors, []);
-        console.log(`${browserType.name()} ${width}x${height}: writing and explicit note entry pause AI, reject late moves, focus the editor, preserve both branches, and fit 100/200% text`);
+        console.log(`${browserType.name()} ${width}x${height}: notes wait during play with disabled entry points, open in Analysis without late AI moves, focus the editor, preserve both branches, and fit 100/200% text`);
       } finally { await page.close(); }
 
       const root = await browser.newPage({ viewport: { width, height }, hasTouch: mobile, reducedMotion: 'reduce' });

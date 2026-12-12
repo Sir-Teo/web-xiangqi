@@ -25,6 +25,10 @@ const complete: Required<StoredPreferences> = {
   cloudBookEnabled: true,
   locale: 'vi',
   theme: 'light',
+  boardTheme: 'playok',
+  pieceSet: 'retro',
+  moveAnimation: 'slow',
+  timeControl: '600+5',
 };
 
 describe('normalizeStoredPreferencesValue', () => {
@@ -127,5 +131,28 @@ describe('normalizeStoredPreferencesValue', () => {
       expect(normalizeStoredPreferencesValue(JSON.stringify({ enginePvLineCount: count })).enginePvLineCount)
         .toBeUndefined();
     }
+  });
+
+  it('takes only the board themes, piece sets and animation speeds there are', () => {
+    const result = normalizeStoredPreferencesValue(
+      JSON.stringify({ boardTheme: 'marble', pieceSet: 'Retro', moveAnimation: 'instant' })
+    );
+    expect(result.boardTheme).toBeUndefined();
+    expect(result.pieceSet).toBeUndefined();
+    expect(result.moveAnimation).toBeUndefined();
+  });
+
+  it.each([
+    ['no clock', 'none', 'none'],
+    ['a preset', '300+0', '300+0'],
+    ['padding around it', ' 900+10 ', '900+10'],
+    ['seconds that are not whole minutes', '90+0', undefined],
+    ['an increment over a minute', '600+61', undefined],
+    ['more than three hours', '10860+0', undefined],
+    ['minutes where seconds belong', '10+5', undefined],
+    ['a number', 600, undefined],
+  ])('reads %s as a remembered time control', (_label, stored, expected) => {
+    expect(normalizeStoredPreferencesValue(JSON.stringify({ timeControl: stored })).timeControl)
+      .toBe(expected);
   });
 });

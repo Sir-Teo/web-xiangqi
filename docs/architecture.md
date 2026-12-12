@@ -185,7 +185,9 @@ scores (30000 − plies) are shown as forced results, not centipawns.
 
 ## UI
 
-- Modes: Analysis and Play (against the engine). The side panel switches
+- Modes: Analysis and Play (against the engine or two people on one board).
+  While a person plays, Play hides book moves, the cloud book and the library
+  explorer, and until the game ends the notes, game details and result editor. The side panel switches
   between graph, library and Train; phones split the same content into tabs.
   Coach shows plain-language readouts; Pro adds engine diagnostics.
 - Themes: dark is the reference; `theme-light.css` restates the tokens under
@@ -200,8 +202,42 @@ scores (30000 − plies) are shown as forced results, not centipawns.
   only when the parameter is there). They load nothing
   from elsewhere, since the service worker serves them isolated
   (`src/utils/landingPages.test.ts`, `scripts/test-landing-pages-browser.cjs`).
+  fails. Non-English catalogues are lazy chunks.
+- Board looks: `utils/boardLook.ts` holds the board theme, piece set and move
+  animation speed. The default wood board and drawn pieces need no assets;
+  the other looks are CC0 SVGs from xiangqi-setup under `public/themes/`
+  (see `THIRD_PARTY_NOTICES.md`), drawn by `Board/themeArt.ts` and
+  `BoardThemes.css`, which load only once such a look is chosen. Hit boxes,
+  labels, highlights and arrows stay on the board's own grid, so every look
+  flips and reads the same; forced colours fall back to the plain grid.
 - Startup budget: `node scripts/measure-startup-bundle.mjs --check` holds the
   static JS closure under 175,000 gzip bytes.
+
+## Clocks
+
+A game started from the New Game dialog with a time control (two players or
+against the engine; never engine against engine) gets a clock per side.
+`utils/timeControl.ts` is the small part on the startup path; the clock
+(`gameClock.ts`, `gameClockSession.ts`), `hooks/useGameClock.ts` and
+`BoardClock.tsx` load when a timed game starts.
+
+- Red's first move is free: the clocks start once it is played, and a move
+  earns the increment only if its side's clock was running.
+- The side to move's clock runs only in Play, at the end of the game's line,
+  with the page visible, not paused and the game not over. Stepping back
+  through the moves, switching to Analysis, hiding the tab or pausing stops
+  it; nothing else does.
+- A flag loses, whatever is left on the board (no draw for a lone king); the
+  result is recorded on that move with `Termination "time forfeit"`, and the
+  PGN carries `TimeControl` (`600+5`).
+- The engine's thinking pause is capped at 150 ms and its search time is cut
+  to fit its clock (about a thirtieth of what is left, plus most of the
+  increment). Loading the engine counts against its clock.
+- Rematch from the game-over dialog keeps the time control. Starting from a
+  FEN, an import or a saved game is untimed.
+- Clocks are not autosaved: a restored game opens as a study in Analysis,
+  where a clock would not run, and its TimeControl, Termination and result
+  survive in the record.
 
 ## Invariants
 

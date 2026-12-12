@@ -129,6 +129,8 @@ export interface PaletteContext {
   goToLatestMove: () => void;
   /** The board as shown, for a PNG saved or copied from the palette. */
   boardImage: BoardImageRequest;
+  /** Notes wait while a game is played; they open when it ends, or in Analysis. */
+  noteEditorsHidden: boolean;
 }
 
 /** Opens the move tree and focuses the study-notes search once nothing else has taken focus. */
@@ -232,7 +234,8 @@ export function buildPaletteCommands(c: PaletteContext, t: Translate): Command[]
     {
       id: 'write-note',
       label: t('palette.writeNote'),
-      hint: c.moveCommentTarget ? t('palette.writeNoteHint', { move: c.moveCommentTarget }) : t('palette.writeNoteNone'),
+      hint: c.moveCommentTarget ? t('palette.writeNoteHint', { move: c.moveCommentTarget })
+        : t(c.noteEditorsHidden ? 'palette.writeNoteHidden' : 'palette.writeNoteNone'),
       keywords: ['comment', 'annotate', 'study', 'remark', '注释'],
       disabled: !c.moveCommentTarget,
       run: c.openMoveCommentEditor,
@@ -242,7 +245,7 @@ export function buildPaletteCommands(c: PaletteContext, t: Translate): Command[]
       label: t('palette.findNotes'),
       hint: t(c.studyNoteCount ? 'palette.findNotesHint' : 'palette.findNotesNone'),
       keywords: ['search', 'comment', 'annotation', 'variation', '注释'],
-      disabled: !c.studyNoteCount,
+      disabled: !c.studyNoteCount || c.noteEditorsHidden,
       run: () => findStudyNotes(c),
     },
     {

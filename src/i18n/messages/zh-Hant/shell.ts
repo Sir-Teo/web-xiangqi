@@ -24,4 +24,9 @@ export const shell: AreaTranslation<typeof source> = {
     'shell.image.failedLabel': '無法產生目前局面的圖片。',
     'shell.sideTabs': '側欄面板',
     'shell.cloudBookAbout': '雲庫是什麼、會傳送什麼',
+    'shell.clock.label': '{side}計時',
+    'shell.clock.player': '{side} · {player}',
+    'shell.clock.outOfTime': '超時',
+    'shell.book.hiddenInTwoPlayer': '雙人對弈時隱藏開局庫著法、雲庫和你的棋譜庫。切換到分析即可查看。',
+    'shell.notes.hiddenInPlay': '註釋和對局資訊會在對局結束後或在分析中開放。',
 };

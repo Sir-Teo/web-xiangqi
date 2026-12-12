@@ -15,8 +15,9 @@ import { isComposingKey } from '../../utils/keyboard';
 import { LazyBoardActionMenu as BoardActionMenu } from '../LazyComponents';
 import { EvalBar } from '../Board/EvalBar';
 import { Board } from '../Board/Board';
-import { DeferredPhoneEngineStrip, DeferredPhoneMoveStrip, DeferredPuzzleRunner } from '../DeferredAnalysisPanels';
+import { DeferredBoardClock, DeferredPhoneEngineStrip, DeferredPhoneMoveStrip, DeferredPuzzleRunner } from '../DeferredAnalysisPanels';
 import type { PuzzleStart } from '../Puzzles/puzzleStore';
+import type { GameClockView } from '../../hooks/useGameClock';
 import { formatMaterialValue, formatCapturedTrayLabel, PIECE_NAMES } from '../../utils/material';
 import { formatRepetitionHeadline, formatRepetitionRule } from '../../utils/repetition';
 import { CLOUD_BOOK_SITE_NAME } from '../../utils/cloudBook';
@@ -36,6 +37,7 @@ import { LazyPanelBoundary } from '../LazyPanelBoundary';
 // The menu's picture items, out of the startup bundle; phones fetch them once the board is up.
 const loadImageItems = () => import('./BoardImageMenuItems');
 const BoardImageMenuItems = lazy(() => loadImageItems().then(module => ({ default: module.BoardImageMenuItems })));
+import '../../i18n/messages/en/shell';
 
 export interface BoardStageProps {
   isMobile: boolean;
@@ -150,6 +152,8 @@ export interface BoardStageProps {
   rootFen: string;
   jumpToMove: (index: number) => void;
   gameMode: GameMode;
+  /** A timed game's clocks, shown above and below the board; null without a clock. */
+  gameClock?: GameClockView | null;
   selectedPiece: PieceCode | null;
   selectedSquareText: string;
   selectedPieceText: string;
@@ -285,6 +289,7 @@ export function BoardStage({
   rootFen,
   jumpToMove,
   gameMode,
+  gameClock = null,
   selectedPiece,
   selectedSquareText,
   selectedPieceText,
@@ -313,6 +318,8 @@ export function BoardStage({
   useEffect(() => {
     if (isMobile) loadImageItems().catch(() => undefined);
   }, [isMobile]);
+  const clockAtTop = orientation === 'black' ? 'w' : 'b';
+  const yourClockSide = gameMode === 'PvAI-Black' ? 'w' : gameMode === 'PvAI-Red' ? 'b' : null;
   return (
     <>
       {/* Board stage */}
@@ -453,7 +460,7 @@ export function BoardStage({
               onClose={() => setShowMobileBoardActionMenu(false)}>
               <button className="mobile-action-menu-btn" type="button" role="menuitem" tabIndex={-1}
                 onClick={openMoveCommentEditor} disabled={!moveCommentTarget}
-                title={isAiTurn && !paused ? 'Pause AI and write a note at this position' : `Write a note on ${moveCommentTarget ?? 'the selected position'}`}
+                title={!moveCommentTarget ? t('shell.notes.hiddenInPlay') : isAiTurn && !paused ? 'Pause AI and write a note at this position' : `Write a note on ${moveCommentTarget}`}
                 data-testid="mobile-write-note-btn">
                 <IconNote /><span>Write note</span>
               </button>
@@ -635,7 +642,7 @@ export function BoardStage({
         {isMobile && beginnerGuide}
         <div className="mobile-board-center">
           <div className={`board-workspace${drill || puzzleRunner ? ' board-workspace-drill' : ''}${isMobile && aiPlayActive && hintText ? ' board-workspace-hint' : ''}`}>
-            <div className="board-wrap">
+            <div className="board-wrap" data-clocked={gameClock ? 'true' : undefined}>
               {/* Positioned against .board-wrap, which stays board-shaped, so the bar is board-height. */}
               {showEvalBar ? (
                 <EvalBar
@@ -671,6 +678,14 @@ export function BoardStage({
                   ) : null}
                 </div>
               )}
+              {gameClock ? (
+                <DeferredBoardClock
+                  clock={gameClock}
+                  side={clockAtTop}
+                  placement="top"
+                  player={yourClockSide === clockAtTop ? t('play.you') : undefined}
+                />
+              ) : null}
               <Board
                 board={board}
                 selected={selected}
@@ -688,6 +703,14 @@ export function BoardStage({
                 arrows={boardArrows}
                 inCheck={inCheck}
               />
+              {gameClock ? (
+                <DeferredBoardClock
+                  clock={gameClock}
+                  side={clockAtTop === 'w' ? 'b' : 'w'}
+                  placement="bottom"
+                  player={yourClockSide && yourClockSide !== clockAtTop ? t('play.you') : undefined}
+                />
+              ) : null}
             </div>
 
             {drill && drillCopy && drillVerdictKind ? (

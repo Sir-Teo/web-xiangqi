@@ -31,6 +31,7 @@ export const palette = {
     'palette.writeNote': 'Write a note on this move',
     'palette.writeNoteHint': "Your own note on {move}, kept apart from the review's",
     'palette.writeNoteNone': 'Step to a move first',
+    'palette.writeNoteHidden': 'Notes open when the game ends, or in Analysis',
     'palette.findNotes': 'Find study notes',
     'palette.findNotesHint': 'Search notes in every variation and jump to a position',
     'palette.findNotesNone': 'Write or import a note first',

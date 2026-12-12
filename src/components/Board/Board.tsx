@@ -1,8 +1,10 @@
 import { isComposingKey } from '../../utils/keyboard';
 import { boardFileLabel } from '../../utils/boardCoordinates';
 import type { XiangqiNotationStyle } from '../../utils/xiangqiNotation';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import './Board.css';
+import { MOVE_ANIMATION_MS, needsThemeArt } from '../../utils/boardLook';
+import { BoardLookContext } from './boardLookContext';
 import type { BoardState } from '../../utils/xiangqi';
 import { nextPieceIdentityState, type PieceIdentityState } from '../../utils/pieceIdentity';
 import { pieceLabel, type PieceStyle } from '../../utils/pieceStyle';
@@ -42,6 +44,37 @@ const PIECE_NAMES: Record<string, string> = {
     c: 'black cannon',
     p: 'black soldier',
 };
+
+type ThemeArt = typeof import('./themeArt');
+let loadedThemeArt: ThemeArt | null = null;
+let themeArtRequest: Promise<ThemeArt> | null = null;
+
+function loadThemeArt(): Promise<ThemeArt> {
+    themeArtRequest ??= import('./themeArt').then(
+        (module) => (loadedThemeArt = module),
+        (error: unknown) => {
+            // Let a later board try again (the chunk may load once back online).
+            themeArtRequest = null;
+            throw error;
+        }
+    );
+    return themeArtRequest;
+}
+
+/**
+ * The theme art module once loaded, when the look needs it. Until then (or if it cannot load)
+ * the board keeps the default wood and drawn pieces.
+ */
+function useThemeArt(wanted: boolean): ThemeArt | null {
+    const [art, setArt] = useState<ThemeArt | null>(loadedThemeArt);
+    useEffect(() => {
+        if (!wanted || art) return;
+        let live = true;
+        loadThemeArt().then((module) => { if (live) setArt(module); }, () => {});
+        return () => { live = false; };
+    }, [art, wanted]);
+    return wanted ? art : null;
+}
 
 const FILE_LABELS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'] as const;
 const BOARD_RANKS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
@@ -149,6 +182,14 @@ export const Board = React.memo(function Board({
 }: BoardProps) {
     const ranks = orientation === 'black' ? RANKS_BLACK : RANKS_RED;
     const files = orientation === 'black' ? FILES_BLACK : FILES_RED;
+    const look = useContext(BoardLookContext);
+    const themeArt = useThemeArt(needsThemeArt(look));
+    const boardTheme = themeArt ? look.boardTheme : 'wood';
+    const pieceSet = themeArt ? look.pieceSet : 'classic';
+    const boardStyle = useMemo(
+        () => ({ '--piece-move-ms': `${MOVE_ANIMATION_MS[look.moveAnimation]}ms` }) as React.CSSProperties,
+        [look.moveAnimation]
+    );
     const hitboxesRef = useRef<HTMLDivElement | null>(null);
     /**
      * One tab stop for the whole board (arrow keys move inside); it follows focus, so
@@ -458,8 +499,20 @@ export const Board = React.memo(function Board({
         : 'Enter Space ArrowUp ArrowDown ArrowLeft ArrowRight Home End') + (onCancelSelection ? ' Escape' : '');
 
     return (
-        <div className="xiangqi-board-container" data-orientation={orientation}>
+        <div
+            className="xiangqi-board-container"
+            data-orientation={orientation}
+            data-board-theme={boardTheme}
+            data-piece-set={pieceSet}
+            data-move-animation={look.moveAnimation}
+            style={boardStyle}
+        >
             <div className="xiangqi-board" onContextMenu={handleContextMenu}>
+                {themeArt && boardTheme !== 'wood' && (
+                    <div className="board-art" aria-hidden="true">
+                        <img src={themeArt.boardArtUrl(boardTheme)} alt="" draggable={false} decoding="async" />
+                    </div>
+                )}
                 {/* One SVG for grid lines and palace diagonals; viewBox 0 0 8 9 matches piece coordinates. */}
                 <svg className="board-svg-grid" viewBox="0 0 8 9" preserveAspectRatio="none" aria-hidden="true" focusable="false">
                     {/* 10 horizontal lines (rank rows 0–9) */}
@@ -607,6 +660,7 @@ export const Board = React.memo(function Board({
                     {/* Stable identity order preserves each piece across moves. */}
                     <div className="piece-motion-grid">
                     {renderedPieces.map(({ id, file, rank, piece }) => {
+                        const imageSet = pieceSet === 'classic' ? null : pieceSet;
                         const isSelected = selected?.file === file && selected?.rank === rank;
                         const isRed = piece === piece.toUpperCase();
                         const colorClass = isRed ? 'red' : 'black';
@@ -614,10 +668,12 @@ export const Board = React.memo(function Board({
                         const isMoving = movedTo?.file === file && movedTo?.rank === rank;
                         const isDragging = drag?.file === file && drag?.rank === rank;
 
+                        const styleClass = imageSet ? 'piece-image' : pieceStyle === 'letters' ? 'piece-letter' : '';
+
                         return (
                             <div
                                 key={id}
-                                className={`piece ${colorClass} ${pieceStyle === 'letters' ? 'piece-letter' : ''} ${isSelected ? 'selected' : ''} ${isMoving ? 'moving' : ''} ${isDragging ? 'dragging' : ''}`}
+                                className={`piece ${colorClass} ${styleClass} ${isSelected ? 'selected' : ''} ${isMoving ? 'moving' : ''} ${isDragging ? 'dragging' : ''}`}
                                 data-file={file}
                                 data-rank={rank}
                                 style={{
@@ -626,7 +682,13 @@ export const Board = React.memo(function Board({
                                     translate: `calc(${orientation === 'black' ? 8 - file : file} * 100cqw / 8 + ${isDragging ? drag.dx : 0}px) calc(${orientation === 'black' ? rank : 9 - rank} * 100cqh / 9 + ${isDragging ? drag.dy : 0}px)`,
                                 }}
                             >
-                                {pieceLabel(piece, pieceStyle)}
+                                {imageSet && themeArt ? (
+                                    <>
+                                        <img className="piece-art" src={themeArt.pieceArtUrl(imageSet, piece)} alt="" draggable={false} />
+                                        {/* The drawing replaces the glyph on screen; the text stays for forced colours. */}
+                                        <span className="piece-glyph">{pieceLabel(piece, pieceStyle)}</span>
+                                    </>
+                                ) : pieceLabel(piece, pieceStyle)}
                             </div>
                         );
                     })}

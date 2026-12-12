@@ -1,0 +1,118 @@
+/* Clocks above and below the board in a timed game; loaded with BoardClock.tsx. The board wrap
+   gives them a row each, the board takes what is left, and the three stay together in the
+   middle (`data-clocked` in BoardStage). */
+.board-workspace .board-wrap[data-clocked] {
+  --clock-row: 2.6rem;
+  /* Clears the board frame's outer ring. */
+  --clock-gap: 14px;
+  container-type: size;
+  display: grid;
+  grid-template-rows: auto auto auto;
+  row-gap: var(--clock-gap);
+  align-content: center;
+  justify-items: center;
+}
+
+.board-workspace .board-wrap[data-clocked] .xiangqi-board-container {
+  width: min(100cqw, calc((100cqh - 2 * (var(--clock-row) + var(--clock-gap))) * 0.9));
+  height: auto;
+  max-width: none;
+  aspect-ratio: 9 / 10;
+  margin: 0;
+  grid-row: 2;
+}
+
+.board-clock {
+  /* As wide as the board, so each clock sits against its side's edge of it. */
+  width: min(100cqw, calc((100cqh - 2 * (var(--clock-row, 2.6rem) + var(--clock-gap, 14px))) * 0.9));
+  height: var(--clock-row, 2.6rem);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0 0.25rem;
+  box-sizing: border-box;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.board-clock-top { grid-row: 1; }
+.board-clock-bottom { grid-row: 3; }
+
+.board-clock-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+.board-clock-dot {
+  flex: none;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.35);
+}
+
+.board-clock-red .board-clock-dot { background: #c62828; }
+.board-clock-black .board-clock-dot { background: #1c1917; border-color: rgba(255, 255, 255, 0.45); }
+
+.board-clock-time {
+  flex: none;
+  margin-left: auto;
+  min-width: 5.2ch;
+  padding: 0.15rem 0.6rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-default);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 1.35rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  text-align: right;
+}
+
+.board-clock-running .board-clock-time {
+  color: var(--text-primary);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent-glow);
+}
+
+.board-clock-running .board-clock-name { color: var(--text-primary); }
+
+.board-clock-low .board-clock-time {
+  color: #fca5a5;
+  border-color: #ef4444;
+}
+
+[data-theme="light"] .board-clock-low .board-clock-time { color: #b91c1c; }
+
+.board-clock-flagged .board-clock-time {
+  color: #fff;
+  background: #b91c1c;
+  border-color: #b91c1c;
+}
+
+.board-clock-flag {
+  flex: none;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #ef4444;
+}
+
+/* The board takes the left column on a phone; keep the clocks readable at arm's length. */
+@media (max-width: 900px) {
+  .board-workspace .board-wrap[data-clocked] { --clock-row: 2.4rem; }
+  .board-clock-time { font-size: 1.25rem; }
+}
+
+@media (forced-colors: active) {
+  .board-clock-running .board-clock-time { border: 3px solid Highlight; }
+  .board-clock-flagged .board-clock-time { border: 3px double CanvasText; }
+}

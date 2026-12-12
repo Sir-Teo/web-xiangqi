@@ -31,6 +31,7 @@ export const palette: AreaTranslation<typeof source> = {
     'palette.writeNote': '為這步棋寫註解',
     'palette.writeNoteHint': '你對 {move} 的註解，與覆盤註解分開保存',
     'palette.writeNoteNone': '請先走到某一步',
+    'palette.writeNoteHidden': '對局結束後或在分析模式中可寫註釋',
     'palette.findNotes': '尋找研究註解',
     'palette.findNotesHint': '在所有變著中搜尋註解並跳到對應局面',
     'palette.findNotesNone': '請先寫或匯入註解',

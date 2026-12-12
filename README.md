@@ -19,7 +19,8 @@ browser, and your games stay in your browser.
   scheduled to come back until you solve them, and eleven classic endgames to
   play out against the engine, each result checked by Pikafish.
 - **Play the engine** at six levels, from beginner to full strength, with hints
-  and take-backs, then review the game in one click.
+  and take-backs, or a friend on the same board, with an optional clock; then
+  review the game in one click.
 - **Study**: variations, notes, annotation symbols, tournament details, a saved
   library, an opening explorer over your own games, and practice of saved lines.
 - **Import and export** PGN collections, XQF (XQStudio), DhtmlXQ (东萍), FEN,
@@ -29,10 +30,10 @@ browser, and your games stay in your browser.
 - **Cloud book** (象棋云库, chessdb.cn), off until you turn it on: database
   moves, its main line, endgame tablebase results and repetition rulings.
 - **In your language**: English, 简体中文, 繁體中文 or Tiếng Việt for the menus
-  and main controls, in a dark or light theme. The translations are
-  machine-drafted and not yet checked by native speakers, and longer
-  explanations are still in English; corrections are welcome as
-  [issues](https://github.com/Sir-Teo/web-xiangqi/issues).
+  and main controls, in a dark or light theme, on a choice of boards and piece
+  sets. The translations are machine-drafted and not yet checked by native
+  speakers, and longer explanations are still in English; corrections are
+  welcome as [issues](https://github.com/Sir-Teo/web-xiangqi/issues).
 - Works with a keyboard, a mouse or a touch screen, installs as an app that
   opens game files and games shared to it, and opens offline after your first
   visit.
