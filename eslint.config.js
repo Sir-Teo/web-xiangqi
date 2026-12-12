@@ -14,6 +14,8 @@ export default tseslint.config(
       'public/pikafish*.js',
       'public/pikafish-core*.js',
       'test-results/**',
+      // Agent worktrees: whole copies of the repository.
+      '.claude/**',
     ],
   },
   {
