@@ -3304,10 +3304,8 @@ function App() {
     applyUciLineAtNode(currentNodeId, moves.slice(0, count));
   }, [applyUciLineAtNode, clearBoardMarkers, currentNodeId, gameResult, isAiTurn]);
 
-  const openPhoneEngineLines = useCallback(() => {
-    setMobileAnalysisTab('engine');
-    setMobileView('analysis');
-  }, []);
+  // The right panel renders analysisTab, so the phone tab alone would show the move tree.
+  const openPhoneEngineLines = useCallback(() => openAnalysisPanel('engine'), [openAnalysisPanel]);
 
   const handleKeepPvLine = useCallback((moves: string[]) => {
     if (!isReady || gameResult || isAiTurn || reviewStatus === 'running') return;
@@ -5380,6 +5378,10 @@ function App() {
           cloudStandIn={cloudStandIn}
           handlePlayPvLine={handlePlayPvLine}
           openPhoneEngineLines={openPhoneEngineLines}
+          moveHistory={moveHistory}
+          currentMoveIndex={currentMoveIndex}
+          rootFen={rootFen}
+          jumpToMove={jumpToMove}
           gameMode={gameMode}
           selectedPiece={selectedPiece}
           selectedSquareText={selectedSquareText}

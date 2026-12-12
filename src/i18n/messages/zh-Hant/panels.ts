@@ -180,6 +180,9 @@ export const panels: AreaTranslation<typeof source> = {
     'panels.strip.playUpToLabel': '沿引擎最佳變例走到第 {index} 步：{move}',
     'panels.lines.label': '引擎變例',
     'panels.graph.summaryDisclosure': '分析狀態與局面',
+    'panels.moveStrip.label': '本線著法',
+    'panels.moveStrip.goTo': '跳到 {move}',
+    'panels.moveStrip.showHidden': '顯示隱藏的著法（{count}）',
 
 
     'panels.graph.state': '狀態',

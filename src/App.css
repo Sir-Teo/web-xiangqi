@@ -8141,3 +8141,154 @@ summary:active {
     border: 3px double Highlight;
   }
 }
+
+/* === Phone move strip (Board/PhoneMoveStrip) ===
+   The active line on one scrolling row under the board, the viewed move centred. Phones only. */
+.phone-move-strip {
+  width: 100%;
+  min-height: 2.4rem;
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.15rem 0.3rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  box-sizing: border-box;
+}
+
+.phone-move-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.phone-move,
+.phone-move-gap {
+  flex: 0 0 auto;
+  min-width: 32px;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0 0.4rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.phone-move-number {
+  color: var(--text-tertiary);
+  font-size: 0.72rem;
+}
+
+.phone-move-current {
+  border-color: var(--border-accent);
+  background: var(--accent-subtle);
+  color: var(--accent);
+}
+
+.phone-move-gap {
+  color: var(--text-tertiary);
+}
+
+@media (forced-colors: active) {
+  .phone-move-current {
+    border: 2px solid Highlight;
+  }
+}
+
+/* Coach phones: the header names the side to move and the board shows the selection, so the dock
+   keeps only what needs saying now: check, the AI's state, a refused move's rule, repetition. */
+@media (max-width: 900px),
+       (max-width: 960px) and (max-height: 500px) and (pointer: coarse) {
+  [data-mobile-view="board"][data-assist-mode="coach"] .position-dock > :is(
+    .position-stat-turn:not([data-alert]),
+    .position-stat-selection:not(:has(.position-warning)),
+    .position-stat-material
+  ) {
+    display: none;
+  }
+
+  [data-mobile-view="board"][data-assist-mode="coach"] .position-dock,
+  [data-mobile-view="board"][data-assist-mode="coach"] .board-workspace .position-dock {
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+
+  [data-mobile-view="board"][data-assist-mode="coach"] .position-dock > .position-stat {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  /* Nothing left to say: drop the region and its tab stop. The AI hint keeps it for its live region. */
+  [data-mobile-view="board"][data-assist-mode="coach"] .position-dock:not(:has(
+    > .position-stat-turn[data-alert],
+    > .position-stat-selection .position-warning,
+    > .position-stat-repetition,
+    > [data-testid="mobile-hint-status"],
+    > .capture-trays .captured-piece
+  )) {
+    display: none;
+  }
+}
+
+/* Landscape phones: the strips join the header, dock and nav in the side column, or the board's
+   column takes them and covers them. Rows: header, engine strip, move strip, dock, nav. */
+@media (max-width: 900px) and (max-height: 500px) and (orientation: landscape),
+       (max-width: 960px) and (max-height: 500px) and (pointer: coarse) and (orientation: landscape) {
+  [data-mobile-view="board"] .board-stage,
+  [data-mobile-view="board"] .board-stage:has(> .beginner-guide) {
+    grid-template-rows: minmax(52px, auto) auto auto minmax(0, 1fr) minmax(44px, auto);
+    row-gap: 6px;
+  }
+
+  [data-mobile-view="board"] .board-stage:has(> .beginner-guide) {
+    grid-template-rows: minmax(52px, auto) auto auto minmax(0, 1fr) auto minmax(44px, auto);
+  }
+
+  [data-mobile-view="board"] .board-workspace .board-wrap,
+  [data-mobile-view="board"] .board-stage:has(> .beginner-guide) .board-workspace .board-wrap {
+    grid-row: 1 / -1;
+  }
+
+  [data-mobile-view="board"] .board-workspace > .phone-engine-strip {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  [data-mobile-view="board"] .board-workspace > .phone-move-strip {
+    grid-column: 2;
+    grid-row: 3;
+  }
+
+  [data-mobile-view="board"] .position-dock,
+  [data-mobile-view="board"] .board-workspace-drill .drill-banner {
+    grid-row: 4;
+  }
+
+  [data-mobile-view="board"] .mobile-board-nav {
+    grid-row: 5;
+  }
+
+  [data-mobile-view="board"] .mobile-board-action-menu {
+    grid-row: 2 / -1;
+  }
+
+  [data-mobile-view="board"] .board-stage:has(> .beginner-guide) > .beginner-guide {
+    grid-row: 5;
+  }
+
+  [data-mobile-view="board"] .board-stage:has(> .beginner-guide) .mobile-board-nav {
+    grid-row: 6;
+  }
+}
