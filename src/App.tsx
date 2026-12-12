@@ -1,5 +1,5 @@
 import { prepareAutoSaveInWorker, shouldPrepareAutoSaveInWorker } from './utils/autoSaveWorker';
-import type { EngineNotice, EngineNoticeKind, EngineNoticeState, EngineHashFeedback, ExportFailureKey, MistakeDrillState, ShareLinkNotice, WorkspaceMode } from './utils/appUiTypes';
+import type { EngineNotice, EngineNoticeKind, EngineNoticeState, EngineHashFeedback, MistakeDrillState, ShareLinkNotice, WorkspaceMode } from './utils/appUiTypes';
 import type { PuzzleStart } from './components/Puzzles/puzzleStore';
 import { createNewGameForm } from './utils/newGameForm';
 import type { GameMode } from './utils/gameModes';
@@ -50,7 +50,6 @@ import { formatMoveRuleHint } from './utils/moveRuleHints';
 import { reviewEngineDetailText, reviewQualityCountText } from './utils/reviewSummaryText';
 import { formatMaterialValue, isPieceCode, summarizeMaterial, type PieceCode } from './utils/material';
 import { createSavedMoveTreeSerializer, serializeSavedMoveTree } from './utils/savedMoveTree';
-import { pgnDownloadFilename } from './utils/pgnFilename';
 import { initialPanelWidth } from './utils/panelWidth';
 import { getOpeningCandidates, matchOpening } from './utils/openings';
 import { savedGameLine, savedGamePositionResult } from './utils/savedGameLine';
@@ -75,7 +74,7 @@ import {
   parseHintTag,
   parseReviewTag,
 } from './utils/engineTags';
-import { buildShareUrl, mayHoldSharedGame, moveTreeContainsLine, readShareParams } from './utils/shareUrl';
+import { mayHoldSharedGame, moveTreeContainsLine, readShareParams } from './utils/shareUrl';
 import { distinctMoveTreePath } from './utils/moveTreePath';
 import { isSavedTreePath } from './utils/savedTreePath';
 import { normalizeEvalForSide } from './utils/engineScore';
@@ -85,7 +84,7 @@ import { useGameReview } from './hooks/useGameReview';
 import { AutoSaveRecoveryModal } from './components/AutoSaveRecoveryModal';
 import { LazyBeginnerGuide, LazyGameOverModal as GameOverModal, LazyNoticeStack as NoticeStack, LazyStudyPracticeDialog as StudyPracticeDialog } from './components/LazyComponents';
 import { preloadDeferredUi } from './components/deferredUi';
-import { copyToClipboard, downloadTextFile } from './utils/fileOutput';
+import { downloadTextFile } from './utils/fileOutput';
 import { sharedLinkPlanModule, gameExportModule, reviewArtifactsModule, reviewRunModule, directImportModule } from './utils/lazyModules';
 import type * as ReviewArtifacts from './utils/reviewArtifacts';
 import type * as SharedLinkPlan from './utils/sharedLinkPlan';
@@ -97,7 +96,6 @@ import type { XqfRecord } from './utils/xqf';
 import { BoardLookContext } from './components/Board/boardLookContext';
 import { useGameClock } from './hooks/useGameClock';
 import { formatPgnTimeControl, parseTimeControl } from './utils/timeControl';
-import { formatRecordText } from './utils/recordText';
 import { useCloudBook } from './hooks/useCloudBook';
 import { useCloudRule } from './hooks/useCloudRule';
 import { useCloudPv } from './hooks/useCloudPv';
@@ -163,14 +161,11 @@ import { useSideColumnReveal } from './hooks/useSideColumnReveal';
 import { isSideTabShown } from './utils/layoutMode';
 import { usePreferences } from './hooks/usePreferences';
 import { DEFAULT_LEFT_PANEL_WIDTH, DEFAULT_RIGHT_PANEL_WIDTH, usePanelLayout } from './hooks/usePanelLayout';
+import { useExportActions } from './hooks/useExportActions';
 
 const NO_OPENING_CANDIDATES: readonly { move: string }[] = [];
 
 
-function clearToastTimer(timer: { current: number | null }) {
-  if (timer.current !== null) window.clearTimeout(timer.current);
-  timer.current = null;
-}
 
 const AI_SPEED_MS: Record<Exclude<AiSpeed, 'step'>, number> = {
   slow: 1500,
@@ -1948,18 +1943,15 @@ function App() {
   const { report: libraryPositionReport, status: loadedLibraryExplorerStatus, skipped: libraryExplorerSkipped, retry: retryLibraryExplorer } =
     useLibraryExplorer(savedGames, board, sideToMove, !libraryLoading && !bookHelpHidden && graphVisible && leftPanelTab === 'graph');
   const libraryExplorerStatus = libraryLoading ? 'loading' : loadedLibraryExplorerStatus;
-
-  const [copiedToast, setCopiedToast] = useState(false);
-  const [copiedFenToast, setCopiedFenToast] = useState(false);
-  const [copiedRecordToast, setCopiedRecordToast] = useState(false);
-  const copiedRecordToastTimerRef = useRef<number | null>(null);
-  const [copiedShareToast, setCopiedShareToast] = useState(false);
-  const [downloadedPgnToast, setDownloadedPgnToast] = useState(false);
+  const { copiedToast, copiedFenToast, copiedRecordToast, copiedShareToast, downloadedPgnToast, copiedPvIndex,
+    exportFailureKey, showMobilePgnAction, showMobileShareAction, handleCopyPgn, handleDownloadPgn,
+    handleCopyShareLink, handleCopyFen, handleCopyRecord, handleCopyPvLine } = useExportActions({
+    t, notationStyle, gameMode, setShareLinkNotice, moveHistory, currentMoveIndex, rootNodeId, gameMetadata,
+    treeNodes, moveStructure, activeLineNodeIds, currentFen, rootFen, gameResult, currentLineMoves, hasMoveTreeMoves,
+    hasStudyBranches, hasAnnotatedStudyMoves, shareNoticePositionKey, rootComment, rootResult, mainLinePinned,
+    hasGameMetadata, canShareCurrentPosition, canExportCurrentLine, exportOpeningName
+  });
   const [engineHashFeedback, setEngineHashFeedback] = useState<EngineHashFeedback>(null);
-  const [copiedPvIndex, setCopiedPvIndex] = useState<number | null>(null);
-  const [exportFailureKey, setExportFailureKey] = useState<ExportFailureKey | null>(null);
-  // Clipboard requests can resolve out of order; only the latest export reports.
-  const exportRequestRef = useRef(0);
   const [savedToast, setSavedToast] = useState(false);
   const [saveFailedToast, setSaveFailedToast] = useState(false);
   const savedToastTimerRef = useRef<number | null>(null);
@@ -1969,10 +1961,6 @@ function App() {
     setSavedToast(false);
     setSaveFailedToast(false);
   }, [gameIdentity]);
-  const copiedToastTimerRef = useRef<number | null>(null);
-  const copiedFenToastTimerRef = useRef<number | null>(null);
-  const copiedShareToastTimerRef = useRef<number | null>(null);
-  const downloadedPgnTimerRef = useRef<number | null>(null);
   const clearedHashTimerRef = useRef<number | null>(null);
   /**
    * Short visible text plus a full label for screen readers; the slot fits about 25
@@ -2001,8 +1989,6 @@ function App() {
     lastMove: lastMoveFrom && lastMoveTo ? { from: lastMoveFrom, to: lastMoveTo } : null, lastMoveColor: lastMoveArrowColor,
     notice: showImportNotice,
   }), [currentFen, orientation, pieceStyle, notationStyle, lastMoveFrom, lastMoveTo, lastMoveArrowColor, showImportNotice]);
-  const copiedPvTimerRef = useRef<number | null>(null);
-  const exportFailureTimerRef = useRef<number | null>(null);
   const fenErrorTimerRef = useRef<number | null>(null);
   const moveLineFileInputRef = useRef<HTMLInputElement | null>(null);
   const shareLinkLoadedRef = useRef(false);
@@ -2021,70 +2007,22 @@ function App() {
     setMoveLineFileDragActive(false);
   }, [cancelDirectImport, gameIdentity, setMoveLineFileDragActive, showNewGameMenu]);
   useEffect(() => () => { directImportGenerationRef.current++; directImportControllerRef.current?.abort(); }, []);
-  const showMobilePgnAction =
-    canExportCurrentLine ||
-    downloadedPgnToast ||
-    exportFailureKey === 'download-pgn';
-  const showMobileShareAction =
-    canShareCurrentPosition ||
-    copiedShareToast ||
-    exportFailureKey === 'copy-share';
 
   useEffect(() => {
     return () => {
       if (savedToastTimerRef.current !== null) {
         window.clearTimeout(savedToastTimerRef.current);
       }
-      if (copiedToastTimerRef.current !== null) {
-        window.clearTimeout(copiedToastTimerRef.current);
-      }
-      if (copiedFenToastTimerRef.current !== null) {
-        window.clearTimeout(copiedFenToastTimerRef.current);
-      }
-      if (copiedRecordToastTimerRef.current !== null) {
-        window.clearTimeout(copiedRecordToastTimerRef.current);
-      }
-      if (copiedShareToastTimerRef.current !== null) {
-        window.clearTimeout(copiedShareToastTimerRef.current);
-      }
-      if (downloadedPgnTimerRef.current !== null) {
-        window.clearTimeout(downloadedPgnTimerRef.current);
-      }
       if (clearedHashTimerRef.current !== null) {
         window.clearTimeout(clearedHashTimerRef.current);
       }
-      if (copiedPvTimerRef.current !== null) {
-        window.clearTimeout(copiedPvTimerRef.current);
-      }
       if (moveRuleHintTimerRef.current !== null) {
         window.clearTimeout(moveRuleHintTimerRef.current);
-      }
-      if (exportFailureTimerRef.current !== null) {
-        window.clearTimeout(exportFailureTimerRef.current);
       }
       if (fenErrorTimerRef.current !== null) {
         window.clearTimeout(fenErrorTimerRef.current);
       }
     };
-  }, []);
-
-  const clearExportFailure = useCallback(() => {
-    if (exportFailureTimerRef.current !== null) {
-      window.clearTimeout(exportFailureTimerRef.current);
-      exportFailureTimerRef.current = null;
-    }
-    setExportFailureKey(null);
-  }, []);
-
-  const showExportFailure = useCallback((key: ExportFailureKey) => {
-    if (exportFailureTimerRef.current !== null) {
-      window.clearTimeout(exportFailureTimerRef.current);
-    }
-    setExportFailureKey(key);
-    exportFailureTimerRef.current = window.setTimeout(() => {
-      exportFailureTimerRef.current = null;
-      setExportFailureKey(null);
-    }, 2400);
   }, []);
 
   const clearFenError = useCallback(() => {
@@ -2161,139 +2099,6 @@ function App() {
     if (applyMode(mode)) armForNewGame(mode === 'AIvAI' ? null : parseTimeControl(timeControlChoice));
     closeNewGameMenu();
   }, [applyMode, armForNewGame, closeNewGameMenu, newGameForm, timeControlChoice]);
-
-  /** The PGN, `null` when there is nothing to export, `false` when the exporter failed to load. */
-  const buildCurrentPgn = useCallback(async (): Promise<string | null | false> => {
-    const exporter = gameExportModule.get() ?? await gameExportModule.load().catch(() => null);
-    if (!exporter) return false;
-    const { exportPgn, exportPgnTree } = exporter;
-    if (hasMoveTreeMoves && (mainLinePinned || hasStudyBranches || currentMoveIndex < 0)) {
-      return exportPgnTree(treeNodes, rootNodeId, {
-        mainLineNodeIds: activeLineNodeIds,
-        gameMode,
-        metadata: gameMetadata,
-        opening: exportOpeningName,
-        // A tree export includes moves past the cursor, so the result cannot come from an
-        // earlier board.
-        result: currentMoveIndex === activeLineNodeIds.length - 1 ? gameResult : undefined,
-        startFen: rootFen,
-      });
-    }
-
-    const moves = activeLineNodeIds
-      .slice(0, currentMoveIndex + 1)
-      .map(id => treeNodes[id]?.record)
-      .filter((r): r is NonNullable<typeof r> => Boolean(r));
-    if (moves.length === 0 && !rootComment && !rootResult && rootFen === START_POSITION_FEN && !hasGameMetadata) return null;
-    return exportPgn(moves, {
-      gameMode,
-      metadata: gameMetadata,
-      opening: exportOpeningName,
-      result: gameResult,
-      startFen: rootFen,
-      rootComment,
-      rootResult,
-    });
-  }, [activeLineNodeIds, currentMoveIndex, treeNodes, rootNodeId, gameMetadata, hasGameMetadata, gameMode, exportOpeningName, gameResult, rootFen, rootComment, rootResult, mainLinePinned, hasMoveTreeMoves, hasStudyBranches]);
-
-  const handleCopyPgn = useCallback(async () => {
-    const request = ++exportRequestRef.current;
-    clearToastTimer(copiedToastTimerRef);
-    setCopiedToast(false);
-    const pgn = await buildCurrentPgn();
-    if (request !== exportRequestRef.current) return;
-    if (pgn === false) { showExportFailure('copy-pgn'); return; }
-    if (!pgn) return;
-    const ok = await copyToClipboard(pgn);
-    if (request !== exportRequestRef.current) return;
-    if (!ok) {
-      showExportFailure('copy-pgn');
-      return;
-    }
-    clearExportFailure();
-    if (copiedToastTimerRef.current !== null) {
-      window.clearTimeout(copiedToastTimerRef.current);
-    }
-    setCopiedToast(true);
-    copiedToastTimerRef.current = window.setTimeout(() => {
-      copiedToastTimerRef.current = null;
-      setCopiedToast(false);
-    }, 2000);
-  }, [buildCurrentPgn, clearExportFailure, showExportFailure]);
-
-  const handleDownloadPgn = useCallback(async () => {
-    const request = ++exportRequestRef.current;
-    clearToastTimer(downloadedPgnTimerRef);
-    setDownloadedPgnToast(false);
-    const pgn = await buildCurrentPgn();
-    if (request !== exportRequestRef.current) return;
-    if (pgn === false) { showExportFailure('download-pgn'); return; }
-    if (!pgn) return;
-    const ok = downloadTextFile(
-      pgnDownloadFilename(exportOpeningName),
-      pgn,
-      'application/x-chess-pgn;charset=utf-8'
-    );
-    if (!ok) {
-      showExportFailure('download-pgn');
-      return;
-    }
-
-    clearExportFailure();
-    if (downloadedPgnTimerRef.current !== null) {
-      window.clearTimeout(downloadedPgnTimerRef.current);
-    }
-    setDownloadedPgnToast(true);
-    downloadedPgnTimerRef.current = window.setTimeout(() => {
-      downloadedPgnTimerRef.current = null;
-      setDownloadedPgnToast(false);
-    }, 2000);
-  }, [buildCurrentPgn, clearExportFailure, exportOpeningName, showExportFailure]);
-
-  const handleCopyShareLink = useCallback(async () => {
-    const request = ++exportRequestRef.current;
-    clearToastTimer(copiedShareToastTimerRef);
-    setCopiedShareToast(false);
-    // Notes travel with the link. Move notes share the tree's 8000-character budget; the
-    // start-position note has its own URL parameter.
-    const moveTree = hasMoveTreeMoves && (mainLinePinned || hasStudyBranches || hasAnnotatedStudyMoves || currentLineMoves.length === 0)
-      ? serializeSavedMoveTree(treeNodes, rootNodeId)
-      : undefined;
-    let share: ReturnType<typeof buildShareUrl>;
-    try {
-      share = buildShareUrl(window.location.href, rootFen, currentLineMoves, gameMode, moveTree, rootComment, mainLinePinned, rootResult,
-        distinctMoveTreePath(moveStructure, rootNodeId, activeLineNodeIds.slice(0, currentMoveIndex + 1)));
-    } catch {
-      setShareLinkNotice({ tone: 'warning', text: t('app.share.notCopied'), detail: t('app.share.tooLarge') });
-      return;
-    }
-    if (!share || !canShareCurrentPosition) return;
-    const ok = await copyToClipboard(share.url);
-    if (request !== exportRequestRef.current) return;
-    if (!ok) {
-      showExportFailure('copy-share');
-      return;
-    }
-
-    clearExportFailure();
-    setShareLinkNotice(share.treeOmitted
-      ? {
-          tone: 'warning',
-          text: t('app.share.variationsOmitted'),
-          detail: t('app.share.variationsOmittedDetail'),
-          positionKey: shareNoticePositionKey,
-        }
-      : null
-    );
-    if (copiedShareToastTimerRef.current !== null) {
-      window.clearTimeout(copiedShareToastTimerRef.current);
-    }
-    setCopiedShareToast(true);
-    copiedShareToastTimerRef.current = window.setTimeout(() => {
-      copiedShareToastTimerRef.current = null;
-      setCopiedShareToast(false);
-    }, 2000);
-  }, [canShareCurrentPosition, clearExportFailure, currentLineMoves, gameMode, hasAnnotatedStudyMoves, hasMoveTreeMoves, hasStudyBranches, rootFen, rootComment, rootResult, mainLinePinned, rootNodeId, shareNoticePositionKey, showExportFailure, treeNodes, moveStructure, activeLineNodeIds, currentMoveIndex, t]);
 
   const handlePickMoveLineFile = useCallback(() => {
     moveLineFileInputRef.current?.click();
@@ -2435,27 +2240,6 @@ function App() {
     void readMoveLineFile(file);
   }, [cancelDirectImport, readMoveLineFile, setMoveLineError, setMoveLineFileDragActive, t]);
 
-  const handleCopyFen = useCallback(async () => {
-    const request = ++exportRequestRef.current;
-    clearToastTimer(copiedFenToastTimerRef);
-    setCopiedFenToast(false);
-    const ok = await copyToClipboard(currentFen);
-    if (request !== exportRequestRef.current) return;
-    if (!ok) {
-      showExportFailure('copy-fen');
-      return;
-    }
-    clearExportFailure();
-    if (copiedFenToastTimerRef.current !== null) {
-      window.clearTimeout(copiedFenToastTimerRef.current);
-    }
-    setCopiedFenToast(true);
-    copiedFenToastTimerRef.current = window.setTimeout(() => {
-      copiedFenToastTimerRef.current = null;
-      setCopiedFenToast(false);
-    }, 2000);
-  }, [clearExportFailure, currentFen, showExportFailure]);
-
   // The numbered record is formatted on Copy, not on every navigation step.
   const canCopyRecord = currentMoveIndex >= 0 && moveHistory.length > 0;
 
@@ -2539,52 +2323,6 @@ function App() {
   const rememberStudyNotesView = useCallback((identity: object, state: StudyNotesViewState) => {
     studyNotesViewRef.current = { identity, state };
   }, []);
-  const handleCopyRecord = useCallback(async () => {
-    const request = ++exportRequestRef.current;
-    clearToastTimer(copiedRecordToastTimerRef);
-    setCopiedRecordToast(false);
-    const recordText = formatRecordText(moveHistory.slice(0, currentMoveIndex + 1), rootFen, notationStyle);
-    if (!recordText) return;
-    const ok = await copyToClipboard(recordText);
-    if (request !== exportRequestRef.current) return;
-    if (!ok) {
-      showExportFailure('copy-record');
-      return;
-    }
-    clearExportFailure();
-    if (copiedRecordToastTimerRef.current !== null) {
-      window.clearTimeout(copiedRecordToastTimerRef.current);
-    }
-    setCopiedRecordToast(true);
-    copiedRecordToastTimerRef.current = window.setTimeout(() => {
-      copiedRecordToastTimerRef.current = null;
-      setCopiedRecordToast(false);
-    }, 2000);
-  }, [clearExportFailure, currentMoveIndex, moveHistory, notationStyle, rootFen, showExportFailure]);
-
-  const handleCopyPvLine = useCallback(async (lineIndex: number, moves: string[]) => {
-    const request = ++exportRequestRef.current;
-    clearToastTimer(copiedPvTimerRef);
-    setCopiedPvIndex(null);
-    const rawLine = moves.filter(Boolean).join(' ').trim();
-    if (!rawLine) return;
-    const ok = await copyToClipboard(rawLine);
-    if (request !== exportRequestRef.current) return;
-    if (!ok) {
-      showExportFailure(`copy-pv-${lineIndex}`);
-      return;
-    }
-
-    clearExportFailure();
-    if (copiedPvTimerRef.current !== null) {
-      window.clearTimeout(copiedPvTimerRef.current);
-    }
-    setCopiedPvIndex(lineIndex);
-    copiedPvTimerRef.current = window.setTimeout(() => {
-      copiedPvTimerRef.current = null;
-      setCopiedPvIndex(null);
-    }, 1800);
-  }, [clearExportFailure, showExportFailure]);
 
   /**
    * Search this position as deep as a bounded wait allows. Shares the live searches' queue
