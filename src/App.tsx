@@ -1,14 +1,11 @@
 import { workspaceForNewGame, orientationForHuman } from './utils/newGameSetup';
 import { logDiagnosticError, logDiagnosticWarning } from './utils/diagnostics';
-import { prepareAutoSaveInWorker, shouldPrepareAutoSaveInWorker } from './utils/autoSaveWorker';
 import type { EngineNotice, EngineNoticeKind, EngineNoticeState, ShareLinkNotice, WorkspaceMode } from './utils/appUiTypes';
 import { createNewGameForm } from './utils/newGameForm';
 import type { GameMode } from './utils/gameModes';
 import { isComposingKey } from './utils/keyboard';
 import { useAnalysisActivation } from './hooks/useAnalysisActivation';
-import { librarySource, resolveLibrarySource } from './utils/librarySource';
-import { isWorthAutoSaving } from './utils/autoSave';
-import { commitPreparedAutoSaveDraft, currentDraftId, readAutoSaveDraftRaw, readRecoveryState, clearAutoSaveDraft, readAutoSaveDrafts, writeAutoSaveDraft, type RecoveryDraft } from './utils/autoSaveDrafts';
+import { readAutoSaveDraftRaw } from './utils/autoSaveDrafts';
 import { normalizeRecordedResult, recordedResultFromSavedResult } from './utils/recordedResult';
 import { captureStudyAnalysis, sameStudyAnalysis } from './utils/studyAnalysis';
 import type { StudyNotesViewState } from './components/StudyNotes';
@@ -34,7 +31,6 @@ import { getStudyMainLine } from './utils/studyMainLine';
 import { IconRefresh} from './components/icons';
 import { useEngine } from './hooks/useEngine';
 import { useEngineErrorRecovery } from './hooks/useEngineErrorRecovery';
-import { useUndoTimeout } from './hooks/useUndoTimeout';
 import { parseCandidateTag, type CandidateSearch } from './utils/candidateSearch';
 import { formatEngineDownload, formatEngineDownloadShort } from './utils/engineAssetProgress';
 import { useXiangqi, type MoveRecord } from './hooks/useXiangqi';
@@ -50,12 +46,7 @@ import { savedGameLine, savedGamePositionResult } from './utils/savedGameLine';
 import { useLibraryExplorer } from './hooks/useLibraryExplorer';
 import { useGameLibrary } from './hooks/useGameLibrary';
 import type { SavedGame } from './utils/savedGameFormat';
-import { createSavedGameId } from './utils/savedGameId';
 import { MAX_STUDY_TREE_NODES } from './utils/studyLimits';
-import {
-  type AutoSavedGame,
-  type AutoSaveInput
-} from './utils/autoSave';
 import { makeAiTag, makeAnalysisTag, makeEnginePositionCommand, makeReviewTag, parseAiTag, parseAnalysisTag, parseHintTag, parseReviewTag } from './utils/engineTags';
 import { moveTreeContainsLine, readShareParams } from './utils/shareUrl';
 import { isSavedTreePath } from './utils/savedTreePath';
@@ -126,6 +117,7 @@ import { useMistakeDrill } from './hooks/useMistakeDrill';
 import { useTrainingQueue } from './hooks/useTrainingQueue';
 import { useGameImports } from './hooks/useGameImports';
 import { useStudyStorage } from './hooks/useStudyStorage';
+import { useAutoSaveRecovery } from './hooks/useAutoSaveRecovery';
 
 const NO_OPENING_CANDIDATES: readonly { move: string }[] = [];
 
@@ -183,7 +175,6 @@ function formatSquare(square: BoardSquare | null) {
 }
 
 
-const AUTO_SAVE_DEBOUNCE_MS = 600;
 const ENGINE_NOTICE_TEXT: Record<EngineNoticeKind, MessageKey> = {
   crashed: 'app.notice.crashed',
   recovering: 'app.notice.recovering',
@@ -2331,10 +2322,13 @@ function App() {
     setGraphLoadSweepToken((token) => token + 1);
     return true;
   }, [restoreRecordedResult, rootNodeId, handleCancelReview, hydrateReview, loadMoves, loadMoveTree, resetReview, savedGames, setGameMetadata, setGameResult, setNodeReviewDataBulk, stopAnalysis, validateMoveSequence, validateMoveTree, setAnalysisTab, setLeftPanelTab, setMobileAnalysisTab, setMobileView]);
-
-  // Auto-save: offer the last draft once, before the first write, so a fresh board
-  // cannot overwrite it.
-  const autoSaveCheckedRef = useRef(false);
+  const { setRecoveryState, recoveryDrafts, recoveryProblems, recoveryError, setRecoveryError,
+    setRecoveryDownloadFailed, recoveryDownloadFailed, autoSaveRecovery, setAutoSaveRecovery, autoSaveChecked,
+    autoSaveIssue, persistAutoSave, discardedAutoSave, setDiscardedAutoSave, discardedAutoSaveTimeout,
+    dismissDiscardedAutoSave, dismissAutoSaveRecovery, undoDiscardedAutoSave, restoreAutoSavedGame } = useAutoSaveRecovery({
+    t, setShowSettings, setShowNewGameMenu, setLoadedSavedStudy, setShareLinkNotice, resumeGameClock,
+    checkpointBeforeReplaceRef, readLibraryGames, recoveryCopy, currentGameSnapshot, handleLoadGame
+  });
   // The board's roving tab stop marks the square to focus.
   const focusBoard = useCallback(() => {
     if (typeof document === 'undefined') return;
@@ -2390,12 +2384,6 @@ function App() {
     if (!hasLink) return null;
     return { moveCount: extractUciMoveLine(rawMoves).length };
   }, []);
-
-  const [recoveryState, setRecoveryState] = useState(readRecoveryState);
-  const { problems: recoveryProblems, drafts: recoveryDrafts } = recoveryState;
-  const [recoveryError, setRecoveryError] = useState<string | null>(null);
-  const [recoveryDownloadFailed, setRecoveryDownloadFailed] = useState(false);
-  const [autoSaveRecovery, setAutoSaveRecovery] = useState<RecoveryDraft | null>(null);
   /**
    * Dialogs that hold off the game's keyboard shortcuts; shared with WatchControls so the
    * two lists cannot diverge.
@@ -2450,17 +2438,6 @@ function App() {
     };
   }, [aDialogIsOpen, showSettings, showNewGameMenu, showCommandPalette, visibleGameResult, autoSaveRecovery, showBoardEditor, showRuleLessons, practiceStudy]);
 
-  const [autoSaveChecked, setAutoSaveChecked] = useState(false);
-
-  useEffect(() => {
-    if (autoSaveCheckedRef.current) return;
-    autoSaveCheckedRef.current = true;
-    // Credentialless previews keep drafts only for the parent page's lifetime.
-    const isolatedPreview = (window as Window & { credentialless?: boolean }).credentialless === true;
-    if (recoveryDrafts.length && !isolatedPreview) setAutoSaveRecovery(recoveryDrafts[0]);
-    setAutoSaveChecked(true);
-  }, [recoveryDrafts]);
-
   // Files opened with the installed app and items shared to it, once the recovery prompt is answered.
   useIncomingFiles({
     t,
@@ -2472,156 +2449,6 @@ function App() {
     openLibrary: openLibraryPanel,
     notice: showImportNotice,
   }, autoSaveChecked && !autoSaveRecovery);
-
-  const [autoSaveIssue, setAutoSaveIssue] = useState<'failed' | 'too-large' | null>(null);
-  const autoSaveJobRef = useRef<AbortController | null>(null);
-  const persistAutoSave = useCallback((snapshot: AutoSaveInput) => {
-    autoSaveJobRef.current?.abort();
-    autoSaveJobRef.current = null;
-    const result = writeAutoSaveDraft(snapshot);
-    setAutoSaveIssue(result === 'failed' || result === 'too-large' ? result : null);
-  }, []);
-
-  // Rewritten as the stored evaluations and opening settle; the live eval is excluded
-  // (see the ref above).
-  useEffect(() => {
-    if (!autoSaveChecked || autoSaveRecovery) return;
-    const controller = new AbortController();
-    const timeout = window.setTimeout(() => {
-      const snapshot = recoveryCopy(currentGameSnapshot);
-      if (!shouldPrepareAutoSaveInWorker(snapshot)) { persistAutoSave(snapshot); return; }
-      autoSaveJobRef.current?.abort();
-      autoSaveJobRef.current = controller;
-      void prepareAutoSaveInWorker(snapshot, controller.signal).then(prepared => {
-        if (controller.signal.aborted || autoSaveJobRef.current !== controller) return;
-        autoSaveJobRef.current = null;
-        const result = commitPreparedAutoSaveDraft(prepared);
-        setAutoSaveIssue(result === 'failed' || result === 'too-large' ? result : null);
-      }).catch(() => { /* Cancellation leaves the last durable snapshot intact. */ });
-    }, AUTO_SAVE_DEBOUNCE_MS);
-    return () => {
-      window.clearTimeout(timeout);
-      controller.abort();
-      if (autoSaveJobRef.current === controller) autoSaveJobRef.current = null;
-    };
-  }, [autoSaveChecked, autoSaveRecovery, currentGameSnapshot, persistAutoSave, recoveryCopy]);
-
-  const currentGameSnapshotRef = useRef(currentGameSnapshot);
-  useLayoutEffect(() => {
-    currentGameSnapshotRef.current = currentGameSnapshot;
-  }, [currentGameSnapshot]);
-
-  /**
-   * Also flush on `pagehide`: mobile browsers can discard a background tab before the
-   * debounce fires. The note draft is merged in since it has not reached the tree yet.
-   */
-  const recoverySnapshot = useCallback(() => recoveryCopy(currentGameSnapshotRef.current), [recoveryCopy]);
-
-  const lastCheckpointRef = useRef<{ signature: string; id: string } | null>(null);
-  useLayoutEffect(() => {
-    checkpointBeforeReplaceRef.current = () => {
-      autoSaveJobRef.current?.abort();
-      autoSaveJobRef.current = null;
-      const snapshot = recoverySnapshot();
-      if (!isWorthAutoSaving(snapshot)) return true;
-      // The same game checkpointed twice is one copy, however its clock has moved.
-      const { clock: _clock, ...game } = snapshot;
-      const signature = JSON.stringify(game);
-      if (signature === lastCheckpointRef.current?.signature && readAutoSaveDrafts().some(draft => draft.draftId === lastCheckpointRef.current?.id)) return true;
-      const id = `checkpoint-${createSavedGameId()}`;
-      const result = writeAutoSaveDraft(snapshot, undefined, Date.now(), id);
-      if (result !== 'saved') {
-        setAutoSaveIssue(result === 'too-large' ? 'too-large' : 'failed');
-        setShowNewGameMenu(false);
-        setShowSettings(false);
-        return false;
-      }
-      lastCheckpointRef.current = { signature, id };
-      const drafts = readAutoSaveDrafts().filter(draft => draft.draftId !== currentDraftId);
-      setRecoveryState(state => ({ ...state, drafts }));
-      return true;
-    };
-  }, [recoverySnapshot]);
-
-  useEffect(() => {
-    if (!autoSaveChecked || autoSaveRecovery) return;
-    const flush = () => persistAutoSave(recoverySnapshot());
-    const onHidden = () => {
-      if (document.visibilityState === 'hidden') flush();
-    };
-    window.addEventListener('pagehide', flush);
-    document.addEventListener('visibilitychange', onHidden);
-    return () => {
-      window.removeEventListener('pagehide', flush);
-      document.removeEventListener('visibilitychange', onHidden);
-    };
-  }, [autoSaveChecked, autoSaveRecovery, persistAutoSave, recoverySnapshot]);
-
-  /**
-   * "Start fresh" discards the only copy of an unfinished game, so keep the snapshot for
-   * the length of an undo toast.
-   */
-  const [discardedAutoSave, setDiscardedAutoSave] = useState<{
-    snapshot: AutoSavedGame; failed?: boolean; downloadFailed?: boolean;
-  } | null>(null);
-  const discardedAutoSaveTimeout = useUndoTimeout(30000, () => setDiscardedAutoSave(null));
-  const dismissDiscardedAutoSave = useCallback(() => {
-    discardedAutoSaveTimeout.cancel();
-    setDiscardedAutoSave(null);
-  }, [discardedAutoSaveTimeout]);
-
-  const dismissAutoSaveRecovery = useCallback(() => {
-    const discarded = autoSaveRecovery;
-    if (discarded) clearAutoSaveDraft(discarded.draftId);
-    setRecoveryState(state => ({ ...state, drafts: state.drafts.filter(draft => draft.draftId !== discarded?.draftId) }));
-    setAutoSaveRecovery(null);
-    if (!discarded || !isWorthAutoSaving(discarded.game)) return;
-    setDiscardedAutoSave({ snapshot: discarded });
-    // Longer than the other undos: the loss may only sink in after a look at the board.
-    discardedAutoSaveTimeout.start();
-  }, [autoSaveRecovery, discardedAutoSaveTimeout]);
-
-  const undoDiscardedAutoSave = useCallback(() => {
-    if (!discardedAutoSave) return;
-    // Same path as Restore.
-    if (!handleLoadGame(discardedAutoSave.snapshot.game)) {
-      // Keep the toast; it is the only copy of the game.
-      discardedAutoSaveTimeout.cancel();
-      setDiscardedAutoSave({ snapshot: discardedAutoSave.snapshot, failed: true });
-      return;
-    }
-    resumeGameClock(discardedAutoSave.snapshot.clock ?? null);
-    // Write back immediately rather than after the debounce, so closing the tab cannot lose
-    // the game again; `persistAutoSave` reports storage failures as usual.
-    persistAutoSave({ ...discardedAutoSave.snapshot.game, sourceLibrary: discardedAutoSave.snapshot.sourceLibrary, clock: discardedAutoSave.snapshot.clock });
-    dismissDiscardedAutoSave();
-    const sourceLibrary = discardedAutoSave.snapshot.sourceLibrary;
-    void readLibraryGames().then(games => setLoadedSavedStudy(resolveLibrarySource(sourceLibrary, games)));
-  }, [discardedAutoSave, discardedAutoSaveTimeout, dismissDiscardedAutoSave, handleLoadGame, persistAutoSave, readLibraryGames, resumeGameClock]);
-
-  const restoreAutoSavedGame = useCallback(async () => {
-    if (!autoSaveRecovery) return;
-    // Read before loading the game, so the source is resolved against the library as it is.
-    const games = await readLibraryGames();
-    const restored = handleLoadGame(autoSaveRecovery.game);
-    if (!restored) {
-      setRecoveryError(t('app.recoveryLoadFailed'));
-      return;
-    }
-    setRecoveryError(null);
-    // A timed game comes back with the time each side had, stopped until play resumes.
-    resumeGameClock(autoSaveRecovery.clock ?? null);
-    const source = resolveLibrarySource(autoSaveRecovery.sourceLibrary, games);
-    setLoadedSavedStudy(source);
-    if (autoSaveRecovery.sourceLibrary && !source) {
-      setShareLinkNotice({ tone: 'warning', text: t('app.recoveredSeparate'), detail: t('app.recoveredSeparateDetail') });
-    }
-    if (restored && writeAutoSaveDraft({ ...autoSaveRecovery.game, sourceLibrary: source ? librarySource(source) : undefined, clock: autoSaveRecovery.clock }) === 'saved') {
-      clearAutoSaveDraft(autoSaveRecovery.draftId);
-      setRecoveryState(state => ({ ...state, drafts: state.drafts.filter(draft => draft.draftId !== autoSaveRecovery.draftId) }));
-    }
-    setAutoSaveRecovery(null);
-  }, [autoSaveRecovery, handleLoadGame, readLibraryGames, resumeGameClock, t]);
 
   useEffect(() => {
     const onSaveShortcut = (event: KeyboardEvent) => {

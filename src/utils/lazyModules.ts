@@ -33,4 +33,10 @@ export const exportActionsModule = deferredModule(() => import('../hooks/exportA
 /** Starting and grading Train-tab sessions (`useTrainingQueue`); loaded on idle. */
 export const trainingActionsModule = deferredModule(() => import('../hooks/trainingActions'));
 
-export const deferredUtilityModules = [gameImportActionsModule, trainingActionsModule, exportActionsModule, engineToolsActionsModule, gameExportModule, libraryActionsModule, reviewArtifactsModule, reviewRunModule, directImportModule, engineSessionModule];
+/** Restoring or discarding a recovery draft (`useAutoSaveRecovery`); loaded on idle. */
+export const recoveryActionsModule = deferredModule(() => import('../hooks/recoveryActions'));
+
+/** Preparing a large auto-save in a worker; loaded on idle, before the first debounced write is due. */
+export const autoSaveWorkerModule = deferredModule(() => import('./autoSaveWorker'));
+
+export const deferredUtilityModules = [gameImportActionsModule, recoveryActionsModule, autoSaveWorkerModule, trainingActionsModule, exportActionsModule, engineToolsActionsModule, gameExportModule, libraryActionsModule, reviewArtifactsModule, reviewRunModule, directImportModule, engineSessionModule];
