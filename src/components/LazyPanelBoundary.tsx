@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from 'react';
+import { I18nContext } from '../i18n/react';
 import './LazyPanelBoundary.css';
 
 type Props = { children: ReactNode; fallback?: ReactNode };
@@ -24,10 +25,9 @@ export class LazyPanelBoundary extends Component<Props, State> {
         if (!this.state.failed) return this.props.children;
         if (this.props.fallback) return this.props.fallback;
         return (
-            <div className="lazy-panel-error" role="alert">
-                This panel could not be loaded. Reload the page to get it back —
-                the game on the board is unaffected.
-            </div>
+            <I18nContext.Consumer>
+                {({ t }) => <div className="lazy-panel-error" role="alert">{t('panels.loading.panelFailed')}</div>}
+            </I18nContext.Consumer>
         );
     }
 }

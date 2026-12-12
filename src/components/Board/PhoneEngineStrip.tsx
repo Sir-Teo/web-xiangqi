@@ -70,8 +70,8 @@ export const PhoneEngineStrip = React.memo(function PhoneEngineStrip({
                         remaining={remaining}
                         disabled={disabled}
                         onPlay={onPlay}
-                        title={(_, token) => `Play the best line up to ${token}`}
-                        ariaLabel={(index, token) => `Play the engine's best line up to move ${index + 1}, ${token}`}
+                        title={(_, token) => t('panels.strip.playUpToTitle', { move: token })}
+                        ariaLabel={(index, token) => t('panels.strip.playUpToLabel', { index: index + 1, move: token })}
                         testId={(index) => `phone-pv-move-${index}`}
                         emptyText={measured ? t('strip.thinking') : t('strip.waiting')}
                     />

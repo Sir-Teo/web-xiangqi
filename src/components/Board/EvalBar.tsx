@@ -1,6 +1,7 @@
 import React from 'react';
 import { describeEvalBar, readEvalBar } from '../../utils/evalBar';
 import type { BoardOrientation } from './Board';
+import { useI18n } from '../../i18n/react';
 
 interface EvalBarProps {
     /** Red-positive centipawns, or null when nothing has been evaluated. */
@@ -19,17 +20,19 @@ interface EvalBarProps {
  * board.
  */
 export const EvalBar = React.memo(function EvalBar({ evalScore, evalText, boundText, sourceLabel, orientation }: EvalBarProps) {
+    const { t } = useI18n();
     const { redShare, measured } = readEvalBar(evalScore);
     const redAtBottom = orientation === 'red';
+    const description = describeEvalBar(evalScore, evalText, boundText, t);
 
     return (
         <div
             className={`eval-bar${measured ? '' : ' eval-bar-idle'}`}
             role="img"
             aria-label={sourceLabel
-                ? `${describeEvalBar(evalScore, evalText, boundText)}, ${sourceLabel} reading while the engine loads`
-                : describeEvalBar(evalScore, evalText, boundText)}
-            title="Normalized engine advantage, not a calibrated win probability. Actual engine win/draw/loss estimates appear separately when available."
+                ? t('panels.evalBar.sourceReading', { description, source: sourceLabel })
+                : description}
+            title={t('panels.evalBar.title')}
             data-testid="eval-bar"
         >
             <div className="eval-bar-track">
@@ -46,7 +49,7 @@ export const EvalBar = React.memo(function EvalBar({ evalScore, evalText, boundT
             </div>
             <span className="eval-bar-readout" aria-hidden="true" title={measured ? boundText : undefined}>
                 {measured && evalText ? evalText : '—'}
-                {measured && evalText && boundText && <span className="board-eval-bound" data-testid="board-eval-bound">Bound</span>}
+                {measured && evalText && boundText && <span className="board-eval-bound" data-testid="board-eval-bound">{t('panels.evalBar.bound')}</span>}
                 {measured && evalText && sourceLabel && <span className="board-eval-bound" data-testid="board-eval-source">{sourceLabel}</span>}
             </span>
         </div>

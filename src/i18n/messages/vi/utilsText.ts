@@ -110,6 +110,7 @@ export const utilsText: AreaTranslation<typeof source> = {
     'ut.telemetry.noData': 'chưa có dữ liệu tìm kiếm',
     'ut.telemetry.noTiming': 'chưa có dữ liệu thời gian',
     'ut.telemetry.nps': '{count} nút/giây',
+    'ut.telemetry.npsShort': '{count}/s',
     'ut.telemetry.nodes': '{count} nút',
     'ut.telemetry.hash': 'hash {percent}%',
     'ut.telemetry.ms': '{ms} ms',

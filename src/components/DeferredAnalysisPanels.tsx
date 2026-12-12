@@ -7,6 +7,7 @@ import type { PlayOpponentCardProps } from './PlayOpponentCard';
 import type { PhoneEngineStripProps } from './Board/PhoneEngineStrip';
 import type { ImportedGlyphs } from './ImportedGlyphs';
 import { LazyPanelBoundary } from './LazyPanelBoundary';
+import { useI18n } from '../i18n/react';
 import './ImportedGlyphs.css';
 
 const Graph = lazy(() => import('./Panels/EvalGraph').then(module => ({ default: module.EvalGraph })));
@@ -18,11 +19,13 @@ const Glyphs = lazy(() => import('./ImportedGlyphs').then(module => ({ default: 
 const PhoneStrip = lazy(() => import('./Board/PhoneEngineStrip').then(module => ({ default: module.PhoneEngineStrip })));
 
 export const DeferredEvalGraph = memo(function DeferredEvalGraph(props: ComponentProps<typeof EvalGraph>) {
+  const { t } = useI18n();
   const deferred = useDeferredValue(props);
-  return <LazyPanelBoundary><Suspense fallback={<p role="status">Loading graph…</p>}><Graph {...deferred} onNavigate={props.onNavigate} /></Suspense></LazyPanelBoundary>;
+  return <LazyPanelBoundary><Suspense fallback={<p role="status">{t('panels.loading.graph')}</p>}><Graph {...deferred} onNavigate={props.onNavigate} /></Suspense></LazyPanelBoundary>;
 });
 export function DeferredEnginePanel(props: EnginePanelProps) {
-  return <LazyPanelBoundary><Suspense fallback={<p role="status">Loading engine panel…</p>}><Engine {...props} /></Suspense></LazyPanelBoundary>;
+  const { t } = useI18n();
+  return <LazyPanelBoundary><Suspense fallback={<p role="status">{t('panels.loading.engine')}</p>}><Engine {...props} /></Suspense></LazyPanelBoundary>;
 }
 // Not needed at startup.
 export function DeferredTrainPanel(props: TrainPanelProps) {
@@ -38,15 +41,17 @@ export function DeferredPhoneEngineStrip(props: PhoneEngineStripProps) {
 // The editor's closed <details> is visible from the start, so its styles load eagerly and
 // the placeholder matches it; otherwise the tree shrinks after scrolling to the move.
 export function DeferredImportedGlyphs(props: ComponentProps<typeof ImportedGlyphs>) {
+  const { t } = useI18n();
   const placeholder = <details className="imported-glyphs" data-testid="imported-glyphs-loading">
-    <summary>Move annotations{props.nags?.length ? ` (${props.nags.length})` : ''}</summary>
+    <summary>{props.nags?.length ? t('panels.loading.annotationsCount', { count: props.nags.length }) : t('panels.loading.annotations')}</summary>
   </details>;
   return <LazyPanelBoundary><Suspense fallback={placeholder}><Glyphs {...props} /></Suspense></LazyPanelBoundary>;
 }
 export function DeferredCandidatePanel(props: ComponentProps<typeof CandidatePanel>) {
+  const { t } = useI18n();
   const notice = (failed = false) => <div role={failed ? 'alert' : 'status'}>
-    <p>{failed ? 'Candidate comparison could not be loaded. Reload to try again.' : 'Loading candidate comparison…'}</p>
-    <button type="button" className="chip-btn" onClick={props.onClose}>Close comparison</button>
+    <p>{t(failed ? 'panels.loading.candidatesFailed' : 'panels.loading.candidates')}</p>
+    <button type="button" className="chip-btn" onClick={props.onClose}>{t('panels.loading.closeComparison')}</button>
   </div>;
   return <LazyPanelBoundary fallback={notice(true)}><Suspense fallback={notice()}><Candidates {...props} /></Suspense></LazyPanelBoundary>;
 }

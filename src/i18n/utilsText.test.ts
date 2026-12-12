@@ -102,7 +102,7 @@ describe('text built in utils', () => {
         expect(describeGlyph(3, zh)).toBe('妙着');
         expect(describeGlyph(42, zh)).toBe('PGN 注释 $42');
         expect(formatEngineDepthLabel(null, false, false, false, zh)).toBe('启动中');
-        expect(formatEngineTelemetry({ nps: 1_200_000, hashfull: 500 }, false, true, zh)).toBe('1.2M 节点/秒 · 哈希表 50%');
+        expect(formatEngineTelemetry({ nps: 1_200_000, hashfull: 500 }, false, true, zh)).toBe('1.2M/秒 · 哈希表 50%');
         expect(describeEvalBar(null, null, undefined, zh)).toBe('引擎评估不可用');
         expect(studyCapacityMessage('line-full', zh)).toContain('1024');
         expect(ruleLessonText(RULE_LESSONS[2], zh).title).toBe('炮：隔一子');

@@ -118,6 +118,7 @@ export const utilsText = {
     'ut.telemetry.noData': 'no search data',
     'ut.telemetry.noTiming': 'no timing data',
     'ut.telemetry.nps': '{count} nps',
+    'ut.telemetry.npsShort': '{count} nps',
     'ut.telemetry.nodes': '{count} nodes',
     'ut.telemetry.hash': 'hash {percent}%',
     'ut.telemetry.ms': '{ms}ms',

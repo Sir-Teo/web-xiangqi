@@ -110,6 +110,7 @@ export const utilsText: AreaTranslation<typeof source> = {
     'ut.telemetry.noData': '无搜索数据',
     'ut.telemetry.noTiming': '无计时数据',
     'ut.telemetry.nps': '{count} 节点/秒',
+    'ut.telemetry.npsShort': '{count}/秒',
     'ut.telemetry.nodes': '{count} 节点',
     'ut.telemetry.hash': '哈希表 {percent}%',
     'ut.telemetry.ms': '{ms} 毫秒',
