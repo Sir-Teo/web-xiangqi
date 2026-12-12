@@ -185,6 +185,48 @@ describe('what a review keeps through the library', () => {
         expect(normalized?.review?.summary.keyMoments[0].bestLine).toEqual(['b0c2']);
         expect(normalized?.review?.annotations[0].bestLine).toBeUndefined();
     });
+
+    const withSummary = (summary: Record<string, unknown>, keyMoment: Record<string, unknown> = {}, annotation: Record<string, unknown> = {}) => {
+        const saved = reviewed({ bestMove: 'b0c2', ...keyMoment }, { bestMove: 'b0c2', ...annotation });
+        const review = saved.review as { summary: Record<string, unknown> };
+        return { ...saved, review: { ...review, summary: { ...review.summary, ...summary } } };
+    };
+
+    it('keeps the labels, the why, the start reading and how the engine ran', () => {
+        const normalized = normalizeSavedGame(withSummary(
+            {
+                rootEval: -900,
+                labelCounts: { 'missed-win': 1, 'only-move': 0, brilliant: 2 },
+                engine: { tier: 'low', baseDepth: 14, baseMoveTimeMs: 20000, reproducible: true, threads: 1, hashMB: 16, cappedPositions: 2 },
+            },
+            { label: 'missed-win', why: { id: 'drops-standing', params: { best: 'b0c2', from: 'winning', to: 'level' } } },
+            { reviewLabel: 'missed-win' },
+        ));
+        const summary = normalized?.review?.summary;
+        expect(summary?.rootEval).toBe(-900);
+        expect(summary?.labelCounts).toEqual({ 'missed-win': 1 });
+        expect(summary?.engine).toMatchObject({ reproducible: true, threads: 1, hashMB: 16, cappedPositions: 2 });
+        expect(summary?.keyMoments[0].label).toBe('missed-win');
+        expect(summary?.keyMoments[0].why).toEqual({ id: 'drops-standing', params: { best: 'b0c2', from: 'winning', to: 'level' } });
+        expect(normalized?.review?.annotations[0].reviewLabel).toBe('missed-win');
+    });
+
+    it('drops a label or a why it cannot vouch for', () => {
+        const normalized = normalizeSavedGame(withSummary(
+            { rootEval: 'level' },
+            { label: 'brilliant', why: { id: 'drops-standing', params: { best: 'b0c2', from: 'winning' } } },
+            { reviewLabel: 'great' },
+        ));
+        expect(normalized?.review?.summary.rootEval).toBeUndefined();
+        expect(normalized?.review?.summary.keyMoments[0].label).toBeUndefined();
+        expect(normalized?.review?.summary.keyMoments[0].why).toBeUndefined();
+        expect(normalized?.review?.annotations[0].reviewLabel).toBeUndefined();
+
+        const unknownId = normalizeSavedGame(withSummary({}, { why: { id: 'sacrifices', params: { best: 'b0c2' } } }));
+        expect(unknownId?.review?.summary.keyMoments[0].why).toBeUndefined();
+        const badMove = normalizeSavedGame(withSummary({}, { why: { id: 'gives-up-chances', params: { best: 'zz', points: 4 } } }));
+        expect(badMove?.review?.summary.keyMoments[0].why).toBeUndefined();
+    });
 });
 
 describe('normalizing a variation tree', () => {

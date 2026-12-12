@@ -6,7 +6,7 @@ import { MAX_MOVE_COMMENT_LENGTH } from './moveComment';
 import type { SavedMoveTreeNode } from './gameLibrary';
 
 /** On re-import, prose in a move comment is a note; the app's own commands (`[%eval]`, "Better was") are not. */
-function pgnFor(moves: Array<{ uci: string; comment?: string; evalScore?: number; quality?: 'blunder' }>) {
+function pgnFor(moves: Array<{ uci: string; comment?: string; evalScore?: number; quality?: 'blunder' | 'good'; reviewLabel?: 'missed-win' | 'slower-mate' }>) {
     return moves
         .map((move) => [move.uci, ...annotationTokensForMove(move)].join(' '))
         .join(' ');
@@ -56,6 +56,16 @@ describe('a note through a PGN and back', () => {
         expect(read.nodes[0]?.comment).toBeUndefined();
         expect(read.nodes[1]?.comment).toBeUndefined();
         expect(read.nodes[1].evalScore).toBe(-900);
+    });
+
+    it("does not read the review's label words as a note", () => {
+        const pgn = pgnFor([
+            { uci: 'b2e2', evalScore: 120, quality: 'blunder', reviewLabel: 'missed-win' },
+            { uci: 'h9g7', evalScore: 29996, quality: 'good', reviewLabel: 'slower-mate', comment: 'Slower mate. Fine by me.' },
+        ]);
+        const read = mainLine(pgn);
+        expect(read.nodes[0]?.comment).toBeUndefined();
+        expect(read.nodes[1]?.comment).toBe('Fine by me.');
     });
 
     /** A `}` in a note would end the comment and spill the rest into the moves. */
