@@ -1,0 +1,155 @@
+import type { WorkspaceMode } from '../../utils/appUiTypes';
+import type { Side } from '../../utils/xiangqi';
+import type { PieceStyle } from '../../utils/pieceStyle';
+import type { BoardOrientation } from '../Board/Board';
+import type { BoardState } from '../../utils/xiangqi';
+import type { Dispatch, KeyboardEvent, SetStateAction } from 'react';
+import { AnalysisBoardContext } from '../AnalysisBoardContext';
+import { IconTree, IconBarChart, IconBot, IconLibrary, IconTarget } from '../icons';
+import { useI18n } from '../../i18n/react';
+
+export interface MobileAnalysisNavProps {
+  isMobile: boolean;
+  mobileView: "board" | "analysis";
+  board: BoardState;
+  orientation: BoardOrientation;
+  pieceStyle: PieceStyle;
+  sideToMove: Side;
+  timelineCompactText: string;
+  focusBoard: () => void;
+  handleTablistKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
+  mobileAnalysisTab: "moves" | "review" | "engine" | "graph" | "library" | "train";
+  setAnalysisTab: Dispatch<SetStateAction<"review" | "engine" | "tree">>;
+  setMobileAnalysisTab: Dispatch<SetStateAction<"moves" | "review" | "engine" | "graph" | "library" | "train">>;
+  workspaceMode: WorkspaceMode;
+  startEngineAnalysis: () => void;
+  setLeftPanelTab: Dispatch<SetStateAction<"graph" | "library" | "train">>;
+}
+
+export function MobileAnalysisNav({
+  isMobile,
+  mobileView,
+  board,
+  orientation,
+  pieceStyle,
+  sideToMove,
+  timelineCompactText,
+  focusBoard,
+  handleTablistKeyDown,
+  mobileAnalysisTab,
+  setAnalysisTab,
+  setMobileAnalysisTab,
+  workspaceMode,
+  startEngineAnalysis,
+  setLeftPanelTab,
+}: MobileAnalysisNavProps) {
+  const { t } = useI18n();
+  return (
+    <>
+      {isMobile && mobileView === 'analysis' && (
+        <AnalysisBoardContext board={board} orientation={orientation} pieceStyle={pieceStyle}
+          positionLabel={`${sideToMove === 'w' ? 'Red' : 'Black'} to move · ${timelineCompactText}`}
+          onReturn={focusBoard} />
+      )}
+
+      {/* Mobile analysis sub-tabs (analysis view only) */}
+      {isMobile && (
+        <div className="mobile-analysis-tabs" role="tablist" aria-label={t('tabs.mobile')} onKeyDown={handleTablistKeyDown}>
+          <button
+            type="button"
+            role="tab"
+            id="mobile-analysis-tab-moves"
+            className={`mobile-tab-btn ${mobileAnalysisTab === 'moves' ? 'active' : ''}`}
+            onClick={() => {
+              setAnalysisTab('tree');
+              setMobileAnalysisTab('moves');
+            }}
+            aria-selected={mobileAnalysisTab === 'moves'}
+            aria-controls="right-analysis-content"
+            data-testid="mobile-analysis-tab-moves"
+          >
+            <IconTree /> {t('tab.moves')}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="mobile-analysis-tab-review"
+            className={`mobile-tab-btn ${mobileAnalysisTab === 'review' ? 'active' : ''}`}
+            onClick={() => {
+              setAnalysisTab('review');
+              setMobileAnalysisTab('review');
+            }}
+            aria-selected={mobileAnalysisTab === 'review'}
+            aria-controls="right-analysis-content"
+            data-testid="mobile-analysis-tab-review"
+          >
+            <IconBarChart /> {t('tab.review')}
+          </button>
+          {workspaceMode === 'analysis' ? (
+            <button
+              type="button"
+              role="tab"
+              id="mobile-analysis-tab-engine"
+              className={`mobile-tab-btn ${mobileAnalysisTab === 'engine' ? 'active' : ''}`}
+              onClick={() => {
+                startEngineAnalysis();
+                setAnalysisTab('engine');
+                setMobileAnalysisTab('engine');
+              }}
+              aria-selected={mobileAnalysisTab === 'engine'}
+              aria-controls="right-analysis-content"
+              data-testid="mobile-analysis-tab-engine"
+            >
+              <IconBot /> {t('tab.engine')}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            role="tab"
+            id="mobile-analysis-tab-graph"
+            className={`mobile-tab-btn ${mobileAnalysisTab === 'graph' ? 'active' : ''}`}
+            onClick={() => {
+              setLeftPanelTab('graph');
+              setMobileAnalysisTab('graph');
+            }}
+            aria-selected={mobileAnalysisTab === 'graph'}
+            aria-controls="left-panel-content"
+            data-testid="mobile-analysis-tab-graph"
+          >
+            <IconBarChart /> {t('tab.graph')}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="mobile-analysis-tab-library"
+            className={`mobile-tab-btn ${mobileAnalysisTab === 'library' ? 'active' : ''}`}
+            onClick={() => {
+              setLeftPanelTab('library');
+              setMobileAnalysisTab('library');
+            }}
+            aria-selected={mobileAnalysisTab === 'library'}
+            aria-controls="left-panel-content"
+            data-testid="mobile-analysis-tab-library"
+          >
+            <IconLibrary /> {t('tab.library')}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="mobile-analysis-tab-train"
+            className={`mobile-tab-btn ${mobileAnalysisTab === 'train' ? 'active' : ''}`}
+            onClick={() => {
+              setLeftPanelTab('train');
+              setMobileAnalysisTab('train');
+            }}
+            aria-selected={mobileAnalysisTab === 'train'}
+            aria-controls="left-panel-content"
+            data-testid="mobile-analysis-tab-train"
+          >
+            <IconTarget /> {t('tab.train')}
+          </button>
+        </div>
+      )}
+    </>
+  );
+}

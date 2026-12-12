@@ -1,0 +1,637 @@
+import type { SearchBudget } from '../../utils/analysisProfile';
+import type { RootPosition } from '../../hooks/useXiangqi';
+import { DEFAULT_PANEL_WIDTH } from '../../utils/panelWidth';
+import { nodeLabel } from '../../utils/moveBreadcrumb';
+import type { AssistMode } from '../../utils/preferences';
+import type { AnalysisEngineMode } from '../../utils/preferences';
+import type { CandidateSearch } from '../../utils/candidateSearch';
+import type { BoardState } from '../../utils/xiangqi';
+import type { EngineNotice } from '../../utils/appUiTypes';
+import type { EngineHashFeedback } from '../../utils/appUiTypes';
+import type { Side } from '../../utils/xiangqi';
+import type { DeepSearchMode } from '../../utils/preferences';
+import type { PvLineCount } from '../../utils/preferences';
+import type { ExportFailureKey } from '../../utils/appUiTypes';
+import type { StudyNotesViewState } from '../StudyNotes';
+import type { XiangqiNotationStyle } from '../../utils/xiangqiNotation';
+import type { WorkspaceMode } from '../../utils/appUiTypes';
+import type { Dispatch, KeyboardEvent, MutableRefObject, PointerEvent, ReactNode, RefObject, SetStateAction } from 'react';
+import { initialPanelWidth, PANEL_MAX_WIDTH } from '../../utils/panelWidth';
+import { IconTree, IconBarChart, IconBot, IconX, IconCheck, IconCopy } from '../icons';
+import { TreeBreadcrumb } from '../Controls/TreeBreadcrumb';
+import { MoveListTree } from '../Controls/MoveListTree';
+import { RESULT_TAG } from '../../utils/recordedResult';
+import { StudyMainLineControls } from '../Controls/StudyMainLineControls';
+import { GameMetadataEditor } from '../GameMetadataEditor';
+import { PositionResultEditor } from '../PositionResultEditor';
+import { StudyNotes } from '../StudyNotes';
+import { DeferredImportedGlyphs as ImportedGlyphs, DeferredEnginePanel as EnginePanel } from '../DeferredAnalysisPanels';
+import { StudyAnalysisCard } from '../StudyAnalysisCard';
+import { isComposingKey } from '../../utils/keyboard';
+import { MAX_MOVE_COMMENT_LENGTH } from '../../utils/moveComment';
+import { NOTATION_STYLE_LABELS } from '../../utils/xiangqiNotation';
+import { DeferredReviewPanel } from '../Panels/DeferredReviewPanel';
+import type { MoveTreeNode } from '../../hooks/useXiangqi';
+import type { MoveTreeStructure } from '../../hooks/useXiangqi';
+import type { RecordedResult } from '../../utils/recordedResult';
+import type { GameMetadata } from '../../utils/gameMetadata';
+import type { GameResult } from '../../hooks/useXiangqi';
+import type { StudyNote } from '../../utils/studyNotes';
+import type { ReviewStatus } from '../../hooks/useGameReview';
+import type { ReviewSummary } from '../../utils/review';
+import type { NarrativeTag } from '../../utils/narrativeTags';
+import type { PhaseAccuracySummary } from '../../utils/review';
+import type { GamePhase } from '../../utils/gamePhase';
+import type { EngineBootConfig } from '../../utils/analysisProfile';
+import type { EngineSearchStats } from '../../hooks/useEngine';
+import type { AnalysisActivity } from '../../utils/analysisActivity';
+import type { LiveAnalysisPolicy } from '../../utils/analysisProfile';
+import type { PvLine } from '../../hooks/useEngine';
+import type { StoreUpdate } from '../../utils/selectorStore';
+import { useI18n } from '../../i18n/react';
+
+export interface RightPanelProps {
+  startRightResize: (event: PointerEvent<HTMLElement>) => void;
+  rightWidth: number;
+  setRightWidth: Dispatch<SetStateAction<number>>;
+  handleRightResizeKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
+  rightPanelOpen: boolean;
+  isMobile: boolean;
+  handleTablistKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
+  analysisTab: "tree" | "review" | "engine";
+  setAnalysisTab: Dispatch<SetStateAction<"tree" | "review" | "engine">>;
+  setMobileAnalysisTab: Dispatch<SetStateAction<"review" | "engine" | "moves" | "graph" | "library" | "train">>;
+  workspaceMode: WorkspaceMode;
+  startEngineAnalysis: () => void;
+  breadcrumbVisible: boolean;
+  treeNodes: Record<string, MoveTreeNode>;
+  rootNodeId: string;
+  rootFen: string;
+  currentNodeId: string;
+  currentMoveIndex: number;
+  activeLineNodeIds: string[];
+  notationStyle: XiangqiNotationStyle;
+  jumpToNode: (nodeId: string) => void;
+  beginnerGuide: ReactNode | null;
+  moveTreeVisible: boolean;
+  moveStructure: MoveTreeStructure;
+  handleDeleteNode: (nodeId: string) => void;
+  showMobileBoard: () => void;
+  openLibraryPanel: () => void;
+  lineRecordedResult: RecordedResult | undefined;
+  hasMoveTreeMoves: boolean;
+  hasStudyBranches: boolean;
+  mainLinePinned: true | undefined;
+  viewingStudyMainLine: boolean;
+  studyControlsDisabled: boolean;
+  pinActiveStudyLine: () => void;
+  openStudyMainLine: () => void;
+  unpinMainLine: () => void;
+  gameMetadata: GameMetadata | undefined;
+  setGameMetadata: Dispatch<SetStateAction<GameMetadata | undefined>>;
+  selectedRecordedResult: RecordedResult | undefined;
+  automaticPositionResult: "red-wins" | "black-wins" | undefined;
+  moveCommentTarget: string | null;
+  setNodeRecordedResult: (nodeId: string, value: unknown) => void;
+  setGameResult: Dispatch<SetStateAction<GameResult>>;
+  studyNotes: StudyNote[];
+  gameIdentity: RootPosition;
+  studyNotesViewRef: MutableRefObject<{ identity: object; state: StudyNotesViewState; } | null>;
+  rememberStudyNotesView: (identity: object, state: StudyNotesViewState) => void;
+  setNodeGlyphs: (nodeId: string, value: number[] | undefined) => void;
+  moveCommentDraft: string;
+  handleMoveCommentChange: (value: string) => void;
+  commitMoveComment: () => void;
+  canCopyRecord: boolean;
+  exportFailureKey: ExportFailureKey | null;
+  handleCopyRecord: () => Promise<void>;
+  copiedRecordToast: boolean;
+  reviewStatus: ReviewStatus;
+  reviewError: string | null;
+  reviewProgress: number;
+  reviewCompletedSteps: number;
+  reviewTotalSteps: number;
+  reviewMatchesActiveLine: boolean;
+  reviewSummary: ReviewSummary | null;
+  reviewNarrativeTags: NarrativeTag[];
+  reviewPhaseAccuracy: PhaseAccuracySummary[];
+  reviewPhaseByMoveIndex: (GamePhase | null)[];
+  canStartReview: boolean;
+  reviewStartLabel: "Run Review" | "Analysis Off" | "No Moves Yet" | "Engine Paused" | "Recovering Engine" | "Engine Loading" | "AI Thinking";
+  reviewStartTitle: string;
+  startGameReview: () => void;
+  handleCancelReview: () => void;
+  clearCompletedReview: () => void;
+  handlePlayReviewBestMove: (nodeId: string, bestMove: string) => void;
+  handlePracticeReviewMoment: (nodeId: string) => void;
+  startMistakeDrill: () => void;
+  canStartDrill: boolean;
+  formatReviewMoveText: (nodeId: string, uci: string) => string;
+  formatReviewLineText: (nodeId: string, moves: string[]) => string;
+  enginePvLineCount: PvLineCount;
+  setEnginePvLineCount: Dispatch<SetStateAction<PvLineCount>>;
+  deepDiveActive: boolean;
+  stopDeepDive: () => void;
+  runDeepDive: () => void;
+  canDeepDive: boolean;
+  deepSearchMode: DeepSearchMode;
+  deepDiveBudget: SearchBudget;
+  deepSearchLimitText: string;
+  setDeepSearchMode: Dispatch<SetStateAction<DeepSearchMode>>;
+  threatActive: boolean;
+  stopThreat: () => void;
+  runThreatSearch: () => void;
+  canShowThreat: boolean;
+  threatFen: string | null;
+  sideToMoveLabel: "Red" | "Black";
+  sideToMove: Side;
+  candidateButtonRef: RefObject<HTMLButtonElement>;
+  candidatePickerOpen: boolean;
+  closeCandidatePicker: () => void;
+  openCandidatePicker: () => void;
+  canCompareCandidates: boolean;
+  handleRestartEngine: () => void;
+  engineRequired: boolean;
+  engineHashFeedback: EngineHashFeedback;
+  handleClearEngineHash: () => void;
+  isReady: boolean;
+  isSearching: boolean;
+  isSearchQueued: boolean;
+  engineRecoveryNotice: EngineNotice;
+  engineRecoveryHint: "Select Restart to try again." | "Analysis resumes when the engine is ready.";
+  currentPositionCommand: string;
+  board: BoardState;
+  candidateActive: boolean;
+  candidateSearch: CandidateSearch | null;
+  gameResult: GameResult;
+  isAiTurn: boolean;
+  candidateBudgetLabel: string;
+  compareCandidateMoves: (moves: string[], deep?: boolean) => void;
+  leaveCandidateSearch: () => void;
+  handlePlayPvLine: (moves: string[], count: number) => void;
+  handleKeepPvLine: (moves: string[]) => void;
+  isAnalysisLineKept: (moves: string[]) => boolean;
+  currentFen: string;
+  copiedPvIndex: number | null;
+  spotlightPvIndex: number | null;
+  setSpotlightPvIndex: Dispatch<SetStateAction<number | null>>;
+  handlePlayPvMove: (uci: string | undefined) => void;
+  handleCopyPvLine: (lineIndex: number, moves: string[]) => Promise<void>;
+  engineCoreDetail: string;
+  engineVariant: string;
+  engineBootConfig: EngineBootConfig;
+  analysisEngineMode: AnalysisEngineMode;
+  telemetry: { subscribe: (listener: () => void) => () => void; getStats: () => EngineSearchStats | null; getOutput: () => string[]; setStats: (next: EngineSearchStats | null | ((previous: EngineSearchStats | null) => EngineSearchStats | null)) => void; setOutput: (next: string[]) => void; };
+  analysisIsStalled: boolean;
+  analysisActivity: AnalysisActivity;
+  analysisMultiPv: PvLineCount;
+  analysisWdlEnabled: boolean;
+  assistMode: AssistMode;
+  liveAnalysisPolicy: LiveAnalysisPolicy;
+  recommendations: { getSnapshot: () => PvLine[]; subscribe(listener: () => void): () => void; set(update: StoreUpdate<PvLine[]>): void; };
+  analysisRequestKey: string;
+  engineEnabled: boolean;
+}
+
+export function RightPanel({
+  startRightResize,
+  rightWidth,
+  setRightWidth,
+  handleRightResizeKeyDown,
+  rightPanelOpen,
+  isMobile,
+  handleTablistKeyDown,
+  analysisTab,
+  setAnalysisTab,
+  setMobileAnalysisTab,
+  workspaceMode,
+  startEngineAnalysis,
+  breadcrumbVisible,
+  treeNodes,
+  rootNodeId,
+  rootFen,
+  currentNodeId,
+  currentMoveIndex,
+  activeLineNodeIds,
+  notationStyle,
+  jumpToNode,
+  beginnerGuide,
+  moveTreeVisible,
+  moveStructure,
+  handleDeleteNode,
+  showMobileBoard,
+  openLibraryPanel,
+  lineRecordedResult,
+  hasMoveTreeMoves,
+  hasStudyBranches,
+  mainLinePinned,
+  viewingStudyMainLine,
+  studyControlsDisabled,
+  pinActiveStudyLine,
+  openStudyMainLine,
+  unpinMainLine,
+  gameMetadata,
+  setGameMetadata,
+  selectedRecordedResult,
+  automaticPositionResult,
+  moveCommentTarget,
+  setNodeRecordedResult,
+  setGameResult,
+  studyNotes,
+  gameIdentity,
+  studyNotesViewRef,
+  rememberStudyNotesView,
+  setNodeGlyphs,
+  moveCommentDraft,
+  handleMoveCommentChange,
+  commitMoveComment,
+  canCopyRecord,
+  exportFailureKey,
+  handleCopyRecord,
+  copiedRecordToast,
+  reviewStatus,
+  reviewError,
+  reviewProgress,
+  reviewCompletedSteps,
+  reviewTotalSteps,
+  reviewMatchesActiveLine,
+  reviewSummary,
+  reviewNarrativeTags,
+  reviewPhaseAccuracy,
+  reviewPhaseByMoveIndex,
+  canStartReview,
+  reviewStartLabel,
+  reviewStartTitle,
+  startGameReview,
+  handleCancelReview,
+  clearCompletedReview,
+  handlePlayReviewBestMove,
+  handlePracticeReviewMoment,
+  startMistakeDrill,
+  canStartDrill,
+  formatReviewMoveText,
+  formatReviewLineText,
+  enginePvLineCount,
+  setEnginePvLineCount,
+  deepDiveActive,
+  stopDeepDive,
+  runDeepDive,
+  canDeepDive,
+  deepSearchMode,
+  deepDiveBudget,
+  deepSearchLimitText,
+  setDeepSearchMode,
+  threatActive,
+  stopThreat,
+  runThreatSearch,
+  canShowThreat,
+  threatFen,
+  sideToMoveLabel,
+  sideToMove,
+  candidateButtonRef,
+  candidatePickerOpen,
+  closeCandidatePicker,
+  openCandidatePicker,
+  canCompareCandidates,
+  handleRestartEngine,
+  engineRequired,
+  engineHashFeedback,
+  handleClearEngineHash,
+  isReady,
+  isSearching,
+  isSearchQueued,
+  engineRecoveryNotice,
+  engineRecoveryHint,
+  currentPositionCommand,
+  board,
+  candidateActive,
+  candidateSearch,
+  gameResult,
+  isAiTurn,
+  candidateBudgetLabel,
+  compareCandidateMoves,
+  leaveCandidateSearch,
+  handlePlayPvLine,
+  handleKeepPvLine,
+  isAnalysisLineKept,
+  currentFen,
+  copiedPvIndex,
+  spotlightPvIndex,
+  setSpotlightPvIndex,
+  handlePlayPvMove,
+  handleCopyPvLine,
+  engineCoreDetail,
+  engineVariant,
+  engineBootConfig,
+  analysisEngineMode,
+  telemetry,
+  analysisIsStalled,
+  analysisActivity,
+  analysisMultiPv,
+  analysisWdlEnabled,
+  assistMode,
+  liveAnalysisPolicy,
+  recommendations,
+  analysisRequestKey,
+  engineEnabled,
+}: RightPanelProps) {
+  const { t } = useI18n();
+  return (
+    <>
+      {/* Right panel: move tree and engine */}
+      <aside className="panel right" aria-labelledby="right-panel-heading">
+        <div
+          className="resize-handle resize-handle-left"
+          role="separator"
+          tabIndex={0}
+          onPointerDown={startRightResize}
+          onClick={() => { if (rightWidth === 0) setRightWidth(initialPanelWidth(DEFAULT_PANEL_WIDTH)); }}
+          onKeyDown={handleRightResizeKeyDown}
+          aria-label={rightPanelOpen ? `Resize right analysis panel, ${Math.round(rightWidth)} pixels wide` : 'Expand right analysis panel'}
+          aria-orientation="vertical"
+          aria-controls="right-analysis-content"
+          aria-valuemin={0}
+          aria-valuemax={PANEL_MAX_WIDTH}
+          aria-valuenow={Math.round(rightWidth)}
+          title={rightPanelOpen ? 'Drag to resize. Press arrow keys to adjust, Home to collapse, End to restore.' : 'Click, press Enter, or press End to expand the right panel.'}
+          /* Same as its twin: the grip is the way back when collapsed. */
+          data-collapsed={rightPanelOpen ? undefined : 'true'}
+          data-testid="right-panel-resize-handle"
+        >
+          <span className="resize-pill" />
+        </div>
+        <div className="panel-inner" style={{ opacity: (!isMobile && rightWidth === 0) ? 0 : 1 }}>
+          <header className="panel-header panel-header-tabs">
+            <h2 id="right-panel-heading">Analysis</h2>
+            <div className="analysis-tab-strip" role="tablist" aria-label="Analysis panels" onKeyDown={handleTablistKeyDown}>
+              {/* Announce the T/R/E shortcuts, as the other shortcut buttons do. */}
+              <button
+                type="button"
+                role="tab"
+                id="analysis-tab-tree-tab"
+                className={`analysis-tab-btn ${analysisTab === 'tree' ? 'active' : ''}`}
+                onClick={() => {
+                  setAnalysisTab('tree');
+                  setMobileAnalysisTab('moves');
+                }}
+                title={t('tab.treeTitle')}
+                aria-label={t('tab.treeLabel')}
+                aria-keyshortcuts="T"
+                aria-selected={analysisTab === 'tree'}
+                aria-controls="right-analysis-content"
+                data-testid="analysis-tab-tree"
+              >
+                <IconTree />{t('tab.tree')}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="analysis-tab-review-tab"
+                className={`analysis-tab-btn ${analysisTab === 'review' ? 'active' : ''}`}
+                onClick={() => {
+                  setAnalysisTab('review');
+                  setMobileAnalysisTab('review');
+                }}
+                title={t('tab.reviewTitle')}
+                aria-label={t('tab.reviewLabel')}
+                aria-keyshortcuts="R"
+                aria-selected={analysisTab === 'review'}
+                aria-controls="right-analysis-content"
+                data-testid="analysis-tab-review"
+              >
+                <IconBarChart />{t('tab.review')}
+              </button>
+              {workspaceMode === 'analysis' ? (
+                <button
+                  type="button"
+                  role="tab"
+                  id="analysis-tab-engine-tab"
+                  className={`analysis-tab-btn ${analysisTab === 'engine' ? 'active' : ''}`}
+                  onClick={() => {
+                    startEngineAnalysis();
+                    setAnalysisTab('engine');
+                    setMobileAnalysisTab('engine');
+                  }}
+                  title={t('tab.engineTitle')}
+                  aria-label={t('tab.engineLabel')}
+                  aria-keyshortcuts="E"
+                  aria-selected={analysisTab === 'engine'}
+                  aria-controls="right-analysis-content"
+                  data-testid="analysis-tab-engine"
+                >
+                  <IconBot />{t('tab.engine')}
+                </button>
+              ) : null}
+            </div>
+          </header>
+          <div
+            className="panel-content"
+            role="tabpanel"
+            id="right-analysis-content"
+            aria-labelledby={`analysis-tab-${analysisTab}-tab`}
+          >
+            {analysisTab === 'tree' ? (
+              <>
+                {/* One tab stop with arrow keys inside, like the board; the list grows with the game. */}
+                {breadcrumbVisible && <TreeBreadcrumb treeNodes={treeNodes} rootNodeId={rootNodeId}
+                  rootFen={rootFen} currentNodeId={currentNodeId} currentMoveIndex={currentMoveIndex}
+                  activeLineNodeIds={activeLineNodeIds} notationStyle={notationStyle} onNavigate={jumpToNode} />}
+                {!isMobile && beginnerGuide ? beginnerGuide : moveTreeVisible && <MoveListTree
+                  treeNodes={treeNodes}
+                  moveStructure={moveStructure}
+                  rootNodeId={rootNodeId}
+                  rootFen={rootFen}
+                  currentNodeId={currentNodeId}
+                  activeLineNodeIds={activeLineNodeIds}
+                  notationStyle={notationStyle}
+                  onNavigateNode={jumpToNode}
+                  onDeleteNode={handleDeleteNode}
+                  onShowBoard={isMobile ? showMobileBoard : undefined}
+                  onOpenLibrary={openLibraryPanel}
+                />}
+                {lineRecordedResult && <p className="recorded-line-result" data-testid="recorded-line-result">
+                  Recorded line result: {lineRecordedResult === 'draw' ? 'Draw' : lineRecordedResult === 'red-wins' ? 'Red wins' : 'Black wins'} ({RESULT_TAG[lineRecordedResult]})
+                </p>}
+                {hasMoveTreeMoves && (hasStudyBranches || mainLinePinned || Boolean(treeNodes[rootNodeId]?.mainLineRevision)) && <StudyMainLineControls
+                  pinned={Boolean(mainLinePinned)} viewingMainLine={viewingStudyMainLine} disabled={studyControlsDisabled}
+                  onPin={pinActiveStudyLine} onOpen={openStudyMainLine} onUnpin={unpinMainLine} />}
+                {/* The reader's own note, separate from the engine-written review note. */}
+                <GameMetadataEditor metadata={gameMetadata} onChange={setGameMetadata}>
+                  <PositionResultEditor value={selectedRecordedResult} automaticResult={automaticPositionResult}
+                    target={moveCommentTarget ?? 'Selected position'} disabled={studyControlsDisabled}
+                    onChange={result => {
+                      setNodeRecordedResult(currentNodeId, result);
+                      // A resignation/draw result is metadata; replacing it also releases the game-wide
+                      // fallback.
+                      setGameResult(automaticPositionResult ?? null);
+                    }} />
+                </GameMetadataEditor>
+                <StudyNotes notes={studyNotes} treeNodes={treeNodes} rootId={rootNodeId} rootFen={rootFen}
+                  notationStyle={notationStyle} currentNodeId={currentNodeId} gameIdentity={gameIdentity}
+                  initialViewState={studyNotesViewRef.current?.identity === gameIdentity ? studyNotesViewRef.current?.state : undefined}
+                  onViewStateChange={rememberStudyNotesView}
+                  disabled={studyControlsDisabled} onNavigate={jumpToNode} />
+                {treeNodes[currentNodeId]?.record && <ImportedGlyphs nodeId={currentNodeId} gameIdentity={gameIdentity}
+                  nags={treeNodes[currentNodeId]?.record?.nags} disabled={studyControlsDisabled}
+                  onChange={nags => setNodeGlyphs(currentNodeId, nags)} />}
+                {[currentNodeId, ...(treeNodes[currentNodeId]?.childrenIds ?? [])].map(id => {
+                  const node = treeNodes[id];
+                  const analysis = node?.record?.analysis;
+                  return analysis ? <StudyAnalysisCard key={id} analysis={analysis}
+                    move={nodeLabel(id, rootNodeId, treeNodes, notationStyle, rootFen)}
+                    onSource={() => jumpToNode(node.parentId!)} /> : null;
+                })}
+                <div className="move-comment">
+                  <label className="move-comment-label" htmlFor="move-comment-input">
+                    <span>Note</span>
+                    <em>{moveCommentTarget ?? 'Step to a move to write one'}</em>
+                  </label>
+                  <textarea
+                    id="move-comment-input"
+                    className="move-comment-input"
+                    data-testid="move-comment-input"
+                    aria-describedby="move-comment-limit"
+                    value={moveCommentDraft}
+                    onChange={(event) => handleMoveCommentChange(event.target.value)}
+                    onBlur={commitMoveComment}
+                    onKeyDown={(event) => {
+                      // Escape or Ctrl/Cmd+Enter leaves the note (blur saves) so single-key shortcuts work
+                      // again; not mid-composition, where IMEs use Escape.
+                      if (isComposingKey(event.nativeEvent)) return;
+                      if (event.key === 'Escape' || (event.key === 'Enter' && (event.ctrlKey || event.metaKey))) {
+                        event.preventDefault();
+                        event.currentTarget.blur();
+                      }
+                    }}
+                    disabled={!moveCommentTarget}
+                    maxLength={MAX_MOVE_COMMENT_LENGTH}
+                    rows={2}
+                    spellCheck
+                    placeholder={currentNodeId === rootNodeId ? 'Plans, themes, or questions about this position' : moveCommentTarget ? 'Why this move' : ''}
+                    aria-label={moveCommentTarget ? `Note on ${moveCommentTarget}` : 'Note on the current move'}
+                  />
+                  <p id="move-comment-limit" className="move-comment-count" data-at-limit={moveCommentDraft.length >= MAX_MOVE_COMMENT_LENGTH || undefined}>
+                    {moveCommentDraft.length} / {MAX_MOVE_COMMENT_LENGTH} characters{moveCommentDraft.length >= MAX_MOVE_COMMENT_LENGTH ? ' · Limit reached' : ''}
+                  </p>
+                </div>
+                {canCopyRecord ? (
+                  <div className="tree-actions">
+                    {/* The record in the list's notation, for people; Copy PGN is for programs. */}
+                    <button
+                      type="button"
+                      className={`chip-btn ${exportFailureKey === 'copy-record' ? 'chip-btn-warning' : ''}`}
+                      onClick={handleCopyRecord}
+                      title={exportFailureKey === 'copy-record' ? 'Could not copy the record' : `Copy the moves up to here as a numbered ${NOTATION_STYLE_LABELS[notationStyle]} record`}
+                      aria-label={exportFailureKey === 'copy-record' ? 'Record copy failed' : copiedRecordToast ? 'Record copied' : `Copy record in ${NOTATION_STYLE_LABELS[notationStyle]}`}
+                      data-testid="copy-record-btn"
+                    >
+                      {exportFailureKey === 'copy-record' ? <><IconX /> Copy failed</> : copiedRecordToast ? <><IconCheck /> Copied</> : <><IconCopy /> Copy record</>}
+                    </button>
+                  </div>
+                ) : null}
+              </>
+            ) : analysisTab === 'review' ? (
+              <DeferredReviewPanel
+                status={reviewStatus}
+                error={reviewError}
+                progress={reviewProgress}
+                progressCompleted={reviewCompletedSteps}
+                progressTotal={reviewTotalSteps}
+                onReviewedLine={reviewMatchesActiveLine}
+                summary={reviewSummary}
+                narrativeTags={reviewNarrativeTags}
+                phaseAccuracy={reviewPhaseAccuracy}
+                phaseByMoveIndex={reviewPhaseByMoveIndex}
+                currentNodeId={currentNodeId}
+                canStart={canStartReview}
+                startLabel={reviewStartLabel}
+                startTitle={reviewStartTitle}
+                onStart={startGameReview}
+                onCancel={handleCancelReview}
+                onClear={clearCompletedReview}
+                onNavigateNode={jumpToNode}
+                onPlayBestMove={handlePlayReviewBestMove}
+                onPracticeMoment={handlePracticeReviewMoment}
+                onStartDrill={startMistakeDrill}
+                drillAvailable={canStartDrill}
+                formatMoveText={formatReviewMoveText}
+                formatLineText={formatReviewLineText}
+              />
+            ) : (
+              <EnginePanel
+                enginePvLineCount={enginePvLineCount}
+                setEnginePvLineCount={setEnginePvLineCount}
+                deepDiveActive={deepDiveActive}
+                stopDeepDive={stopDeepDive}
+                runDeepDive={runDeepDive}
+                canDeepDive={canDeepDive}
+                deepSearchMode={deepSearchMode}
+                deepDiveBudget={deepDiveBudget}
+                deepSearchLimitText={deepSearchLimitText}
+                setDeepSearchMode={setDeepSearchMode}
+                threatActive={threatActive}
+                stopThreat={stopThreat}
+                runThreatSearch={runThreatSearch}
+                canShowThreat={canShowThreat}
+                threatFen={threatFen}
+                sideToMoveLabel={sideToMoveLabel}
+                sideToMove={sideToMove}
+                candidateButtonRef={candidateButtonRef}
+                candidatePickerOpen={candidatePickerOpen}
+                closeCandidatePicker={closeCandidatePicker}
+                openCandidatePicker={openCandidatePicker}
+                canCompareCandidates={canCompareCandidates}
+                handleRestartEngine={handleRestartEngine}
+                engineRequired={engineRequired}
+                engineHashFeedback={engineHashFeedback}
+                handleClearEngineHash={handleClearEngineHash}
+                isReady={isReady}
+                isSearching={isSearching}
+                isSearchQueued={isSearchQueued}
+                engineRecoveryNotice={engineRecoveryNotice}
+                engineRecoveryHint={engineRecoveryHint}
+                currentPositionCommand={currentPositionCommand}
+                board={board}
+                notationStyle={notationStyle}
+                candidateActive={candidateActive}
+                candidateSearch={candidateSearch}
+                gameResult={gameResult}
+                isAiTurn={isAiTurn}
+                reviewStatus={reviewStatus}
+                candidateBudgetLabel={candidateBudgetLabel}
+                compareCandidateMoves={compareCandidateMoves}
+                leaveCandidateSearch={leaveCandidateSearch}
+                handlePlayPvLine={handlePlayPvLine}
+                handleKeepPvLine={handleKeepPvLine}
+                isAnalysisLineKept={isAnalysisLineKept}
+                treeNodes={treeNodes}
+                currentNodeId={currentNodeId}
+                currentFen={currentFen}
+                exportFailureKey={exportFailureKey}
+                copiedPvIndex={copiedPvIndex}
+                spotlightPvIndex={spotlightPvIndex}
+                setSpotlightPvIndex={setSpotlightPvIndex}
+                handlePlayPvMove={handlePlayPvMove}
+                handleCopyPvLine={handleCopyPvLine}
+                engineCoreDetail={engineCoreDetail}
+                engineVariant={engineVariant}
+                engineBootConfig={engineBootConfig}
+                analysisEngineMode={analysisEngineMode}
+                telemetry={telemetry}
+                analysisIsStalled={analysisIsStalled}
+                analysisActivity={analysisActivity}
+                analysisMultiPv={analysisMultiPv}
+                analysisWdlEnabled={analysisWdlEnabled}
+                assistMode={assistMode}
+                liveAnalysisPolicy={liveAnalysisPolicy}
+                recommendations={recommendations}
+                analysisRequestKey={analysisRequestKey}
+                engineEnabled={engineEnabled}
+              />
+            )}
+          </div>
+        </div>
+      </aside>
+    </>
+  );
+}

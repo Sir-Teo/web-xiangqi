@@ -115,7 +115,7 @@ function logMoveDiagnosticError(message: string, ...details: unknown[]) {
     }
 }
 
-interface RootPosition {
+export interface RootPosition {
     board: BoardState;
     sideToMove: Side;
     inCheck: boolean;

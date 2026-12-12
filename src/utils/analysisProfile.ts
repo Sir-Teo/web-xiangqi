@@ -32,7 +32,7 @@ export interface EngineBootConfig {
     signature: string;
 }
 
-interface SearchBudget {
+export interface SearchBudget {
     depth: number;
     moveTimeMs: number;
     goCmd: string;

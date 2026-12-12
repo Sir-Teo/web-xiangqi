@@ -1,29 +1,22 @@
 import { prepareAutoSaveInWorker, shouldPrepareAutoSaveInWorker } from './utils/autoSaveWorker';
-import { DeferredEnginePanel as EnginePanel, DeferredImportedGlyphs as ImportedGlyphs, DeferredPhoneEngineStrip, DeferredPlayOpponentCard, DeferredTrainPanel } from './components/DeferredAnalysisPanels';
-import type { EngineNotice, EngineHashFeedback, ExportFailureKey } from './utils/appUiTypes';
+import type { EngineNotice, EngineHashFeedback, ExportFailureKey, MistakeDrillState, ShareLinkNotice, WorkspaceMode } from './utils/appUiTypes';
 import { createNewGameForm } from './utils/newGameForm';
 import type { GameMode } from './utils/gameModes';
 import { useStoreSelector } from './hooks/useStoreSelector';
 import { sameBoardPvReading } from './utils/samePvReading';
 import { isComposingKey } from './utils/keyboard';
 import { useAnalysisActivation } from './hooks/useAnalysisActivation';
-import { downloadRecoveryGame } from './utils/recoveryDownload';
 import { studyContentParts, studyDetailsContent, studyMoveContent } from './utils/studyContent';
-import { AnalysisBoardContext } from './components/AnalysisBoardContext';
 import { librarySource, resolveLibrarySource } from './utils/librarySource';
 import { isWorthAutoSaving } from './utils/autoSave';
 import { commitPreparedAutoSaveDraft, currentDraftId, readAutoSaveDraftRaw, readRecoveryState, clearAutoSaveDraft, readAutoSaveDrafts, writeAutoSaveDraft, type RecoveryDraft } from './utils/autoSaveDrafts';
-import { normalizeRecordedResult, recordedResultFromSavedResult, RESULT_TAG } from './utils/recordedResult';
+import { normalizeRecordedResult, recordedResultFromSavedResult } from './utils/recordedResult';
 import { evaluationKindOverride, formatEvaluationText, type EvaluationScoreKind } from './utils/engineEvalReading';
 import { captureStudyAnalysis, sameStudyAnalysis } from './utils/studyAnalysis';
-import { StudyAnalysisCard } from './components/StudyAnalysisCard';
-import { GameMetadataEditor } from './components/GameMetadataEditor';
-import { PositionResultEditor } from './components/PositionResultEditor';
-import { StudyNotes, type StudyNotesViewState } from './components/StudyNotes';
+import { type StudyNotesViewState } from './components/StudyNotes';
 import { collectStudyNotes } from './utils/studyNotes';
 import { StudyPracticeDialog } from './components/StudyPracticeDialog';
 import { normalizeGameMetadata } from './utils/gameMetadata';
-import { LibraryMatches } from './components/Library/LibraryMatches';
 import type { LibrarySearchFocusRequest, LibraryViewState } from './components/Library/LibraryPanel';
 import { readStorage, writeStorage } from './utils/storage';
 import { BeginnerGuide } from './components/BeginnerGuide';
@@ -33,9 +26,6 @@ import { BEGINNER_GUIDE_STORAGE_KEY } from './utils/storageKeys';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import './App.css';
 import './theme-light.css';
-import { Board } from './components/Board/Board';
-import { BoardActionMenu } from './components/BoardActionMenu';
-import { EvalBar } from './components/Board/EvalBar';
 import { useEnginePrefetch } from './hooks/useEnginePrefetch';
 import { detectLocale, type Locale } from './i18n/core';
 import { I18nContext, useLocaleCatalogue } from './i18n/react';
@@ -43,21 +33,9 @@ import { useMistakeQueue } from './hooks/useMistakeQueue';
 import { addMistakes, dueMistakes, gradeMistake, nextDueAt, replaceCard, type MistakeCard, type NewMistake } from './utils/mistakeQueue';
 import type { ClassicEndgame } from './utils/classicEndgames';
 import type { BoardOrientation } from './components/Board/Board';
-import { DeferredEvalGraph as EvalGraph } from './components/DeferredAnalysisPanels';
-import { DeferredReviewPanel } from './components/Panels/DeferredReviewPanel';
-import { WatchControls } from './components/Controls/WatchControls';
 import type { AiSpeed } from './components/Controls/WatchControls';
-import { StudyMainLineControls } from './components/Controls/StudyMainLineControls';
 import { getStudyMainLine } from './utils/studyMainLine';
-import { TreeBreadcrumb } from './components/Controls/TreeBreadcrumb';
-import { MoveListTree } from './components/Controls/MoveListTree';
-import { MoveLineStrip } from './components/Controls/MoveLineStrip';
-import {
-  IconSettings, IconRefresh, IconFlip, IconBarChart, IconTree,
-  IconBot, IconX, IconPause, IconPlay, IconSave, IconLibrary, IconArrow,
-  IconPawn, IconCheck, IconCopy, IconLink, IconDownload, IconSkipBack, IconChevronLeft, IconChevronRight,
-  IconSkipForward, IconMore, IconSearch, IconSpark, IconNote, IconTarget
-} from './components/icons';
+import { IconRefresh} from './components/icons';
 import { useEngine } from './hooks/useEngine';
 import { useEngineErrorRecovery } from './hooks/useEngineErrorRecovery';
 import { useUndoTimeout } from './hooks/useUndoTimeout';
@@ -66,22 +44,19 @@ import { formatEngineDownload, formatEngineDownloadShort } from './utils/engineA
 import { useXiangqi, type MoveRecord, type MoveTreeSnapshot } from './hooks/useXiangqi';
 import { START_FEN, START_POSITION_FEN, hasAnyLegalMove, parseFenBoard, pieceSide, squareToUci, uciToSquare, validateMoveStr, validatePieceMove, type BoardState, type Side } from './utils/xiangqi';
 import { describeFenProblem } from './utils/positionSetup';
-import { WdlBar } from './components/Panels/WdlBar';
 import { playMoveSound, playCaptureSound, playCheckSound, prepareSoundEffects, suspendSoundEffects, unlockSoundEffects } from './utils/sounds';
 import { formatMoveRuleHint } from './utils/moveRuleHints';
-import { PIECE_NAMES, formatCapturedTrayLabel, formatMaterialValue, isPieceCode, summarizeMaterial, type PieceCode } from './utils/material';
+import { PIECE_NAMES, formatMaterialValue, isPieceCode, summarizeMaterial, type PieceCode } from './utils/material';
 import { createSavedMoveTreeSerializer, serializeSavedMoveTree } from './utils/savedMoveTree';
 import { pgnDownloadFilename } from './utils/pgnFilename';
 import {
   DEFAULT_PANEL_WIDTH,
   PANEL_KEYBOARD_STEP,
-  PANEL_MAX_WIDTH,
   clampPanelWidth,
   initialPanelWidth,
-  stepPanelWidth,
+  stepPanelWidth
 } from './utils/panelWidth';
 import { getOpeningCandidates, matchOpening } from './utils/openings';
-import { formatExplorerRecord } from './utils/positionExplorer';
 import { savedGameLine, savedGamePositionResult } from './utils/savedGameLine';
 import { useLibraryExplorer } from './hooks/useLibraryExplorer';
 import { useGameLibrary } from './hooks/useGameLibrary';
@@ -89,7 +64,7 @@ import { loadLibraryState, createSavedGameId, MAX_SAVED_TREE_NODES, type SavedGa
 import { narrativeTags } from './utils/narrativeTags';
 import {
   type AutoSavedGame,
-  type AutoSaveInput,
+  type AutoSaveInput
 } from './utils/autoSave';
 import { decodeSavedMoveTreeParam } from './utils/shareTree';
 import {
@@ -104,7 +79,7 @@ import {
   parseHintTag,
   parseReviewTag,
   parseThreatTag,
-  type ReviewPhase,
+  type ReviewPhase
 } from './utils/engineTags';
 import { buildShareUrl, moveTreeContainsLine, readShareParams } from './utils/shareUrl';
 import { distinctMoveTreePath } from './utils/moveTreePath';
@@ -114,7 +89,7 @@ import {
   normalizeEvalForFen,
   normalizeEvalForSide,
   normalizeScoreBoundForSide,
-  normalizeWdlForSide,
+  normalizeWdlForSide
 } from './utils/engineScore';
 
 import type { HistoricalGame } from './utils/historicalGames';
@@ -123,17 +98,16 @@ import { GameOverModal } from './components/GameOverModal';
 import { AutoSaveRecoveryModal } from './components/AutoSaveRecoveryModal';
 import { exportPgn, exportPgnTree, copyToClipboard, downloadTextFile } from './utils/gameExport';
 import { formatMoveRecordTitle, formatUciMove } from './utils/moveNotation';
-import { MAX_MOVE_COMMENT_LENGTH, normalizeMoveComment } from './utils/moveComment';
-import { formatBreadcrumbLabel } from './utils/moveBreadcrumb';
+import { normalizeMoveComment } from './utils/moveComment';
 import { passMoveFen } from './utils/threatPosition';
-import { isDrillSuccess, judgeCompletedDrillAttempt, judgeDrillAttempt, orderDrillMoments, type DrillVerdict } from './utils/mistakeDrill';
+import { isDrillSuccess, judgeCompletedDrillAttempt, judgeDrillAttempt, orderDrillMoments } from './utils/mistakeDrill';
 import type { XqfRecord } from './utils/xqf';
 import { PIECE_STYLE_DESCRIPTIONS, type PieceStyle } from './utils/pieceStyle';
 import { formatRecordText } from './utils/recordText';
 import { useCloudBook } from './hooks/useCloudBook';
 import { useCloudRule } from './hooks/useCloudRule';
 import { useCloudPv } from './hooks/useCloudPv';
-import { CLOUD_BOOK_SITE_NAME, describeCloudForcedResult, formatCloudBookScore, readCloudForcedResult } from './utils/cloudBook';
+import { CLOUD_BOOK_SITE_NAME} from './utils/cloudBook';
 import {
   NOTATION_STYLES,
   NOTATION_STYLE_DESCRIPTIONS,
@@ -142,11 +116,9 @@ import {
   formatLineInStyle,
   formatLineTokensInStyle,
   formatMoveInStyle,
-  type XiangqiNotationStyle,
+  type XiangqiNotationStyle
 } from './utils/xiangqiNotation';
 import { getMovePhaseForRecord, plyOffsetFromRootFen } from './utils/gamePhase';
-import { LazyPanelBoundary } from './components/LazyPanelBoundary';
-import { QaForcedRenderError } from './components/QaForcedRenderError';
 import { PREFERENCES_STORAGE_KEY } from './utils/storageKeys';
 import {
   clearStoredPreferences,
@@ -158,37 +130,33 @@ import {
   type DeepSearchMode,
   type PvLineCount,
   type StoredPreferences,
-  type ThemeChoice,
+  type ThemeChoice
 } from './utils/preferences';
 import { applyTheme } from './utils/theme';
 import { createBoardArrowSelector, type BoardArrow, type BoardSquare } from './utils/boardArrows';
 import { readDirectImport } from './utils/directImport';
 import {
   createRepetitionAnalyzer,
-  formatRepetitionHeadline,
-  formatRepetitionRule,
-  shouldReportRepetition,
+  shouldReportRepetition
 } from './utils/repetition';
 import {
   describeCaptureFree,
-  formatCaptureFreeHeadline,
-  formatCaptureFreeRule,
-  readCaptureFreePlies,
+  readCaptureFreePlies
 } from './utils/captureFreeRule';
 import {
   formatAnalysisActivity,
   isAnalysisActivityStalled,
-  resolveAnalysisActivity,
+  resolveAnalysisActivity
 } from './utils/analysisActivity';
 import { describeShareLinkFailure, shareLinkHeadline, type ShareLinkFailure } from './utils/shareLinkNotice';
 import { DeferredCommandPalette as CommandPaletteModal } from './components/DeferredDialogs';
 import type { Command } from './utils/commandPalette';
-import { COMMAND_PALETTE_ARIA_KEYSHORTCUTS, SAVE_STUDY_ARIA_KEYSHORTCUTS, commandPaletteShortcutLabel, saveStudyShortcutLabel } from './utils/commandPalette';
+import { SAVE_STUDY_ARIA_KEYSHORTCUTS, saveStudyShortcutLabel } from './utils/commandPalette';
 import {
   extractUciMoveLine,
   hasTooManyUciMoves,
   isMoveImportTextTooLarge,
-  MAX_MOVE_IMPORT_TEXT_LENGTH,
+  MAX_MOVE_IMPORT_TEXT_LENGTH
   } from './utils/moveImport';
 import {
   detectDeviceProfile,
@@ -200,7 +168,7 @@ import {
   resolveEngineBootConfig,
   resolveLiveAnalysisPolicy,
   resolveReviewPolicy,
-  threadChoicesForProfile,
+  threadChoicesForProfile
 } from './utils/analysisProfile';
 import {
   classifyMoveQualityForEval,
@@ -208,7 +176,6 @@ import {
   computeReviewArtifacts,
   describeReviewEngineSummary,
   formatAverageCentipawnLoss,
-  formatReviewProgressDetail,
   formatWinPercentLoss,
   getEvalLossForMove,
   formatReviewCount,
@@ -222,19 +189,23 @@ import {
   rebuildSummaryFromAnnotations,
   reviewSideFromStartFen,
   selectRevisitNodes,
-  nextCriticalSwing,
-} from './utils/review';
+  nextCriticalSwing } from './utils/review';
 import {
   WORKER_SAFE_MAX_DEPTH,
   buildAiGoCommand,
   chooseAiMoveFromPv,
   getAiSearchConfig,
-  type AiStrength,
+  type AiStrength
 } from './utils/aiOpponent';
-
-const LazyLibraryPanel = React.lazy(() =>
-  import('./components/Library/LibraryPanel').then((module) => ({ default: module.LibraryPanel }))
-);
+import { nodeLabel } from './utils/moveBreadcrumb';
+import { TopBar } from './components/shell/TopBar';
+import { MobileTabBar } from './components/shell/MobileTabBar';
+import { BottomBar } from './components/shell/BottomBar';
+import { NoticeStack } from './components/shell/NoticeStack';
+import { RightPanel } from './components/shell/RightPanel';
+import { MobileAnalysisNav } from './components/shell/MobileAnalysisNav';
+import { BoardStage } from './components/shell/BoardStage';
+import { LeftPanel } from './components/shell/LeftPanel';
 
 /**
  * The app's single mobile breakpoint, shared with the CSS mobile queries. Short
@@ -243,8 +214,6 @@ const LazyLibraryPanel = React.lazy(() =>
 const MOBILE_LAYOUT_QUERY = '(max-width: 900px), (max-width: 960px) and (max-height: 500px) and (pointer: coarse)';
 const NO_OPENING_CANDIDATES: readonly { move: string }[] = [];
 
-type WorkspaceMode = 'play' | 'analysis';
-type ShareLinkNotice = { tone: 'warning'; text: string; detail: string; positionKey?: string } | null;
 
 function clearToastTimer(timer: { current: number | null }) {
   if (timer.current !== null) window.clearTimeout(timer.current);
@@ -283,10 +252,6 @@ const NOTATION_STYLE_KEYWORDS: Record<XiangqiNotationStyle, string[]> = {
   chinese: ['chinese', 'characters', 'hanzi', '\u4e2d\u6587', '\u70ae\u4e8c\u5e73\u4e94'],
 };
 
-const PIECE_SYMBOLS: Record<PieceCode, string> = {
-  K: '帥', A: '仕', B: '相', N: '傌', R: '俥', C: '炮', P: '兵',
-  k: '將', a: '士', b: '象', n: '馬', r: '車', c: '砲', p: '卒',
-};
 /**
  * One line about the picked-up piece in coach mode, naming the restrictions the
  * rules engine enforces on it.
@@ -307,13 +272,6 @@ const PIECE_MOVE_HINTS: Record<PieceCode, string> = {
   c: 'Cannon: straight; capture over 1 screen',
   p: 'Soldier: forward; sideways after crossing river',
 };
-/**
- * DEV only: `?qa-panel-boundary` makes the lazy panel boundary throw, so containment
- * can be checked (the board should survive while the panel fails).
- */
-const qaForcePanelError = import.meta.env.DEV
-  && typeof window !== 'undefined'
-  && new URLSearchParams(window.location.search).has('qa-panel-boundary');
 
 
 
@@ -345,19 +303,6 @@ function orientationForHuman(mode: GameMode): BoardOrientation | null {
 
 
 
-/** A run through the review's key moments as questions (grading: `utils/mistakeDrill`). */
-type MistakeDrillState = {
-  moments: ReviewKeyMoment[];
-  index: number;
-  /** The move the reader played from the position before the mistake. */
-  attempt: { nodeId: string; uci: string } | null;
-  verdict: DrillVerdict | null;
-  found: number;
-  finished: boolean;
-  /** Set for a saved mistake from the queue: one question, asked at the root. */
-  source?: 'queue';
-};
-
 type ReviewController = {
   active: boolean;
   phase: ReviewPhase;
@@ -388,15 +333,6 @@ function createReviewController(): ReviewController {
   };
 }
 
-function nodeLabel(
-  nodeId: string,
-  rootNodeId: string,
-  treeNodes: ReturnType<typeof useXiangqi>['treeNodes'],
-  notationStyle: XiangqiNotationStyle,
-  rootFen: string
-) {
-  return formatBreadcrumbLabel(treeNodes[nodeId]?.record, rootFen, notationStyle, nodeId === rootNodeId);
-}
 
 
 function logDiagnosticWarning(message: string, ...details: unknown[]) {
@@ -5165,176 +5101,34 @@ function App() {
         {t('app.skipToBoard')}
       </button>
 
-      {/* Top bar */}
-      <section className={`panel top ${topPanelOpen ? '' : 'hidden'}`}>
-        <div className="panel-inner">
-          <div className="panel-content compact-grid">
-            <div className="app-brand">
-              <IconPawn className="app-brand-icon" />
-              <span className="app-brand-text">Web Xiangqi</span>
-              <span className="brand-badge">Pikafish</span>
-            </div>
-
-            <span className="toolbar-divider desktop-only" />
-
-            {/* Workspace mode pills */}
-            <div className="top-mode-pills" role="group" aria-label={t('mode.label')}>
-              <button
-                type="button"
-                className={`gc-pill ${workspaceMode === 'play' ? 'gc-pill-active' : ''}`}
-                onClick={() => setWorkspaceMode('play')}
-                aria-pressed={workspaceMode === 'play'}
-              >
-                {t('mode.play')}
-              </button>
-              <button
-                type="button"
-                className={`gc-pill ${workspaceMode === 'analysis' ? 'gc-pill-active' : ''}`}
-                onClick={startEngineAnalysis}
-                aria-pressed={workspaceMode === 'analysis'}
-              >
-                {t('mode.analysis')}
-              </button>
-            </div>
-
-            {!isMobile && studySaveControl}
-            {!isMobile && !engineRequired && workspaceMode === 'analysis' && (
-              <button type="button" className="gc-pill" data-testid="start-engine-analysis" onClick={handleStartBoardAnalysis}
-                title={t('engine.startTitle')}>
-                {t('engine.start')}
-              </button>
-            )}
-            {engineRequired ? (
-              <div
-                className={`top-engine-state ${engineNotice ? `top-engine-state-${engineNotice.tone}` : ''}`}
-                role="status"
-                aria-label={topEngineStatusLabel}
-              >
-                <span className={`status-dot ${isReady ? 'healthy' : ''} ${engineNotice ? engineNotice.tone : ''}`} />
-                <span>{topEngineStatusText}</span>
-                {isReady ? <span className="engine-variant" aria-hidden="true"> · {engineVariant}</span> : null}
-              </div>
-            ) : null}
-            {shareLinkNotice ? (
-              <div
-                className={`top-engine-state top-engine-state-${shareLinkNotice.tone}`}
-                data-testid="share-link-warning"
-                /* The 192px slot fits a short label; the sentence is on the tooltip and label. */
-                title={`${shareLinkNotice.text}. ${shareLinkNotice.detail}`}
-                aria-label={`${shareLinkNotice.text}. ${shareLinkNotice.detail}`}
-              >
-                <span className={`status-dot ${shareLinkNotice.tone}`} />
-                <span>{shareLinkNotice.text}</span>
-              </div>
-            ) : null}
-            {importNotice ? (
-              <div
-                className="top-engine-state top-engine-state-warning"
-                data-testid="import-notice"
-                /* The ~25-character slot shows the short form; the full text is on the label and tooltip. */
-                title={importNotice.label}
-                aria-label={importNotice.label}
-              >
-                <span className="status-dot warning" />
-                <span>{importNotice.text}</span>
-              </div>
-            ) : null}
-
-            <span className="toolbar-divider desktop-only" />
-
-            {/* Action buttons */}
-            <div className="top-action-buttons">
-              {!isMobile && recoveryDraftControl}
-              <button
-                type="button"
-                className="top-action-btn"
-                onClick={() => setOrientation(o => o === 'red' ? 'black' : 'red')}
-                title={t('top.flipTitle')}
-                aria-label={t('top.flipLabel')}
-                aria-keyshortcuts="F"
-              >
-                <IconFlip />
-                <span className="btn-label-desktop">{t('top.flip')}</span>
-              </button>
-              <button
-                type="button"
-                className={`top-action-btn ${showArrows ? 'top-action-btn-active' : ''}`}
-                onClick={() => setShowArrows(v => !v)}
-                title={showArrows ? t('top.arrowsHide') : t('top.arrowsShow')}
-                aria-label={t('top.arrowsLabel')}
-                aria-pressed={showArrows}
-              >
-                <IconArrow />
-                <span className="btn-label-desktop">{t('top.arrows')}</span>
-              </button>
-              <button
-                type="button"
-                className="top-action-btn"
-                onClick={toggleNewGameMenu}
-                title={t('top.newTitle')}
-                aria-label={t('top.newLabel')}
-                aria-haspopup="dialog"
-                aria-expanded={showNewGameMenu}
-                aria-controls="new-game-menu-dialog"
-              >
-                <IconRefresh />
-                <span className="btn-label-desktop">{t('top.new')}</span>
-              </button>
-              <button
-                type="button"
-                className="top-action-btn"
-                onClick={() => {
-                  openLibraryPanel();
-                }}
-                title={t('top.libraryTitle')}
-                aria-label={t('top.libraryLabel')}
-              >
-                <IconLibrary />
-                <span className="btn-label-desktop">{t('top.library')}</span>
-              </button>
-              {/* Visible palette entry: touch keyboards have no Cmd+K. */}
-              <button
-                type="button"
-                className="top-action-btn"
-                onClick={() => setShowCommandPalette(true)}
-                title={t('top.commandsTitle', { shortcut: commandPaletteShortcutLabel() })}
-                aria-label={t('top.commandsLabel')}
-                aria-keyshortcuts={COMMAND_PALETTE_ARIA_KEYSHORTCUTS}
-                aria-haspopup="dialog"
-                data-testid="command-palette-btn"
-              >
-                <IconSearch />
-                <span className="btn-label-desktop">{t('top.commands')}</span>
-              </button>
-              <button
-                type="button"
-                className="top-action-btn"
-                onClick={toggleSettings}
-                title={t('top.settings')}
-                aria-label={t('top.settingsLabel')}
-                aria-haspopup="dialog"
-                aria-expanded={showSettings}
-                aria-controls="settings-dialog"
-              >
-                <IconSettings />
-                <span className="btn-label-desktop">{t('top.settings')}</span>
-              </button>
-            </div>
-
-          </div>
-        </div>
-        <button
-          type="button"
-          className="resize-handle resize-handle-bottom"
-          onClick={() => setTopPanelOpen(o => !o)}
-          title={topPanelOpen ? 'Collapse top toolbar' : 'Expand top toolbar'}
-          aria-label={topPanelOpen ? 'Collapse top toolbar' : 'Expand top toolbar'}
-          aria-expanded={topPanelOpen}
-          data-testid="top-bar-toggle-handle"
-        >
-          <span className="resize-pill horizontal" />
-        </button>
-      </section>
+      <TopBar
+        topPanelOpen={topPanelOpen}
+        workspaceMode={workspaceMode}
+        setWorkspaceMode={setWorkspaceMode}
+        startEngineAnalysis={startEngineAnalysis}
+        isMobile={isMobile}
+        studySaveControl={studySaveControl}
+        engineRequired={engineRequired}
+        handleStartBoardAnalysis={handleStartBoardAnalysis}
+        engineNotice={engineNotice}
+        topEngineStatusLabel={topEngineStatusLabel}
+        isReady={isReady}
+        topEngineStatusText={topEngineStatusText}
+        engineVariant={engineVariant}
+        shareLinkNotice={shareLinkNotice}
+        importNotice={importNotice}
+        recoveryDraftControl={recoveryDraftControl}
+        setOrientation={setOrientation}
+        showArrows={showArrows}
+        setShowArrows={setShowArrows}
+        toggleNewGameMenu={toggleNewGameMenu}
+        showNewGameMenu={showNewGameMenu}
+        openLibraryPanel={openLibraryPanel}
+        setShowCommandPalette={setShowCommandPalette}
+        toggleSettings={toggleSettings}
+        showSettings={showSettings}
+        setTopPanelOpen={setTopPanelOpen}
+      />
 
       {showSettings && <SettingsDialog
         setLocale={setLocaleChoice}
@@ -5408,1745 +5202,510 @@ function App() {
 
       <div className="main-container" data-mobile-tab={isMobile ? mobileAnalysisTab : undefined}>
         <div className="main-workspace">
-        {/* Left panel: graph and library */}
-        {/* Named so it is a region landmark, like its <aside> twin. */}
-        <section className="panel left" aria-label="Graph and library">
-          <div
-            className="resize-handle resize-handle-right"
-            role="separator"
-            tabIndex={0}
-            onPointerDown={startLeftResize}
-            onClick={() => { if (leftWidth === 0) setLeftWidth(initialPanelWidth(DEFAULT_LEFT_PANEL_WIDTH)); }}
-            onKeyDown={handleLeftResizeKeyDown}
-            aria-label={leftPanelOpen ? `Resize left graph and library panel, ${Math.round(leftWidth)} pixels wide` : 'Expand left graph and library panel'}
-            aria-orientation="vertical"
-            aria-controls="left-panel-content"
-            aria-valuemin={0}
-            aria-valuemax={PANEL_MAX_WIDTH}
-            aria-valuenow={Math.round(leftWidth)}
-            title={leftPanelOpen ? 'Drag to resize. Press arrow keys to adjust, Home to collapse, End to restore.' : 'Click, press Enter, or press End to expand the left panel.'}
-            /* The grip is the only way back to a collapsed panel; `aria-expanded` is not
-               allowed on a valued separator, so the state is exposed to CSS here. */
-            data-collapsed={leftPanelOpen ? undefined : 'true'}
-            data-testid="left-panel-resize-handle"
-          >
-            <span className="resize-pill" />
-          </div>
-          <div className="panel-inner" style={{ opacity: (!isMobile && leftWidth === 0) ? 0 : 1 }}>
-            <header className="panel-header panel-header-tabs">
-              <div className="analysis-tab-strip" role="tablist" aria-label={t('tabs.left')} onKeyDown={handleTablistKeyDown}>
-                <button
-                  type="button"
-                  role="tab"
-                  id="left-panel-tab-graph"
-                  className={`analysis-tab-btn ${leftPanelTab === 'graph' ? 'active' : ''}`}
-                  onClick={() => setLeftPanelTab('graph')}
-                  aria-selected={leftPanelTab === 'graph'}
-                  aria-controls="left-panel-content"
-                  data-testid="left-panel-tab-graph"
-                >
-                  <IconBarChart />{focusedPlay ? t('tab.game') : t('tab.graph')}
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  id="left-panel-tab-library"
-                  className={`analysis-tab-btn ${leftPanelTab === 'library' ? 'active' : ''}`}
-                  onClick={() => setLeftPanelTab('library')}
-                  aria-selected={leftPanelTab === 'library'}
-                  aria-controls="left-panel-content"
-                  data-testid="left-panel-tab-library"
-                >
-                  <IconLibrary />{t('tab.library')}
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  id="left-panel-tab-train"
-                  className={`analysis-tab-btn ${leftPanelTab === 'train' ? 'active' : ''}`}
-                  onClick={() => setLeftPanelTab('train')}
-                  aria-selected={leftPanelTab === 'train'}
-                  aria-controls="left-panel-content"
-                  data-testid="left-panel-tab-train"
-                >
-                  <IconTarget />{t('tab.train')}
-                  {dueMistakeCount > 0 ? <span className="tab-count" aria-label={t('tab.trainDue', { count: dueMistakeCount })}>{dueMistakeCount}</span> : null}
-                </button>
-              </div>
-            </header>
-            <div
-              className="panel-content"
-              role="tabpanel"
-              id="left-panel-content"
-              aria-labelledby={`left-panel-tab-${leftPanelTab}`}
-            >
-              {leftPanelTab === 'train' ? (
-                <DeferredTrainPanel
-                  dueCount={dueMistakeCount}
-                  totalCount={mistakeCards.length}
-                  nextDueAt={nextMistakeDueAt}
-                  now={queueClock}
-                  onPractise={startPuzzleSession}
-                  onPlayEndgame={playClassicEndgame}
-                />
-              ) : leftPanelTab === 'graph' && focusedPlay ? (
-                <DeferredPlayOpponentCard
-                  playerSide={playerSide}
-                  aiStrength={aiStrength}
-                  aiToMove={isAiTurn}
-                  paused={paused}
-                  gameResult={gameResult}
-                  moveNumber={Math.ceil((currentMoveIndex + 1) / 2)}
-                  onReview={dismissGameOverForReview}
-                />
-              ) : leftPanelTab === 'graph' ? (
-                <>
-                  {shouldShowWdlBar && <WdlBar wdl={displayWdl} isSearching={isSearching} />}
-                  {graphVisible && <EvalGraph
-                    history={moveHistory}
-                    currentMoveIndex={currentMoveIndex}
-                    currentEval={displayEvalScore}
-                    currentEvalKind={displayEvalScoreKind}
-                    currentEvalBoundText={displayEvalBoundText}
-                    isSearching={isSearching}
-                    activity={analysisActivity}
-                    notationStyle={notationStyle}
-                    branchCounts={graphBranchCounts}
-                    rootBranchCount={rootGraphBranchCount}
-                    loadSweepToken={graphLoadSweepToken}
-                    onNavigate={jumpToMove}
-                    plain={assistMode === 'coach'}
-                  />}
-                  {openingCandidates.length > 0 ? (
-                    <div className="opening-candidates-card">
-                      <div className="opening-candidates-head">
-                        <span>Book continuations</span>
-                        <strong>{openingCandidates.length}</strong>
-                      </div>
-                      <div className="opening-candidates-list">
-                        {openingCandidates.map((candidate) => (
-                          <button
-                            key={candidate.move}
-                            type="button"
-                            className="opening-candidate-btn"
-                            onClick={() => handlePlayBookMove(candidate.move)}
-                            disabled={Boolean(gameResult) || isAiTurn}
-                            title={isAiTurn ? 'Wait for the AI move to finish' : candidate.names.join(' · ')}
-                            data-testid={`book-candidate-${candidate.move}`}
-                          >
-                            <strong>{formatLineInStyle(board, [candidate.move], notationStyle, 1)}</strong>
-                            <span className="opening-candidate-main">
-                              <span>{candidate.names[0] ?? candidate.chinese[0]}</span>
-                              {candidate.names[0] && candidate.chinese[0] ? <small>{candidate.chinese[0]}</small> : null}
-                            </span>
-                            <em>{candidate.count} line{candidate.count === 1 ? '' : 's'}</em>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  ) : null}
-                  <div className="opening-candidates-card cloud-book-card" data-testid="cloud-book-card" data-status={cloudBook.status} data-fen={cloudBook.fen}>
-                    <div className="opening-candidates-head">
-                      <span>Cloud book</span>
-                      <strong>
-                        {cloudBook.status === 'ok'
-                          ? cloudBook.moves.length
-                          : cloudBook.status === 'loading'
-                            ? '…'
-                            : ''}
-                      </strong>
-                    </div>
-                    {!cloudBookEnabled ? (
-                      <>
-                        <p className="library-explorer-note">
-                          What is played here, from the {CLOUD_BOOK_SITE_NAME} database, and its ruling on a repetition. Sends this position -- and, once a position repeats, the moves that led to it -- and nothing else, to {CLOUD_BOOK_SITE_NAME}.
-                        </p>
-                        <button
-                          type="button"
-                          className="chip-btn cloud-book-toggle"
-                          onClick={() => setCloudBookEnabled(true)}
-                          data-testid="cloud-book-enable"
-                        >
-                          Turn on
-                        </button>
-                      </>
-                    ) : cloudBook.status === 'ok' && cloudBook.moves.length > 0 ? (
-                      <div className="opening-candidates-list">
-                        {cloudBook.moves.slice(0, cloudBookMoveLimit).map((move) => {
-                          const moveText = formatLineInStyle(board, [move.uci], notationStyle, 1);
-                          const scoreText = formatCloudBookScore(move.score, sideToMove, move.note);
-                          const forced = readCloudForcedResult(move.score, move.note);
-                          const winrateText = forced ? describeCloudForcedResult(forced, sideToMove) : move.winrate === null ? '' : `${move.winrate.toFixed(1)}% for ${sideToMoveLabel}`;
-                          return (
-                            <button
-                              key={move.uci}
-                              type="button"
-                              className={`opening-candidate-btn cloud-book-move cloud-book-rank-${move.rank}`}
-                              onClick={() => handlePlayBookMove(move.uci)}
-                              disabled={Boolean(gameResult) || isAiTurn}
-                              title={isAiTurn ? 'Wait for the AI move to finish' : `${CLOUD_BOOK_SITE_NAME} ${move.note ? `note ${move.note}, ` : ''}score ${scoreText} Red POV${winrateText ? `, ${forced ? '' : 'win rate '}${winrateText}` : ''}`}
-                              aria-label={`Play cloud book move ${moveText}, score ${scoreText} Red POV${winrateText ? `, ${forced ? '' : 'win rate '}${winrateText}` : ''}`}
-                              data-testid={`cloud-book-move-${move.uci}`}
-                            >
-                              <strong>{moveText}</strong>
-                              <span className="opening-candidate-main">
-                                <span>{winrateText || move.note || 'Known move'}</span>
-                                {move.note && winrateText && !forced ? <small>{move.note}</small> : null}
-                              </span>
-                              <em>{scoreText}</em>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <p className="library-explorer-note" role="status">
-                        {cloudBook.status === 'loading'
-                          ? `Asking ${CLOUD_BOOK_SITE_NAME}…`
-                          : cloudBook.status === 'error'
-                            ? `${CLOUD_BOOK_SITE_NAME} did not answer.`
-                            : 'Not in the cloud book.'}
-                      </p>
-                    )}
-                    {cloudBookEnabled && cloudBook.status === 'error' ? (
-                      <button type="button" className="chip-btn cloud-book-toggle" onClick={cloudBookReading.retry} data-testid="cloud-book-retry">
-                        Retry cloud book
-                      </button>
-                    ) : null}
-                    {cloudBookEnabled && (cloudPv.status === 'loading' || cloudPv.status === 'error' || cloudPv.status === 'unknown') ? (
-                      <p className="library-explorer-note" role="status" data-testid="cloud-pv-status">
-                        {cloudPv.status === 'loading'
-                          ? 'Loading cloud line…'
-                          : cloudPv.status === 'error'
-                            ? 'Cloud line unavailable.'
-                            : 'No cloud line for this position.'}
-                      </p>
-                    ) : null}
-                    {cloudBookEnabled && cloudPv.status === 'error' ? (
-                      <button type="button" className="chip-btn cloud-book-toggle" onClick={cloudPvReading.retry} data-testid="cloud-pv-retry">
-                        Retry cloud line
-                      </button>
-                    ) : null}
-                    {cloudBookEnabled && cloudPv.status === 'ok' && cloudPv.line && cloudPvTokens ? (
-                      <div className="cloud-pv" data-testid="cloud-pv" data-depth={cloudPv.line.depth}>
-                        <div className="cloud-pv-head">
-                          <span>Cloud line</span>
-                          <em title={`${CLOUD_BOOK_SITE_NAME} searched this position to depth ${cloudPv.line.depth}`}>
-                            depth {cloudPv.line.depth} · {formatCloudBookScore(cloudPv.line.score, sideToMove)}
-                          </em>
-                        </div>
-                        {/* Each move plays the line up to it, like an engine line. */}
-                        <div className="cloud-pv-moves">
-                          <MoveLineStrip
-                            tokens={cloudPvTokens.tokens}
-                            remaining={cloudPvTokens.remaining}
-                            disabled={Boolean(gameResult) || isAiTurn}
-                            onPlay={(count) => handlePlayPvLine(cloudPv.line!.moves, count)}
-                            title={(_, token) => `Play the cloud line up to ${token}`}
-                            ariaLabel={(moveIndex, token) => `Play the cloud line up to move ${moveIndex + 1}, ${token}`}
-                            testId={(moveIndex) => `cloud-pv-move-${moveIndex}`}
-                          />
-                        </div>
-                      </div>
-                    ) : null}
-                    {cloudBookEnabled ? (
-                      <button
-                        type="button"
-                        className="chip-btn cloud-book-toggle"
-                        onClick={() => setCloudBookEnabled(false)}
-                        title={`Stop sending positions to ${CLOUD_BOOK_SITE_NAME}`}
-                        data-testid="cloud-book-disable"
-                      >
-                        Turn off
-                      </button>
-                    ) : null}
-                  </div>
-                  <div className="graph-jump-controls">
-                    <button type="button" className="chip-btn graph-jump-btn" onClick={goToFirstMove} disabled={!canGoBack} title="Go to first position" aria-label="Go to first position">
-                      <IconSkipBack aria-hidden="true" focusable="false" />
-                    </button>
-                    <button type="button" className="chip-btn graph-jump-btn" onClick={goToPreviousMove} disabled={!canGoBack} title="Go to previous move" aria-label="Go to previous move">
-                      <IconChevronLeft aria-hidden="true" focusable="false" />
-                    </button>
-                    <button type="button" className="chip-btn graph-jump-btn" onClick={goToNextMove} disabled={!canGoForward} title="Go to next move" aria-label="Go to next move">
-                      <IconChevronRight aria-hidden="true" focusable="false" />
-                    </button>
-                    <button type="button" className="chip-btn graph-jump-btn" onClick={goToLatestMove} disabled={!canGoForward} title="Go to latest move" aria-label="Go to latest move">
-                      <IconSkipForward aria-hidden="true" focusable="false" />
-                    </button>
-                  </div>
-                  <p className="panel-copy small">
-                    Active ply: <strong>{viewedPly}</strong> / {moveHistory.length}
-                  </p>
-                  {libraryExplorerStatus !== 'ready' || libraryExplorerSkipped > 0 ? (
-                    <p className="library-explorer-note" role="status" data-testid="library-explorer-status">
-                      {libraryExplorerStatus === 'loading' ? 'Checking your saved games…'
-                        : libraryExplorerStatus === 'error' ? 'Library explorer unavailable. Try again; your saved games are unchanged.'
-                          : `${libraryExplorerSkipped} saved ${libraryExplorerSkipped === 1 ? 'game contains' : 'games contain'} invalid moves. Only reachable positions are shown.`}
-                    </p>
-                  ) : null}
-                  {libraryExplorerStatus === 'error' ? (
-                    <button type="button" className="chip-btn library-explorer-retry" onClick={retryLibraryExplorer} data-testid="library-explorer-retry">
-                      Retry library explorer
-                    </button>
-                  ) : null}
-                  {libraryPositionReport.games > 0 ? (
-                    <div className="opening-candidates-card library-explorer-card">
-                      <div className="opening-candidates-head">
-                        <span>From your library</span>
-                        <strong>{libraryPositionReport.games}</strong>
-                      </div>
-                      {libraryPositionReport.moves.length > 0 ? (
-                        <div className="opening-candidates-list">
-                          {libraryPositionReport.moves.slice(0, assistMode === 'pro' ? 6 : 4).map((move) => (
-                            <button
-                              key={move.uci}
-                              type="button"
-                              className="opening-candidate-btn"
-                              onClick={() => handlePlayBookMove(move.uci)}
-                              disabled={Boolean(gameResult) || isAiTurn}
-                              title={isAiTurn ? 'Wait for the AI move to finish' : `In the primary line of ${move.games} saved games; other variations are excluded`}
-                              aria-label={`Play ${formatLineInStyle(board, [move.uci], notationStyle, 1)}, in ${move.games} saved primary lines, record ${formatExplorerRecord(move)}`}
-                              data-testid={`library-continuation-${move.uci}`}
-                            >
-                              <strong>{formatLineInStyle(board, [move.uci], notationStyle, 1)}</strong>
-                              <span className="opening-candidate-main">
-                                <span>{move.games} {move.games === 1 ? 'game' : 'games'}</span>
-                                <small>{formatExplorerRecord(move)}</small>
-                              </span>
-                              <em>{Math.round((move.games / libraryPositionReport.games) * 100)}%</em>
-                            </button>
-                          ))}
-                        </div>
-                      ) : (
-                        <p className="library-explorer-note">
-                          {libraryPositionReport.games === 1 ? 'One saved game ends here.' : `${libraryPositionReport.games} saved games end here.`}
-                        </p>
-                      )}
-                      <LibraryMatches
-                        hits={libraryPositionReport.hits}
-                        total={libraryPositionReport.games}
-                        onOpenLibrary={openLibraryPanel}
-                        onOpen={(hit) => {
-                          const game = savedGames.find(game => game.id === hit.gameId);
-                          if (!game || !handleLoadGame(game, hit.ply, true)) return false;
-                          setAnalysisTab('tree');
-                          setMobileAnalysisTab('moves');
-                          if (isMobile) setMobileView('board');
-                          return true;
-                        }}
-                      />
-                    </div>
-                  ) : null}
-                </>
-              ) : (
-                <LazyPanelBoundary>
-                {qaForcePanelError ? <QaForcedRenderError /> : (
-                <React.Suspense fallback={<div className="library-loading" data-testid="library-loading">Loading library…</div>}>
-                  {libraryLoading ? <p role="status">Loading saved games…</p> : <LazyLibraryPanel
-                    initialViewState={libraryViewState.current}
-                    onViewStateChange={rememberLibraryViewState}
-                    searchFocusRequest={librarySearchRequest}
-                    onSearchFocusHandled={handleLibrarySearchFocused}
-                    savedGames={savedGames}
-                    onLoadSavedGame={(game, moves, path) => handleLoadGame(game, moves?.length, false, moves, path)}
-                    onDeleteSavedGame={handleDeleteSavedGame}
-                    onRenameSavedGame={renameGameInLibrary}
-                    loadedStudy={loadedSavedStudy ? {
-                      id: loadedSavedStudy.id, canUpdate: canSaveCurrentPosition,
-                      dropsReview: savingWouldDropTheReview,
-                      updated: savedToast && lastSaveWasUpdate, update: handleUpdateSavedStudy,
-                    } : undefined}
-                    onPracticeSavedGame={game => {
-                      if (isAiMode) { stepPendingRef.current = false; pause(); stopAnalysis(); }
-                      setPracticeStudy(game);
-                    }}
-                    libraryState={libraryState}
-                    onLibraryChange={refreshGameLibrary}
-                    onLoadHistorical={handleLoadHistoricalGame}
-                  />}
-                </React.Suspense>
-                )}
-                </LazyPanelBoundary>
-              )}
-            </div>
-          </div>
-        </section>
+        <LeftPanel
+          startLeftResize={startLeftResize}
+          leftWidth={leftWidth}
+          setLeftWidth={setLeftWidth}
+          handleLeftResizeKeyDown={handleLeftResizeKeyDown}
+          leftPanelOpen={leftPanelOpen}
+          isMobile={isMobile}
+          handleTablistKeyDown={handleTablistKeyDown}
+          leftPanelTab={leftPanelTab}
+          setLeftPanelTab={setLeftPanelTab}
+          focusedPlay={focusedPlay}
+          dueMistakeCount={dueMistakeCount}
+          mistakeCards={mistakeCards}
+          nextMistakeDueAt={nextMistakeDueAt}
+          queueClock={queueClock}
+          startPuzzleSession={startPuzzleSession}
+          playClassicEndgame={playClassicEndgame}
+          playerSide={playerSide}
+          aiStrength={aiStrength}
+          isAiTurn={isAiTurn}
+          paused={paused}
+          gameResult={gameResult}
+          currentMoveIndex={currentMoveIndex}
+          dismissGameOverForReview={dismissGameOverForReview}
+          shouldShowWdlBar={shouldShowWdlBar}
+          displayWdl={displayWdl}
+          isSearching={isSearching}
+          graphVisible={graphVisible}
+          moveHistory={moveHistory}
+          displayEvalScore={displayEvalScore}
+          displayEvalScoreKind={displayEvalScoreKind}
+          displayEvalBoundText={displayEvalBoundText}
+          analysisActivity={analysisActivity}
+          notationStyle={notationStyle}
+          graphBranchCounts={graphBranchCounts}
+          rootGraphBranchCount={rootGraphBranchCount}
+          graphLoadSweepToken={graphLoadSweepToken}
+          jumpToMove={jumpToMove}
+          assistMode={assistMode}
+          openingCandidates={openingCandidates}
+          handlePlayBookMove={handlePlayBookMove}
+          board={board}
+          cloudBook={cloudBook}
+          cloudBookEnabled={cloudBookEnabled}
+          setCloudBookEnabled={setCloudBookEnabled}
+          cloudBookMoveLimit={cloudBookMoveLimit}
+          sideToMove={sideToMove}
+          sideToMoveLabel={sideToMoveLabel}
+          cloudBookReading={cloudBookReading}
+          cloudPv={cloudPv}
+          cloudPvReading={cloudPvReading}
+          cloudPvTokens={cloudPvTokens}
+          handlePlayPvLine={handlePlayPvLine}
+          goToFirstMove={goToFirstMove}
+          canGoBack={canGoBack}
+          goToPreviousMove={goToPreviousMove}
+          goToNextMove={goToNextMove}
+          canGoForward={canGoForward}
+          goToLatestMove={goToLatestMove}
+          viewedPly={viewedPly}
+          libraryExplorerStatus={libraryExplorerStatus}
+          libraryExplorerSkipped={libraryExplorerSkipped}
+          retryLibraryExplorer={retryLibraryExplorer}
+          libraryPositionReport={libraryPositionReport}
+          openLibraryPanel={openLibraryPanel}
+          savedGames={savedGames}
+          handleLoadGame={handleLoadGame}
+          setAnalysisTab={setAnalysisTab}
+          setMobileAnalysisTab={setMobileAnalysisTab}
+          setMobileView={setMobileView}
+          libraryLoading={libraryLoading}
+          libraryViewState={libraryViewState}
+          rememberLibraryViewState={rememberLibraryViewState}
+          librarySearchRequest={librarySearchRequest}
+          handleLibrarySearchFocused={handleLibrarySearchFocused}
+          handleDeleteSavedGame={handleDeleteSavedGame}
+          renameGameInLibrary={renameGameInLibrary}
+          loadedSavedStudy={loadedSavedStudy}
+          canSaveCurrentPosition={canSaveCurrentPosition}
+          savingWouldDropTheReview={savingWouldDropTheReview}
+          savedToast={savedToast}
+          lastSaveWasUpdate={lastSaveWasUpdate}
+          handleUpdateSavedStudy={handleUpdateSavedStudy}
+          isAiMode={isAiMode}
+          stepPendingRef={stepPendingRef}
+          pause={pause}
+          stopAnalysis={stopAnalysis}
+          setPracticeStudy={setPracticeStudy}
+          libraryState={libraryState}
+          refreshGameLibrary={refreshGameLibrary}
+          handleLoadHistoricalGame={handleLoadHistoricalGame}
+        />
 
-        {/* Board stage */}
-        <section className="board-stage" aria-label="Xiangqi board">
-          {/* No stage header: mode, turn, eval and opening are shown elsewhere. */}
-          {isMobile && mobileView === 'board' && (
-            <div className="mobile-board-header">
-              <div className="mobile-board-turn-info">
-                <span className={`turn-dot turn-dot-${sideToMove === 'w' ? 'red' : 'black'}`} />
-                <span className="mobile-turn-label">{sideToMoveText}</span>
-                {!engineRequired && workspaceMode === 'analysis' && (
-                  <button type="button" className="gc-pill" data-testid="start-engine-analysis" onClick={handleStartBoardAnalysis}
-                    aria-label={t('mobile.analyzeLabel')} title={t('engine.startTitle')}>{t('mobile.analyze')}</button>
-                )}
-                {/* Phone stand-in for the eval bar; same value, including the stored fallback. */}
-                {engineEnabled && evalBarScore !== null && (
-                  <span
-                    className={`mobile-eval-chip ${displayEvalClass}`}
-                    aria-label={liveEvalLabel}
-                    title={liveEvalLabel}
-                  >
-                    {evalBarText}
-                    {displayEvalBoundText && <span className="board-eval-bound" data-testid="board-eval-bound" aria-hidden="true">Bound</span>}
-                    {evalBarSource && <span className="board-eval-bound" data-testid="board-eval-source" aria-hidden="true">{evalBarSource}</span>}
-                  </span>
-                )}
-                {/* Phones hide both engine-status panels; a dead engine shows no eval chip, so the notice
-                   uses that slot. */}
-                {engineNotice ? (
-                  <span
-                    className={`mobile-engine-notice mobile-engine-notice-${engineNotice.tone}`}
-                    role="status"
-                    title={engineNotice.text}
-                  >
-                    {engineNotice.text}
-                  </span>
-                ) : mobileEngineLoading ? (
-                  // Same slot while the engine downloads. "Loading" not "Loading engine": the longer text
-                  // wraps the header and shifts the board; the label has the full phrase.
-                  <span
-                    className="mobile-engine-notice"
-                    role="status"
-                    aria-label={engineDownloadShortText
-                      ? `Loading engine, ${engineDownloadShortText} of the weights downloaded`
-                      : 'Loading engine'}
-                    title={engineDownloadText ? `Loading engine · ${engineDownloadText}` : 'Loading engine'}
-                  >
-                    {/* The percentage replaces the word so the header does not wrap; the label and title
-                       carry the meaning. */}
-                    {engineDownloadShortText ?? 'Loading'}
-                  </span>
-                ) : null}
-              </div>
-              <div className="mobile-board-actions" role="group" aria-label="Board actions">
-                <button
-                  className="mobile-action-btn"
-                  type="button"
-                  onClick={toggleNewGameMenu}
-                  title="New game"
-                  aria-label="Open new game menu"
-                  aria-haspopup="dialog"
-                  aria-expanded={showNewGameMenu}
-                  aria-controls="new-game-menu-dialog"
-                >
-                  <IconRefresh />
-                </button>
-                <button
-                  className="mobile-action-btn"
-                  type="button"
-                  onClick={openLibraryPanel}
-                  title="Game library"
-                  aria-label="Open game library"
-                  data-testid="mobile-open-library-btn"
-                >
-                  <IconLibrary />
-                </button>
-                {aiPlayActive && (
-                  <button className={`mobile-action-btn ${paused ? 'mobile-action-btn-warn' : ''}`} type="button" onClick={() => paused ? resume() : pause()} title={paused ? 'Resume AI' : 'Pause AI'} aria-label={paused ? 'Resume AI' : 'Pause AI'}>
-                    {paused ? <IconPlay /> : <IconPause />}
-                  </button>
-                )}
-                <button
-                  ref={mobileMoreActionsButtonRef}
-                  className={`mobile-action-btn ${showMobileBoardActionMenu ? 'mobile-action-btn-active' : ''}`}
-                  type="button"
-                  onClick={() => {
-                    mobileActionMenuInitialFocus.current = 'first';
-                    setShowMobileBoardActionMenu(open => !open);
-                  }}
-                  onKeyDown={event => {
-                    if (event.defaultPrevented || isComposingKey(event.nativeEvent)
-                      || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-                    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-                    event.preventDefault();
-                    mobileActionMenuInitialFocus.current = event.key === 'ArrowUp' ? 'last' : 'first';
-                    setShowMobileBoardActionMenu(true);
-                  }}
-                  title="More board actions"
-                  aria-label="More board actions"
-                  aria-haspopup="menu"
-                  aria-expanded={showMobileBoardActionMenu}
-                  aria-controls="mobile-board-action-menu"
-                  data-testid="mobile-more-actions-btn"
-                >
-                  <IconMore />
-                </button>
-              </div>
-              {(importNotice || shareLinkNotice) ? (
-                <div
-                  className={`mobile-request-notice mobile-request-notice-${shareLinkNotice?.tone ?? 'warning'}`}
-                  data-testid="mobile-request-notice"
-                  title={importNotice?.label
-                    ?? (shareLinkNotice ? `${shareLinkNotice.text}. ${shareLinkNotice.detail}` : undefined)}
-                  aria-hidden="true"
-                >
-                  <span className={`status-dot ${shareLinkNotice?.tone ?? 'warning'}`} />
-                  <span>{importNotice?.text ?? shareLinkNotice?.text}</span>
-                </div>
-              ) : null}
-              {/* Own row: the opening name would push the header controls onto a second row. */}
-              {detectedOpening && (
-                <span className="mobile-opening-pill" title={detectedOpening.name}>
-                  {detectedOpening.name}
-                </span>
-              )}
-            </div>
-          )}
-          {isMobile && mobileView === 'board' && showMobileBoardActionMenu ? (
-            <>
-              <div
-                className="mobile-board-action-backdrop"
-                onClick={() => setShowMobileBoardActionMenu(false)}
-                aria-hidden="true"
-              />
-              <BoardActionMenu initialFocus={mobileActionMenuInitialFocus.current}
-                openerRef={mobileMoreActionsButtonRef}
-                onClose={() => setShowMobileBoardActionMenu(false)}>
-                <button className="mobile-action-menu-btn" type="button" role="menuitem" tabIndex={-1}
-                  onClick={openMoveCommentEditor} disabled={!moveCommentTarget}
-                  title={isAiTurn && !paused ? 'Pause AI and write a note at this position' : `Write a note on ${moveCommentTarget ?? 'the selected position'}`}
-                  data-testid="mobile-write-note-btn">
-                  <IconNote /><span>Write note</span>
-                </button>
-                {/* The desktop bar this mirrors is hidden here; otherwise only the palette reaches it. */}
-                {engineEnabled && canPlayFromHere ? (
-                  <button
-                    className="mobile-action-menu-btn"
-                    type="button"
-                    onClick={() => { setShowMobileBoardActionMenu(false); playFromHere(); }}
-                    role="menuitem" tabIndex={-1}
-                    title={`Keep this position and play on as ${sideToMove === 'w' ? 'Red' : 'Black'}`}
-                    aria-label={`Play from here against the engine as ${sideToMove === 'w' ? 'Red' : 'Black'}`}
-                    data-testid="mobile-play-from-here-btn"
-                  >
-                    <IconPlay />
-                    <span>Play from here</span>
-                  </button>
-                ) : null}
-                {aiPlayActive ? (
-                  <button
-                    className="mobile-action-menu-btn"
-                    type="button"
-                    onClick={() => { setShowMobileBoardActionMenu(false); handleTakeBack(); }}
-                    disabled={!canTakeBack}
-                    role="menuitem" tabIndex={-1}
-                    title={canTakeBack ? 'Take back your last move' : 'Nothing to take back'}
-                    data-testid="mobile-take-back-btn"
-                  >
-                    <IconSkipBack />
-                    <span>{t('game.takeBack')}</span>
-                  </button>
-                ) : null}
-                {/* The bottom bar's Hint is hidden on phones. */}
-                {aiPlayActive ? (
-                  <button
-                    className="mobile-action-menu-btn"
-                    type="button"
-                    onClick={() => { setShowMobileBoardActionMenu(false); runHint(); }}
-                    disabled={!canHint}
-                    role="menuitem" tabIndex={-1}
-                    title={canHint ? 'Ask the engine what it would play for you' : isAiTurn ? 'Wait for your turn' : 'No hint right now'}
-                    data-testid="mobile-hint-btn"
-                  >
-                    <IconSpark />
-                    <span>{t('game.hint')}</span>
-                  </button>
-                ) : null}
-                {/* Copy matters most on phones, where a downloaded file is hard to reuse. */}
-                {showMobilePgnAction ? (
-                  <button
-                    className={`mobile-action-menu-btn ${copiedToast ? 'mobile-action-menu-btn-active' : ''} ${exportFailureKey === 'copy-pgn' ? 'mobile-action-menu-btn-warn' : ''}`}
-                    type="button"
-                    onClick={handleCopyPgn}
-                    disabled={!canExportCurrentLine}
-                    role="menuitem" tabIndex={-1}
-                    title={exportFailureKey === 'copy-pgn' ? 'Could not copy PGN to clipboard' : copiedToast ? 'PGN copied' : 'Copy PGN to clipboard'}
-                    aria-label={exportFailureKey === 'copy-pgn' ? 'PGN copy failed' : copiedToast ? 'PGN copied' : 'Copy PGN to clipboard'}
-                    data-testid="mobile-copy-pgn-btn"
-                  >
-                    {exportFailureKey === 'copy-pgn' ? <IconX /> : copiedToast ? <IconCheck /> : <IconCopy />}
-                    <span>{exportFailureKey === 'copy-pgn' ? 'Copy failed' : copiedToast ? 'Copied' : 'Copy PGN'}</span>
-                  </button>
-                ) : null}
-                <button
-                  className={`mobile-action-menu-btn ${savedToast ? 'mobile-action-menu-btn-active' : ''} ${saveFailedToast ? 'mobile-action-menu-btn-warn' : ''}`}
-                  type="button"
-                  onClick={handleSaveGame}
-                  disabled={!canSaveCurrentPosition}
-                  role="menuitem" tabIndex={-1}
-                  title={saveFailedToast ? 'Save failed' : savedToast ? 'Saved' : savingWouldDropTheReview ? 'Save current game. The review covers a different line, so it is not saved with it.' : 'Save current game'}
-                  aria-label={saveFailedToast ? 'Current game save failed' : savedToast ? 'Saved game in this browser' : 'Save game in this browser'}
-                  data-testid="mobile-save-game-btn"
-                >
-                  {saveFailedToast ? <IconX /> : savedToast ? <IconCheck /> : <IconSave />}
-                  <span>{saveFailedToast ? 'Save failed' : savedToast ? 'Saved game' : 'Save game'}</span>
-                </button>
-                {recoveryDraftControl}
-                {showMobilePgnAction ? (
-                  <button
-                    className={`mobile-action-menu-btn ${downloadedPgnToast ? 'mobile-action-menu-btn-active' : ''} ${exportFailureKey === 'download-pgn' ? 'mobile-action-menu-btn-warn' : ''}`}
-                    type="button"
-                    onClick={handleDownloadPgn}
-                    disabled={!canExportCurrentLine}
-                    role="menuitem" tabIndex={-1}
-                    title={exportFailureKey === 'download-pgn' ? 'PGN export failed' : downloadedPgnToast ? 'PGN downloaded' : 'Download PGN'}
-                    aria-label={exportFailureKey === 'download-pgn' ? 'PGN export failed' : downloadedPgnToast ? 'PGN exported' : 'Export PGN'}
-                    data-testid="mobile-download-pgn-btn"
-                  >
-                    {exportFailureKey === 'download-pgn' ? <IconX /> : downloadedPgnToast ? <IconCheck /> : <IconDownload />}
-                    <span>{exportFailureKey === 'download-pgn' ? 'Export failed' : downloadedPgnToast ? 'Exported' : 'Export PGN'}</span>
-                  </button>
-                ) : null}
-                {showMobileShareAction ? (
-                  <button
-                    className={`mobile-action-menu-btn ${copiedShareToast ? 'mobile-action-menu-btn-active' : ''} ${exportFailureKey === 'copy-share' ? 'mobile-action-menu-btn-warn' : ''}`}
-                    type="button"
-                    onClick={handleCopyShareLink}
-                    disabled={!canShareCurrentPosition}
-                    role="menuitem" tabIndex={-1}
-                    title={exportFailureKey === 'copy-share' ? 'Copy link failed' : copiedShareToast ? 'Link copied' : 'Copy share link'}
-                    aria-label={exportFailureKey === 'copy-share' ? 'Share link copy failed' : copiedShareToast ? 'Copied link to this position' : 'Copy link to this position'}
-                    data-testid="mobile-copy-share-link-btn"
-                  >
-                    {exportFailureKey === 'copy-share' ? <IconX /> : copiedShareToast ? <IconCheck /> : <IconLink />}
-                    <span>{exportFailureKey === 'copy-share' ? 'Copy failed' : copiedShareToast ? 'Copied link' : 'Copy link'}</span>
-                  </button>
-                ) : null}
-                <button
-                  className={`mobile-action-menu-btn ${copiedFenToast ? 'mobile-action-menu-btn-active' : ''} ${exportFailureKey === 'copy-fen' ? 'mobile-action-menu-btn-warn' : ''}`}
-                  type="button"
-                  onClick={handleCopyFen}
-                  role="menuitem" tabIndex={-1}
-                  title={exportFailureKey === 'copy-fen' ? 'Copy FEN failed' : copiedFenToast ? 'FEN copied' : 'Copy FEN'}
-                  aria-label={exportFailureKey === 'copy-fen' ? 'FEN copy failed' : copiedFenToast ? 'Copied FEN for this position' : 'Copy FEN for this position'}
-                  data-testid="mobile-copy-fen-btn"
-                >
-                  {exportFailureKey === 'copy-fen' ? <IconX /> : copiedFenToast ? <IconCheck /> : <IconCopy />}
-                  <span>{exportFailureKey === 'copy-fen' ? 'Copy failed' : copiedFenToast ? 'Copied FEN' : 'Copy FEN'}</span>
-                </button>
-                <button
-                  className={`mobile-action-menu-btn ${showArrows ? 'mobile-action-menu-btn-active' : ''}`}
-                  type="button"
-                  onClick={() => setShowArrows(v => !v)}
-                  role="menuitem" tabIndex={-1}
-                  title="Toggle arrows and markers"
-                  // No aria-label: the visible text names the action and its state.
-                >
-                  <IconArrow />
-                  <span>{showArrows ? 'Hide arrows' : 'Show arrows'}</span>
-                </button>
-                <button
-                  className="mobile-action-menu-btn"
-                  type="button"
-                  onClick={() => setOrientation(o => o === 'red' ? 'black' : 'red')}
-                  role="menuitem" tabIndex={-1}
-                  title="Flip board"
-                  aria-label="Flip board"
-                >
-                  <IconFlip />
-                  <span>Flip board</span>
-                </button>
-                {/* Keep this compact label short; the palette lists shortcuts. */}
-                <button
-                  className="mobile-action-menu-btn"
-                  type="button"
-                  onClick={() => {
-                    setShowMobileBoardActionMenu(false);
-                    setShowCommandPalette(true);
-                  }}
-                  role="menuitem" tabIndex={-1}
-                  title="Commands"
-                  aria-label="Open commands"
-                  data-testid="mobile-command-palette-btn"
-                >
-                  <IconSearch />
-                  <span>Commands</span>
-                </button>
-                <button
-                  className="mobile-action-menu-btn"
-                  type="button"
-                  onClick={() => {
-                    mobileMoreActionsButtonRef.current?.focus({ preventScroll: true });
-                    toggleSettings();
-                  }}
-                  role="menuitem" tabIndex={-1}
-                  aria-label="Open settings"
-                  aria-haspopup="dialog"
-                  aria-expanded={showSettings}
-                  aria-controls="settings-dialog"
-                  data-testid="mobile-open-settings-btn"
-                >
-                  <IconSettings />
-                  <span>Settings</span>
-                </button>
-              </BoardActionMenu>
-            </>
-          ) : null}
-          {isMobile && beginnerGuide}
-          <div className="mobile-board-center">
-            <div className={`board-workspace${drill ? ' board-workspace-drill' : ''}${isMobile && aiPlayActive && hintText ? ' board-workspace-hint' : ''}`}>
-              <div className="board-wrap">
-                {/* Positioned against .board-wrap, which stays board-shaped, so the bar is board-height. */}
-                {showEvalBar ? (
-                  <EvalBar
-                    evalScore={evalBarScore}
-                    evalText={evalBarText}
-                    boundText={displayEvalBoundText}
-                    sourceLabel={evalBarSource}
-                    orientation={orientation}
-                  />
-                ) : null}
-                {aiPlayActive && (
-                  <div
-                    className="board-ai-status"
-                    role={boardAiStatusText ? 'status' : undefined}
-                    aria-live={boardAiStatusText ? 'polite' : undefined}
-                    aria-label={boardAiStatusText || undefined}
-                  >
-                    {/* Keep the live region mounted, but show nothing until there is something to say. */}
-                    {boardAiStatusText ? <IconBot /> : null}
-                    {aiMoveError ? (
-                      <span className="ai-status-paused"><IconPause /> {aiMoveError}</span>
-                    ) : paused ? (
-                      <span className="ai-status-paused"><IconPause /> AI Paused</span>
-                    ) : boardAiStatusText === 'AI thinking' ? (
-                      <span className="ai-status-thinking">
-                        <span className="thinking-dots">
-                          <span /><span /><span />
-                        </span>
-                        Thinking…
-                      </span>
-                    ) : boardAiStatusText ? (
-                      <span className="ai-status-waiting">{boardAiStatusText}</span>
-                    ) : null}
-                  </div>
-                )}
-                <Board
-                  board={board}
-                  selected={selected}
-                  validTargets={validTargets}
-                  onSquareClick={handleSquareClick}
-                  onCancelSelection={handleCancelBoardSelection}
-                  // Offer dragging only for pieces a click could move.
-                  draggableSide={!gameResult && !isAiTurn ? sideToMove : null}
-                  pieceStyle={pieceStyle}
-                  notationStyle={notationStyle}
-                  orientation={orientation}
-                  highlights={showArrows ? userHighlights : undefined}
-                  onToggleHighlight={showArrows ? handleToggleHighlight : undefined}
-                  onAddArrow={showArrows ? handleAddUserArrow : undefined}
-                  arrows={boardArrows}
-                  inCheck={inCheck}
-                />
-              </div>
+        <BoardStage
+          isMobile={isMobile}
+          mobileView={mobileView}
+          sideToMove={sideToMove}
+          sideToMoveText={sideToMoveText}
+          engineRequired={engineRequired}
+          workspaceMode={workspaceMode}
+          handleStartBoardAnalysis={handleStartBoardAnalysis}
+          engineEnabled={engineEnabled}
+          evalBarScore={evalBarScore}
+          displayEvalClass={displayEvalClass}
+          liveEvalLabel={liveEvalLabel}
+          evalBarText={evalBarText}
+          displayEvalBoundText={displayEvalBoundText}
+          evalBarSource={evalBarSource}
+          engineNotice={engineNotice}
+          mobileEngineLoading={mobileEngineLoading}
+          engineDownloadShortText={engineDownloadShortText}
+          engineDownloadText={engineDownloadText}
+          toggleNewGameMenu={toggleNewGameMenu}
+          showNewGameMenu={showNewGameMenu}
+          openLibraryPanel={openLibraryPanel}
+          aiPlayActive={aiPlayActive}
+          paused={paused}
+          resume={resume}
+          pause={pause}
+          mobileMoreActionsButtonRef={mobileMoreActionsButtonRef}
+          showMobileBoardActionMenu={showMobileBoardActionMenu}
+          mobileActionMenuInitialFocus={mobileActionMenuInitialFocus}
+          setShowMobileBoardActionMenu={setShowMobileBoardActionMenu}
+          importNotice={importNotice}
+          shareLinkNotice={shareLinkNotice}
+          detectedOpening={detectedOpening}
+          openMoveCommentEditor={openMoveCommentEditor}
+          moveCommentTarget={moveCommentTarget}
+          isAiTurn={isAiTurn}
+          canPlayFromHere={canPlayFromHere}
+          playFromHere={playFromHere}
+          handleTakeBack={handleTakeBack}
+          canTakeBack={canTakeBack}
+          runHint={runHint}
+          canHint={canHint}
+          showMobilePgnAction={showMobilePgnAction}
+          copiedToast={copiedToast}
+          exportFailureKey={exportFailureKey}
+          handleCopyPgn={handleCopyPgn}
+          canExportCurrentLine={canExportCurrentLine}
+          savedToast={savedToast}
+          saveFailedToast={saveFailedToast}
+          handleSaveGame={handleSaveGame}
+          canSaveCurrentPosition={canSaveCurrentPosition}
+          savingWouldDropTheReview={savingWouldDropTheReview}
+          recoveryDraftControl={recoveryDraftControl}
+          downloadedPgnToast={downloadedPgnToast}
+          handleDownloadPgn={handleDownloadPgn}
+          showMobileShareAction={showMobileShareAction}
+          copiedShareToast={copiedShareToast}
+          handleCopyShareLink={handleCopyShareLink}
+          canShareCurrentPosition={canShareCurrentPosition}
+          copiedFenToast={copiedFenToast}
+          handleCopyFen={handleCopyFen}
+          showArrows={showArrows}
+          setShowArrows={setShowArrows}
+          setOrientation={setOrientation}
+          setShowCommandPalette={setShowCommandPalette}
+          toggleSettings={toggleSettings}
+          showSettings={showSettings}
+          beginnerGuide={beginnerGuide}
+          drill={drill}
+          hintText={hintText}
+          showEvalBar={showEvalBar}
+          orientation={orientation}
+          boardAiStatusText={boardAiStatusText}
+          aiMoveError={aiMoveError}
+          board={board}
+          selected={selected}
+          validTargets={validTargets}
+          handleSquareClick={handleSquareClick}
+          handleCancelBoardSelection={handleCancelBoardSelection}
+          gameResult={gameResult}
+          pieceStyle={pieceStyle}
+          notationStyle={notationStyle}
+          userHighlights={userHighlights}
+          handleToggleHighlight={handleToggleHighlight}
+          handleAddUserArrow={handleAddUserArrow}
+          boardArrows={boardArrows}
+          inCheck={inCheck}
+          drillCopy={drillCopy}
+          drillVerdictKind={drillVerdictKind}
+          puzzleSession={puzzleSession}
+          retryDrillAnalysis={retryDrillAnalysis}
+          canRetryDrillAnalysis={canRetryDrillAnalysis}
+          retryDrillMoment={retryDrillMoment}
+          showDrillAnswer={showDrillAnswer}
+          stopMistakeDrill={stopMistakeDrill}
+          advanceDrill={advanceDrill}
+          drillIsLast={drillIsLast}
+          showPhoneEngineStrip={showPhoneEngineStrip}
+          drillAsking={drillAsking}
+          phoneStripPv={phoneStripPv}
+          cloudStandIn={cloudStandIn}
+          handlePlayPvLine={handlePlayPvLine}
+          openPhoneEngineLines={openPhoneEngineLines}
+          gameMode={gameMode}
+          selectedPiece={selectedPiece}
+          selectedSquareText={selectedSquareText}
+          selectedPieceText={selectedPieceText}
+          moveRuleHint={moveRuleHint}
+          boardDetailText={boardDetailText}
+          materialText={materialText}
+          materialSummary={materialSummary}
+          visibleRepetition={visibleRepetition}
+          repetitionNoticeRef={repetitionNoticeRef}
+          cloudRuleText={cloudRuleText}
+          canAskCloudAboutChase={canAskCloudAboutChase}
+          setCloudBookEnabled={setCloudBookEnabled}
+          cloudRule={cloudRule}
+          captureFree={captureFree}
+          boardAnnouncement={boardAnnouncement}
+          goToFirstMove={goToFirstMove}
+          canGoBack={canGoBack}
+          goToPreviousMove={goToPreviousMove}
+          timelineA11yText={timelineA11yText}
+          timelineCompactText={timelineCompactText}
+          goToNextMove={goToNextMove}
+          canGoForward={canGoForward}
+          goToLatestMove={goToLatestMove}
+        />
 
-              {drill && drillCopy && drillVerdictKind ? (
-                <div
-                  className={`drill-banner drill-banner-${drillVerdictKind}`}
-                  role="status"
-                  data-testid="mistake-drill"
-                  data-verdict={drillVerdictKind}
-                >
-                  <div className="drill-banner-copy">
-                    <span className="drill-banner-kicker">
-                      {drill.source === 'queue' && puzzleSession
-                        ? t('drill.kickerQueue', { index: Math.min(puzzleSession.index + 1, puzzleSession.cardIds.length), total: puzzleSession.cardIds.length })
-                        : t('drill.kickerReview', { index: Math.min(drill.index + 1, drill.moments.length), total: drill.moments.length })}
-                    </span>
-                    <strong>{drillCopy.headline}</strong>
-                    {drillCopy.detail ? <em>{drillCopy.detail}</em> : null}
-                  </div>
-                  <div className="drill-banner-actions">
-                    {drillVerdictKind === 'unavailable' && (
-                      <button type="button" className="chip-btn chip-btn-primary" onClick={retryDrillAnalysis} disabled={!canRetryDrillAnalysis} data-testid="drill-reanalyze-btn">{t('drill.retryAnalysis')}</button>
-                    )}
-                    {(drillVerdictKind === 'wrong' || drillVerdictKind === 'repeat' || drillVerdictKind === 'unavailable') ? (
-                      <button type="button" className="chip-btn chip-btn-primary" onClick={retryDrillMoment} data-testid="drill-retry-btn">{t('drill.tryAgain')}</button>
-                    ) : null}
-                    {(drillVerdictKind === 'asking' || drillVerdictKind === 'pending' || drillVerdictKind === 'wrong' || drillVerdictKind === 'repeat' || drillVerdictKind === 'unavailable') ? (
-                      <button type="button" className="chip-btn" onClick={showDrillAnswer} data-testid="drill-show-btn">{t('drill.showAnswer')}</button>
-                    ) : null}
-                    {/* Preserve the primary action's focus when Finish becomes Close. */}
-                    <button
-                      type="button"
-                      className={`chip-btn ${drillVerdictKind === 'best' || drillVerdictKind === 'good' || drillVerdictKind === 'shown' || drillVerdictKind === 'finished' ? 'chip-btn-primary' : ''}`}
-                      onClick={drillVerdictKind === 'finished' ? stopMistakeDrill : advanceDrill}
-                      data-testid={drillVerdictKind === 'finished' ? 'drill-close-btn' : 'drill-next-btn'}
-                    >
-                      {drillVerdictKind === 'finished' ? t('drill.close') : drillVerdictKind === 'asking' || drillVerdictKind === 'pending' || drillVerdictKind === 'unavailable' ? t('drill.skip') : drillIsLast ? t('drill.finish') : t('drill.next')}
-                    </button>
-                    {drillVerdictKind !== 'finished' && (
-                      <button type="button" className="chip-btn" onClick={stopMistakeDrill} aria-label={t('drill.stopLabel')} data-testid="drill-stop-btn">{t('drill.stop')}</button>
-                    )}
-                  </div>
-                </div>
-              ) : null}
+        <MobileAnalysisNav
+          isMobile={isMobile}
+          mobileView={mobileView}
+          board={board}
+          orientation={orientation}
+          pieceStyle={pieceStyle}
+          sideToMove={sideToMove}
+          timelineCompactText={timelineCompactText}
+          focusBoard={focusBoard}
+          handleTablistKeyDown={handleTablistKeyDown}
+          mobileAnalysisTab={mobileAnalysisTab}
+          setAnalysisTab={setAnalysisTab}
+          setMobileAnalysisTab={setMobileAnalysisTab}
+          workspaceMode={workspaceMode}
+          startEngineAnalysis={startEngineAnalysis}
+          setLeftPanelTab={setLeftPanelTab}
+        />
 
-              {/* The best line is the answer while a mistake is being asked. */}
-              {showPhoneEngineStrip && !drillAsking ? (
-                <DeferredPhoneEngineStrip
-                  evalScore={evalBarScore}
-                  evalText={evalBarText}
-                  boundText={displayEvalBoundText}
-                  board={board}
-                  pvMoves={phoneStripPv ?? cloudStandIn?.moves ?? null}
-                  label={cloudStandIn && !phoneStripPv ? t('strip.cloud') : t('strip.best')}
-                  notationStyle={notationStyle}
-                  disabled={Boolean(gameResult) || isAiTurn}
-                  onPlay={(count) => {
-                    const line = phoneStripPv ?? cloudStandIn?.moves;
-                    if (line) handlePlayPvLine([...line], count);
-                  }}
-                  onOpenLines={openPhoneEngineLines}
-                />
-              ) : null}
-              <div className="position-dock" role="region" aria-label={t('dock.label')} tabIndex={isMobile ? 0 : undefined}>
-                <div className="position-stat position-stat-turn">
-                  <span>{t('dock.turn')}</span>
-                  <strong>{sideToMoveText}</strong>
-                  {/* On phones the floating pill would cover the header, so the AI state goes here. */}
-                  <em data-live-state={isMobile && aiPlayActive && !inCheck && boardAiStatusText ? 'ai' : undefined}>
-                    {inCheck ? t('dock.check') : (isMobile && aiPlayActive && boardAiStatusText) || t(`gameMode.${gameMode}`)}
-                  </em>
-                </div>
-                <div className="position-stat position-stat-selection">
-                  <span>{selectedPiece ? selectedSquareText : t('dock.selection')}</span>
-                  <strong>{selectedPieceText}</strong>
-                  <em
-                    className={moveRuleHint ? 'position-warning' : undefined}
-                    title={boardDetailText}
-                  >
-                    {boardDetailText}
-                  </em>
-                </div>
-                {/* Desktop only (see App.css): the bottom bar's badge truncates the opening name. */}
-                {detectedOpening ? (
-                  <div className="position-stat position-stat-opening" title={`${detectedOpening.chinese} ${detectedOpening.name}`}>
-                    <span>{t('dock.opening')}</span>
-                    <strong><span lang="zh-Hans">{detectedOpening.chinese}</span> {detectedOpening.name}</strong>
-                  </div>
-                ) : null}
-                <div className="position-stat position-stat-material">
-                  <span>{t('dock.material')}</span>
-                  <strong>{materialText}</strong>
-                  <em>{t('dock.materialDetail', { red: formatMaterialValue(materialSummary.redMaterialTenths), black: formatMaterialValue(materialSummary.blackMaterialTenths) })}</em>
-                </div>
-                {/* Xiangqi repetition is not automatically a draw; warn before the rules decide the game. */}
-                {visibleRepetition ? (
-                  <div
-                    className={`position-stat position-stat-repetition${visibleRepetition.mustVary ? ' position-stat-repetition-binding' : ''}`}
-                    role="status"
-                    ref={repetitionNoticeRef}
-                    tabIndex={-1}
-                    data-testid="repetition-notice"
-                    data-verdict={visibleRepetition.verdict}
-                  >
-                    <span>Repetition</span>
-                    <strong>{formatRepetitionHeadline(visibleRepetition)}</strong>
-                    <em title={formatRepetitionRule(visibleRepetition)}>
-                      {formatRepetitionRule(visibleRepetition)}
-                    </em>
-                    {cloudRuleText ? (
-                      <em className="position-stat-cloud-rule" title={cloudRuleText} data-testid="repetition-cloud-rule">
-                        {cloudRuleText}
-                      </em>
-                    ) : canAskCloudAboutChase ? (
-                      <button
-                        type="button"
-                        className="position-stat-cloud-ask"
-                        onClick={() => setCloudBookEnabled(true)}
-                        data-testid="repetition-ask-cloud"
-                        title={`Look this repetition up on ${CLOUD_BOOK_SITE_NAME}. The position and the moves that reached it leave this machine, and the cloud book stays on until you turn it off.`}
-                      >
-                        Ask {CLOUD_BOOK_SITE_NAME} whether this is a chase
-                      </button>
-                    ) : null}
-                    {cloudRule.status === 'error' && <button type="button" className="position-stat-cloud-ask"
-                      data-testid="repetition-cloud-retry" onClick={event => {
-                        if (document.activeElement === event.currentTarget) repetitionNoticeRef.current?.focus({ preventScroll: true });
-                        cloudRule.retry();
-                      }}>Retry cloud ruling</button>}
-                  </div>
-                ) : null}
-                {/* Pikafish can draw at sixty capture-free moves and discounts its eval toward it; say
-                   why a ground-out ending reads flat. */}
-                {captureFree ? (
-                  <div
-                    className={`position-stat position-stat-repetition${captureFree.reached ? ' position-stat-repetition-binding' : ''}`}
-                    role="status"
-                    data-testid="capture-free-notice"
-                    data-reached={captureFree.reached ? 'true' : 'false'}
-                  >
-                    <span>60-move rule</span>
-                    <strong>{formatCaptureFreeHeadline(captureFree)}</strong>
-                    <em title={formatCaptureFreeRule(captureFree)}>
-                      {formatCaptureFreeRule(captureFree)}
-                    </em>
-                  </div>
-                ) : null}
-                {isMobile && aiPlayActive ? (
-                  <div
-                    className={hintText ? 'mobile-hint-status' : 'sr-only'}
-                    data-testid="mobile-hint-status"
-                    aria-live="polite"
-                    aria-atomic="true"
-                  >
-                    {hintText}
-                  </div>
-                ) : null}
-                <div className="capture-trays">
-                  <div className="capture-tray">
-                    <span>Red took</span>
-                    <div className="captured-pieces" role="group" aria-label={formatCapturedTrayLabel('Red', materialSummary.redCaptured)}>
-                      {materialSummary.redCaptured.length > 0 ? materialSummary.redCaptured.map(({ piece, count }) => (
-                        <span key={piece} className="captured-piece captured-piece-black" title={PIECE_NAMES[piece]}>
-                          {PIECE_SYMBOLS[piece]}{count > 1 ? <sup>{count}</sup> : null}
-                        </span>
-                      )) : <em>None</em>}
-                    </div>
-                  </div>
-                  <div className="capture-tray">
-                    <span>Black took</span>
-                    <div className="captured-pieces" role="group" aria-label={formatCapturedTrayLabel('Black', materialSummary.blackCaptured)}>
-                      {materialSummary.blackCaptured.length > 0 ? materialSummary.blackCaptured.map(({ piece, count }) => (
-                        <span key={piece} className="captured-piece captured-piece-red" title={PIECE_NAMES[piece]}>
-                          {PIECE_SYMBOLS[piece]}{count > 1 ? <sup>{count}</sup> : null}
-                        </span>
-                      )) : <em>None</em>}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="sr-only" role="status" aria-live="polite">{boardAnnouncement}</div>
-            </div>
-          </div>
-          {isMobile && (
-            <div className="mobile-board-nav">
-              <button className="mobile-nav-btn" type="button" onClick={goToFirstMove} disabled={!canGoBack} aria-label="Go to first position"><IconSkipBack /></button>
-              <button className="mobile-nav-btn" type="button" onClick={goToPreviousMove} disabled={!canGoBack} aria-label="Go to previous move"><IconChevronLeft /></button>
-              <span className="mobile-nav-label" aria-label={timelineA11yText}>
-                {timelineCompactText}
-              </span>
-              <button className="mobile-nav-btn" type="button" onClick={goToNextMove} disabled={!canGoForward} aria-label="Go to next move"><IconChevronRight /></button>
-              <button className="mobile-nav-btn" type="button" onClick={goToLatestMove} disabled={!canGoForward} aria-label="Go to latest move"><IconSkipForward /></button>
-            </div>
-          )}
-        </section>
-
-        {isMobile && mobileView === 'analysis' && (
-          <AnalysisBoardContext board={board} orientation={orientation} pieceStyle={pieceStyle}
-            positionLabel={`${sideToMove === 'w' ? 'Red' : 'Black'} to move · ${timelineCompactText}`}
-            onReturn={focusBoard} />
-        )}
-
-        {/* Mobile analysis sub-tabs (analysis view only) */}
-        {isMobile && (
-          <div className="mobile-analysis-tabs" role="tablist" aria-label={t('tabs.mobile')} onKeyDown={handleTablistKeyDown}>
-            <button
-              type="button"
-              role="tab"
-              id="mobile-analysis-tab-moves"
-              className={`mobile-tab-btn ${mobileAnalysisTab === 'moves' ? 'active' : ''}`}
-              onClick={() => {
-                setAnalysisTab('tree');
-                setMobileAnalysisTab('moves');
-              }}
-              aria-selected={mobileAnalysisTab === 'moves'}
-              aria-controls="right-analysis-content"
-              data-testid="mobile-analysis-tab-moves"
-            >
-              <IconTree /> {t('tab.moves')}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              id="mobile-analysis-tab-review"
-              className={`mobile-tab-btn ${mobileAnalysisTab === 'review' ? 'active' : ''}`}
-              onClick={() => {
-                setAnalysisTab('review');
-                setMobileAnalysisTab('review');
-              }}
-              aria-selected={mobileAnalysisTab === 'review'}
-              aria-controls="right-analysis-content"
-              data-testid="mobile-analysis-tab-review"
-            >
-              <IconBarChart /> {t('tab.review')}
-            </button>
-            {workspaceMode === 'analysis' ? (
-              <button
-                type="button"
-                role="tab"
-                id="mobile-analysis-tab-engine"
-                className={`mobile-tab-btn ${mobileAnalysisTab === 'engine' ? 'active' : ''}`}
-                onClick={() => {
-                  startEngineAnalysis();
-                  setAnalysisTab('engine');
-                  setMobileAnalysisTab('engine');
-                }}
-                aria-selected={mobileAnalysisTab === 'engine'}
-                aria-controls="right-analysis-content"
-                data-testid="mobile-analysis-tab-engine"
-              >
-                <IconBot /> {t('tab.engine')}
-              </button>
-            ) : null}
-            <button
-              type="button"
-              role="tab"
-              id="mobile-analysis-tab-graph"
-              className={`mobile-tab-btn ${mobileAnalysisTab === 'graph' ? 'active' : ''}`}
-              onClick={() => {
-                setLeftPanelTab('graph');
-                setMobileAnalysisTab('graph');
-              }}
-              aria-selected={mobileAnalysisTab === 'graph'}
-              aria-controls="left-panel-content"
-              data-testid="mobile-analysis-tab-graph"
-            >
-              <IconBarChart /> {t('tab.graph')}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              id="mobile-analysis-tab-library"
-              className={`mobile-tab-btn ${mobileAnalysisTab === 'library' ? 'active' : ''}`}
-              onClick={() => {
-                setLeftPanelTab('library');
-                setMobileAnalysisTab('library');
-              }}
-              aria-selected={mobileAnalysisTab === 'library'}
-              aria-controls="left-panel-content"
-              data-testid="mobile-analysis-tab-library"
-            >
-              <IconLibrary /> {t('tab.library')}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              id="mobile-analysis-tab-train"
-              className={`mobile-tab-btn ${mobileAnalysisTab === 'train' ? 'active' : ''}`}
-              onClick={() => {
-                setLeftPanelTab('train');
-                setMobileAnalysisTab('train');
-              }}
-              aria-selected={mobileAnalysisTab === 'train'}
-              aria-controls="left-panel-content"
-              data-testid="mobile-analysis-tab-train"
-            >
-              <IconTarget /> {t('tab.train')}
-            </button>
-          </div>
-        )}
-
-        {/* Right panel: move tree and engine */}
-        <aside className="panel right" aria-labelledby="right-panel-heading">
-          <div
-            className="resize-handle resize-handle-left"
-            role="separator"
-            tabIndex={0}
-            onPointerDown={startRightResize}
-            onClick={() => { if (rightWidth === 0) setRightWidth(initialPanelWidth(DEFAULT_RIGHT_PANEL_WIDTH)); }}
-            onKeyDown={handleRightResizeKeyDown}
-            aria-label={rightPanelOpen ? `Resize right analysis panel, ${Math.round(rightWidth)} pixels wide` : 'Expand right analysis panel'}
-            aria-orientation="vertical"
-            aria-controls="right-analysis-content"
-            aria-valuemin={0}
-            aria-valuemax={PANEL_MAX_WIDTH}
-            aria-valuenow={Math.round(rightWidth)}
-            title={rightPanelOpen ? 'Drag to resize. Press arrow keys to adjust, Home to collapse, End to restore.' : 'Click, press Enter, or press End to expand the right panel.'}
-            /* Same as its twin: the grip is the way back when collapsed. */
-            data-collapsed={rightPanelOpen ? undefined : 'true'}
-            data-testid="right-panel-resize-handle"
-          >
-            <span className="resize-pill" />
-          </div>
-          <div className="panel-inner" style={{ opacity: (!isMobile && rightWidth === 0) ? 0 : 1 }}>
-            <header className="panel-header panel-header-tabs">
-              <h2 id="right-panel-heading">Analysis</h2>
-              <div className="analysis-tab-strip" role="tablist" aria-label="Analysis panels" onKeyDown={handleTablistKeyDown}>
-                {/* Announce the T/R/E shortcuts, as the other shortcut buttons do. */}
-                <button
-                  type="button"
-                  role="tab"
-                  id="analysis-tab-tree-tab"
-                  className={`analysis-tab-btn ${analysisTab === 'tree' ? 'active' : ''}`}
-                  onClick={() => {
-                    setAnalysisTab('tree');
-                    setMobileAnalysisTab('moves');
-                  }}
-                  title={t('tab.treeTitle')}
-                  aria-label={t('tab.treeLabel')}
-                  aria-keyshortcuts="T"
-                  aria-selected={analysisTab === 'tree'}
-                  aria-controls="right-analysis-content"
-                  data-testid="analysis-tab-tree"
-                >
-                  <IconTree />{t('tab.tree')}
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  id="analysis-tab-review-tab"
-                  className={`analysis-tab-btn ${analysisTab === 'review' ? 'active' : ''}`}
-                  onClick={() => {
-                    setAnalysisTab('review');
-                    setMobileAnalysisTab('review');
-                  }}
-                  title={t('tab.reviewTitle')}
-                  aria-label={t('tab.reviewLabel')}
-                  aria-keyshortcuts="R"
-                  aria-selected={analysisTab === 'review'}
-                  aria-controls="right-analysis-content"
-                  data-testid="analysis-tab-review"
-                >
-                  <IconBarChart />{t('tab.review')}
-                </button>
-                {workspaceMode === 'analysis' ? (
-                  <button
-                    type="button"
-                    role="tab"
-                    id="analysis-tab-engine-tab"
-                    className={`analysis-tab-btn ${analysisTab === 'engine' ? 'active' : ''}`}
-                    onClick={() => {
-                      startEngineAnalysis();
-                      setAnalysisTab('engine');
-                      setMobileAnalysisTab('engine');
-                    }}
-                    title={t('tab.engineTitle')}
-                    aria-label={t('tab.engineLabel')}
-                    aria-keyshortcuts="E"
-                    aria-selected={analysisTab === 'engine'}
-                    aria-controls="right-analysis-content"
-                    data-testid="analysis-tab-engine"
-                  >
-                    <IconBot />{t('tab.engine')}
-                  </button>
-                ) : null}
-              </div>
-            </header>
-            <div
-              className="panel-content"
-              role="tabpanel"
-              id="right-analysis-content"
-              aria-labelledby={`analysis-tab-${analysisTab}-tab`}
-            >
-              {analysisTab === 'tree' ? (
-                <>
-                  {/* One tab stop with arrow keys inside, like the board; the list grows with the game. */}
-                  {breadcrumbVisible && <TreeBreadcrumb treeNodes={treeNodes} rootNodeId={rootNodeId}
-                    rootFen={rootFen} currentNodeId={currentNodeId} currentMoveIndex={currentMoveIndex}
-                    activeLineNodeIds={activeLineNodeIds} notationStyle={notationStyle} onNavigate={jumpToNode} />}
-                  {!isMobile && beginnerGuide ? beginnerGuide : moveTreeVisible && <MoveListTree
-                    treeNodes={treeNodes}
-                    moveStructure={moveStructure}
-                    rootNodeId={rootNodeId}
-                    rootFen={rootFen}
-                    currentNodeId={currentNodeId}
-                    activeLineNodeIds={activeLineNodeIds}
-                    notationStyle={notationStyle}
-                    onNavigateNode={jumpToNode}
-                    onDeleteNode={handleDeleteNode}
-                    onShowBoard={isMobile ? showMobileBoard : undefined}
-                    onOpenLibrary={openLibraryPanel}
-                  />}
-                  {lineRecordedResult && <p className="recorded-line-result" data-testid="recorded-line-result">
-                    Recorded line result: {lineRecordedResult === 'draw' ? 'Draw' : lineRecordedResult === 'red-wins' ? 'Red wins' : 'Black wins'} ({RESULT_TAG[lineRecordedResult]})
-                  </p>}
-                  {hasMoveTreeMoves && (hasStudyBranches || mainLinePinned || Boolean(treeNodes[rootNodeId]?.mainLineRevision)) && <StudyMainLineControls
-                    pinned={Boolean(mainLinePinned)} viewingMainLine={viewingStudyMainLine} disabled={studyControlsDisabled}
-                    onPin={pinActiveStudyLine} onOpen={openStudyMainLine} onUnpin={unpinMainLine} />}
-                  {/* The reader's own note, separate from the engine-written review note. */}
-                  <GameMetadataEditor metadata={gameMetadata} onChange={setGameMetadata}>
-                    <PositionResultEditor value={selectedRecordedResult} automaticResult={automaticPositionResult}
-                      target={moveCommentTarget ?? 'Selected position'} disabled={studyControlsDisabled}
-                      onChange={result => {
-                        setNodeRecordedResult(currentNodeId, result);
-                        // A resignation/draw result is metadata; replacing it also releases the game-wide
-                        // fallback.
-                        setGameResult(automaticPositionResult ?? null);
-                      }} />
-                  </GameMetadataEditor>
-                  <StudyNotes notes={studyNotes} treeNodes={treeNodes} rootId={rootNodeId} rootFen={rootFen}
-                    notationStyle={notationStyle} currentNodeId={currentNodeId} gameIdentity={gameIdentity}
-                    initialViewState={studyNotesViewRef.current?.identity === gameIdentity ? studyNotesViewRef.current.state : undefined}
-                    onViewStateChange={rememberStudyNotesView}
-                    disabled={studyControlsDisabled} onNavigate={jumpToNode} />
-                  {treeNodes[currentNodeId]?.record && <ImportedGlyphs nodeId={currentNodeId} gameIdentity={gameIdentity}
-                    nags={treeNodes[currentNodeId]?.record?.nags} disabled={studyControlsDisabled}
-                    onChange={nags => setNodeGlyphs(currentNodeId, nags)} />}
-                  {[currentNodeId, ...(treeNodes[currentNodeId]?.childrenIds ?? [])].map(id => {
-                    const node = treeNodes[id];
-                    const analysis = node?.record?.analysis;
-                    return analysis ? <StudyAnalysisCard key={id} analysis={analysis}
-                      move={nodeLabel(id, rootNodeId, treeNodes, notationStyle, rootFen)}
-                      onSource={() => jumpToNode(node.parentId!)} /> : null;
-                  })}
-                  <div className="move-comment">
-                    <label className="move-comment-label" htmlFor="move-comment-input">
-                      <span>Note</span>
-                      <em>{moveCommentTarget ?? 'Step to a move to write one'}</em>
-                    </label>
-                    <textarea
-                      id="move-comment-input"
-                      className="move-comment-input"
-                      data-testid="move-comment-input"
-                      aria-describedby="move-comment-limit"
-                      value={moveCommentDraft}
-                      onChange={(event) => handleMoveCommentChange(event.target.value)}
-                      onBlur={commitMoveComment}
-                      onKeyDown={(event) => {
-                        // Escape or Ctrl/Cmd+Enter leaves the note (blur saves) so single-key shortcuts work
-                        // again; not mid-composition, where IMEs use Escape.
-                        if (isComposingKey(event.nativeEvent)) return;
-                        if (event.key === 'Escape' || (event.key === 'Enter' && (event.ctrlKey || event.metaKey))) {
-                          event.preventDefault();
-                          event.currentTarget.blur();
-                        }
-                      }}
-                      disabled={!moveCommentTarget}
-                      maxLength={MAX_MOVE_COMMENT_LENGTH}
-                      rows={2}
-                      spellCheck
-                      placeholder={currentNodeId === rootNodeId ? 'Plans, themes, or questions about this position' : moveCommentTarget ? 'Why this move' : ''}
-                      aria-label={moveCommentTarget ? `Note on ${moveCommentTarget}` : 'Note on the current move'}
-                    />
-                    <p id="move-comment-limit" className="move-comment-count" data-at-limit={moveCommentDraft.length >= MAX_MOVE_COMMENT_LENGTH || undefined}>
-                      {moveCommentDraft.length} / {MAX_MOVE_COMMENT_LENGTH} characters{moveCommentDraft.length >= MAX_MOVE_COMMENT_LENGTH ? ' · Limit reached' : ''}
-                    </p>
-                  </div>
-                  {canCopyRecord ? (
-                    <div className="tree-actions">
-                      {/* The record in the list's notation, for people; Copy PGN is for programs. */}
-                      <button
-                        type="button"
-                        className={`chip-btn ${exportFailureKey === 'copy-record' ? 'chip-btn-warning' : ''}`}
-                        onClick={handleCopyRecord}
-                        title={exportFailureKey === 'copy-record' ? 'Could not copy the record' : `Copy the moves up to here as a numbered ${NOTATION_STYLE_LABELS[notationStyle]} record`}
-                        aria-label={exportFailureKey === 'copy-record' ? 'Record copy failed' : copiedRecordToast ? 'Record copied' : `Copy record in ${NOTATION_STYLE_LABELS[notationStyle]}`}
-                        data-testid="copy-record-btn"
-                      >
-                        {exportFailureKey === 'copy-record' ? <><IconX /> Copy failed</> : copiedRecordToast ? <><IconCheck /> Copied</> : <><IconCopy /> Copy record</>}
-                      </button>
-                    </div>
-                  ) : null}
-                </>
-              ) : analysisTab === 'review' ? (
-                <DeferredReviewPanel
-                  status={reviewStatus}
-                  error={reviewError}
-                  progress={reviewProgress}
-                  progressCompleted={reviewCompletedSteps}
-                  progressTotal={reviewTotalSteps}
-                  onReviewedLine={reviewMatchesActiveLine}
-                  summary={reviewSummary}
-                  narrativeTags={reviewNarrativeTags}
-                  phaseAccuracy={reviewPhaseAccuracy}
-                  phaseByMoveIndex={reviewPhaseByMoveIndex}
-                  currentNodeId={currentNodeId}
-                  canStart={canStartReview}
-                  startLabel={reviewStartLabel}
-                  startTitle={reviewStartTitle}
-                  onStart={startGameReview}
-                  onCancel={handleCancelReview}
-                  onClear={clearCompletedReview}
-                  onNavigateNode={jumpToNode}
-                  onPlayBestMove={handlePlayReviewBestMove}
-                  onPracticeMoment={handlePracticeReviewMoment}
-                  onStartDrill={startMistakeDrill}
-                  drillAvailable={canStartDrill}
-                  formatMoveText={formatReviewMoveText}
-                  formatLineText={formatReviewLineText}
-                />
-              ) : (
-                <EnginePanel
-                  enginePvLineCount={enginePvLineCount}
-                  setEnginePvLineCount={setEnginePvLineCount}
-                  deepDiveActive={deepDiveActive}
-                  stopDeepDive={stopDeepDive}
-                  runDeepDive={runDeepDive}
-                  canDeepDive={canDeepDive}
-                  deepSearchMode={deepSearchMode}
-                  deepDiveBudget={deepDiveBudget}
-                  deepSearchLimitText={deepSearchLimitText}
-                  setDeepSearchMode={setDeepSearchMode}
-                  threatActive={threatActive}
-                  stopThreat={stopThreat}
-                  runThreatSearch={runThreatSearch}
-                  canShowThreat={canShowThreat}
-                  threatFen={threatFen}
-                  sideToMoveLabel={sideToMoveLabel}
-                  sideToMove={sideToMove}
-                  candidateButtonRef={candidateButtonRef}
-                  candidatePickerOpen={candidatePickerOpen}
-                  closeCandidatePicker={closeCandidatePicker}
-                  openCandidatePicker={openCandidatePicker}
-                  canCompareCandidates={canCompareCandidates}
-                  handleRestartEngine={handleRestartEngine}
-                  engineRequired={engineRequired}
-                  engineHashFeedback={engineHashFeedback}
-                  handleClearEngineHash={handleClearEngineHash}
-                  isReady={isReady}
-                  isSearching={isSearching}
-                  isSearchQueued={isSearchQueued}
-                  engineRecoveryNotice={engineRecoveryNotice}
-                  engineRecoveryHint={engineRecoveryHint}
-                  currentPositionCommand={currentPositionCommand}
-                  board={board}
-                  notationStyle={notationStyle}
-                  candidateActive={candidateActive}
-                  candidateSearch={candidateSearch}
-                  gameResult={gameResult}
-                  isAiTurn={isAiTurn}
-                  reviewStatus={reviewStatus}
-                  candidateBudgetLabel={candidateBudgetLabel}
-                  compareCandidateMoves={compareCandidateMoves}
-                  leaveCandidateSearch={leaveCandidateSearch}
-                  handlePlayPvLine={handlePlayPvLine}
-                  handleKeepPvLine={handleKeepPvLine}
-                  isAnalysisLineKept={isAnalysisLineKept}
-                  treeNodes={treeNodes}
-                  currentNodeId={currentNodeId}
-                  currentFen={currentFen}
-                  exportFailureKey={exportFailureKey}
-                  copiedPvIndex={copiedPvIndex}
-                  spotlightPvIndex={spotlightPvIndex}
-                  setSpotlightPvIndex={setSpotlightPvIndex}
-                  handlePlayPvMove={handlePlayPvMove}
-                  handleCopyPvLine={handleCopyPvLine}
-                  engineCoreDetail={engineCoreDetail}
-                  engineVariant={engineVariant}
-                  engineBootConfig={engineBootConfig}
-                  analysisEngineMode={analysisEngineMode}
-                  telemetry={telemetry}
-                  analysisIsStalled={analysisIsStalled}
-                  analysisActivity={analysisActivity}
-                  analysisMultiPv={analysisMultiPv}
-                  analysisWdlEnabled={analysisWdlEnabled}
-                  assistMode={assistMode}
-                  liveAnalysisPolicy={liveAnalysisPolicy}
-                  recommendations={recommendations}
-                  analysisRequestKey={analysisRequestKey}
-                  engineEnabled={engineEnabled}
-                />
-              )}
-            </div>
-          </div>
-        </aside>
+        <RightPanel
+          startRightResize={startRightResize}
+          rightWidth={rightWidth}
+          setRightWidth={setRightWidth}
+          handleRightResizeKeyDown={handleRightResizeKeyDown}
+          rightPanelOpen={rightPanelOpen}
+          isMobile={isMobile}
+          handleTablistKeyDown={handleTablistKeyDown}
+          analysisTab={analysisTab}
+          setAnalysisTab={setAnalysisTab}
+          setMobileAnalysisTab={setMobileAnalysisTab}
+          workspaceMode={workspaceMode}
+          startEngineAnalysis={startEngineAnalysis}
+          breadcrumbVisible={breadcrumbVisible}
+          treeNodes={treeNodes}
+          rootNodeId={rootNodeId}
+          rootFen={rootFen}
+          currentNodeId={currentNodeId}
+          currentMoveIndex={currentMoveIndex}
+          activeLineNodeIds={activeLineNodeIds}
+          notationStyle={notationStyle}
+          jumpToNode={jumpToNode}
+          beginnerGuide={beginnerGuide}
+          moveTreeVisible={moveTreeVisible}
+          moveStructure={moveStructure}
+          handleDeleteNode={handleDeleteNode}
+          showMobileBoard={showMobileBoard}
+          openLibraryPanel={openLibraryPanel}
+          lineRecordedResult={lineRecordedResult}
+          hasMoveTreeMoves={hasMoveTreeMoves}
+          hasStudyBranches={hasStudyBranches}
+          mainLinePinned={mainLinePinned}
+          viewingStudyMainLine={viewingStudyMainLine}
+          studyControlsDisabled={studyControlsDisabled}
+          pinActiveStudyLine={pinActiveStudyLine}
+          openStudyMainLine={openStudyMainLine}
+          unpinMainLine={unpinMainLine}
+          gameMetadata={gameMetadata}
+          setGameMetadata={setGameMetadata}
+          selectedRecordedResult={selectedRecordedResult}
+          automaticPositionResult={automaticPositionResult}
+          moveCommentTarget={moveCommentTarget}
+          setNodeRecordedResult={setNodeRecordedResult}
+          setGameResult={setGameResult}
+          studyNotes={studyNotes}
+          gameIdentity={gameIdentity}
+          studyNotesViewRef={studyNotesViewRef}
+          rememberStudyNotesView={rememberStudyNotesView}
+          setNodeGlyphs={setNodeGlyphs}
+          moveCommentDraft={moveCommentDraft}
+          handleMoveCommentChange={handleMoveCommentChange}
+          commitMoveComment={commitMoveComment}
+          canCopyRecord={canCopyRecord}
+          exportFailureKey={exportFailureKey}
+          handleCopyRecord={handleCopyRecord}
+          copiedRecordToast={copiedRecordToast}
+          reviewStatus={reviewStatus}
+          reviewError={reviewError}
+          reviewProgress={reviewProgress}
+          reviewCompletedSteps={reviewCompletedSteps}
+          reviewTotalSteps={reviewTotalSteps}
+          reviewMatchesActiveLine={reviewMatchesActiveLine}
+          reviewSummary={reviewSummary}
+          reviewNarrativeTags={reviewNarrativeTags}
+          reviewPhaseAccuracy={reviewPhaseAccuracy}
+          reviewPhaseByMoveIndex={reviewPhaseByMoveIndex}
+          canStartReview={canStartReview}
+          reviewStartLabel={reviewStartLabel}
+          reviewStartTitle={reviewStartTitle}
+          startGameReview={startGameReview}
+          handleCancelReview={handleCancelReview}
+          clearCompletedReview={clearCompletedReview}
+          handlePlayReviewBestMove={handlePlayReviewBestMove}
+          handlePracticeReviewMoment={handlePracticeReviewMoment}
+          startMistakeDrill={startMistakeDrill}
+          canStartDrill={canStartDrill}
+          formatReviewMoveText={formatReviewMoveText}
+          formatReviewLineText={formatReviewLineText}
+          enginePvLineCount={enginePvLineCount}
+          setEnginePvLineCount={setEnginePvLineCount}
+          deepDiveActive={deepDiveActive}
+          stopDeepDive={stopDeepDive}
+          runDeepDive={runDeepDive}
+          canDeepDive={canDeepDive}
+          deepSearchMode={deepSearchMode}
+          deepDiveBudget={deepDiveBudget}
+          deepSearchLimitText={deepSearchLimitText}
+          setDeepSearchMode={setDeepSearchMode}
+          threatActive={threatActive}
+          stopThreat={stopThreat}
+          runThreatSearch={runThreatSearch}
+          canShowThreat={canShowThreat}
+          threatFen={threatFen}
+          sideToMoveLabel={sideToMoveLabel}
+          sideToMove={sideToMove}
+          candidateButtonRef={candidateButtonRef}
+          candidatePickerOpen={candidatePickerOpen}
+          closeCandidatePicker={closeCandidatePicker}
+          openCandidatePicker={openCandidatePicker}
+          canCompareCandidates={canCompareCandidates}
+          handleRestartEngine={handleRestartEngine}
+          engineRequired={engineRequired}
+          engineHashFeedback={engineHashFeedback}
+          handleClearEngineHash={handleClearEngineHash}
+          isReady={isReady}
+          isSearching={isSearching}
+          isSearchQueued={isSearchQueued}
+          engineRecoveryNotice={engineRecoveryNotice}
+          engineRecoveryHint={engineRecoveryHint}
+          currentPositionCommand={currentPositionCommand}
+          board={board}
+          candidateActive={candidateActive}
+          candidateSearch={candidateSearch}
+          gameResult={gameResult}
+          isAiTurn={isAiTurn}
+          candidateBudgetLabel={candidateBudgetLabel}
+          compareCandidateMoves={compareCandidateMoves}
+          leaveCandidateSearch={leaveCandidateSearch}
+          handlePlayPvLine={handlePlayPvLine}
+          handleKeepPvLine={handleKeepPvLine}
+          isAnalysisLineKept={isAnalysisLineKept}
+          currentFen={currentFen}
+          copiedPvIndex={copiedPvIndex}
+          spotlightPvIndex={spotlightPvIndex}
+          setSpotlightPvIndex={setSpotlightPvIndex}
+          handlePlayPvMove={handlePlayPvMove}
+          handleCopyPvLine={handleCopyPvLine}
+          engineCoreDetail={engineCoreDetail}
+          engineVariant={engineVariant}
+          engineBootConfig={engineBootConfig}
+          analysisEngineMode={analysisEngineMode}
+          telemetry={telemetry}
+          analysisIsStalled={analysisIsStalled}
+          analysisActivity={analysisActivity}
+          analysisMultiPv={analysisMultiPv}
+          analysisWdlEnabled={analysisWdlEnabled}
+          assistMode={assistMode}
+          liveAnalysisPolicy={liveAnalysisPolicy}
+          recommendations={recommendations}
+          analysisRequestKey={analysisRequestKey}
+          engineEnabled={engineEnabled}
+        />
         </div>
-        {/* Notices take their own row so a persistent warning leaves the board usable. */}
-        <div className="app-notice-stack">
-          {discardedAutoSave ? (
-            <div {...discardedAutoSaveTimeout.bindings} className={`undo-toast ${discardedAutoSave.failed ? 'undo-toast-failed' : ''}`} role="status" data-testid="discard-undo-toast">
-              <span>
-                {discardedAutoSave.failed
-                  ? 'Could not put the game back on the board. Download its data for repair.'
-                  : `Discarded the unfinished game${discardedAutoSave.snapshot.game.moves.length === 1
-                    ? ' (1 move)' : ` (${discardedAutoSave.snapshot.game.moves.length} moves)`}`}
-              </span>
-              {discardedAutoSave.failed ? (
-                <button type="button" className="undo-toast-btn" data-testid="discard-undo-download"
-                  aria-label={discardedAutoSave.downloadFailed ? 'Download failed — retry for unfinished game' : 'Download data for unfinished game'}
-                  onClick={() => {
-                    const snapshot = discardedAutoSave.snapshot;
-                    const ok = downloadRecoveryGame(snapshot.game, 'xiangqi-unfinished-game.json');
-                    setDiscardedAutoSave(current => current?.snapshot === snapshot ? { ...current, downloadFailed: !ok } : current);
-                  }}>{discardedAutoSave.downloadFailed ? 'Download failed — retry' : 'Download data'}</button>
-              ) : (
-                <button type="button" className="undo-toast-btn" onClick={undoDiscardedAutoSave} data-testid="discard-undo-btn">Undo</button>
-              )}
-              <button type="button" className="undo-toast-dismiss" onClick={dismissDiscardedAutoSave} aria-label="Dismiss">
-                <IconX />
-              </button>
-            </div>
-          ) : null}
-          {libraryUndo ? (
-            <div {...libraryUndoTimeout.bindings} className={`undo-toast ${libraryUndo.failed ? 'undo-toast-failed' : ''}`} role="status" data-testid="library-undo-toast">
-              <span>
-                {libraryUndo.pending ? 'Restoring the saved game…' : libraryUndo.failed
-                  ? 'Could not put it back. Browser storage may be full, blocked, or busy. Retry when it is available, or download its data.'
-                  : libraryUndo.game.label
-                    ? `Deleted “${libraryUndo.game.label}”`
-                    : 'Deleted that saved game'}
-              </span>
-              <button type="button" className="undo-toast-btn" ref={libraryUndoButtonRef} onClick={handleUndoLibraryDelete}
-                disabled={libraryUndo.pending} data-testid={libraryUndo.failed ? 'library-retry-undo-btn' : 'library-undo-btn'}>
-                {libraryUndo.pending ? 'Restoring…' : libraryUndo.failed ? 'Retry restore' : 'Undo'}
-              </button>
-              {libraryUndo.failed && <button type="button" className="undo-toast-btn" data-testid="library-undo-download"
-                aria-label={libraryUndo.downloadFailed ? 'Download failed — retry for deleted game' : 'Download data for deleted game'}
-                onClick={() => {
-                  const game = libraryUndo.game;
-                  const ok = downloadRecoveryGame(game, 'xiangqi-deleted-game.json');
-                  setLibraryUndo(current => current?.game === game ? { ...current, downloadFailed: !ok } : current);
-                }}>{libraryUndo.downloadFailed ? 'Download failed — retry' : 'Download data'}</button>}
-              <button type="button" className="undo-toast-dismiss" onClick={dismissLibraryUndo} aria-label="Dismiss">
-                <IconX />
-              </button>
-            </div>
-          ) : null}
-          {deleteUndo ? (
-            <div {...deleteUndoTimeout.bindings} className="undo-toast" role="status" data-testid="delete-undo-toast">
-              <span>Removed {deleteUndo.removed === 1 ? '1 move' : `${deleteUndo.removed} moves`}</span>
-              <button type="button" className="undo-toast-btn" onClick={handleUndoDelete} data-testid="delete-undo-btn">Undo</button>
-              <button type="button" className="undo-toast-dismiss" onClick={dismissDeleteUndo} aria-label="Dismiss">
-                <IconX />
-              </button>
-            </div>
-          ) : null}
-
-          {moveCapacityError && (
-            <div className="save-error-notice" role="alert" data-testid="study-capacity-error">
-              <span>{moveCapacityError}</span>
-              <button type="button" className="undo-toast-dismiss" onClick={dismissMoveCapacityError} aria-label="Dismiss study limit"><IconX /></button>
-            </div>
-          )}
-
-          {saveFailedToast && librarySaveError ? (
-            <div className="save-error-notice" role="alert" data-testid="save-game-error">
-              <span>{librarySaveError}</span>
-              <button type="button" className="undo-toast-btn" onClick={() => { setSaveFailedToast(false); openLibraryPanel(); }}>Open library</button>
-              <button type="button" className="undo-toast-dismiss" onClick={() => setSaveFailedToast(false)} aria-label="Dismiss save error"><IconX /></button>
-            </div>
-          ) : null}
-
-          {recoveryProblems.length > 0 && !autoSaveRecovery && (
-            <div className="save-error-notice" role="alert" data-testid="recovery-data-error">
-              <span>{recoveryProblems.length} unreadable recovery {recoveryProblems.length === 1 ? 'copy is' : 'copies are'} preserved. Download the original data for repair.</span>
-              <button type="button" className="undo-toast-btn" onClick={() => {
-                const ok = downloadTextFile('xiangqi-recovery-data.json', JSON.stringify(recoveryProblems, null, 2), 'application/json');
-                setRecoveryDownloadFailed(!ok);
-              }}>{recoveryDownloadFailed ? 'Download failed — retry' : 'Download recovery data'}</button>
-              <button type="button" className="undo-toast-dismiss" onClick={() => setRecoveryState(state => ({ ...state, problems: [] }))} aria-label="Dismiss recovery data notice"><IconX /></button>
-            </div>
-          )}
-
-          {autoSaveIssue && !(saveFailedToast && librarySaveError) ? (
-            <div className="save-error-notice" role="alert" data-testid="auto-save-error">
-              <span>{autoSaveIssue === 'too-large'
-                ? 'This study is too large for automatic recovery. Your last successful snapshot is kept. Download a PGN for your latest changes.'
-                : 'Automatic recovery could not save your latest changes. Your last successful snapshot is kept. Download a PGN before leaving.'}</span>
-              <button type="button" className="undo-toast-btn" onClick={handleDownloadPgn}>
-                {exportFailureKey === 'download-pgn' ? 'Download failed — try again' : 'Download PGN'}
-              </button>
-              <button type="button" className="undo-toast-btn" onClick={() => persistAutoSave(snapshotForStorage(currentGameSnapshot))}>Retry autosave</button>
-            </div>
-          ) : null}
-          {emptySavedStudy && <div className="study-empty-notice" role="status" data-testid="empty-study-save-notice">
-            <span id="empty-study-save-help">Add content to update the saved copy.</span>
-            <button type="button" className="chip-btn" onClick={openLibraryPanel}>Open library</button>
-          </div>}
-        </div>
+        <NoticeStack
+          discardedAutoSave={discardedAutoSave}
+          discardedAutoSaveTimeout={discardedAutoSaveTimeout}
+          setDiscardedAutoSave={setDiscardedAutoSave}
+          undoDiscardedAutoSave={undoDiscardedAutoSave}
+          dismissDiscardedAutoSave={dismissDiscardedAutoSave}
+          libraryUndo={libraryUndo}
+          libraryUndoTimeout={libraryUndoTimeout}
+          libraryUndoButtonRef={libraryUndoButtonRef}
+          handleUndoLibraryDelete={handleUndoLibraryDelete}
+          setLibraryUndo={setLibraryUndo}
+          dismissLibraryUndo={dismissLibraryUndo}
+          deleteUndo={deleteUndo}
+          deleteUndoTimeout={deleteUndoTimeout}
+          handleUndoDelete={handleUndoDelete}
+          dismissDeleteUndo={dismissDeleteUndo}
+          moveCapacityError={moveCapacityError}
+          dismissMoveCapacityError={dismissMoveCapacityError}
+          saveFailedToast={saveFailedToast}
+          librarySaveError={librarySaveError}
+          setSaveFailedToast={setSaveFailedToast}
+          openLibraryPanel={openLibraryPanel}
+          recoveryProblems={recoveryProblems}
+          autoSaveRecovery={autoSaveRecovery}
+          setRecoveryDownloadFailed={setRecoveryDownloadFailed}
+          recoveryDownloadFailed={recoveryDownloadFailed}
+          setRecoveryState={setRecoveryState}
+          autoSaveIssue={autoSaveIssue}
+          handleDownloadPgn={handleDownloadPgn}
+          exportFailureKey={exportFailureKey}
+          persistAutoSave={persistAutoSave}
+          snapshotForStorage={snapshotForStorage}
+          currentGameSnapshot={currentGameSnapshot}
+          emptySavedStudy={emptySavedStudy}
+        />
       </div>
 
-      {/* Bottom bar */}
-      <section className={`panel bottom ${bottomPanelOpen ? '' : 'hidden'}`}>
-        <button
-          type="button"
-          className="resize-handle resize-handle-top"
-          onClick={() => setBottomPanelOpen(o => !o)}
-          title={bottomPanelOpen ? 'Collapse bottom command bar' : 'Expand bottom command bar'}
-          aria-label={bottomPanelOpen ? 'Collapse bottom command bar' : 'Expand bottom command bar'}
-          aria-expanded={bottomPanelOpen}
-          data-testid="bottom-bar-toggle-handle"
-        >
-          <span className="resize-pill horizontal" />
-        </button>
-        <div className="panel-inner">
-          {engineEnabled ? <div className={`analyzing-bar ${isSearching || isSearchQueued ? 'active' : ''}`} /> : null}
-          <div className="panel-content bottom-main">
-            <div className="game-controls" data-empty-game={canExportCurrentLine ? undefined : ''}>
-              <button
-                className="gc-btn"
-                type="button"
-                onClick={toggleNewGameMenu}
-                aria-haspopup="dialog"
-                aria-expanded={showNewGameMenu}
-                aria-controls="new-game-menu-dialog"
-              >
-                <IconRefresh /> {t('game.newGame')}
-              </button>
-              <button
-                className={`gc-btn ${saveFailedToast ? 'gc-btn-warning' : ''}`}
-                onClick={handleSaveGame}
-                disabled={!canSaveCurrentPosition}
-                title={saveFailedToast
-                  ? 'Could not save to local storage'
-                  : savingWouldDropTheReview
-                    ? 'Save current game or custom position to library. The review covers a different line, so the moves are saved without it.'
-                    : 'Save current game or custom position to library'}
-                data-testid="save-game-btn"
-              >
-                {saveFailedToast ? <><IconX /> {t('game.saveFailed')}</> : savedToast ? <><IconCheck /> {t('game.saved')}</> : <><IconSave /> {t('game.save')}</>}
-              </button>
-              <button
-                className={`gc-btn ${exportFailureKey === 'copy-pgn' ? 'gc-btn-warning' : ''}`}
-                onClick={handleCopyPgn}
-                disabled={!canExportCurrentLine}
-                title={exportFailureKey === 'copy-pgn' ? 'Could not copy PGN to clipboard' : t('game.copyPgnLabel')}
-                aria-label={exportFailureKey === 'copy-pgn' ? t('game.pgnCopyFailed') : copiedToast ? t('game.pgnCopied') : t('game.copyPgnLabel')}
-                data-testid="copy-pgn-btn"
-              >
-                {exportFailureKey === 'copy-pgn' ? <><IconX /> {t('game.copyFailed')}</> : copiedToast ? <><IconCheck /> {t('game.copied')}</> : t('game.copyPgn')}
-              </button>
-              <button
-                className={`gc-btn ${exportFailureKey === 'download-pgn' ? 'gc-btn-warning' : ''}`}
-                onClick={handleDownloadPgn}
-                disabled={!canExportCurrentLine}
-                title={exportFailureKey === 'download-pgn' ? 'Could not export PGN file' : 'Download current line as a PGN file'}
-                aria-label={exportFailureKey === 'download-pgn' ? t('game.pgnExportFailed') : downloadedPgnToast ? t('game.pgnExported') : t('game.exportPgn')}
-                data-testid="download-pgn-btn"
-              >
-                {exportFailureKey === 'download-pgn' ? <><IconX /> {t('game.exportFailed')}</> : downloadedPgnToast ? <><IconCheck /> {t('game.exported')}</> : <><IconDownload /> {t('game.exportPgn')}</>}
-              </button>
-              <button
-                className={`gc-btn ${exportFailureKey === 'copy-share' ? 'gc-btn-warning' : ''}`}
-                onClick={handleCopyShareLink}
-                disabled={!canShareCurrentPosition}
-                title={exportFailureKey === 'copy-share' ? 'Could not copy share link' : 'Copy a link to this position'}
-                aria-label={exportFailureKey === 'copy-share' ? t('game.linkCopyFailed') : copiedShareToast ? t('game.linkCopied') : t('game.copyLinkLabel')}
-                data-testid="copy-share-link-btn"
-              >
-                {exportFailureKey === 'copy-share' ? <><IconX /> {t('game.copyFailed')}</> : copiedShareToast ? <><IconCheck /> {t('game.copied')}</> : <><IconLink /> {t('game.copyLink')}</>}
-              </button>
-              {/* Next to Review Game: the review finds the mistake, this replays the position.
-                 Analysis workspace only. */}
-              {engineEnabled && canPlayFromHere && (
-                <button
-                  type="button"
-                  className="gc-btn"
-                  onClick={playFromHere}
-                  title={`Keep this position and play on against the engine as ${sideToMove === 'w' ? 'Red' : 'Black'}`}
-                  aria-label={`Play from here against the engine as ${sideToMove === 'w' ? 'Red' : 'Black'}`}
-                  data-testid="play-from-here-btn"
-                >
-                  <IconPlay aria-hidden="true" focusable="false" /> {t('game.playFromHere')}
-                </button>
-              )}
-              {aiPlayActive && (
-                <button
-                  type="button"
-                  className={`gc-btn ${hintMove ? 'gc-btn-active' : ''}`}
-                  onClick={runHint}
-                  disabled={!canHint}
-                  title={canHint ? 'Ask the engine what it would play for you (H)' : isAiTurn ? 'Wait for your turn' : hintPending ? 'Thinking of a hint' : 'No hint right now'}
-                  aria-keyshortcuts="H"
-                  data-testid="hint-btn"
-                >
-                  <IconSpark aria-hidden="true" focusable="false" /> {t('game.hint')}
-                </button>
-              )}
-              {aiPlayActive && (
-                <button
-                  type="button"
-                  className="gc-btn"
-                  onClick={handleTakeBack}
-                  disabled={!canTakeBack}
-                  title={canTakeBack
-                    ? (takeBackPlies === 1 ? 'Take back your last move before the engine answers it' : 'Take back your last move and the engine\'s reply')
-                    : 'Nothing to take back'}
-                  data-testid="take-back-btn"
-                >
-                  <IconSkipBack aria-hidden="true" focusable="false" /> {t('game.takeBack')}
-                </button>
-              )}
-              {engineEnabled && moveHistory.length > 0 && reviewStatus === 'idle' && (
-                <button
-                  type="button"
-                  className="gc-btn"
-                  onClick={startGameReview}
-                  title={reviewStartTitle}
-                  // When enabled the visible text is the name (keeps voice control matching).
-                  aria-label={canStartReview ? undefined : `Game review unavailable: ${reviewStartTitle}`}
-                  disabled={!canStartReview}
-                  data-testid="start-review-bottom-btn"
-                >
-                  {canStartReview ? t('game.reviewGame') : reviewStartLabel}
-                </button>
-              )}
-              {reviewStatus === 'running' && (
-                // No room for a step count on phones; the title carries it.
-                <span
-                  className="review-progress"
-                  title={formatReviewProgressDetail(reviewCompletedSteps, reviewTotalSteps) ?? undefined}
-                >
-                  Reviewing… {Math.round(reviewProgress * 100)}%
-                  <button
-                    type="button"
-                    className="chip-btn"
-                    onClick={handleCancelReview}
-                    title="Cancel running game review"
-                    aria-label="Cancel running game review"
-                    data-testid="cancel-review-bottom-btn"
-                  >
-                    Cancel
-                  </button>
-                </span>
-              )}
-              {reviewStatus === 'done' && reviewSummary && (
-                <span
-                  className="review-summary"
-                  aria-label={completedReviewSummaryLabel}
-                  title={completedReviewSummaryLabel}
-                  data-testid="bottom-review-summary"
-                >
-                  <strong>{reviewSummary.accuracy}%</strong> accuracy
-                  {typeof reviewSummary.averageCentipawnLoss === 'number' ? (
-                    <span
-                      className="review-summary-loss"
-                      aria-label={`Average centipawn loss ${formatAverageCentipawnLoss(reviewSummary.averageCentipawnLoss)}`}
-                      title={`Average centipawn loss ${formatAverageCentipawnLoss(reviewSummary.averageCentipawnLoss)}`}
-                      data-testid="bottom-review-average-loss"
-                    >
-                      Avg loss {formatAverageCentipawnLoss(reviewSummary.averageCentipawnLoss)}
-                    </span>
-                  ) : null}
-                  {typeof reviewSummary.redAccuracy === 'number' ? (
-                    <span
-                      className="review-summary-side review-summary-side-red"
-                      aria-label={`Red accuracy ${reviewSummary.redAccuracy}%`}
-                      title={`Red accuracy ${reviewSummary.redAccuracy}%`}
-                      data-testid="bottom-review-red-accuracy"
-                    >
-                      Red {reviewSummary.redAccuracy}%
-                    </span>
-                  ) : null}
-                  {typeof reviewSummary.blackAccuracy === 'number' ? (
-                    <span
-                      className="review-summary-side review-summary-side-black"
-                      aria-label={`Black accuracy ${reviewSummary.blackAccuracy}%`}
-                      title={`Black accuracy ${reviewSummary.blackAccuracy}%`}
-                      data-testid="bottom-review-black-accuracy"
-                    >
-                      Black {reviewSummary.blackAccuracy}%
-                    </span>
-                  ) : null}
-                  <span className="review-summary-issue quality-blunder">
-                    {formatReviewCount(reviewSummary.blunderCount, 'blunder')}
-                  </span>
-                  <span className="review-summary-issue quality-mistake">
-                    {formatReviewCount(reviewSummary.mistakeCount, 'mistake')}
-                  </span>
-                  <span className="review-summary-issue quality-inaccuracy">
-                    {formatReviewCount(reviewSummary.inaccuracyCount, 'inaccuracy', 'inaccuracies')}
-                  </span>
-                  <button
-                    type="button"
-                    className="chip-btn"
-                    onClick={() => {
-                      setAnalysisTab('review');
-                      setMobileAnalysisTab('review');
-                    }}
-                    title="Open completed game review"
-                    aria-label="View completed game review"
-                    data-testid="view-completed-review-btn"
-                  >
-                    View
-                  </button>
-                  <button
-                    type="button"
-                    className="chip-btn"
-                    onClick={clearCompletedReview}
-                    title="Clear completed game review"
-                    aria-label="Clear completed game review"
-                    data-testid="clear-review-bottom-btn"
-                  >
-                    <IconX />
-                  </button>
-                </span>
-              )}
-              <span className="game-mode-badge">
-                {isAiMode && <IconBot />}
-                {t(`gameModeLong.${gameMode}`)}
-              </span>
-              {detectedOpening && (
-                <span className="opening-badge" title={detectedOpening.name}>
-                  {/* Wrapped so it can have its own flex-shrink. */}
-                  <span className="opening-badge-chinese">{detectedOpening.chinese}</span>
-                  <span className="opening-badge-name">{detectedOpening.name}</span>
-                </span>
-              )}
-            </div>
+      <BottomBar
+        bottomPanelOpen={bottomPanelOpen}
+        setBottomPanelOpen={setBottomPanelOpen}
+        engineEnabled={engineEnabled}
+        isSearching={isSearching}
+        isSearchQueued={isSearchQueued}
+        canExportCurrentLine={canExportCurrentLine}
+        toggleNewGameMenu={toggleNewGameMenu}
+        showNewGameMenu={showNewGameMenu}
+        saveFailedToast={saveFailedToast}
+        handleSaveGame={handleSaveGame}
+        canSaveCurrentPosition={canSaveCurrentPosition}
+        savingWouldDropTheReview={savingWouldDropTheReview}
+        savedToast={savedToast}
+        exportFailureKey={exportFailureKey}
+        handleCopyPgn={handleCopyPgn}
+        copiedToast={copiedToast}
+        handleDownloadPgn={handleDownloadPgn}
+        downloadedPgnToast={downloadedPgnToast}
+        handleCopyShareLink={handleCopyShareLink}
+        canShareCurrentPosition={canShareCurrentPosition}
+        copiedShareToast={copiedShareToast}
+        canPlayFromHere={canPlayFromHere}
+        playFromHere={playFromHere}
+        sideToMove={sideToMove}
+        aiPlayActive={aiPlayActive}
+        hintMove={hintMove}
+        runHint={runHint}
+        canHint={canHint}
+        isAiTurn={isAiTurn}
+        hintPending={hintPending}
+        handleTakeBack={handleTakeBack}
+        canTakeBack={canTakeBack}
+        takeBackPlies={takeBackPlies}
+        moveHistory={moveHistory}
+        reviewStatus={reviewStatus}
+        startGameReview={startGameReview}
+        reviewStartTitle={reviewStartTitle}
+        canStartReview={canStartReview}
+        reviewStartLabel={reviewStartLabel}
+        reviewCompletedSteps={reviewCompletedSteps}
+        reviewTotalSteps={reviewTotalSteps}
+        reviewProgress={reviewProgress}
+        handleCancelReview={handleCancelReview}
+        reviewSummary={reviewSummary}
+        completedReviewSummaryLabel={completedReviewSummaryLabel}
+        setAnalysisTab={setAnalysisTab}
+        setMobileAnalysisTab={setMobileAnalysisTab}
+        clearCompletedReview={clearCompletedReview}
+        isAiMode={isAiMode}
+        gameMode={gameMode}
+        detectedOpening={detectedOpening}
+        canGoBack={canGoBack}
+        canGoForward={canGoForward}
+        goToFirstMove={goToFirstMove}
+        goToPreviousMove={goToPreviousMove}
+        goToNextMove={goToNextMove}
+        goToLatestMove={goToLatestMove}
+        paused={paused}
+        pause={pause}
+        resume={resume}
+        step={step}
+        aiSpeed={aiSpeed}
+        handleSpeedChange={handleSpeedChange}
+        currentMoveIndex={currentMoveIndex}
+        jumpToMove={jumpToMove}
+        aDialogIsOpen={aDialogIsOpen}
+        showMobileBoardActionMenu={showMobileBoardActionMenu}
+        bottomEngineStatus={bottomEngineStatus}
+        inCheck={inCheck}
+        hintText={hintText}
+        workspaceMode={workspaceMode}
+        currentFen={currentFen}
+        handleCopyFen={handleCopyFen}
+        copiedFenToast={copiedFenToast}
+      />
 
-            <WatchControls
-              canGoBack={canGoBack}
-              canGoForward={canGoForward}
-              onFirst={goToFirstMove}
-              onPrev={goToPreviousMove}
-              onNext={goToNextMove}
-              onLast={goToLatestMove}
-              gameMode={aiPlayActive ? gameMode : 'PvP'}
-              paused={paused}
-              onPause={pause}
-              onResume={resume}
-              onStep={step}
-              aiSpeed={aiSpeed}
-              onSpeedChange={handleSpeedChange}
-              currentMoveIndex={currentMoveIndex}
-              totalMoves={moveHistory.length}
-              onScrub={jumpToMove}
-              shortcutsEnabled={!aDialogIsOpen && !showMobileBoardActionMenu}
-            />
-          </div>
-
-          <div className="bottom-status-row">
-            {engineEnabled ? (
-              <div className="bottom-engine-info">
-                {bottomEngineStatus}
-                {inCheck ? <span className="check-badge">CHECK</span> : null}
-              </div>
-            ) : (
-              <div className="bottom-engine-info" data-testid="play-status">
-                {hintText ?? (workspaceMode === 'analysis' ? 'Engine not started' : 'Play mode')}
-                {inCheck ? <span className="check-badge">CHECK</span> : null}
-              </div>
-            )}
-            <div className="bottombar-fen-group">
-              <div className="bottombar-fen" title={currentFen}>FEN: {currentFen}</div>
-              <button
-                type="button"
-                className={`bottombar-fen-copy ${exportFailureKey === 'copy-fen' ? 'bottombar-fen-copy-warning' : ''}`}
-                onClick={handleCopyFen}
-                aria-label={exportFailureKey === 'copy-fen' ? 'FEN copy failed' : copiedFenToast ? 'FEN copied' : 'Copy current FEN'}
-                title={exportFailureKey === 'copy-fen' ? 'Could not copy FEN' : 'Copy current FEN'}
-                data-testid="copy-fen-btn"
-              >
-                {exportFailureKey === 'copy-fen' ? <><IconX /> Failed</> : copiedFenToast ? <><IconCheck /> Copied</> : <><IconCopy /> Copy</>}
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Mobile bottom tab bar */}
-      {isMobile && (
-        <nav className="mobile-tab-bar" aria-label="Mobile view">
-          {studySaveControl}
-          <button
-            className={`mobile-tab-bar-btn ${mobileView === 'board' ? 'active' : ''}`}
-            onClick={showMobileBoard}
-            aria-current={mobileView === 'board' ? 'page' : undefined}
-            data-testid="mobile-view-board"
-          >
-            <IconPawn style={{ fontSize: '1.1rem' }} />
-            {t('nav.board')}
-          </button>
-          <button
-            className={`mobile-tab-bar-btn ${mobileView === 'analysis' ? 'active' : ''}`}
-            onClick={() => setMobileView('analysis')}
-            aria-current={mobileView === 'analysis' ? 'page' : undefined}
-            data-testid="mobile-view-analysis"
-          >
-            <IconBarChart />
-            {t('nav.analysis')}
-          </button>
-        </nav>
-      )}
+      <MobileTabBar
+        isMobile={isMobile}
+        studySaveControl={studySaveControl}
+        mobileView={mobileView}
+        showMobileBoard={showMobileBoard}
+        setMobileView={setMobileView}
+      />
 
       <CommandPaletteModal
         open={showCommandPalette}

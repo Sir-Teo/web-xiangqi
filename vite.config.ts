@@ -45,15 +45,16 @@ export default defineConfig({
     emptyOutDir: false, // WASM artifacts in dist/ are built first; don't wipe them
   },
   test: {
-    // emsdk in .deps/ ships its own *.test.js suites that would otherwise run.
-    exclude: [...configDefaults.exclude, '**/.deps/**'],
+    // emsdk in .deps/ ships its own *.test.js suites, and .claude/ holds agent worktrees
+    // (whole copies of the repository); neither belongs to this checkout's run.
+    exclude: [...configDefaults.exclude, '**/.deps/**', '.claude/**'],
     // Heavy and timing-sensitive suites run after the parallel unit suite, one file at a time.
     projects: [
       {
         extends: true,
         test: {
           name: 'unit',
-          exclude: [...configDefaults.exclude, '**/.deps/**', ...parserTimingTests, ...cpuHeavyUnitTests],
+          exclude: [...configDefaults.exclude, '**/.deps/**', '.claude/**', ...parserTimingTests, ...cpuHeavyUnitTests],
           sequence: { groupOrder: 0 },
         },
       },
