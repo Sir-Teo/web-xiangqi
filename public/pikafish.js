@@ -131,7 +131,9 @@
   }
 
   // The manifest names the matching core/network pair; only hash-verified bodies are reused.
-  // Keeps two builds per app path. Quota/private-mode failures just disable caching.
+  // Cores are kept per build (two builds per app path); the network is kept by its SHA-256
+  // alone, so a core-only rebuild never downloads it again. Quota/private-mode failures just
+  // disable caching.
   async function loadPublishedAssets(basePath, variant, onProgress, signal, loadWeights, timing) {
     if (typeof crypto === "undefined" || !crypto.subtle) return null;
     const response = await fetch(joinPath(basePath, "engine-assets.json"), { cache: "no-cache", signal });
@@ -146,31 +148,56 @@
       if (!entry || !/^[a-f0-9]{64}$/.test(entry.sha256) || !Number.isSafeInteger(entry.size) || entry.size <= 0) throw new Error("Missing engine asset: " + name);
     }
     timing("manifest-ready");
-    const scope = new URL(basePath, self.location.href).pathname;
-    const cachePrefix = "pikafish-assets-v1-" + encodeURIComponent(scope) + "-";
+    const names = engineCacheNames(basePath);
     let cache = null;
+    let weightsCache = null;
+    let legacy = [];
     try {
-      cache = await caches.open(cachePrefix + manifest.buildId);
-      const names = (await caches.keys()).filter(name => name.startsWith(cachePrefix));
-      const previous = names.filter(name => name !== cachePrefix + manifest.buildId);
+      cache = await caches.open(names.buildPrefix + manifest.buildId);
+      weightsCache = await caches.open(names.weights);
+      const keys = await caches.keys();
+      const previous = keys.filter(name => name.startsWith(names.buildPrefix) && name !== names.buildPrefix + manifest.buildId);
       await Promise.all(previous.slice(0, Math.max(0, previous.length - 1)).map(name => caches.delete(name)));
+      legacy = keys.filter(name => name.startsWith(names.legacyPrefix));
     } catch (_) {}
+    async function find(store, href, searchLegacy) {
+      if (store) {
+        const hit = await store.match(href);
+        if (hit) return { response: hit, store, owned: true };
+      }
+      // Caches from before the network had its own still hold it under the same URL.
+      for (const name of searchLegacy ? legacy : []) {
+        const old = await caches.open(name);
+        const hit = await old.match(href);
+        if (hit) return { response: hit, store: old, owned: false };
+      }
+      return null;
+    }
     async function get(name, progress) {
       const entry = manifest.assets[name];
       const url = new URL(joinPath(basePath, name), self.location.href);
       url.searchParams.set("pikafish-sha256", entry.sha256);
+      const isWeights = name === "pikafish.nnue";
+      const store = isWeights ? weightsCache : cache;
       let cached = null;
-      try { if (cache) cached = await cache.match(url.href); } catch (_) {}
-      const result = cached || await fetch(url.href, { cache: "no-cache", signal });
+      try { cached = await find(store, url.href, isWeights); } catch (_) {}
+      const result = cached ? cached.response : await fetch(url.href, { cache: "no-cache", signal });
       if (!result.ok) throw new Error("Failed to fetch engine asset: " + name);
       const bytes = await readResponseBytes(result, progress);
       const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), byte => byte.toString(16).padStart(2, "0")).join("");
       if (bytes.length !== entry.size || hash !== entry.sha256) {
-        try { if (cache) await cache.delete(url.href); } catch (_) {}
+        try { if (cached) await cached.store.delete(url.href); } catch (_) {}
         throw new Error("Engine asset integrity mismatch: " + name + ". Reload to fetch the current build.");
       }
-      if (!cached && cache) {
-        try { await cache.put(url.href, new Response(bytes, { headers: { "Content-Length": String(bytes.length) } })); } catch (_) {}
+      if (!(cached && cached.owned) && store) {
+        try { await store.put(url.href, new Response(bytes, { headers: { "Content-Length": String(bytes.length) } })); } catch (_) {}
+      }
+      if (isWeights && store) {
+        // One network per app path: drop superseded ones and the pre-split caches.
+        try {
+          for (const request of await store.keys()) if (request.url !== url.href) await store.delete(request);
+          await Promise.all(legacy.map(old => caches.delete(old)));
+        } catch (_) {}
       }
       return bytes;
     }
@@ -180,6 +207,16 @@
     timing("core-download-ready");
     const coreUrl = URL.createObjectURL(new Blob([all[0]], { type: "application/javascript" }));
     return { coreUrl, wasmBinary: all[1], nnuePromise: weights };
+  }
+
+  // Mirrored by src/utils/engineAssetPrefetch.ts, which fills the weights cache while idle.
+  function engineCacheNames(basePath) {
+    const scope = encodeURIComponent(new URL(basePath, self.location.href).pathname);
+    return {
+      buildPrefix: "pikafish-assets-v2-" + scope + "-",
+      weights: "pikafish-weights-sha256-v1-" + scope,
+      legacyPrefix: "pikafish-assets-v1-" + scope + "-"
+    };
   }
 
   function toUint8Array(input) {

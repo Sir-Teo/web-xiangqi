@@ -9,7 +9,8 @@ const hash = bytes => createHash('sha256').update(bytes).digest('hex');
   const browser = await browserType.launch();
   let server;
   try {
-    let version = 1, manifestStatus = 200;
+    // The cores and the network change independently, as a core-only rebuild does.
+    let version = 1, netVersion = 1, manifestStatus = 200;
     const requests = [];
     const assets = () => ({
       'pikafish-core-single.js': Buffer.from(`self.PikafishCoreSingle = async options => {
@@ -22,7 +23,7 @@ const hash = bytes => createHash('sha256').update(bytes).digest('hex');
         }, FS: { unlink: name => files.delete(name), writeFile: (name, bytes) => files.set(name, bytes), readFile: name => files.get(name) } };
       };`),
       'pikafish-core-single.wasm': Buffer.from([version, 2, 3]),
-      'pikafish.nnue': Buffer.from([version, 7, 9, 11]),
+      'pikafish.nnue': Buffer.from([netVersion, 7, 9, 11]),
     });
     const manifest = () => {
       const entries = Object.fromEntries(Object.entries(assets()).map(([name, bytes]) => [name, { sha256: hash(bytes), size: bytes.length }]));
@@ -64,22 +65,47 @@ const hash = bytes => createHash('sha256').update(bytes).digest('hex');
     assert.equal(requests.filter(r => r.search.includes('pikafish-sha256')).length, 0, 'Warm boot fetched cached engine bodies');
     // Corrupt one persistent body: reject it, remove it, then repair on retry.
     await page.evaluate(async () => {
-      const name = (await caches.keys()).find(key => key.startsWith('pikafish-assets-v1-'));
+      const name = (await caches.keys()).find(key => key.startsWith('pikafish-weights-sha256-v1-'));
       const cache = await caches.open(name);
       const request = (await cache.keys()).find(request => new URL(request.url).pathname.endsWith('.nnue'));
       await cache.put(request, new Response(new Uint8Array([0, 0, 0, 0])));
     });
     await assert.rejects(boot(), /integrity mismatch/);
     assert.deepEqual((await boot()).bytes, cold.bytes);
+    // A core-only rebuild has a new buildId but the same network, which must not be fetched again.
     version = 2; requests.length = 0;
+    assert.deepEqual((await boot()).bytes, [1, 7, 9, 11]);
+    const rebuilt = requests.filter(r => r.search.includes('pikafish-sha256')).map(r => r.name).sort();
+    assert.deepEqual(rebuilt, ['pikafish-core-single.js', 'pikafish-core-single.wasm'], 'A core-only rebuild fetched the network again');
+    netVersion = 2; requests.length = 0;
     assert.deepEqual((await boot()).bytes, [2, 7, 9, 11]);
-    assert.equal(requests.filter(r => r.search.includes('pikafish-sha256')).length, 3, 'New build reused an incompatible old body');
+    assert.equal(requests.filter(r => r.name === 'pikafish.nnue' && r.search.includes('pikafish-sha256')).length, 1, 'A new network reused the old one');
     version = 3; await boot();
-    assert.equal(await page.evaluate(async () => (await caches.keys()).filter(name => name.startsWith('pikafish-assets-v1-')).length), 2, 'Asset caches grew without a bound');
+    version = 4; await boot();
+    const kept = await page.evaluate(async () => {
+      const names = await caches.keys();
+      const weights = await caches.open(names.find(name => name.startsWith('pikafish-weights-sha256-v1-')));
+      return { builds: names.filter(name => name.startsWith('pikafish-assets-v2-')).length, networks: (await weights.keys()).length };
+    });
+    assert.deepEqual(kept, { builds: 2, networks: 1 }, 'Asset caches grew without a bound');
+    // A cache from before the split hands its network over instead of it being downloaded again.
+    await page.evaluate(async () => {
+      for (const name of await caches.keys()) await caches.delete(name);
+      const scope = encodeURIComponent(new URL('.', location.href).pathname);
+      const legacy = await caches.open(`pikafish-assets-v1-${scope}-${'0'.repeat(64)}`);
+      const manifest = await (await fetch('/engine-assets.json')).json();
+      const url = new URL('/pikafish.nnue', location.href);
+      url.searchParams.set('pikafish-sha256', manifest.assets['pikafish.nnue'].sha256);
+      await legacy.put(url.href, new Response(new Uint8Array([2, 7, 9, 11])));
+    });
+    requests.length = 0;
+    assert.deepEqual((await boot()).bytes, [2, 7, 9, 11]);
+    assert.equal(requests.filter(r => r.name === 'pikafish.nnue').length, 0, 'The network was downloaded although an older cache held it');
+    assert.deepEqual(await page.evaluate(async () => (await caches.keys()).filter(name => name.startsWith('pikafish-assets-v1-'))), [], 'The pre-split cache was kept');
     manifestStatus = 503;
     await assert.rejects(boot(), /manifest/);
     assert.deepEqual(errors, []);
-    console.log(`${browserType.name()}: overlapping startup, phase timing, zero warm asset requests, hash rejection/repair, build changes, cache bounds and manifest failure passed`);
+    console.log(`${browserType.name()}: overlapping startup, phase timing, zero warm asset requests, hash rejection/repair, core-only and network changes, cache bounds, pre-split cache handover and manifest failure passed`);
   } finally {
     await browser.close();
     if (server) await new Promise(resolve => server.close(resolve));
