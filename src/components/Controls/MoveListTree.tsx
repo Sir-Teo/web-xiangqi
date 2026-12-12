@@ -13,6 +13,7 @@ import {
     type ReviewMoveQuality,
 } from '../../utils/review';
 import { getMoveListQuality } from '../../utils/moveListQuality';
+import { describeReviewLabel, formatReviewLabel } from '../../utils/reviewLabels';
 import { verticalRovingIndexForKey } from '../../utils/rovingFocus';
 import { describeMoveWithCheck, formatMoveRecordLabel, formatUciMove } from '../../utils/moveNotation';
 import { summarizeMoveComment } from '../../utils/moveComment';
@@ -348,6 +349,12 @@ const MoveChip = memo(function MoveChip({ nodeId, record, quality, compact, isCu
                     : <>{' '}<span className="move-uci">{record.uci}</span></>}
                 {qualityClass !== 'quality-pending' ? <span className="mtree-quality-dot" /> : null}
             </button>
+            {record.reviewLabel ? (
+                <span className="mtree-review-note" title={describeReviewLabel(record.reviewLabel)}
+                    data-testid="move-review-label">
+                    {formatReviewLabel(record.reviewLabel)}
+                </span>
+            ) : null}
             {isBadMove && coachMove && (
                 <span className="mtree-coach-hint" title={`Engine suggested: ${formatUciMove(coachMove)}`}>
                     <IconSpark /> {formatAlternative(record, coachMove, notationStyle)}
@@ -386,7 +393,8 @@ function formatMoveTitle(record: NonNullable<MoveTreeNode['record']>, quality?: 
     // Quality in text too: the dot's colour is lost in forced-colors mode.
     const title = describeMoveWithCheck(record);
     const description = qualityDescription(record, quality);
-    return [title, description, describeMoveGlyphs(record.nags)].filter(Boolean).join(' - ');
+    const label = record.reviewLabel ? formatReviewLabel(record.reviewLabel) : '';
+    return [title, description, label, describeMoveGlyphs(record.nags)].filter(Boolean).join(' - ');
 }
 
 function formatMoveNotation(
@@ -422,6 +430,7 @@ function formatMoveAriaLabel(
         visibleLabel,
         describeMoveWithCheck(record),
         qualityDescription(record, quality),
+        record.reviewLabel ? formatReviewLabel(record.reviewLabel) : '',
         describeMoveGlyphs(record.nags),
         coachMove ? `Engine suggestion ${formatAlternative(record, coachMove, notationStyle)}` : '',
         record.comment ? `Note, ${record.comment}` : '',
