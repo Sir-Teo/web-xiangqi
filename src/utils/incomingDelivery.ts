@@ -141,7 +141,7 @@ export async function deliverIncoming(source: IncomingSource, actions: IncomingA
     }
 }
 
-type LaunchQueue = { setConsumer: (consumer: (params: { files?: readonly LaunchFileHandle[] }) => void) => void };
+export type LaunchQueue = { setConsumer: (consumer: (params: { files?: readonly LaunchFileHandle[] }) => void) => void };
 /** The parts of `window` this reads; a test passes its own. */
 export type IncomingPage = {
     location: Location;

@@ -88,10 +88,12 @@ async function freshPage(browser, url) {
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  const requested = [];
+  page.on("request", (request) => requested.push(request.url()));
   await page.goto(url);
   await page.waitForFunction(() => window.crossOriginIsolated && navigator.serviceWorker.controller, null, { timeout: 30000 });
   await page.locator(".xiangqi-board").waitFor();
-  return { context, page, errors };
+  return { context, page, errors, requested };
 }
 
 /** What a share sheet does: a multipart POST navigation to the manifest's action. */
@@ -220,11 +222,17 @@ async function expectCollection(page, fileName, games) {
       passed.push("an unsupported file, an empty share and a share already taken are explained");
     }
     {
-      const { context, page, errors } = await freshPage(browser, url);
+      const { context, page, errors, requested } = await freshPage(browser, url);
+      // Chromium has launchQueue in every tab: the delivery code waits for a launch that brings files.
+      await page.waitForFunction(() => typeof window.__launchConsumer === "function");
+      await page.evaluate(() => window.__launchConsumer({ files: [] }));
+      await page.waitForTimeout(300);
+      assert.deepEqual(requested.filter((address) => address.includes("incomingDelivery")), [], "an ordinary visit does not load the delivery code");
       await launch(page, [{ name: "game.cbr", type: "", bytes: [...cbr({ title: "Opened", moves: ["h2e2", "h9g7", "h0g2"] })] }]);
       await page.waitForFunction(() => document.querySelector(".bottombar-fen")?.getAttribute("title")?.includes(" b "), null, { timeout: 10000 })
         .catch(async () => assert.fail(`a launched CBR did not open on the board; it shows ${await boardFen(page)}`));
       assert.equal(await page.getByTestId("new-game-dialog").count(), 0, "a CBR opens straight on the board");
+      assert.ok(requested.some((address) => address.includes("incomingDelivery")), "a launch with files loads the delivery code");
       await launch(page, [asFile("game.pgn", ONE_GAME), asFile("start.fen", ENDING_FEN)]);
       await expectImportBox(page, ONE_GAME, "game.pgn");
       await page.getByTestId("import-notice").filter({ hasText: "Opened 1 of 2 files" }).waitFor();
