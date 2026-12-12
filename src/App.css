@@ -7569,20 +7569,28 @@ summary:active {
     right: 0;
   }
 
+  /* One line while the commands keep 8rem (they scroll sideways past that) beside playback at its
+     narrowest. With less, as at 125% text at 1024px or 200% at 1440px, playback moves onto a second
+     line: on one line it squeezed the commands to nothing and covered Hint and New Game. Spare room
+     goes to the commands up to their full width, then to the scrubber. */
   .bottom .panel-content.bottom-main {
     flex: 1 1 auto;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     min-width: 0;
     min-height: 0;
     padding-block: 0.2rem;
   }
 
   .bottom .game-controls {
-    flex: 1 1 auto;
+    flex: 100 1 8rem;
+    max-width: max-content;
   }
 
+  /* Playback stays at the end of the line, as when the commands took the spare room. */
   .bottom .watch-controls {
-    flex: 0 1 auto;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
 
   .bottom .wc-timeline {
@@ -7590,8 +7598,11 @@ summary:active {
     flex-direction: row;
     align-items: center;
     gap: 0.55rem;
-    flex: 0 1 15rem;
+    /* The width sets the size the line break counts: the narrowest, not 15rem. */
+    flex: 1 1 9rem;
+    width: 9rem;
     min-width: 9rem;
+    max-width: 15rem;
   }
 
   .bottom .wc-meta {
