@@ -3,7 +3,7 @@
  * chances so they agree with the review's scoring.
  */
 
-import type { Translate } from '../i18n/core';
+import type { MessageKey, Translate } from '../i18n/core';
 import { englishTranslate } from '../i18n/english';
 import { getWinningChancePercent } from './review';
 import '../i18n/messages/en/utilsTextStartup';
@@ -15,6 +15,31 @@ export interface NarrativeTag {
     label: string;
     tone: NarrativeTagTone;
     title: string;
+    /** What `label` and `title` were written from, so `narrativeTagText` can write them in another language. */
+    labelKey: MessageKey;
+    titleKey: MessageKey;
+    /** The side the title names, if any. */
+    side?: 'red' | 'black';
+}
+
+function makeTag(
+    t: Translate,
+    id: string,
+    tone: NarrativeTagTone,
+    labelKey: MessageKey,
+    titleKey: MessageKey,
+    side?: 'red' | 'black',
+): NarrativeTag {
+    const tag: NarrativeTag = { id, label: '', tone, title: '', labelKey, titleKey, ...(side ? { side } : {}) };
+    return { ...tag, ...narrativeTagText(tag, t) };
+}
+
+/** A tag's label and title in the reader's language. */
+export function narrativeTagText(tag: NarrativeTag, t: Translate = englishTranslate): { label: string; title: string } {
+    return {
+        label: t(tag.labelKey),
+        title: t(tag.titleKey, tag.side ? { side: t(tag.side === 'red' ? 'side.red' : 'side.black') } : undefined),
+    };
 }
 
 export type NarrativeGameResult = 'red-wins' | 'black-wins' | 'draw' | null;
@@ -58,62 +83,38 @@ export function narrativeTags(
 
     if (winner === 'draw') {
         const tags: NarrativeTag[] = [
-            { id: 'draw', label: t('ut.narrative.draw'), tone: 'neutral', title: t('ut.narrative.drawTitle') },
+            makeTag(t, 'draw', 'neutral', 'ut.narrative.draw', 'ut.narrative.drawTitle'),
         ];
         const best = Math.max(maxRed, 100 - minRed);
         if (best >= MISSED_WIN_HIGH) {
-            tags.push({
-                id: 'missedWin',
-                label: t('ut.narrative.missedWin'),
-                tone: 'bad',
-                title: t('ut.narrative.missedWinDrewTitle', { side: t(maxRed >= 100 - minRed ? 'side.red' : 'side.black') }),
-            });
+            tags.push(makeTag(t, 'missedWin', 'bad', 'ut.narrative.missedWin', 'ut.narrative.missedWinDrewTitle',
+                maxRed >= 100 - minRed ? 'red' : 'black'));
         }
         return tags;
     }
 
     const redWon = winner === 'red-wins';
-    const winnerName = t(redWon ? 'side.red' : 'side.black');
-    const loserName = t(redWon ? 'side.black' : 'side.red');
+    const winnerSide = redWon ? 'red' : 'black';
+    const loserSide = redWon ? 'black' : 'red';
     const winnerLowest = redWon ? minRed : 100 - maxRed;
     const loserHighest = redWon ? 100 - minRed : maxRed;
 
     const tags: NarrativeTag[] = [];
 
     if (winnerLowest <= COMEBACK_LOW) {
-        tags.push({
-            id: 'comeback',
-            label: t('ut.narrative.comeback'),
-            tone: 'good',
-            title: t('ut.narrative.comebackTitle', { side: winnerName }),
-        });
+        tags.push(makeTag(t, 'comeback', 'good', 'ut.narrative.comeback', 'ut.narrative.comebackTitle', winnerSide));
     } else if (winnerLowest >= WIRE_LEVEL) {
-        tags.push({
-            id: 'wire',
-            label: t('ut.narrative.wire'),
-            tone: 'neutral',
-            title: t('ut.narrative.wireTitle', { side: winnerName }),
-        });
+        tags.push(makeTag(t, 'wire', 'neutral', 'ut.narrative.wire', 'ut.narrative.wireTitle', winnerSide));
     }
 
     if (loserHighest >= MISSED_WIN_HIGH) {
-        tags.push({
-            id: 'missedWin',
-            label: t('ut.narrative.missedWin'),
-            tone: 'bad',
-            title: t('ut.narrative.missedWinLostTitle', { side: loserName }),
-        });
+        tags.push(makeTag(t, 'missedWin', 'bad', 'ut.narrative.missedWin', 'ut.narrative.missedWinLostTitle', loserSide));
     }
 
     if (tags.length === 0) {
         const widest = Math.max(Math.abs(maxRed - 50), Math.abs(50 - minRed));
         if (widest <= TIGHT_BAND) {
-            tags.push({
-                id: 'tight',
-                label: t('ut.narrative.tight'),
-                tone: 'neutral',
-                title: t('ut.narrative.tightTitle', { side: winnerName }),
-            });
+            tags.push(makeTag(t, 'tight', 'neutral', 'ut.narrative.tight', 'ut.narrative.tightTitle', winnerSide));
         }
     }
 

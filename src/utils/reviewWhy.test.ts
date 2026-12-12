@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { MoverReading } from './reviewLabels';
 import { REVIEW_WHY_TEMPLATES, renderReviewWhy } from './reviewText';
+import { englishTranslate } from '../i18n/english';
+import { createTranslator } from '../i18n/core';
+import { catalogue as zhHans } from '../i18n/zh-Hans';
+import { catalogue as vi } from '../i18n/vi';
 import {
     LOSES_PIECE_HORIZON_PLIES,
     REVIEW_WHY_IDS,
@@ -126,7 +130,7 @@ describe('the templates', () => {
 
     it('has one template per id, each naming the engine move', () => {
         expect(Object.keys(REVIEW_WHY_TEMPLATES).sort()).toEqual([...REVIEW_WHY_IDS].sort());
-        for (const id of REVIEW_WHY_IDS) expect(REVIEW_WHY_TEMPLATES[id]).toContain('{best}');
+        for (const id of REVIEW_WHY_IDS) expect(englishTranslate(REVIEW_WHY_TEMPLATES[id])).toContain('{best}');
     });
 
     it('fills every placeholder from the facts', () => {
@@ -134,6 +138,22 @@ describe('the templates', () => {
             const text = renderReviewWhy(samples[id]);
             expect(text).not.toMatch(/[{}]/);
             expect(text).toContain('b2e2');
+        }
+    });
+
+    it('says why in the reader’s language, pieces and standings included', () => {
+        const zh = createTranslator(zhHans.messages);
+        const viT = createTranslator(vi.messages);
+        expect(renderReviewWhy(samples['loses-piece'], (uci) => uci, zh)).toBe('丢炮；应走 b2e2。');
+        expect(renderReviewWhy(samples['drops-standing'], (uci) => uci, zh)).toBe('局面由胜势变为劣势；应走 b2e2。');
+        expect(renderReviewWhy(samples['misses-mate'], (uci) => uci, viT)).toBe('Bỏ lỡ chiếu bí sau 2 nước: b2e2 ép được.');
+        for (const id of REVIEW_WHY_IDS) {
+            for (const t of [zh, viT]) {
+                const text = renderReviewWhy(samples[id], (uci) => uci, t);
+                expect(text).not.toMatch(/[{}]/);
+                expect(text).toContain('b2e2');
+                expect(text).not.toBe(renderReviewWhy(samples[id]));
+            }
         }
     });
 });

@@ -9,6 +9,9 @@ import { MIN_WEIGHT, aggregateAccuracy, volatilityWeights } from './accuracyAggr
 import { bestLineForMove } from './engineBestLine';
 import { classifyReviewLabel, qualityWithLabel, type MoverReading, type ReviewMoveLabel } from './reviewLabels';
 import { buildReviewWhy } from './reviewWhy';
+import type { MessageKey } from '../i18n/core';
+import { englishTranslate } from '../i18n/english';
+import '../i18n/messages/en/review';
 import {
     MAX_REPORTED_CENTIPAWN_LOSS,
     classifyMoveQualityForEval,
@@ -54,39 +57,24 @@ export function buildReviewNote({
     const bounded = reportedCentipawnLoss(swing);
     const reachedTheCap = Number.isFinite(swing) && swing > MAX_REPORTED_CENTIPAWN_LOSS;
     const cpSwing = `${Math.round(bounded)}${reachedTheCap ? '+' : ''}cp`;
-    if (label === 'only-move') {
-        return 'Only move: every other move gave up much more.';
-    }
-    if (label === 'slower-mate') {
-        return 'Still mates, more slowly than the engine line. Not an error.';
-    }
-    if (quality === 'best') {
-        return 'Engine-approved move.';
-    }
-    if (quality === 'good') {
-        return `Solid choice. Only ${cpSwing} off the best line.`;
-    }
+    // Stored in English with the review; `reviewNoteText` shows it in the reader's language.
+    const say = (key: MessageKey) => englishTranslate(key, { loss: cpSwing });
+    if (label === 'only-move') return say('review.note.onlyMove');
+    if (label === 'slower-mate') return say('review.note.slowerMate');
+    if (quality === 'best') return say('review.note.best');
+    if (quality === 'good') return say('review.note.good');
     if (bestMove && bestMove !== playedMove) {
-        if (retainedDecisiveAdvantage && isCriticalReviewQuality(quality)) {
-            return `Still winning, but the engine line kept more of the advantage (${cpSwing}).`;
-        }
-        const prefix = quality === 'blunder'
-            ? 'Big miss.'
+        if (retainedDecisiveAdvantage && isCriticalReviewQuality(quality)) return say('review.note.stillWinningLine');
+        return say(quality === 'blunder'
+            ? 'review.note.blunderBetter'
             : quality === 'mistake'
-                ? 'Missed a stronger continuation.'
-                : 'Small slip.';
-        return `${prefix} The engine move was stronger by ${cpSwing}.`;
+                ? 'review.note.mistakeBetter'
+                : 'review.note.inaccuracyBetter');
     }
-    if (quality === 'blunder') {
-        return `Major evaluation swing: ${cpSwing}.`;
-    }
-    if (retainedDecisiveAdvantage && isCriticalReviewQuality(quality)) {
-        return `Still winning, but evaluation dropped by ${cpSwing}.`;
-    }
-    if (quality === 'mistake') {
-        return `Noticeable drop of ${cpSwing}.`;
-    }
-    return `Evaluation slipped by ${cpSwing}.`;
+    if (quality === 'blunder') return say('review.note.blunderSwing');
+    if (retainedDecisiveAdvantage && isCriticalReviewQuality(quality)) return say('review.note.stillWinningDrop');
+    if (quality === 'mistake') return say('review.note.mistakeDrop');
+    return say('review.note.slip');
 }
 
 /** How the key-moment list is narrowed. 'all' for each dimension leaves it alone. */
