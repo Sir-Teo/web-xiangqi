@@ -1,7 +1,7 @@
 import type React from 'react';
 import { IconX, IconUpload } from './icons';
 import { GAME_MODES, type GameMode } from '../utils/gameModes';
-import { type AiStrength, describeAiStrength, AI_STRENGTH_LABELS } from '../utils/aiOpponent';
+import { type AiStrength, describeAiStrength } from '../utils/aiOpponent';
 import { isComposingKey } from '../utils/keyboard';
 import { isMoveImportTextTooLarge, MAX_MOVE_IMPORT_UCI_MOVES } from '../utils/moveImport';
 import { type BoardState, type Side } from '../utils/xiangqi';
@@ -10,6 +10,7 @@ import { useDialogFocus } from '../hooks/useDialogFocus';
 import { useStoreSelector } from '../hooks/useStoreSelector';
 import type { NewGameFormStore } from '../utils/newGameForm';
 import { readFenBoard } from '../utils/positionSetup';
+import { useI18n } from '../i18n/react';
 
 
 export interface NewGameDialogProps {
@@ -63,8 +64,9 @@ export function NewGameDialog({
 }: NewGameDialogProps) {
   const { pendingGameMode, fenInput, fenError, directImportBusy, moveLineFileDragActive, moveLineInput, moveLineFileName, moveLineFileUndo, moveLineError } = useStoreSelector(form, value => value);
   const { pendingGameMode: setPendingGameMode, fenInput: setFenInput, moveLineFileDragActive: setMoveLineFileDragActive, moveLineInput: setMoveLineInput, moveLineFileName: setMoveLineFileName, moveLineFileUndo: setMoveLineFileUndo, moveLineError: setMoveLineError } = form.setters;
+  const { t } = useI18n();
   const pendingModeMeta = GAME_MODES.find(candidate => candidate.mode === pendingGameMode) ?? GAME_MODES[0];
-  const pendingModeLabel = pendingModeMeta.label;
+  const pendingModeLabel = t(`gameModeLong.${pendingModeMeta.mode}`);
   const pendingModeIsAi = pendingGameMode !== 'PvP';
   const refusedPosition = useMemo(() => fenError ? readFenBoard(fenInput) : null, [fenError, fenInput]);
   useDialogFocus(newGameDialogRef);
@@ -82,7 +84,7 @@ export function NewGameDialog({
             className="new-game-menu"
             role="dialog"
             aria-modal="true"
-            aria-label="New game"
+            aria-label={t('dlg.newGame.label')}
             id="new-game-menu-dialog"
             data-testid="new-game-dialog"
             ref={newGameDialogRef}
@@ -90,13 +92,13 @@ export function NewGameDialog({
           >
             <div className="new-game-menu-header">
               <div className="new-game-menu-copy">
-                <h2>New Game</h2>
+                <h2>{t('game.newGame')}</h2>
               </div>
               <button
                 className="settings-close-btn"
                 type="button"
                 onClick={closeNewGameMenu}
-                aria-label="Close"
+                aria-label={t('dlg.close')}
               >
                 <IconX />
               </button>
@@ -105,7 +107,7 @@ export function NewGameDialog({
               if (event.target instanceof HTMLElement) event.target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
             }}>
             <div className="new-game-menu-modes">
-              {GAME_MODES.map(({ mode, label, description }) => (
+              {GAME_MODES.map(({ mode }) => (
                 <button
                   key={mode}
                   type="button"
@@ -113,14 +115,14 @@ export function NewGameDialog({
                   onClick={() => setPendingGameMode(mode)}
                   aria-pressed={pendingGameMode === mode}
                 >
-                  <span>{label}</span>
-                  <small>{description}</small>
+                  <span>{t(`gameModeLong.${mode}`)}</span>
+                  <small>{t(`dlg.gameModeDescription.${mode}`)}</small>
                 </button>
               ))}
             </div>
             {pendingModeIsAi && (
               <div className="new-game-strength-section">
-                <p className="new-game-strength-label">AI Difficulty</p>
+                <p className="new-game-strength-label">{t('dlg.newGame.aiDifficulty')}</p>
                 <div className="new-game-strength-pills">
                   {([1, 2, 3, 4, 5, 6] as AiStrength[]).map((lvl) => (
                     <button
@@ -128,18 +130,18 @@ export function NewGameDialog({
                       type="button"
                       className={`new-game-strength-btn ${aiStrength === lvl ? 'new-game-strength-btn-active' : ''}`}
                       onClick={() => setAiStrength(lvl)}
-                      title={describeAiStrength(lvl)}
-                      aria-label={describeAiStrength(lvl)}
+                      title={describeAiStrength(lvl, t)}
+                      aria-label={describeAiStrength(lvl, t)}
                       aria-pressed={aiStrength === lvl}
                     >
-                      {AI_STRENGTH_LABELS[lvl]}
+                      {t(`ai.level.${lvl}`)}
                     </button>
                   ))}
                 </div>
               </div>
             )}
             <div className="new-game-fen-section">
-              <p className="new-game-strength-label">Load Position (FEN)</p>
+              <p className="new-game-strength-label">{t('dlg.newGame.loadFen')}</p>
               <form
                 className="new-game-fen-form"
                 onSubmit={(e) => { e.preventDefault(); handleLoadFen(fenInput, pendingGameMode); }}
@@ -157,7 +159,7 @@ export function NewGameDialog({
                     if (fenError) clearFenError();
                   }}
                   placeholder="rnbakabnr/9/… w - - 0 1"
-                  aria-label="FEN string"
+                  aria-label={t('dlg.newGame.fenLabel')}
                   aria-invalid={fenError ? true : undefined}
                   aria-describedby={fenError ? 'new-game-fen-error' : undefined}
                 />
@@ -166,7 +168,7 @@ export function NewGameDialog({
                   className="new-game-strength-btn new-game-strength-btn-active"
                   disabled={!fenInput.trim()}
                 >
-                  {fenError ? 'Invalid FEN' : 'Load'}
+                  {fenError ? t('dlg.newGame.invalidFen') : t('dlg.load')}
                 </button>
               </form>
               {fenError ? (
@@ -188,11 +190,11 @@ export function NewGameDialog({
                 }}
                 data-testid="open-board-editor-btn"
               >
-                {refusedPosition ? 'Fix this position by hand' : 'Set up the board by hand'}
+                {refusedPosition ? t('dlg.newGame.fixByHand') : t('dlg.newGame.setUpByHand')}
               </button>
             </div>
             <div className="new-game-fen-section">
-              <p className="new-game-strength-label">Import Move Line</p>
+              <p className="new-game-strength-label">{t('dlg.newGame.importLine')}</p>
               <form
                 className="new-game-line-form"
                 onKeyDown={event => {
@@ -228,7 +230,7 @@ export function NewGameDialog({
                     cancelDirectImport();
                     const nextValue = e.target.value;
                     if (isMoveImportTextTooLarge(nextValue)) {
-                      setMoveLineError(`Move line is too large. Import ${MAX_MOVE_IMPORT_UCI_MOVES} moves or fewer.`);
+                      setMoveLineError(t('dlg.newGame.lineTooLarge', { max: MAX_MOVE_IMPORT_UCI_MOVES }));
                       return;
                     }
                     setMoveLineFileName('');
@@ -237,13 +239,13 @@ export function NewGameDialog({
                     setMoveLineError(null);
                   }}
                   placeholder="1. 炮二平五 马8进7   ·   1. C2=5 H8+7   ·   1. b2e2 h9g7"
-                  aria-label="Move line in coordinates, WXF or Chinese notation"
+                  aria-label={t('dlg.newGame.lineLabel')}
                   aria-invalid={moveLineError ? true : undefined}
                   aria-describedby={moveLineError ? 'new-game-line-error new-game-line-drop-hint' : 'new-game-line-drop-hint'}
                   rows={viewportSize.height <= 500 ? 2 : 3}
                   data-testid="uci-line-input"
                 />
-                <p id="new-game-line-drop-hint" className="settings-hint">Drop a PGN, XQF, CBR or text file here.</p>
+                <p id="new-game-line-drop-hint" className="settings-hint">{t('dlg.newGame.dropHint')}</p>
                 <div className="new-game-file-row">
                   <button
                     type="button"
@@ -251,7 +253,7 @@ export function NewGameDialog({
                     onClick={handlePickMoveLineFile}
                     data-testid="load-uci-file-btn"
                   >
-                    <IconUpload /> Open PGN, XQF or CBR
+                    <IconUpload /> {t('dlg.newGame.openFile')}
                   </button>
                   <input
                     ref={moveLineFileInputRef}
@@ -259,14 +261,14 @@ export function NewGameDialog({
                     type="file"
                     accept=".pgn,.txt,.xqf,.cbr,text/plain,application/x-chess-pgn,application/octet-stream"
                     onChange={handleMoveLineFileChange}
-                    aria-label="Open PGN file"
+                    aria-label={t('dlg.newGame.openFileLabel')}
                     data-testid="uci-line-file-input"
                   />
                   {moveLineFileName ? <span className="new-game-file-name" title={moveLineFileName}>{moveLineFileName}</span> : null}
                   {moveLineFileUndo && <button type="button" className="new-game-file-btn" onClick={handleUndoMoveLineFile}
-                    title="Undo file load (Ctrl/Cmd+Z)" aria-keyshortcuts="Control+Z Meta+Z">Undo file load</button>}
+                    title={t('dlg.newGame.undoFileTitle')} aria-keyshortcuts="Control+Z Meta+Z">{t('dlg.newGame.undoFile')}</button>}
                 </div>
-                {directImportBusy && <p role="status">Checking the game… <button type="button" ref={directImportCancelRef} onClick={cancelDirectImport}>Cancel reading</button></p>}
+                {directImportBusy && <p role="status">{t('dlg.newGame.checking')} <button type="button" ref={directImportCancelRef} onClick={cancelDirectImport}>{t('dlg.newGame.cancelReading')}</button></p>}
                 <div className="new-game-line-actions">
                   {moveLineError ? <span id="new-game-line-error" className="new-game-line-error" role="alert">{moveLineError}</span> : <span />}
                   <button
@@ -275,15 +277,15 @@ export function NewGameDialog({
                     disabled={directImportBusy || !moveLineInput.trim()}
                     data-testid="import-uci-line-btn"
                   >
-                    {directImportBusy ? 'Reading…' : 'Import'}
+                    {directImportBusy ? t('dlg.newGame.reading') : t('dlg.newGame.import')}
                   </button>
                 </div>
               </form>
             </div>
             </div>
             <div className="new-game-menu-footer">
-              <div className="new-game-selection" aria-label={`Selected ${pendingModeLabel}. ${pendingModeMeta.description}`}>
-                <span className="new-game-selection-label">Selected</span>
+              <div className="new-game-selection" aria-label={t('dlg.newGame.selectedLabel', { mode: pendingModeLabel, description: t(`dlg.gameModeDescription.${pendingModeMeta.mode}`) })}>
+                <span className="new-game-selection-label">{t('dlg.newGame.selected')}</span>
                 <strong>{pendingModeLabel}</strong>
               </div>
               <button
@@ -291,7 +293,7 @@ export function NewGameDialog({
                 className="new-game-start-btn"
                 onClick={startNewGameFromMenu}
               >
-                Start Fresh Board
+                {t('dlg.newGame.start')}
               </button>
             </div>
           </div>

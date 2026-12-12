@@ -3,6 +3,8 @@ import { useEffect, useRef } from 'react';
 import type { GameResult } from '../hooks/useXiangqi';
 import { focusDialogStart, keepTabWithin } from '../utils/focusTrap';
 import { isComposingKey } from '../utils/keyboard';
+import type { MessageKey, Translate } from '../i18n/core';
+import { useI18n } from '../i18n/react';
 
 interface GameOverModalProps {
   result: GameResult;
@@ -12,20 +14,21 @@ interface GameOverModalProps {
 }
 
 // The winner's general as the board draws it: ivory with the side's own ink.
-const RESULT_CONFIG: Record<NonNullable<GameResult>, { title: string; tone: 'red' | 'black' | 'draw' }> = {
-  'red-wins':   { title: 'Red Wins',   tone: 'red' },
-  'black-wins': { title: 'Black Wins', tone: 'black' },
-  'draw':       { title: 'Draw',       tone: 'draw' },
+const RESULT_CONFIG: Record<NonNullable<GameResult>, { title: MessageKey; tone: 'red' | 'black' | 'draw' }> = {
+  'red-wins':   { title: 'dlg.gameOver.redWins',   tone: 'red' },
+  'black-wins': { title: 'dlg.gameOver.blackWins', tone: 'black' },
+  'draw':       { title: 'dlg.gameOver.draw',      tone: 'draw' },
 };
 
-function resultSubtitle(result: NonNullable<GameResult>, reason?: GameOverModalProps['reason']) {
-  if (result === 'draw') return 'Game drawn';
-  if (reason === 'checkmate') return 'Checkmate';
-  if (reason === 'stalemate') return 'No legal moves - Xiangqi counts this as a loss';
-  return 'Game result';
+function resultSubtitle(result: NonNullable<GameResult>, reason: GameOverModalProps['reason'], t: Translate) {
+  if (result === 'draw') return t('dlg.gameOver.drawn');
+  if (reason === 'checkmate') return t('dlg.gameOver.checkmate');
+  if (reason === 'stalemate') return t('dlg.gameOver.stalemate');
+  return t('dlg.gameOver.result');
 }
 
 export function GameOverModal({ result, reason, onNewGame, onReview }: GameOverModalProps) {
+  const { t } = useI18n();
   const primaryButtonRef = useRef<HTMLButtonElement | null>(null);
   const titleRef = useRef<HTMLHeadingElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
@@ -61,7 +64,7 @@ export function GameOverModal({ result, reason, onNewGame, onReview }: GameOverM
 
   if (!result) return null;
   const cfg = RESULT_CONFIG[result];
-  const subtitle = resultSubtitle(result, reason);
+  const subtitle = resultSubtitle(result, reason, t);
 
   return (
     <div className="game-over-backdrop">
@@ -79,7 +82,7 @@ export function GameOverModal({ result, reason, onNewGame, onReview }: GameOverM
             ? RED_GENERAL_GLYPH
             : result === 'black-wins' ? BLACK_GENERAL_GLYPH : '＝'}
         </div>
-        <h2 className="game-over-title" id="game-over-title" ref={titleRef} tabIndex={-1}>{cfg.title}</h2>
+        <h2 className="game-over-title" id="game-over-title" ref={titleRef} tabIndex={-1}>{t(cfg.title)}</h2>
         <p className="game-over-subtitle" id="game-over-subtitle">{subtitle}</p>
         <div className="game-over-actions">
           <button
@@ -88,14 +91,14 @@ export function GameOverModal({ result, reason, onNewGame, onReview }: GameOverM
             onClick={onNewGame}
             ref={primaryButtonRef}
           >
-            New Game
+            {t('game.newGame')}
           </button>
           <button
             className="game-over-btn game-over-btn-secondary"
             type="button"
             onClick={onReview}
           >
-            Review
+            {t('tab.review')}
           </button>
         </div>
       </div>

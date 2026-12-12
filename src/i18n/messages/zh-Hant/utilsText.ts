@@ -207,7 +207,7 @@ export const utilsText: AreaTranslation<typeof source> = {
     'ut.practice.outside': '這步棋合規則，但不在這個研究中。試試儲存過的後續著法，或請求提示。',
     'ut.practice.matched': '這步棋在你的研究中。',
 
-    'ut.lesson.wrongMove': '這步棋合規則。本練習的要求是：{task}',
+    'ut.lesson.wrongMove': '這步棋合法。但本練習要求：{task}',
     'ut.lesson.chariot.title': '車：直線暢通',
     'ut.lesson.chariot.rule': '車沿橫線或直線行走，路線上的棋子會擋住它。',
     'ut.lesson.chariot.task': '用 a4 的車吃掉 a7 的黑馬。',

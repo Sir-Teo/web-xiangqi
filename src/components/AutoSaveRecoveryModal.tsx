@@ -3,6 +3,8 @@ import { useEffect, useRef } from 'react';
 import './AutoSaveRecoveryModal.css';
 import { focusDialogStart, keepTabWithin } from '../utils/focusTrap';
 import { isComposingKey } from '../utils/keyboard';
+import type { Translate } from '../i18n/core';
+import { useI18n } from '../i18n/react';
 
 interface AutoSaveRecoveryModalProps {
     drafts?: RecoveryDraft[];
@@ -22,23 +24,23 @@ interface AutoSaveRecoveryModalProps {
     onLater: () => void;
 }
 
-function describeWhen(savedAt: number, now = Date.now()): string {
+function describeWhen(savedAt: number, t: Translate, now = Date.now()): string {
     const elapsedMs = now - savedAt;
-    if (!Number.isFinite(elapsedMs) || elapsedMs < 0) return 'recently';
+    if (!Number.isFinite(elapsedMs) || elapsedMs < 0) return t('dlg.recovery.recently');
     const minutes = Math.floor(elapsedMs / 60_000);
-    if (minutes < 1) return 'moments ago';
-    if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'} ago`;
+    if (minutes < 1) return t('dlg.recovery.momentsAgo');
+    if (minutes < 60) return t(minutes === 1 ? 'dlg.recovery.minuteAgo' : 'dlg.recovery.minutesAgo', { n: minutes });
     const hours = Math.floor(minutes / 60);
-    if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`;
+    if (hours < 24) return t(hours === 1 ? 'dlg.recovery.hourAgo' : 'dlg.recovery.hoursAgo', { n: hours });
     const days = Math.floor(hours / 24);
-    return `${days} day${days === 1 ? '' : 's'} ago`;
+    return t(days === 1 ? 'dlg.recovery.dayAgo' : 'dlg.recovery.daysAgo', { n: days });
 }
 
-function draftLabel(draft: RecoveryDraft): string {
+function draftLabel(draft: RecoveryDraft, t: Translate): string {
     const { game } = draft;
     return game.label || game.metadata?.event
         || [game.metadata?.redPlayer, game.metadata?.blackPlayer].filter(Boolean).join(' · ')
-        || game.opening || 'Unfinished study';
+        || game.opening || t('dlg.recovery.unfinishedStudy');
 }
 
 export function AutoSaveRecoveryModal({
@@ -50,6 +52,7 @@ export function AutoSaveRecoveryModal({
     onDismiss,
     onLater,
 }: AutoSaveRecoveryModalProps) {
+    const { t } = useI18n();
     const modalRef = useRef<HTMLDivElement | null>(null);
     const primaryButtonRef = useRef<HTMLButtonElement | null>(null);
     const titleRef = useRef<HTMLHeadingElement | null>(null);
@@ -84,29 +87,29 @@ export function AutoSaveRecoveryModal({
                 aria-labelledby="auto-save-title"
                 aria-describedby="auto-save-subtitle"
             >
-                <h2 className="auto-save-title" id="auto-save-title" ref={titleRef} tabIndex={-1}>Unfinished game</h2>
+                <h2 className="auto-save-title" id="auto-save-title" ref={titleRef} tabIndex={-1}>{t('dlg.recovery.title')}</h2>
                 <p className="auto-save-subtitle" id="auto-save-subtitle">
                     {moveCount > 0
-                        ? `${moveCount} ${moveCount === 1 ? 'move was' : 'moves were'} in progress ${describeWhen(savedAt)}.`
-                        : `A position was in progress ${describeWhen(savedAt)}.`}
+                        ? t(moveCount === 1 ? 'dlg.recovery.oneMoveInProgress' : 'dlg.recovery.movesInProgress', { count: moveCount, when: describeWhen(savedAt, t) })
+                        : t('dlg.recovery.positionInProgress', { when: describeWhen(savedAt, t) })}
                     {' '}
                     {incomingLink
-                        ? `Restoring it replaces ${incomingLink.moveCount > 0
-                            ? `the ${incomingLink.moveCount}-move game`
-                            : 'the position'} this link opened.`
-                        : 'Pick it up where you left off?'}
+                        ? incomingLink.moveCount > 0
+                            ? t('dlg.recovery.replacesLinkGame', { count: incomingLink.moveCount })
+                            : t('dlg.recovery.replacesLinkPosition')
+                        : t('dlg.recovery.pickUp')}
                 </p>
                 {error && <p role="alert">{error}</p>}
-                {error && onDownload && <button className="auto-save-btn auto-save-btn-secondary" type="button" onClick={onDownload}>Download original data</button>}
+                {error && onDownload && <button className="auto-save-btn auto-save-btn-secondary" type="button" onClick={onDownload}>{t('dlg.recovery.download')}</button>}
                 {drafts.length > 1 && <>
-                    <label className="auto-save-draft-picker">Recovery draft
+                    <label className="auto-save-draft-picker">{t('dlg.recovery.draft')}
                         <select className="app-select app-select-roomy" value={draftId} aria-describedby="auto-save-draft-details" onChange={event => onSelectDraft?.(event.target.value)}>
                             {drafts.map(draft => <option key={draft.draftId} value={draft.draftId}>
-                                {draftLabel(draft)} · {draft.game.moves.length} {draft.game.moves.length === 1 ? 'move' : 'moves'} · {new Date(draft.savedAt).toLocaleString()}
+                                {draftLabel(draft, t)} · {t(draft.game.moves.length === 1 ? 'dlg.recovery.draftMove' : 'dlg.recovery.draftMoves', { count: draft.game.moves.length })} · {new Date(draft.savedAt).toLocaleString()}
                             </option>)}
                         </select>
                     </label>
-                    <p id="auto-save-draft-details" className="auto-save-draft-details">{selectedDraft && draftLabel(selectedDraft)}</p>
+                    <p id="auto-save-draft-details" className="auto-save-draft-details">{selectedDraft && draftLabel(selectedDraft, t)}</p>
                 </>}
                 <div className="auto-save-actions">
                     <button
@@ -115,16 +118,16 @@ export function AutoSaveRecoveryModal({
                         onClick={onRestore}
                         ref={primaryButtonRef}
                     >
-                        Restore
+                        {t('dlg.recovery.restore')}
                     </button>
                     <button
                         className="auto-save-btn auto-save-btn-secondary"
                         type="button"
                         onClick={onDismiss}
                     >
-                        {incomingLink ? "Keep the link's game" : 'Start fresh'}
+                        {incomingLink ? t('dlg.recovery.keepLink') : t('dlg.recovery.startFresh')}
                     </button>
-                    <button className="auto-save-btn auto-save-btn-secondary" type="button" onClick={onLater}>Decide later</button>
+                    <button className="auto-save-btn auto-save-btn-secondary" type="button" onClick={onLater}>{t('dlg.recovery.later')}</button>
                 </div>
             </div>
         </div>
