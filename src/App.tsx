@@ -1357,7 +1357,9 @@ function App() {
   }, [isMobile, mobileView, showMobileBoardActionMenu]);
 
   useEffect(() => {
-    if (gameResult) {
+    // Not a review's search: stepping back onto the final position while it runs would cut
+    // that search short and stop the review ("no evaluation") or grade from a shallow reading.
+    if (gameResult && !reviewControllerRef.current.active) {
       stopAnalysis();
     }
   }, [gameResult, stopAnalysis]);
