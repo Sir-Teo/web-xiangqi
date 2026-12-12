@@ -1703,7 +1703,9 @@ function App() {
     queueSearch(positionCommand, next.goCmd, 0, makeReviewTag(next.phase, next.nodeId));
   }, [finalizeReview, getNodeMoves, isReady, readySessionId, isSearchQueued, isSearching, queueSearch, reviewPolicy, reviewCompletedSteps, reviewStatus, rootFen, setOption, reviewCodeLoads, resetReviewController, cancelReview]);
 
-  const startGameReview = useCallback(() => {
+  /** `showReview`: open the Review panel. The game-over hand-off opened it already, and a reader
+   * who moved to another panel while the engine got ready stays there. */
+  const beginGameReview = useCallback((showReview: boolean) => {
     if (applyBestMoveRef.current) return;
     if (!engineEnabled || !isReady || reviewControllerRef.current.active) return;
     if (isAiMode) {
@@ -1719,9 +1721,11 @@ function App() {
     currentShowWdlRef.current = false;
     setOption('MultiPV', 1);
     setOption('UCI_ShowWDL', false);
-    setAnalysisTab('review');
-    setMobileAnalysisTab('review');
-    setMobileView('analysis');
+    if (showReview) {
+      setAnalysisTab('review');
+      setMobileAnalysisTab('review');
+      setMobileView('analysis');
+    }
     reviewLineSignatureRef.current = currentLineSignature;
 
     const totalSteps = activeLineNodeIds.length + 1;
@@ -1738,6 +1742,7 @@ function App() {
 
     reviewControllerRef.current = startReviewController([rootNodeId, ...activeLineNodeIds]);
   }, [activeLineNodeIds, applyBestMoveRef, clearPvLines, clearWdl, completeReview, currentLineSignature, engineEnabled, isAiMode, isReady, resetReviewController, reviewEngineSummary, rootNodeId, setOption, startReview, stopAnalysis, treeNodes]);
+  const startGameReview = useCallback(() => beginGameReview(true), [beginGameReview]);
 
   const clearBoardMarkers = useCallback(() => {
     setUserHighlights((prev) => prev.length ? [] : prev);
@@ -4627,8 +4632,8 @@ function App() {
     }
     if (!canStartReview || reviewStatus !== 'idle') return;
     setReviewHandoffPending(false);
-    startGameReview();
-  }, [canStartReview, engineRequested, moveHistory.length, reviewHandoffPending, reviewStatus, startGameReview, workspaceMode]);
+    beginGameReview(false);
+  }, [beginGameReview, canStartReview, engineRequested, moveHistory.length, reviewHandoffPending, reviewStatus, workspaceMode]);
 
   const selectBoardArrows = useMemo(createBoardArrowSelector, []);
   const allBoardArrows = useMemo(() => !showArrows ? undefined : selectBoardArrows({
