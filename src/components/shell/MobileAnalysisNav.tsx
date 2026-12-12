@@ -7,9 +7,12 @@ import type { Dispatch, KeyboardEvent, SetStateAction } from 'react';
 import { AnalysisBoardContext } from '../AnalysisBoardContext';
 import { IconTree, IconBarChart, IconBot, IconLibrary, IconTarget } from '../icons';
 import { useI18n } from '../../i18n/react';
+import '../../i18n/messages/en/shell';
 
 export interface MobileAnalysisNavProps {
   isMobile: boolean;
+  /** Two columns: the same six tabs head the one side column (see App.css). */
+  sideColumn?: boolean;
   mobileView: "board" | "analysis";
   board: BoardState;
   orientation: BoardOrientation;
@@ -28,6 +31,7 @@ export interface MobileAnalysisNavProps {
 
 export function MobileAnalysisNav({
   isMobile,
+  sideColumn = false,
   mobileView,
   board,
   orientation,
@@ -52,9 +56,10 @@ export function MobileAnalysisNav({
           onReturn={focusBoard} />
       )}
 
-      {/* Mobile analysis sub-tabs (analysis view only) */}
-      {isMobile && (
-        <div className="mobile-analysis-tabs" role="tablist" aria-label={t('tabs.mobile')} onKeyDown={handleTablistKeyDown}>
+      {/* Mobile analysis sub-tabs (analysis view only), and the side column's tabs with two columns */}
+      {(isMobile || sideColumn) && (
+        <div className="mobile-analysis-tabs" role="tablist" aria-label={sideColumn ? t('shell.sideTabs') : t('tabs.mobile')}
+          onKeyDown={handleTablistKeyDown} data-testid={sideColumn ? 'side-column-tabs' : undefined}>
           <button
             type="button"
             role="tab"
