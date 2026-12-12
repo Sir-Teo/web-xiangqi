@@ -22,4 +22,6 @@ export const shell: AreaTranslation<typeof source> = {
     'shell.image.copyFailedLabel': '無法複製圖片。請改為下載 PNG。',
     'shell.image.failed': 'PNG 未儲存',
     'shell.image.failedLabel': '無法產生目前局面的圖片。',
+    'shell.sideTabs': '側欄面板',
+    'shell.cloudBookAbout': '雲庫是什麼、會傳送什麼',
 };

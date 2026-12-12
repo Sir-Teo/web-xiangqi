@@ -57,12 +57,14 @@ async function openGraph(page) {
         await page.goto(base + '?moves=' + Array.from({ length: 1024 }, (_, i) => cycle[i % 4]).join('+'));
         await page.getByTestId('start-engine-analysis').click();
         await page.waitForFunction(() => window.__searchedPlies === 1024);
-        if (width >= 900) {
+        // Below 1,200px the graph waits behind its tab in the side column, as on a phone.
+        const twoColumn = width >= 900 && width < 1200;
+        if (width >= 1200) {
           await page.waitForFunction(() => window.__geometry?.length === 1025);
           await page.getByTestId('left-panel-resize-handle').focus();
           await page.keyboard.press('Home');
         }
-        if (width < 900) assert.equal(await page.locator('.graph-wrap').isVisible(), false);
+        if (width < 1200) assert.equal(await page.locator('.graph-wrap').isVisible(), false);
         else await page.waitForFunction(() => document.querySelector('.panel.left')?.getBoundingClientRect().width === 0);
         await page.evaluate(() => { window.__geometryReplaced = 0; });
         for (const score of [100, 200, 300, 400]) {
@@ -101,6 +103,10 @@ async function openGraph(page) {
           await navigator.waitFor();
           await page.setViewportSize({ width, height: 900 });
           await page.locator('.graph-wrap').waitFor({ state: 'detached' });
+          await openGraph(page);
+        } else if (twoColumn) {
+          await page.getByTestId('mobile-analysis-tab-moves').click();
+          assert.equal(await page.locator('.graph-wrap').count(), 0);
           await openGraph(page);
         } else {
           await page.getByTestId('left-panel-resize-handle').focus();

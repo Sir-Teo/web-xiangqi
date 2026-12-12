@@ -128,6 +128,7 @@ const scripts = [
   'test-library-details-browser.cjs',
   'test-library-review-scope-browser.cjs',
   'test-mobile-tabs-text-browser.cjs',
+  'test-layout-columns-browser.cjs',
   'test-recovery-text-browser.cjs',
   'test-game-over-text-browser.cjs',
   'test-dialog-initial-focus-browser.cjs',

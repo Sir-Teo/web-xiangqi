@@ -178,6 +178,11 @@ export const panels: AreaTranslation<typeof source> = {
 
     'panels.strip.playUpToTitle': '沿最佳变例走到 {move}',
     'panels.strip.playUpToLabel': '沿引擎最佳变例走到第 {index} 步：{move}',
+    'panels.lines.label': '引擎变例',
+    'panels.graph.summaryDisclosure': '分析状态与局面',
+    'panels.moveStrip.label': '本线着法',
+    'panels.moveStrip.goTo': '跳到 {move}',
+    'panels.moveStrip.showHidden': '显示隐藏的着法（{count}）',
 
 
     'panels.graph.state': '状态',

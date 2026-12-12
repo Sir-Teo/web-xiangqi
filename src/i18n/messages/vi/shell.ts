@@ -22,4 +22,6 @@ export const shell: AreaTranslation<typeof source> = {
     'shell.image.copyFailedLabel': 'Không sao chép được ảnh. Hãy tải PNG.',
     'shell.image.failed': 'Chưa lưu PNG',
     'shell.image.failedLabel': 'Không tạo được ảnh của thế cờ này.',
+    'shell.sideTabs': 'Bảng bên',
+    'shell.cloudBookAbout': 'Kho đám mây là gì và gửi đi những gì',
 };

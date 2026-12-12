@@ -15,14 +15,14 @@ import { isComposingKey } from '../../utils/keyboard';
 import { LazyBoardActionMenu as BoardActionMenu } from '../LazyComponents';
 import { EvalBar } from '../Board/EvalBar';
 import { Board } from '../Board/Board';
-import { DeferredPhoneEngineStrip, DeferredPuzzleRunner } from '../DeferredAnalysisPanels';
+import { DeferredPhoneEngineStrip, DeferredPhoneMoveStrip, DeferredPuzzleRunner } from '../DeferredAnalysisPanels';
 import type { PuzzleStart } from '../Puzzles/puzzleStore';
 import { formatMaterialValue, formatCapturedTrayLabel, PIECE_NAMES } from '../../utils/material';
 import { formatRepetitionHeadline, formatRepetitionRule } from '../../utils/repetition';
 import { CLOUD_BOOK_SITE_NAME } from '../../utils/cloudBook';
 import { formatCaptureFreeHeadline, formatCaptureFreeRule } from '../../utils/captureFreeRule';
 import type { OpeningEntry } from '../../utils/openings';
-import type { GameResult } from '../../hooks/useXiangqi';
+import type { GameResult, MoveRecord } from '../../hooks/useXiangqi';
 import type { CloudPvReading } from '../../utils/cloudPv';
 import type { MaterialSummary } from '../../utils/material';
 import type { RepetitionReport } from '../../utils/repetition';
@@ -144,6 +144,11 @@ export interface BoardStageProps {
   cloudStandIn: CloudPvReading | null;
   handlePlayPvLine: (moves: string[], count: number) => void;
   openPhoneEngineLines: () => void;
+  /** The active line for the phone's move strip. */
+  moveHistory: readonly MoveRecord[];
+  currentMoveIndex: number;
+  rootFen: string;
+  jumpToMove: (index: number) => void;
   gameMode: GameMode;
   selectedPiece: PieceCode | null;
   selectedSquareText: string;
@@ -275,6 +280,10 @@ export function BoardStage({
   cloudStandIn,
   handlePlayPvLine,
   openPhoneEngineLines,
+  moveHistory,
+  currentMoveIndex,
+  rootFen,
+  jumpToMove,
   gameMode,
   selectedPiece,
   selectedSquareText,
@@ -744,7 +753,9 @@ export function BoardStage({
               />
             ) : null}
             <div className="position-dock" role="region" aria-label={t('dock.label')} tabIndex={isMobile ? 0 : undefined}>
-              <div className="position-stat position-stat-turn">
+              {/* Coach phones show this card only to say check or what the AI is doing (see App.css). */}
+              <div className="position-stat position-stat-turn"
+                data-alert={inCheck || (isMobile && aiPlayActive && boardAiStatusText) ? 'true' : undefined}>
                 <span>{t('dock.turn')}</span>
                 <strong>{sideToMoveText}</strong>
                 {/* On phones the floating pill would cover the header, so the AI state goes here. */}
@@ -861,6 +872,15 @@ export function BoardStage({
               </div>
             </div>
 
+            {isMobile && mobileView === 'board' && moveHistory.length > 0 && !drillAsking ? (
+              <DeferredPhoneMoveStrip
+                moves={moveHistory}
+                currentMoveIndex={currentMoveIndex}
+                rootFen={rootFen}
+                notationStyle={notationStyle}
+                onJump={jumpToMove}
+              />
+            ) : null}
             <div className="sr-only" role="status" aria-live="polite">{boardAnnouncement}</div>
           </div>
         </div>

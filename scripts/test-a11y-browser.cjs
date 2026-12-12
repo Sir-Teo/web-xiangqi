@@ -17,19 +17,9 @@ const axeSource = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8"
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"];
 const FAILING = new Set(["serious", "critical"]);
 
-/** Reported, not failed: each needs a layout change in App.tsx/App.css. Remove an entry once fixed. */
-const KNOWN = [
-  {
-    id: "target-size",
-    target: /resize-handle-(?:top|bottom)/,
-    why: "the toolbar and command-bar collapse handles are 14px tall; an ::after widens the hit area to 24px, which axe cannot see",
-  },
-  {
-    id: "target-size",
-    target: /aria-controls="new-game-menu-dialog"/,
-    why: "the command bar's collapse handle covers the top 7px of New Game (clicks there collapse the bar)",
-  },
-];
+/** Reported, not failed: each needs a layout change in App.tsx/App.css. Remove an entry once fixed.
+ *  Entries: { id: "<axe rule>", target: /<selector or html>/, why: "<reason>" }. */
+const KNOWN = [];
 
 const LAYOUTS = [
   { label: "1440px", options: { viewport: { width: 1440, height: 900 } }, phone: false },

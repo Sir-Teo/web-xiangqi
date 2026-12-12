@@ -205,12 +205,10 @@ import { BoardStage } from './components/shell/BoardStage';
 import { LeftPanel } from './components/shell/LeftPanel';
 import { useIncomingFiles } from './hooks/useIncomingFiles';
 import type { BoardImageRequest } from './utils/boardImageCommand';
+import { useLayoutMode } from './hooks/useLayoutMode';
+import { useSideColumnReveal } from './hooks/useSideColumnReveal';
+import { isSideTabShown } from './utils/layoutMode';
 
-/**
- * The app's single mobile breakpoint, shared with the CSS mobile queries. Short
- * coarse-pointer screens up to 960px (landscape phones) also count as mobile.
- */
-const MOBILE_LAYOUT_QUERY = '(max-width: 900px), (max-width: 960px) and (max-height: 500px) and (pointer: coarse)';
 const NO_OPENING_CANDIDATES: readonly { move: string }[] = [];
 
 
@@ -660,23 +658,10 @@ function App() {
   } = useXiangqi();
 
   const viewportWidth = viewportSize.width;
-  /**
-   * Mobile layout from the same media query as the CSS, so markup and stylesheet switch
-   * in the same frame (a debounced width left the board collapsed mid-resize).
-   */
-  const [isMobile, setIsMobile] = useState(() => (
-    typeof window === 'undefined' || typeof window.matchMedia !== 'function'
-      ? false
-      : window.matchMedia(MOBILE_LAYOUT_QUERY).matches
-  ));
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const query = window.matchMedia(MOBILE_LAYOUT_QUERY);
-    const onChange = (event: MediaQueryListEvent) => setIsMobile(event.matches);
-    setIsMobile(query.matches);
-    query.addEventListener('change', onChange);
-    return () => query.removeEventListener('change', onChange);
-  }, []);
+  // Phone, two columns (board plus one side column) or three; breakpoints in utils/layoutMode.
+  const layoutMode = useLayoutMode();
+  const isMobile = layoutMode === 'phone';
+  const isTwoColumn = layoutMode === 'two-column';
 
   // Re-scale panels to the window while they are still at the auto-picked width; leave
   // widths the reader has changed alone.
@@ -1149,9 +1134,10 @@ function App() {
   );
 
   const rightPanelOpen = rightWidth > 0;
-  const moveTreeVisible = isMobile
-    ? mobileView === 'analysis' && mobileAnalysisTab === 'moves'
-    : rightPanelOpen;
+  const leftPanelOpen = leftWidth > 0;
+  // Which side tabs are on screen, so hidden ones skip work (a chart re-rendering on every live score).
+  const sideTabState = { layout: layoutMode, mobileView, selectedTab: mobileAnalysisTab, leftPanelOpen, rightPanelOpen };
+  const moveTreeVisible = isSideTabShown('moves', sideTabState);
   const breadcrumbVisible = moveTreeVisible && analysisTab === 'tree';
 
   const graphBranchCounts = useMemo(() => {
@@ -1166,11 +1152,7 @@ function App() {
   }, [activeLineNodeIds, moveStructure]);
 
   const rootGraphBranchCount = moveStructure[rootNodeId]?.childrenIds.length ?? 0;
-  const leftPanelOpen = leftWidth > 0;
-  // Mirror panel visibility so a hidden chart does not re-render on every live score.
-  const graphVisible = isMobile
-    ? mobileView === 'analysis' && mobileAnalysisTab === 'graph'
-    : leftPanelOpen;
+  const graphVisible = isSideTabShown('graph', sideTabState);
   const cloudPanelVisible = isPageVisible && graphVisible && leftPanelTab === 'graph';
 
   // Panel widths go to CSS custom properties before first paint, so the panels do
@@ -3237,10 +3219,8 @@ function App() {
     applyUciLineAtNode(currentNodeId, moves.slice(0, count));
   }, [applyUciLineAtNode, clearBoardMarkers, currentNodeId, gameResult, isAiTurn]);
 
-  const openPhoneEngineLines = useCallback(() => {
-    setMobileAnalysisTab('engine');
-    setMobileView('analysis');
-  }, []);
+  // The right panel renders analysisTab, so the phone tab alone would show the move tree.
+  const openPhoneEngineLines = useCallback(() => openAnalysisPanel('engine'), [openAnalysisPanel]);
 
   const handleKeepPvLine = useCallback((moves: string[]) => {
     if (!isReady || gameResult || isAiTurn || reviewStatus === 'running') return;
@@ -3488,7 +3468,8 @@ function App() {
    * asked through the drill banner from the root.
    */
   const { cards: mistakeCards, update: updateMistakeQueue } = useMistakeQueue();
-  const trainVisible = leftPanelTab === 'train' && (isMobile ? mobileView === 'analysis' && mobileAnalysisTab === 'train' : leftPanelOpen);
+  const trainVisible = leftPanelTab === 'train' && isSideTabShown('train', sideTabState);
+  useSideColumnReveal(isTwoColumn, mobileAnalysisTab, leftPanelTab, setRightWidth, DEFAULT_RIGHT_PANEL_WIDTH);
   const [queueClock, setQueueClock] = useState(() => Date.now());
   useEffect(() => {
     if (!trainVisible) return;
@@ -4714,6 +4695,7 @@ function App() {
     <main
       className="app-shell"
       data-mobile-view={isMobile ? mobileView : undefined}
+      data-layout={layoutMode}
       data-assist-mode={assistMode}
       data-ui-density={uiDensity}
     >
@@ -4833,7 +4815,7 @@ function App() {
         initialFocus={newGameInitialFocus.current}
       />}
 
-      <div className="main-container" data-mobile-tab={isMobile ? mobileAnalysisTab : undefined}>
+      <div className="main-container" data-mobile-tab={isMobile || isTwoColumn ? mobileAnalysisTab : undefined}>
         <div className="main-workspace">
         <LeftPanel
           startLeftResize={startLeftResize}
@@ -5040,6 +5022,10 @@ function App() {
           cloudStandIn={cloudStandIn}
           handlePlayPvLine={handlePlayPvLine}
           openPhoneEngineLines={openPhoneEngineLines}
+          moveHistory={moveHistory}
+          currentMoveIndex={currentMoveIndex}
+          rootFen={rootFen}
+          jumpToMove={jumpToMove}
           gameMode={gameMode}
           selectedPiece={selectedPiece}
           selectedSquareText={selectedSquareText}
@@ -5068,6 +5054,7 @@ function App() {
 
         <MobileAnalysisNav
           isMobile={isMobile}
+          sideColumn={isTwoColumn}
           mobileView={mobileView}
           board={board}
           orientation={orientation}

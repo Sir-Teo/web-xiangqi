@@ -178,6 +178,11 @@ export const panels: AreaTranslation<typeof source> = {
 
     'panels.strip.playUpToTitle': 'Đi theo biến tốt nhất đến {move}',
     'panels.strip.playUpToLabel': 'Đi theo biến tốt nhất của engine đến nước {index}, {move}',
+    'panels.lines.label': 'Các biến của engine',
+    'panels.graph.summaryDisclosure': 'Trạng thái phân tích và thế cờ',
+    'panels.moveStrip.label': 'Các nước của biến này',
+    'panels.moveStrip.goTo': 'Đến {move}',
+    'panels.moveStrip.showHidden': 'Hiện các nước bị ẩn ({count})',
 
 
     'panels.graph.state': 'Trạng thái',

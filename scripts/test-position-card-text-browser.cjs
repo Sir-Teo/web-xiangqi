@@ -31,7 +31,10 @@ const settle = page => page.evaluate(() => new Promise(resolve => requestAnimati
             await page.evaluate(size => { document.documentElement.style.fontSize = size + 'px'; }, size); await settle(page);
             for (const selected of [false, true]) {
               if (selected) await page.locator('.hitbox[data-file="0"][data-rank="0"]').click();
+              // Coach mode on a phone folds the three cards away (App.css); there is nothing to fit.
+              if (mode === 'Coach' && width < 900) assert.equal(await page.locator('.position-stat-material').isVisible(), false, `${width}: Coach phones drop the Material card`);
               for (const field of await page.locator('.position-stat-turn > span, .position-stat-turn > strong, .position-stat-selection > span, .position-stat-selection > strong, .position-stat-material > span, .position-stat-material > strong').all()) {
+                if (!await field.isVisible()) continue;
                 await field.scrollIntoViewIfNeeded();
                 const info = await field.evaluate(node => {
                   const range = document.createRange(); range.selectNodeContents(node);
@@ -55,7 +58,7 @@ const settle = page => page.evaluate(() => new Promise(resolve => requestAnimati
             assert.ok(Math.abs(board.width / board.height - .9) < .02);
             if (size === 32) assert.ok(board.width >= (width === 844 ? 140 : 250), 'Keep a usable board with enlarged text');
             assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
-            await page.locator('.position-stat-selection').scrollIntoViewIfNeeded();
+            if (await page.locator('.position-stat-selection').isVisible()) await page.locator('.position-stat-selection').scrollIntoViewIfNeeded();
             await page.screenshot({ path: `/tmp/xiangqi-position-cards-${browserType.name()}-${width}-${mode}-${size}.png` });
           }
         }

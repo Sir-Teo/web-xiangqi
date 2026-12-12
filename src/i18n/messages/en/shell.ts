@@ -25,6 +25,8 @@ export const shell = {
     'shell.image.copyFailedLabel': 'The picture could not be copied. Download the PNG instead.',
     'shell.image.failed': 'PNG not saved',
     'shell.image.failedLabel': 'The picture of this position could not be made.',
+    'shell.sideTabs': 'Side panels',
+    'shell.cloudBookAbout': 'What it is and what it sends',
 } as const;
 
 registerEnglish(shell);

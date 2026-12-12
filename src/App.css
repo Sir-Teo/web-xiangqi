@@ -513,7 +513,7 @@ body.resizing * {
   }
 }
 
-/* Bleed the hit area to 24px on the constrained axis; the visible grip stays a 3px pill. */
+/* Bleed the side grips' hit area to 24px; the visible grip stays a 3px pill. */
 .resize-handle {
   --grip-bleed: 5px;
 }
@@ -523,13 +523,6 @@ body.resizing * {
   content: '';
   position: absolute;
   inset: 0 calc(-1 * var(--grip-bleed));
-}
-
-.resize-handle-top::after,
-.resize-handle-bottom::after {
-  content: '';
-  position: absolute;
-  inset: calc(-1 * var(--grip-bleed)) 0;
 }
 
 .resize-handle-left,
@@ -548,20 +541,42 @@ body.resizing * {
   left: -7px;
 }
 
+/* The toolbar and command-bar toggles are 64x24 tabs centred on the bar's edge, not full-width
+   strips: a strip over the bar's edge covered the top of its buttons (New Game) and was too short
+   to be a target. Each tab stays off its bar's buttons and reaches into the stage's padding; the
+   pill sits on the bar's edge. */
 .resize-handle-top,
 .resize-handle-bottom {
-  left: 0;
-  right: 0;
-  height: 14px;
+  left: 50%;
+  width: 64px;
+  height: 24px;
+  margin-left: -32px;
   cursor: pointer;
 }
 
-.resize-handle-top {
-  top: -7px;
+/* Toolbar: buttons end 8px above its bottom edge; the stage pads the board 16px below it. */
+.resize-handle-bottom {
+  bottom: -16px;
+  align-items: flex-start;
+  padding-top: 7px;
 }
 
-.resize-handle-bottom {
-  bottom: -7px;
+/* Command bar: buttons start 7px below its top edge; stop a pixel short of them. */
+.resize-handle-top {
+  top: -18px;
+  align-items: flex-end;
+  padding-bottom: 5px;
+}
+
+/* A collapsed bar is 0px tall at the window's edge: the tab sits wholly inside the window. */
+.top.hidden .resize-handle-bottom {
+  bottom: -24px;
+  padding-top: 2px;
+}
+
+.bottom.hidden .resize-handle-top {
+  top: -24px;
+  padding-bottom: 2px;
 }
 
 .resize-pill {
@@ -7417,6 +7432,15 @@ summary:active {
     padding: 1rem var(--space-lg) 0.5rem;
   }
 
+  /* A collapsed bar's toggle tab lies over the stage's edge; keep it off the board and dock. */
+  .app-shell:has(> .top.hidden) .board-stage {
+    padding-top: calc(24px + 0.5rem);
+  }
+
+  .app-shell:has(> .bottom.hidden) .board-stage {
+    padding-bottom: calc(24px + 0.25rem);
+  }
+
   .board-workspace {
     gap: 1.05rem;
   }
@@ -7704,6 +7728,79 @@ summary:active {
   }
 }
 
+/* === Engine lines above the move list (Panels/EngineLinesStrip) ===
+   Score, standing and the first moves of each line on one row; long lines wrap under the moves. */
+.engine-lines-strip {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  flex-shrink: 0;
+}
+
+.engine-lines-strip-loading {
+  /* One line's height while the code loads, so the move list does not jump. */
+  min-height: 2.25rem;
+}
+
+.engine-strip-line {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 0.45rem;
+  min-width: 0;
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.engine-strip-score {
+  min-width: 2.6rem;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.engine-strip-score-positive {
+  color: var(--quality-best);
+}
+
+.engine-strip-score-negative {
+  color: var(--quality-blunder);
+}
+
+.engine-strip-score-even {
+  color: var(--text-secondary);
+}
+
+.engine-strip-standing {
+  color: var(--text-tertiary);
+  font-size: 0.66rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.engine-strip-standing-best {
+  color: var(--accent);
+}
+
+.engine-strip-moves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.3rem;
+  min-width: 0;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+}
+
+.engine-lines-empty {
+  margin: 0;
+  color: var(--text-tertiary);
+  font-size: 0.74rem;
+}
+
 /* Coach mode's folded engine diagnostics (see EngineDiagnosticsFrame). */
 .engine-diagnostics-disclosure {
   margin-top: 0.5rem;
@@ -7718,6 +7815,52 @@ summary:active {
 }
 
 .engine-diagnostics-disclosure[open] > summary {
+  margin-bottom: 0.4rem;
+}
+
+/* Coach mode folds the graph's State and Position cards and the cloud book's
+   explanation into disclosures; Pro mode shows them outright. */
+.graph-summary-disclosure,
+.cloud-book-about {
+  margin: 0.25rem 0 0;
+}
+
+.graph-summary-disclosure > summary,
+.cloud-book-about > summary {
+  cursor: pointer;
+  width: fit-content;
+  min-height: 24px;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.74rem;
+  color: var(--text-tertiary);
+}
+
+.graph-summary-disclosure > summary::before,
+.cloud-book-about > summary::before {
+  content: "\25B8";
+  font-size: 0.7em;
+  transition: transform 120ms ease;
+}
+
+.graph-summary-disclosure[open] > summary::before,
+.cloud-book-about[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.graph-summary-disclosure > summary::-webkit-details-marker,
+.cloud-book-about > summary::-webkit-details-marker {
+  display: none;
+}
+
+.graph-summary-disclosure > summary,
+.cloud-book-about > summary {
+  list-style: none;
+}
+
+.graph-summary-disclosure[open] > summary,
+.cloud-book-about[open] > summary {
   margin-bottom: 0.4rem;
 }
 
@@ -7877,5 +8020,303 @@ summary:active {
 @media (max-width: 359px) {
   .mobile-analysis-tabs .mobile-tab-btn svg {
     display: none;
+  }
+}
+
+/* === Two columns (utils/layoutMode.ts): the board and one side column ===
+   The six phone tabs head the column and pick which panel fills it; both panels sit in the same cell,
+   which takes the right panel's width, so its grip resizes the column whichever tab is open. */
+[data-layout="two-column"] .main-workspace {
+  display: grid;
+  /* The board keeps its floor (as .board-stage claims it with three columns); the column gives way. */
+  grid-template-columns:
+    minmax(calc(var(--board-min-width) + 2 * var(--eval-bar-room) + 2 * var(--space-lg)), 1fr)
+    minmax(0, var(--right-panel-w, 320px));
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+[data-layout="two-column"] .board-stage {
+  grid-column: 1;
+  grid-row: 1 / -1;
+}
+
+[data-layout="two-column"] .panel.left,
+[data-layout="two-column"] .panel.right {
+  grid-column: 2;
+  grid-row: 2;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+}
+
+[data-layout="two-column"] .main-container:is([data-mobile-tab="moves"], [data-mobile-tab="review"], [data-mobile-tab="engine"]) .panel.left {
+  display: none;
+}
+
+/* A left-hand tab: the right panel stays for its grip only, so the column can still be resized. */
+[data-layout="two-column"] .main-container:is([data-mobile-tab="graph"], [data-mobile-tab="library"], [data-mobile-tab="train"]) .panel.right {
+  z-index: 5;
+  pointer-events: none;
+}
+
+[data-layout="two-column"] .main-container:is([data-mobile-tab="graph"], [data-mobile-tab="library"], [data-mobile-tab="train"]) .panel.right > .panel-inner {
+  visibility: hidden;
+}
+
+[data-layout="two-column"] .panel.right > .resize-handle {
+  pointer-events: auto;
+}
+
+/* The left panel's own grip would sit on the window edge; the column's grip is the right panel's. */
+[data-layout="two-column"] .panel.left > .resize-handle {
+  display: none;
+}
+
+/* A left panel collapsed in three columns still fills the shared column. */
+[data-layout="two-column"] .panel.left > .panel-inner {
+  opacity: 1 !important;
+  border-left: 1px solid var(--border-subtle);
+  box-shadow: -1px 0 0 var(--border-subtle);
+}
+
+/* The six tabs replace each panel's own; display: contents keeps the right panel's h2 for its label. */
+[data-layout="two-column"] .panel-header-tabs {
+  display: contents;
+}
+
+[data-layout="two-column"] .panel-header-tabs > .analysis-tab-strip {
+  display: none;
+}
+
+[data-layout="two-column"] .panel-header-tabs > h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Two rows of three: the right panel's tabs, then the left panel's. */
+[data-layout="two-column"] .mobile-analysis-tabs {
+  grid-column: 2;
+  grid-row: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.3rem;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0.5rem var(--space-md);
+  background: var(--bg-panel);
+  border-left: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  position: relative;
+  z-index: 4;
+}
+
+/* Collapsed with the column: only the grip is left to bring it back. */
+[data-layout="two-column"] .main-workspace:has(> .panel.right > .resize-handle[data-collapsed="true"]) .mobile-analysis-tabs {
+  visibility: hidden;
+}
+
+[data-layout="two-column"] .mobile-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-width: 0;
+  min-height: 2rem;
+  padding: 0.34rem 0.36rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+[data-layout="two-column"] .mobile-tab-btn > svg {
+  flex-shrink: 0;
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+[data-layout="two-column"] .mobile-tab-btn.active {
+  border-color: var(--accent-muted);
+  background: var(--accent-subtle);
+  color: var(--accent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-layout="two-column"] .mobile-tab-btn:hover:not(.active) {
+    border-color: var(--border-default);
+    color: var(--text-primary);
+  }
+}
+
+@media (forced-colors: active) {
+  [data-layout="two-column"] .mobile-tab-btn[aria-selected="true"] {
+    border: 3px double Highlight;
+  }
+}
+
+/* === Phone move strip (Board/PhoneMoveStrip) ===
+   The active line on one scrolling row under the board, the viewed move centred. Phones only. */
+.phone-move-strip {
+  width: 100%;
+  min-height: 2.4rem;
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.15rem 0.3rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  box-sizing: border-box;
+}
+
+.phone-move-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.phone-move,
+.phone-move-gap {
+  flex: 0 0 auto;
+  min-width: 32px;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0 0.4rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.phone-move-number {
+  color: var(--text-tertiary);
+  font-size: 0.72rem;
+}
+
+.phone-move-current {
+  border-color: var(--border-accent);
+  background: var(--accent-subtle);
+  color: var(--accent);
+}
+
+.phone-move-gap {
+  color: var(--text-tertiary);
+}
+
+@media (forced-colors: active) {
+  .phone-move-current {
+    border: 2px solid Highlight;
+  }
+}
+
+/* Coach phones: the header names the side to move and the board shows the selection, so the dock
+   keeps only what needs saying now: check, the AI's state, a refused move's rule, repetition. */
+@media (max-width: 900px),
+       (max-width: 960px) and (max-height: 500px) and (pointer: coarse) {
+  [data-mobile-view="board"][data-assist-mode="coach"] .position-dock > :is(
+    .position-stat-turn:not([data-alert]),
+    .position-stat-selection:not(:has(.position-warning)),
+    .position-stat-material
+  ) {
+    display: none;
+  }
+
+  [data-mobile-view="board"][data-assist-mode="coach"] .position-dock,
+  [data-mobile-view="board"][data-assist-mode="coach"] .board-workspace .position-dock {
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+
+  [data-mobile-view="board"][data-assist-mode="coach"] .position-dock > .position-stat {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  /* Nothing left to say: drop the region and its tab stop. The AI hint keeps it for its live region. */
+  [data-mobile-view="board"][data-assist-mode="coach"] .position-dock:not(:has(
+    > .position-stat-turn[data-alert],
+    > .position-stat-selection .position-warning,
+    > .position-stat-repetition,
+    > [data-testid="mobile-hint-status"],
+    > .capture-trays .captured-piece
+  )) {
+    display: none;
+  }
+}
+
+/* Landscape phones: the strips join the header, dock and nav in the side column, or the board's
+   column takes them and covers them. Rows: header, engine strip, move strip, dock, nav. */
+@media (max-width: 900px) and (max-height: 500px) and (orientation: landscape),
+       (max-width: 960px) and (max-height: 500px) and (pointer: coarse) and (orientation: landscape) {
+  [data-mobile-view="board"] .board-stage,
+  [data-mobile-view="board"] .board-stage:has(> .beginner-guide) {
+    grid-template-rows: minmax(52px, auto) auto auto minmax(0, 1fr) minmax(44px, auto);
+    row-gap: 6px;
+  }
+
+  [data-mobile-view="board"] .board-stage:has(> .beginner-guide) {
+    grid-template-rows: minmax(52px, auto) auto auto minmax(0, 1fr) auto minmax(44px, auto);
+  }
+
+  [data-mobile-view="board"] .board-workspace .board-wrap,
+  [data-mobile-view="board"] .board-stage:has(> .beginner-guide) .board-workspace .board-wrap {
+    grid-row: 1 / -1;
+  }
+
+  [data-mobile-view="board"] .board-workspace > .phone-engine-strip {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  [data-mobile-view="board"] .board-workspace > .phone-move-strip {
+    grid-column: 2;
+    grid-row: 3;
+  }
+
+  [data-mobile-view="board"] .position-dock,
+  [data-mobile-view="board"] .board-workspace-drill .drill-banner {
+    grid-row: 4;
+  }
+
+  [data-mobile-view="board"] .mobile-board-nav {
+    grid-row: 5;
+  }
+
+  [data-mobile-view="board"] .mobile-board-action-menu {
+    grid-row: 2 / -1;
+  }
+
+  [data-mobile-view="board"] .board-stage:has(> .beginner-guide) > .beginner-guide {
+    grid-row: 5;
+  }
+
+  [data-mobile-view="board"] .board-stage:has(> .beginner-guide) .mobile-board-nav {
+    grid-row: 6;
   }
 }
