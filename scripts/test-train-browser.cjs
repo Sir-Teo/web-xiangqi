@@ -101,7 +101,29 @@ const stored = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(
       assert.equal(await page.locator('button[aria-label^="e8,"]').first().getAttribute('aria-label').then((label) => /horse/i.test(label)), true);
       await page.close();
     }
-    console.log('PASS: saved mistakes are asked, graded and rescheduled; classic endgames start a game against the engine');
+    // Storage refuses the graded card: the saved card stays as it was and the Train tab says so.
+    {
+      const page = await openWithQueue(browser, [card()]);
+      await page.getByTestId('left-panel-tab-train').click();
+      await page.evaluate((key) => {
+        const setItem = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (name, value) {
+          if (name === key) throw new DOMException('Full', 'QuotaExceededError');
+          return setItem.call(this, name, value);
+        };
+      }, QUEUE_KEY);
+      await page.getByTestId('train-practise-btn').click();
+      await page.locator('.drill-banner').waitFor();
+      await play(page, 'h2', 'e2');
+      await page.getByText("is the engine's move").waitFor();
+      await page.getByTestId('drill-next-btn').click();
+      await page.getByTestId('drill-close-btn').click();
+      await page.getByTestId('left-panel-tab-train').click();
+      await page.getByTestId('train-panel').getByRole('alert').filter({ hasText: 'Could not save your mistakes' }).waitFor();
+      assert.equal((await stored(page))[0].reps, 0, 'The saved card is the one storage kept');
+      await page.close();
+    }
+    console.log('PASS: saved mistakes are asked, graded and rescheduled; classic endgames start a game against the engine; a refused save is reported');
   } finally {
     await browser.close();
   }

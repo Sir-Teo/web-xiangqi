@@ -3541,7 +3541,7 @@ function App() {
    * Saved mistakes (utils/mistakeQueue): fed by finished reviews, drawn by the Train tab,
    * asked through the drill banner from the root.
    */
-  const { cards: mistakeCards, update: updateMistakeQueue } = useMistakeQueue();
+  const { cards: mistakeCards, saveFailed: mistakeSaveFailed, update: updateMistakeQueue } = useMistakeQueue();
   const trainVisible = leftPanelTab === 'train' && isSideTabShown('train', sideTabState);
   useSideColumnReveal(isTwoColumn, mobileAnalysisTab, leftPanelTab, setRightWidth, DEFAULT_RIGHT_PANEL_WIDTH);
   const [queueClock, setQueueClock] = useState(() => Date.now());
@@ -4849,6 +4849,7 @@ function App() {
           bookHelpHidden={bookHelpHidden}
           dueMistakeCount={dueMistakeCount}
           mistakeCards={mistakeCards}
+          mistakeSaveFailed={mistakeSaveFailed}
           nextMistakeDueAt={nextMistakeDueAt}
           queueClock={queueClock}
           startPuzzleSession={startPuzzleSession}

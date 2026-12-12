@@ -7962,6 +7962,12 @@ summary:active {
   color: var(--text-primary);
 }
 
+/* The saved mistakes could not be written; theme-aware, like other danger text. */
+.train-save-error {
+  color: var(--danger);
+  font-weight: 600;
+}
+
 .train-endgames {
   display: grid;
   gap: 0.35rem;

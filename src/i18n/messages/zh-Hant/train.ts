@@ -69,6 +69,7 @@ export const train: AreaTranslation<typeof source> = {
     // Moved from the core catalogue: only this area's lazily loaded screens use them.
     'train.mistakes': '你的失誤',
     'train.empty': '復盤一盤棋後，其中的錯著和敗著會收集到這裡。每道題都會反覆出現，直到你找到更好的著法：答錯很快再來，答對則隔一天、三天、一週後再來。',
+    'train.saveFailed': '無法儲存你的失誤：瀏覽器儲存空間已滿或被封鎖。已經儲存的仍然保留。',
     'train.dueCount': '{count} 題待練',
     'train.ofSaved': '共 {total} 題',
     'train.nextIn': '{wait}後到期',

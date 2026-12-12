@@ -2,22 +2,21 @@ import { useCallback, useEffect, useState } from 'react';
 import { MISTAKE_QUEUE_STORAGE_KEY, parseMistakeQueue, type MistakeCard } from '../utils/mistakeQueue';
 import { readStorage, writeStorage } from '../utils/storage';
 
-export const MISTAKE_QUEUE_SAVE_ERROR = 'Could not save your mistake cards: browser storage is full or blocked. Your saved cards were kept.';
-
 interface MistakeQueueState {
     cards: MistakeCard[];
-    saveError: string | null;
+    /** The last change could not be saved; the Train panel says so in the reader's language. */
+    saveFailed: boolean;
 }
 
 function readQueue(): MistakeQueueState {
-    return { cards: parseMistakeQueue(readStorage(MISTAKE_QUEUE_STORAGE_KEY)), saveError: null };
+    return { cards: parseMistakeQueue(readStorage(MISTAKE_QUEUE_STORAGE_KEY)), saveFailed: false };
 }
 
 /**
  * The saved-mistake queue (see utils/mistakeQueue), kept in localStorage and
  * in step with other tabs. `update` takes the next queue from the current one,
  * so two answers in a row never write over each other. A change storage refuses
- * is dropped and reported in `saveError`, so the cards shown are the saved ones.
+ * is dropped and reported in `saveFailed`, so the cards shown are the saved ones.
  */
 export function useMistakeQueue() {
     const [queue, setQueue] = useState(readQueue);
@@ -27,8 +26,8 @@ export function useMistakeQueue() {
             const cards = next(previous.cards);
             if (cards === previous.cards) return previous;
             return writeStorage(MISTAKE_QUEUE_STORAGE_KEY, JSON.stringify(cards))
-                ? { cards, saveError: null }
-                : { cards: previous.cards, saveError: MISTAKE_QUEUE_SAVE_ERROR };
+                ? { cards, saveFailed: false }
+                : { cards: previous.cards, saveFailed: true };
         });
     }, []);
 
@@ -43,5 +42,5 @@ export function useMistakeQueue() {
         return () => window.removeEventListener('storage', onStorage);
     }, []);
 
-    return { cards: queue.cards, saveError: queue.saveError, update };
+    return { cards: queue.cards, saveFailed: queue.saveFailed, update };
 }

@@ -61,6 +61,7 @@ export interface LeftPanelProps {
   bookHelpHidden?: boolean;
   dueMistakeCount: number;
   mistakeCards: MistakeCard[];
+  mistakeSaveFailed: boolean;
   nextMistakeDueAt: number | null;
   queueClock: number;
   startPuzzleSession: () => void;
@@ -155,6 +156,7 @@ export function LeftPanel({
   bookHelpHidden = false,
   dueMistakeCount,
   mistakeCards,
+  mistakeSaveFailed,
   nextMistakeDueAt,
   queueClock,
   startPuzzleSession,
@@ -321,6 +323,7 @@ export function LeftPanel({
               <DeferredTrainPanel
                 dueCount={dueMistakeCount}
                 totalCount={mistakeCards.length}
+                saveFailed={mistakeSaveFailed}
                 nextDueAt={nextMistakeDueAt}
                 now={queueClock}
                 onPractise={startPuzzleSession}

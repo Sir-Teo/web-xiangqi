@@ -67,21 +67,21 @@ async function mountQueue() {
     const render = () => { fakeReact.rewind(); return hook.useMistakeQueue(); };
     const first = render();
     for (const effect of fakeReact.effects.splice(0)) effect();
-    return { update: first.update, render, saveError: hook.MISTAKE_QUEUE_SAVE_ERROR };
+    return { update: first.update, render };
 }
 
 it('keeps a change storage refuses out of memory and reports it', async () => {
     const queue = await mountQueue();
     storage.full = true;
     queue.update(addOne);
-    expect(queue.render()).toMatchObject({ cards: [], saveError: queue.saveError });
+    expect(queue.render()).toMatchObject({ cards: [], saveFailed: true });
     expect(storage.getItem(MISTAKE_QUEUE_STORAGE_KEY)).toBeNull();
 
     storage.full = false;
     queue.update(addOne);
     const saved = queue.render();
     expect(saved.cards).toHaveLength(1);
-    expect(saved.saveError).toBeNull();
+    expect(saved.saveFailed).toBe(false);
     expect(JSON.parse(storage.getItem(MISTAKE_QUEUE_STORAGE_KEY)!)).toEqual(saved.cards);
 });
 

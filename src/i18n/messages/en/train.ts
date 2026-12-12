@@ -69,6 +69,7 @@ export const train = {
     // Moved from the core catalogue: only this area's lazily loaded screens use them.
     'train.mistakes': 'Your mistakes',
     'train.empty': 'Review a game and its mistakes and blunders land here. Each comes back until you find the better move: soon if you miss it, a day, then three, then a week later as you keep finding it.',
+    'train.saveFailed': 'Could not save your mistakes: browser storage is full or blocked. The ones already saved are kept.',
     'train.dueCount': '{count} due',
     'train.ofSaved': 'of {total} saved',
     'train.nextIn': 'next in {wait}',

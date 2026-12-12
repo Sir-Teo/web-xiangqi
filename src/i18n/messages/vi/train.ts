@@ -69,6 +69,7 @@ export const train: AreaTranslation<typeof source> = {
     // Moved from the core catalogue: only this area's lazily loaded screens use them.
     'train.mistakes': 'Lỗi của bạn',
     'train.empty': 'Đánh giá một ván cờ, các nước sai và nước hỏng sẽ được lưu ở đây. Mỗi bài sẽ quay lại cho đến khi bạn tìm ra nước tốt hơn: sớm nếu bạn trả lời sai, rồi sau một ngày, ba ngày, một tuần khi bạn vẫn trả lời đúng.',
+    'train.saveFailed': 'Không lưu được các lỗi của bạn: bộ nhớ trình duyệt đã đầy hoặc bị chặn. Những lỗi đã lưu vẫn được giữ.',
     'train.dueCount': '{count} bài đến hạn',
     'train.ofSaved': 'trong {total} bài đã lưu',
     'train.nextIn': 'bài tiếp theo sau {wait}',

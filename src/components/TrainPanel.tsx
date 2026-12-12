@@ -11,6 +11,8 @@ export interface TrainPanelProps {
     /** When the next saved mistake comes due, if none is due now. */
     nextDueAt: number | null;
     now: number;
+    /** The last change to the saved mistakes could not be saved. */
+    saveFailed?: boolean;
     onPractise: () => void;
     onPlayEndgame: (endgame: ClassicEndgame) => void;
     /** Opens a puzzle on the board (components/Puzzles/PuzzleRunner). */
@@ -29,7 +31,7 @@ function formatWait(ms: number, t: Translate): string {
  * Practice tab: puzzles and the daily puzzle (utils/puzzles), reviewed mistakes on a spaced
  * schedule (utils/mistakeQueue) and classic endgames against the engine (utils/classicEndgames).
  */
-export function TrainPanel({ dueCount, totalCount, nextDueAt, now, onPractise, onPlayEndgame, onStartPuzzle }: TrainPanelProps) {
+export function TrainPanel({ dueCount, totalCount, nextDueAt, now, saveFailed = false, onPractise, onPlayEndgame, onStartPuzzle }: TrainPanelProps) {
     const { t, locale, endgame: endgameText } = useI18n();
     const chinese = locale === 'zh-Hans' || locale === 'zh-Hant';
     return (
@@ -37,6 +39,7 @@ export function TrainPanel({ dueCount, totalCount, nextDueAt, now, onPractise, o
             {onStartPuzzle ? <PuzzleSection now={now} onStart={onStartPuzzle} /> : null}
             <section className="train-section" aria-labelledby="train-mistakes-heading">
                 <h3 id="train-mistakes-heading">{t('train.mistakes')}</h3>
+                {saveFailed ? <p className="train-copy train-save-error" role="alert">{t('train.saveFailed')}</p> : null}
                 {totalCount === 0 ? (
                     <p className="train-copy">{t('train.empty')}</p>
                 ) : (
