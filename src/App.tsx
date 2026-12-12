@@ -14,7 +14,6 @@ import { captureStudyAnalysis, sameStudyAnalysis } from './utils/studyAnalysis';
 import type { StudyNotesViewState } from './components/StudyNotes';
 import { collectStudyNotes } from './utils/studyNotes';
 import { normalizeGameMetadata } from './utils/gameMetadata';
-import type { LibrarySearchFocusRequest, LibraryViewState } from './components/Library/LibraryPanel';
 import { writeStorage } from './utils/storage';
 import { DeferredNewGameDialog as NewGameDialog, DeferredSettingsDialog as SettingsDialog, DeferredRuleLessons as RuleLessons, DeferredBoardEditor as BoardEditor } from './components/DeferredDialogs';
 import { hasMoveTreeLine } from './utils/appendMoveTreeLine';
@@ -52,13 +51,7 @@ import { reviewEngineDetailText, reviewQualityCountText } from './utils/reviewSu
 import { formatMaterialValue, isPieceCode, summarizeMaterial, type PieceCode } from './utils/material';
 import { createSavedMoveTreeSerializer, serializeSavedMoveTree } from './utils/savedMoveTree';
 import { pgnDownloadFilename } from './utils/pgnFilename';
-import {
-  DEFAULT_PANEL_WIDTH,
-  PANEL_KEYBOARD_STEP,
-  clampPanelWidth,
-  initialPanelWidth,
-  stepPanelWidth
-} from './utils/panelWidth';
+import { initialPanelWidth } from './utils/panelWidth';
 import { getOpeningCandidates, matchOpening } from './utils/openings';
 import { savedGameLine, savedGamePositionResult } from './utils/savedGameLine';
 import { useLibraryExplorer } from './hooks/useLibraryExplorer';
@@ -166,10 +159,10 @@ import { BoardStage } from './components/shell/BoardStage';
 import { LeftPanel } from './components/shell/LeftPanel';
 import { useIncomingFiles } from './hooks/useIncomingFiles';
 import type { BoardImageRequest } from './utils/boardImageCommand';
-import { useLayoutMode } from './hooks/useLayoutMode';
 import { useSideColumnReveal } from './hooks/useSideColumnReveal';
 import { isSideTabShown } from './utils/layoutMode';
 import { usePreferences } from './hooks/usePreferences';
+import { DEFAULT_LEFT_PANEL_WIDTH, DEFAULT_RIGHT_PANEL_WIDTH, usePanelLayout } from './hooks/usePanelLayout';
 
 const NO_OPENING_CANDIDATES: readonly { move: string }[] = [];
 
@@ -186,10 +179,8 @@ const AI_SPEED_MS: Record<Exclude<AiSpeed, 'step'>, number> = {
 };
 /** index.html's own title, which the tab returns to between prompts. */
 const FILE_LABELS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'] as const;
-const DEFAULT_LEFT_PANEL_WIDTH = DEFAULT_PANEL_WIDTH;
 /** Saved mistakes asked in one sitting, at most. */
 const PUZZLE_SESSION_SIZE = 10;
-const DEFAULT_RIGHT_PANEL_WIDTH = DEFAULT_PANEL_WIDTH;
 /**
  * One line about the picked-up piece in coach mode, naming the restrictions the
  * rules engine enforces on it.
@@ -305,17 +296,15 @@ function App() {
     setEngineRequested(true);
     setWorkspaceMode('analysis');
   }, [setEngineRequested]);
-  const [leftWidth, setLeftWidth] = useState(() => initialPanelWidth(DEFAULT_LEFT_PANEL_WIDTH));
-  const [rightWidth, setRightWidth] = useState(() => initialPanelWidth(DEFAULT_RIGHT_PANEL_WIDTH));
-  const [topPanelOpen, setTopPanelOpen] = useState(true);
-  const [bottomPanelOpen, setBottomPanelOpen] = useState(true);
-  const [analysisTab, setAnalysisTab] = useState<'tree' | 'review' | 'engine'>('tree');
-  const [mobileView, setMobileView] = useState<'board' | 'analysis'>('board');
-  const showMobileBoard = useCallback(() => setMobileView('board'), []);
-  const [mobileAnalysisTab, setMobileAnalysisTab] = useState<'moves' | 'review' | 'engine' | 'graph' | 'library' | 'train'>('moves');
+  const { leftWidth, setLeftWidth, rightWidth, setRightWidth, topPanelOpen, setTopPanelOpen, bottomPanelOpen,
+    setBottomPanelOpen, analysisTab, setAnalysisTab, mobileView, setMobileView, showMobileBoard,
+    setMobileAnalysisTab, mobileAnalysisTab, showMobileBoardActionMenu, setShowMobileBoardActionMenu, leftPanelTab,
+    setLeftPanelTab, libraryViewState, rememberLibraryViewState, setLibrarySearchRequest, librarySearchRequest,
+    handleLibrarySearchFocused, setViewportSize, viewportSize, layoutMode, isMobile, isTwoColumn, openGraphPanel,
+    openLibraryPanel, openAnalysisPanel, handleTablistKeyDown, handleLeftResizeKeyDown, handleRightResizeKeyDown,
+    startLeftResize, startRightResize } = usePanelLayout();
   const [userHighlights, setUserHighlights] = useState<BoardSquare[]>([]);
   const [userArrows, setUserArrows] = useState<BoardArrow[]>([]);
-  const [showMobileBoardActionMenu, setShowMobileBoardActionMenu] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showCommandPalette, setShowCommandPalette] = useState(false);
   // The palette offers Copy PGN and the share commands: fetch the exporter while it is open.
@@ -342,20 +331,7 @@ function App() {
   const mobileActionMenuInitialFocus = useRef<'first' | 'last'>('first');
 
   const newGameDialogRef = useRef<HTMLDivElement | null>(null);
-  const [leftPanelTab, setLeftPanelTab] = useState<'graph' | 'library' | 'train'>('graph');
-  // Keep search choices and revealed pages while the library unmounts. A ref
-  // avoids rerendering the board on each keystroke; a fresh page starts clear.
-  const libraryViewState = useRef<LibraryViewState | undefined>(undefined);
-  const rememberLibraryViewState = useCallback((filters: LibraryViewState) => { libraryViewState.current = filters; }, []);
-  const [librarySearchRequest, setLibrarySearchRequest] = useState<LibrarySearchFocusRequest>();
-  const handleLibrarySearchFocused = useCallback((request: LibrarySearchFocusRequest) => {
-    setLibrarySearchRequest(current => current === request ? undefined : current);
-  }, []);
   const [graphLoadSweepToken, setGraphLoadSweepToken] = useState(0);
-  const [viewportSize, setViewportSize] = useState(() => ({
-    width: typeof window === 'undefined' ? 1280 : window.innerWidth,
-    height: typeof window === 'undefined' ? 800 : window.innerHeight,
-  }));
   const [isPageVisible, setIsPageVisible] = useState(() => (
     typeof document === 'undefined' ? true : !document.hidden
   ));
@@ -472,29 +448,6 @@ function App() {
     captureTreeSnapshot,
     restoreDeletedSubtree,
   } = useXiangqi();
-
-  const viewportWidth = viewportSize.width;
-  // Phone, two columns (board plus one side column) or three; breakpoints in utils/layoutMode.
-  const layoutMode = useLayoutMode();
-  const isMobile = layoutMode === 'phone';
-  const isTwoColumn = layoutMode === 'two-column';
-
-  // Re-scale panels to the window while they are still at the auto-picked width; leave
-  // widths the reader has changed alone.
-  const autoLeftWidthRef = useRef(leftWidth);
-  const autoRightWidthRef = useRef(rightWidth);
-  useEffect(() => {
-    const nextLeft = initialPanelWidth(DEFAULT_LEFT_PANEL_WIDTH);
-    const nextRight = initialPanelWidth(DEFAULT_RIGHT_PANEL_WIDTH);
-    if (leftWidth === autoLeftWidthRef.current && leftWidth !== nextLeft) {
-      autoLeftWidthRef.current = nextLeft;
-      setLeftWidth(nextLeft);
-    }
-    if (rightWidth === autoRightWidthRef.current && rightWidth !== nextRight) {
-      autoRightWidthRef.current = nextRight;
-      setRightWidth(nextRight);
-    }
-  }, [viewportWidth, leftWidth, rightWidth]);
   const currentLineMoves = useMemo(() => {
     return activeLineNodeIds
       .slice(0, currentMoveIndex + 1)
@@ -705,7 +658,7 @@ function App() {
     setReviewedLineNodeIds(activeLineNodeIds);
     setAnalysisTab('review');
     setMobileAnalysisTab('review');
-  }, [activeLineNodeIds, completeReview, resetReviewController, reviewEngineSummary, setNodeReviewDataBulk, treeNodes]);
+  }, [activeLineNodeIds, completeReview, resetReviewController, reviewEngineSummary, setNodeReviewDataBulk, treeNodes, setAnalysisTab, setMobileAnalysisTab]);
 
   const handleEngineWorkerError = useCallback((message: string) => {
     const now = Date.now();
@@ -1083,13 +1036,13 @@ function App() {
     if (!engineEnabled && analysisTab === 'engine') {
       setAnalysisTab('tree');
     }
-  }, [engineEnabled, analysisTab]);
+  }, [engineEnabled, analysisTab, setAnalysisTab]);
 
   useEffect(() => {
     if (!engineEnabled && mobileAnalysisTab === 'engine') {
       setMobileAnalysisTab('moves');
     }
-  }, [engineEnabled, mobileAnalysisTab]);
+  }, [engineEnabled, mobileAnalysisTab, setMobileAnalysisTab]);
 
   // A finished review is cleared only once a move it describes leaves the tree.
   useEffect(() => {
@@ -1139,7 +1092,7 @@ function App() {
     if (!showMobileBoardActionMenu) return;
     if (isMobile && mobileView === 'board') return;
     setShowMobileBoardActionMenu(false);
-  }, [isMobile, mobileView, showMobileBoardActionMenu]);
+  }, [isMobile, mobileView, showMobileBoardActionMenu, setShowMobileBoardActionMenu]);
 
   useEffect(() => {
     if (gameResult) {
@@ -1205,7 +1158,7 @@ function App() {
       document.removeEventListener('visibilitychange', onVisibilityChange);
       if (resizeTimer !== undefined) clearTimeout(resizeTimer);
     };
-  }, [clearAnalysisDeepenTimer, clearQueuedSearch, hasCurrentDeepResult, setFenError, setMoveLineError, stopSearch]);
+  }, [clearAnalysisDeepenTimer, clearQueuedSearch, hasCurrentDeepResult, setFenError, setMoveLineError, stopSearch, setShowMobileBoardActionMenu, setViewportSize]);
 
 
   const prevMoveIndexRef = useRef(currentMoveIndex);
@@ -1520,7 +1473,7 @@ function App() {
     }
 
     reviewControllerRef.current = startReviewController([rootNodeId, ...activeLineNodeIds]);
-  }, [activeLineNodeIds, applyBestMoveRef, clearPvLines, clearWdl, completeReview, currentLineSignature, engineEnabled, isAiMode, isReady, resetReviewController, reviewEngineSummary, rootNodeId, setOption, startReview, stopAnalysis, treeNodes]);
+  }, [activeLineNodeIds, applyBestMoveRef, clearPvLines, clearWdl, completeReview, currentLineSignature, engineEnabled, isAiMode, isReady, resetReviewController, reviewEngineSummary, rootNodeId, setOption, startReview, stopAnalysis, treeNodes, setAnalysisTab, setMobileAnalysisTab, setMobileView]);
 
   const clearBoardMarkers = useCallback(() => {
     setUserHighlights((prev) => prev.length ? [] : prev);
@@ -1658,152 +1611,10 @@ function App() {
     setGameMetadata(gameMetadata);
     setGraphLoadSweepToken((token) => token + 1);
     setMobileView('board');
-  }, [currentLineMoves, gameMetadata, setGameMetadata, handleCancelReview, loadMoves, resetReview, rootFen, rootNodeId, treeNodes, sideToMove, stopAnalysis, setOrientation]);
+  }, [currentLineMoves, gameMetadata, setGameMetadata, handleCancelReview, loadMoves, resetReview, rootFen, rootNodeId, treeNodes, sideToMove, stopAnalysis, setOrientation, setMobileView]);
 
   const showBeginnerGuide = !guideDismissed && assistMode === 'coach' && gameMode === 'PvP'
     && moveHistory.length === 0 && rootFen === START_POSITION_FEN;
-
-
-  const openGraphPanel = useCallback(() => {
-    setShowMobileBoardActionMenu(false);
-    setLeftWidth((width) => width === 0 ? initialPanelWidth(DEFAULT_LEFT_PANEL_WIDTH) : width);
-    setLeftPanelTab('graph');
-    setMobileAnalysisTab('graph');
-    setMobileView('analysis');
-  }, []);
-
-  const openLibraryPanel = useCallback(() => {
-    setShowMobileBoardActionMenu(false);
-    setLeftWidth((width) => width === 0 ? initialPanelWidth(DEFAULT_LEFT_PANEL_WIDTH) : width);
-    setLeftPanelTab('library');
-    setMobileAnalysisTab('library');
-    setMobileView('analysis');
-  }, []);
-
-  useEffect(() => {
-    if (leftPanelTab !== 'library' || (isMobile && (mobileView !== 'analysis' || mobileAnalysisTab !== 'library'))) {
-      setLibrarySearchRequest(undefined);
-    }
-  }, [leftPanelTab, isMobile, mobileView, mobileAnalysisTab]);
-
-  const openAnalysisPanel = useCallback((tab: 'tree' | 'review' | 'engine') => {
-    setShowMobileBoardActionMenu(false);
-    setRightWidth(width => width === 0 ? initialPanelWidth(DEFAULT_RIGHT_PANEL_WIDTH) : width);
-    setAnalysisTab(tab);
-    setMobileAnalysisTab(tab === 'tree' ? 'moves' : tab);
-    setMobileView('analysis');
-  }, []);
-
-  const adjustLeftPanelWidth = useCallback((delta: number) => {
-    setLeftWidth((width) => stepPanelWidth(width, delta, initialPanelWidth(DEFAULT_LEFT_PANEL_WIDTH)));
-  }, []);
-
-  const adjustRightPanelWidth = useCallback((delta: number) => {
-    setRightWidth((width) => stepPanelWidth(width, delta, initialPanelWidth(DEFAULT_RIGHT_PANEL_WIDTH)));
-  }, []);
-
-  // role="tablist" contract: arrows, Home and End switch tabs (activation on focus is
-  // cheap), and the key does not reach the global move shortcuts.
-  const handleTablistKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || isComposingKey(event.nativeEvent)) return;
-    const { key } = event;
-    if (key !== 'ArrowRight' && key !== 'ArrowLeft' && key !== 'Home' && key !== 'End') return;
-    const tabs = Array.from(
-      event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]:not(:disabled)')
-    );
-    const from = tabs.indexOf(document.activeElement as HTMLButtonElement);
-    if (from === -1) return;
-    const next = key === 'Home'
-      ? 0
-      : key === 'End'
-        ? tabs.length - 1
-        : (from + (key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
-    event.preventDefault();
-    tabs[next].focus();
-    tabs[next].click();
-  }, []);
-
-  const handleLeftResizeKeyDown = useCallback((event: React.KeyboardEvent<HTMLElement>) => {
-    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || isComposingKey(event.nativeEvent)) return;
-    if (event.key === 'ArrowLeft') {
-      event.preventDefault();
-      adjustLeftPanelWidth(-PANEL_KEYBOARD_STEP);
-    } else if (event.key === 'ArrowRight') {
-      event.preventDefault();
-      adjustLeftPanelWidth(PANEL_KEYBOARD_STEP);
-    } else if (event.key === 'Home') {
-      event.preventDefault();
-      setLeftWidth(0);
-    } else if (event.key === 'End' || event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      setLeftWidth(initialPanelWidth(DEFAULT_LEFT_PANEL_WIDTH));
-    }
-  }, [adjustLeftPanelWidth]);
-
-  const handleRightResizeKeyDown = useCallback((event: React.KeyboardEvent<HTMLElement>) => {
-    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || isComposingKey(event.nativeEvent)) return;
-    if (event.key === 'ArrowLeft') {
-      event.preventDefault();
-      adjustRightPanelWidth(PANEL_KEYBOARD_STEP);
-    } else if (event.key === 'ArrowRight') {
-      event.preventDefault();
-      adjustRightPanelWidth(-PANEL_KEYBOARD_STEP);
-    } else if (event.key === 'Home') {
-      event.preventDefault();
-      setRightWidth(0);
-    } else if (event.key === 'End' || event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      setRightWidth(initialPanelWidth(DEFAULT_RIGHT_PANEL_WIDTH));
-    }
-  }, [adjustRightPanelWidth]);
-
-  const startLeftResize = useCallback((event: React.PointerEvent<HTMLElement>) => {
-    event.preventDefault();
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-    document.body.classList.add('resizing');
-    const startX = event.clientX;
-    const startW = leftWidth;
-    let last = startW;
-    const onMove = (e: PointerEvent) => {
-      const next = startW + e.clientX - startX;
-      last = clampPanelWidth(next);
-      document.documentElement.style.setProperty('--left-panel-w', last + 'px');
-    };
-    const onUp = () => {
-      document.body.classList.remove('resizing');
-      document.removeEventListener('pointermove', onMove);
-      document.removeEventListener('pointerup', onUp);
-      document.removeEventListener('pointercancel', onUp);
-      setLeftWidth(last);
-    };
-    document.addEventListener('pointermove', onMove);
-    document.addEventListener('pointerup', onUp);
-    document.addEventListener('pointercancel', onUp);
-  }, [leftWidth]);
-
-  const startRightResize = useCallback((event: React.PointerEvent<HTMLElement>) => {
-    event.preventDefault();
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-    document.body.classList.add('resizing');
-    const startX = event.clientX;
-    const startW = rightWidth;
-    let last = startW;
-    const onMove = (e: PointerEvent) => {
-      const next = startW - (e.clientX - startX);
-      last = clampPanelWidth(next);
-      document.documentElement.style.setProperty('--right-panel-w', last + 'px');
-    };
-    const onUp = () => {
-      document.body.classList.remove('resizing');
-      document.removeEventListener('pointermove', onMove);
-      document.removeEventListener('pointerup', onUp);
-      document.removeEventListener('pointercancel', onUp);
-      setRightWidth(last);
-    };
-    document.addEventListener('pointermove', onMove);
-    document.addEventListener('pointerup', onUp);
-    document.addEventListener('pointercancel', onUp);
-  }, [rightWidth]);
 
   /**
    * The search the board shows. The engine's lines stay in their store: the views that show
@@ -2295,7 +2106,7 @@ function App() {
     clearFenError();
     setMoveLineError(null);
     setShowSettings((open) => !open);
-  }, [clearFenError, setMoveLineError, setMoveLineFileUndo]);
+  }, [clearFenError, setMoveLineError, setMoveLineFileUndo, setShowMobileBoardActionMenu]);
 
   const closeNewGameMenu = useCallback(() => {
     cancelDirectImport();
@@ -2304,7 +2115,7 @@ function App() {
     setShowMobileBoardActionMenu(false);
     clearFenError();
     setMoveLineError(null);
-  }, [cancelDirectImport, setMoveLineFileUndo, clearFenError, setMoveLineError]);
+  }, [cancelDirectImport, setMoveLineFileUndo, clearFenError, setMoveLineError, setShowMobileBoardActionMenu]);
 
   const openNewGameMenu = useCallback(() => {
     newGameInitialFocus.current = 'default';
@@ -2319,7 +2130,7 @@ function App() {
     clearFenError();
     setMoveLineError(null);
     setShowNewGameMenu(true);
-  }, [cancelDirectImport, setPendingGameMode, gameMode, setFenInput, setMoveLineInput, setMoveLineFileName, setMoveLineFileUndo, clearFenError, setMoveLineError]);
+  }, [cancelDirectImport, setPendingGameMode, gameMode, setFenInput, setMoveLineInput, setMoveLineFileName, setMoveLineFileUndo, clearFenError, setMoveLineError, setShowMobileBoardActionMenu]);
 
   const beginnerGuide = showBeginnerGuide ? (
     <LazyBeginnerGuide
@@ -2854,7 +2665,7 @@ function App() {
     setMobileAnalysisTab('engine');
     setMobileView('analysis');
     setCandidatePickerOpen(true);
-  }, [canCompareCandidates]);
+  }, [canCompareCandidates, setAnalysisTab, setMobileAnalysisTab, setMobileView]);
 
   const compareCandidateMoves = useCallback((moves: string[], deep = false) => {
     if (!canCompareCandidates) return;
@@ -3006,7 +2817,7 @@ function App() {
     applyUciMove(uci);
     setAnalysisTab('tree');
     setMobileAnalysisTab('moves');
-  }, [applyUciMove, clearBoardMarkers, gameResult]);
+  }, [applyUciMove, clearBoardMarkers, gameResult, setAnalysisTab, setMobileAnalysisTab]);
 
   /**
    * Play an engine line up to the chosen move. The panel stays, since the next line to
@@ -3039,7 +2850,7 @@ function App() {
     applyUciMove(uci);
     setAnalysisTab('tree');
     setMobileAnalysisTab('moves');
-  }, [applyUciMove, clearBoardMarkers, gameResult, isAiTurn]);
+  }, [applyUciMove, clearBoardMarkers, gameResult, isAiTurn, setAnalysisTab, setMobileAnalysisTab]);
 
   const handlePlayReviewBestMove = useCallback((nodeId: string, bestMove: string) => {
     const parentNodeId = treeNodes[nodeId]?.parentId;
@@ -3050,7 +2861,7 @@ function App() {
       setAnalysisTab('tree');
       setMobileAnalysisTab('moves');
     }
-  }, [applyUciMoveAtNode, clearBoardMarkers, gameResult, treeNodes]);
+  }, [applyUciMoveAtNode, clearBoardMarkers, gameResult, treeNodes, setAnalysisTab, setMobileAnalysisTab]);
 
   const handlePracticeReviewMoment = useCallback((nodeId: string) => {
     const parentNodeId = treeNodes[nodeId]?.parentId;
@@ -3075,7 +2886,7 @@ function App() {
     setMobileAnalysisTab('moves');
     setGraphLoadSweepToken((token) => token + 1);
     setMobileView('board');
-  }, [gameMetadata, setGameMetadata, getNodeFen, getNodeMoves, handleCancelReview, loadMoves, resetReview, rootFen, rootNodeId, setGameResult, stopAnalysis, treeNodes, setOrientation]);
+  }, [gameMetadata, setGameMetadata, getNodeFen, getNodeMoves, handleCancelReview, loadMoves, resetReview, rootFen, rootNodeId, setGameResult, stopAnalysis, treeNodes, setOrientation, setAnalysisTab, setMobileAnalysisTab, setMobileView]);
 
   /**
    * Learn from mistakes: walk the key moments, put the position before each on the board
@@ -3104,7 +2915,7 @@ function App() {
     setDrill({ moments: drillMoments, index: 0, attempt: null, verdict: null, found: 0, finished: false });
     askDrillMoment(drillMoments[0]);
     setMobileView('board');
-  }, [askDrillMoment, drillMoments]);
+  }, [askDrillMoment, drillMoments, setMobileView]);
 
   const nextDrillMoment = useCallback(() => {
     if (!drill) return;
@@ -3326,7 +3137,7 @@ function App() {
     setDrill({ moments: [moment], index: 0, attempt: null, verdict: null, found: 0, finished: false, source: 'queue' });
     setMobileView('board');
     return true;
-  }, [handleLoadFen, startEngineAnalysis]);
+  }, [handleLoadFen, startEngineAnalysis, setMobileView]);
 
   const startPuzzleSession = useCallback(() => {
     const cards = dueMistakes(mistakeCards, Date.now(), PUZZLE_SESSION_SIZE);
@@ -3383,14 +3194,14 @@ function App() {
     setOrientation(next.side);
     setPuzzle(next);
     setMobileView('board');
-  }, [handleLoadFen, puzzle, setEngineRequested, setOrientation]);
+  }, [handleLoadFen, puzzle, setEngineRequested, setOrientation, setMobileView]);
   // --- end puzzles ---
 
   const playClassicEndgame = useCallback((endgame: ClassicEndgame) => {
     if (!handleLoadFen(endgame.fen, 'PvAI-Black', `${endgame.chinese} ${endgame.name}: ${endgame.lesson}`)) return;
     setLeftPanelTab('graph');
     setMobileView('board');
-  }, [handleLoadFen]);
+  }, [handleLoadFen, setLeftPanelTab, setMobileView]);
 
   const handleImportMoveLine = useCallback(async (text: string, nextGameMode: GameMode = newGameForm.getSnapshot().pendingGameMode) => {
     cancelDirectImport();
@@ -3517,7 +3328,7 @@ function App() {
       const translate = translateRef.current;
       setShareLinkNotice({ tone: 'warning', text: translate('ut.share.linkHeadline'), detail: translate('ut.share.readerUnavailable') });
     });
-  }, [restoreRecordedResult, rootNodeId, handleCancelReview, loadFen, loadMoves, loadMoveTree, resetReview, stopAnalysis, translateRef]);
+  }, [restoreRecordedResult, rootNodeId, handleCancelReview, loadFen, loadMoves, loadMoveTree, resetReview, stopAnalysis, translateRef, setAnalysisTab, setMobileAnalysisTab, setMobileView]);
 
   const savedReviewSnapshot = useMemo(() => {
     if (!reviewSummary) return undefined;
@@ -3887,7 +3698,7 @@ function App() {
     setMobileView('analysis');
     setGraphLoadSweepToken((token) => token + 1);
     return true;
-  }, [restoreRecordedResult, rootNodeId, handleCancelReview, hydrateReview, loadMoves, loadMoveTree, resetReview, savedGames, setGameMetadata, setGameResult, setNodeReviewDataBulk, stopAnalysis, validateMoveSequence, validateMoveTree]);
+  }, [restoreRecordedResult, rootNodeId, handleCancelReview, hydrateReview, loadMoves, loadMoveTree, resetReview, savedGames, setGameMetadata, setGameResult, setNodeReviewDataBulk, stopAnalysis, validateMoveSequence, validateMoveTree, setAnalysisTab, setLeftPanelTab, setMobileAnalysisTab, setMobileView]);
 
   // Auto-save: offer the last draft once, before the first write, so a fresh board
   // cannot overwrite it.
@@ -3902,7 +3713,7 @@ function App() {
         ?? document.querySelector<HTMLElement>('.xiangqi-board [data-file][data-rank]');
       target?.focus();
     });
-  }, []);
+  }, [setMobileView]);
 
   const handleStartBoardAnalysis = useCallback(() => {
     startEngineAnalysis();
@@ -4336,7 +4147,7 @@ function App() {
     setMobileView('analysis');
     setMobileAnalysisTab('moves');
     setGraphLoadSweepToken((token) => token + 1);
-  }, [handleCancelReview, loadMoves, resetReview, stopAnalysis]);
+  }, [handleCancelReview, loadMoves, resetReview, stopAnalysis, setAnalysisTab, setLeftPanelTab, setMobileAnalysisTab, setMobileView]);
 
   // From the game-over dialog: start the review as soon as the engine can.
   const [reviewHandoffPending, setReviewHandoffPending] = useState(false);
@@ -4349,7 +4160,7 @@ function App() {
     setMobileView('analysis');
     setMobileAnalysisTab('review');
     setReviewHandoffPending(true);
-  }, [gameOverKey, startEngineAnalysis]);
+  }, [gameOverKey, startEngineAnalysis, setAnalysisTab, setMobileAnalysisTab, setMobileView]);
   useEffect(() => {
     if (!reviewHandoffPending) return;
     if (workspaceMode !== 'analysis' || moveHistory.length === 0) {
