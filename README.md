@@ -22,8 +22,9 @@ browser, and your games stay in your browser.
   and take-backs, then review the game in one click.
 - **Study**: variations, notes, annotation symbols, tournament details, a saved
   library, an opening explorer over your own games, and practice of saved lines.
-- **Import and export** PGN collections, XQF (象棋桥 / XQStudio), DhtmlXQ
-  (东萍), FEN, and share links; read and write WXF or Chinese notation.
+- **Import and export** PGN collections, XQF (XQStudio), DhtmlXQ (东萍), FEN,
+  and share links; import 象棋桥 (CCBridge) CBR games and CBL libraries; read
+  and write WXF or Chinese notation.
 - **Cloud book** (象棋云库, chessdb.cn), off until you turn it on: database
   moves, its main line, endgame tablebase results and repetition rulings.
 - **In your language**: English, 简体中文, 繁體中文 or Tiếng Việt for the menus

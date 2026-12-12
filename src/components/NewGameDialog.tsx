@@ -243,7 +243,7 @@ export function NewGameDialog({
                   rows={viewportSize.height <= 500 ? 2 : 3}
                   data-testid="uci-line-input"
                 />
-                <p id="new-game-line-drop-hint" className="settings-hint">Drop a PGN, XQF or text file here.</p>
+                <p id="new-game-line-drop-hint" className="settings-hint">Drop a PGN, XQF, CBR or text file here.</p>
                 <div className="new-game-file-row">
                   <button
                     type="button"
@@ -251,13 +251,13 @@ export function NewGameDialog({
                     onClick={handlePickMoveLineFile}
                     data-testid="load-uci-file-btn"
                   >
-                    <IconUpload /> Open PGN or XQF
+                    <IconUpload /> Open PGN, XQF or CBR
                   </button>
                   <input
                     ref={moveLineFileInputRef}
                     className="new-game-file-input"
                     type="file"
-                    accept=".pgn,.txt,.xqf,text/plain,application/x-chess-pgn,application/octet-stream"
+                    accept=".pgn,.txt,.xqf,.cbr,text/plain,application/x-chess-pgn,application/octet-stream"
                     onChange={handleMoveLineFileChange}
                     aria-label="Open PGN file"
                     data-testid="uci-line-file-input"

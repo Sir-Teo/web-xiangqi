@@ -10,6 +10,14 @@ import { isComposingKey } from '../../utils/keyboard';
 import { SearchText } from '../SearchText';
 
 const PREVIEW_PAGE_SIZE = 20;
+/** 象棋桥 (CCBridge) files are binary; every one of them starts with this. */
+const CCBRIDGE_MAGIC = 'CCBridge';
+
+async function isCcBridgeFile(file: File): Promise<boolean> {
+  if (/\.cb[lr]$/i.test(file.name)) return true;
+  const head = new Uint8Array(await file.slice(0, CCBRIDGE_MAGIC.length).arrayBuffer());
+  return head.length === CCBRIDGE_MAGIC.length && [...head].every((byte, index) => byte === CCBRIDGE_MAGIC.charCodeAt(index));
+}
 
 const CollectionSearchDetails = memo(function CollectionSearchDetails({ metadata, terms }: { metadata?: GameMetadata; terms: string[] }) {
   if (!metadata || !terms.length) return null;
@@ -46,7 +54,7 @@ export function LibraryPgnImport({ state, onChange, onOpenGame }: {
     control?.scrollIntoView({ block: 'nearest' });
   }, [visibleLimit]);
   const indexedGames = useMemo(() => games.map((game, index) => ({
-    game, index, text: toSearchText(Object.values(game.metadata ?? {})),
+    game, index, text: toSearchText([game.label, ...Object.values(game.metadata ?? {})]),
   })), [games]);
   const terms = useMemo(() => toSearchTerms(query), [query]);
   const matchingGames = useMemo(() => indexedGames.filter(entry => matchesSearchTerms(entry.text, terms)), [indexedGames, terms]);
@@ -71,6 +79,7 @@ export function LibraryPgnImport({ state, onChange, onOpenGame }: {
   const [fileName, setFileName] = useState('');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [notices, setNotices] = useState<string[]>([]);
   const savingRef = useRef(false);
   const [saving, setSaving] = useState(false);
   const initiatingControl = useRef<HTMLElement | null>(null);
@@ -89,15 +98,15 @@ export function LibraryPgnImport({ state, onChange, onOpenGame }: {
 
   async function read(file: File | undefined) {
     const id = ++generation.current;
-    stop(); setGames([]); setSelected(new Set()); setQuery(''); setVisibleLimit(PREVIEW_PAGE_SIZE); setError(''); setMessage(''); setBusy(false);
+    stop(); setGames([]); setSelected(new Set()); setQuery(''); setVisibleLimit(PREVIEW_PAGE_SIZE); setError(''); setMessage(''); setNotices([]); setBusy(false);
     setFileName(file?.name || '');
     if (!file) return;
     if (file.size > MAX_COLLECTION_TEXT_LENGTH * 3) { setError('This file is too large. Split it into smaller PGN files.'); return; }
     setBusy(true);
     try {
-      const text = await file.text();
+      const content = await isCcBridgeFile(file) ? await file.arrayBuffer() : await file.text();
       if (generation.current !== id) return;
-      if (text.length > MAX_COLLECTION_TEXT_LENGTH) throw new Error(COLLECTION_SIZE_ERROR);
+      if (typeof content === 'string' && content.length > MAX_COLLECTION_TEXT_LENGTH) throw new Error(COLLECTION_SIZE_ERROR);
       const parser = new Worker(new URL('../../workers/pgnCollection.worker.ts', import.meta.url), { type: 'module' });
       worker.current = parser;
       const fail = (message: string) => {
@@ -106,7 +115,7 @@ export function LibraryPgnImport({ state, onChange, onOpenGame }: {
       };
       parser.onerror = event => { event.preventDefault(); fail('The collection reader could not start. Please try again.'); };
       parser.onmessageerror = () => fail('The collection reader returned an unreadable response. Please try again.');
-      parser.onmessage = (event: MessageEvent<{games?: PackedGame<CollectionGame>[]; error?: string}>) => {
+      parser.onmessage = (event: MessageEvent<{games?: PackedGame<CollectionGame>[]; notices?: string[]; error?: string}>) => {
         if (generation.current !== id || worker.current !== parser) return;
         try {
           const data = event.data;
@@ -118,10 +127,12 @@ export function LibraryPgnImport({ state, onChange, onOpenGame }: {
           if (parsed.some(game => !game || !Array.isArray(game.moves) || !isSavedGameMode(game.gameMode))) throw new Error();
           stop(); setBusy(false);
           setGames(parsed); setSelected(new Set(parsed.map((_, index) => index)));
+          setNotices(Array.isArray(data.notices) ? data.notices.filter(notice => typeof notice === 'string') : []);
         } catch { fail('The collection reader returned an unreadable response. Please try again.'); }
       };
       timeout.current = setTimeout(() => fail('Reading this collection took too long. Split it into smaller files.'), 30_000);
-      parser.postMessage(text);
+      if (typeof content === 'string') parser.postMessage(content);
+      else parser.postMessage(content, [content]);
     } catch (error) {
       if (generation.current !== id) return;
       stop(); setBusy(false); setError(error instanceof Error ? error.message : 'The file could not be read.');
@@ -130,7 +141,7 @@ export function LibraryPgnImport({ state, onChange, onOpenGame }: {
   function clearPreview(restoreLostFocus = false) {
     // The focused button is about to unmount; refocus nearby unless focus moved elsewhere.
     if (previewPanel.current?.contains(document.activeElement) || (restoreLostFocus && document.activeElement === document.body)) fileInput.current?.focus();
-    setGames([]); setSelected(new Set()); setQuery(''); setVisibleLimit(PREVIEW_PAGE_SIZE);
+    setGames([]); setSelected(new Set()); setQuery(''); setVisibleLimit(PREVIEW_PAGE_SIZE); setNotices([]);
   }
   async function save() {
     if (savingRef.current) return;
@@ -153,15 +164,16 @@ export function LibraryPgnImport({ state, onChange, onOpenGame }: {
   return <section className="lib-transfer" aria-label="Import PGN collection">
     <details data-testid="pgn-collection-import">
       <summary>Import PGN collection</summary>
-      <p>Open a game on the board or add games to your library. Choose a Xiangqi PGN file with coordinate moves, such as h2e2 h9g7.</p>
+      <p>Open a game on the board or add games to your library. Choose a Xiangqi PGN file with coordinate moves, such as h2e2 h9g7, or a 象棋桥 (CCBridge) .cbl library or .cbr game.</p>
       <label className="lib-backup-file">Choose PGN collection
-        <input ref={fileInput} type="file" accept=".pgn,.txt,text/plain,application/x-chess-pgn"
+        <input ref={fileInput} type="file" accept=".pgn,.txt,.cbl,.cbr,text/plain,application/x-chess-pgn"
           onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; void read(file); }} />
       </label>
       {busy && <><p role="status">Checking games and variations…</p><button type="button" onFocus={() => { readingCancelFocused.current = true; }} onClick={() => { generation.current++; stop(); fileInput.current?.focus(); setBusy(false); }}>Cancel reading</button></>}
       {games.length > 0 && <div className="lib-restore-preview" ref={previewPanel}>
         <p><strong className="lib-pgn-filename">{fileName}</strong><br />{games.length} {games.length === 1 ? 'game' : 'games'} checked. Open a game without saving it, or select games to add to your library. Existing saved games will be kept. Identical game content is skipped by default.</p>
         <p>Players, ratings, tournament details, recorded time control, annotator credits, results, variations, notes, evaluations, saved analysis, and supported move-quality marks are retained. Evaluations use Red’s perspective. Run Review to calculate accuracy. Other PGN tags are not retained.</p>
+        {notices.map(notice => <p key={notice} role="status">{notice}</p>)}
         <label className="lib-pgn-search">Find games in this collection
           <input type="search" value={query} maxLength={MAX_SEARCH_QUERY_LENGTH}
             placeholder="Players, events, dates, annotators…"
@@ -187,7 +199,7 @@ export function LibraryPgnImport({ state, onChange, onOpenGame }: {
               const next = new Set(previous); if (next.has(index)) next.delete(index); else next.add(index); return next;
             })} />
             <span><strong>{index + 1}. <SearchText text={`${formatRatedPlayer(game.metadata?.redPlayer, game.metadata?.redRating, 'Red')} · ${formatRatedPlayer(game.metadata?.blackPlayer, game.metadata?.blackRating, 'Black')}`} terms={terms} /></strong>
-              <span><SearchText text={[game.metadata?.event, game.metadata?.date, game.metadata?.round ? `Round ${game.metadata.round}` : undefined,
+              <span><SearchText text={[game.label, game.metadata?.event, game.metadata?.date, game.metadata?.round ? `Round ${game.metadata.round}` : undefined,
                 `${game.moves.length} ${game.moves.length === 1 ? 'ply' : 'plies'}`, resultLabel(game.result || 'ongoing')].filter(Boolean).join(' · ')} terms={terms} /></span>
               <CollectionSearchDetails metadata={game.metadata} terms={terms} /></span>
             </label>
