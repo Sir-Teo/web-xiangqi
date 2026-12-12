@@ -17,6 +17,12 @@ import {
     resolveLiveAnalysisPolicy,
     threadsForCores,
     QUAD_CORE_DESKTOP_THREADS,
+    REVIEW_ALTERNATIVE_DEPTH,
+    REVIEW_HASH_MB,
+    REVIEW_SAFETY_CAP_MS,
+    REVIEW_SEARCH_DEPTH,
+    REVIEW_THREADS,
+    resolveReviewPolicy,
 } from './analysisProfile';
 
 // Browsers disagree on deviceMemory's top (the spec clamps to 8, Chromium reports 32),
@@ -537,5 +543,28 @@ describe('Apple WebKit', () => {
         expect(isThreadedVariant(resolveEngineBootConfig(chromeOnMac).variant)).toBe(true);
         expect(detectDeviceTier(MAC_SAFARI).tier).toBe(chromeOnMac.tier);
         expect(detectDeviceTier(MAC_SAFARI).signature).not.toBe(chromeOnMac.signature);
+    });
+});
+
+describe('the review budget', () => {
+    it('is the same on every device, so a game gets the same grades anywhere', () => {
+        const policies = [BUDGET_PHONE, LAPTOP, DESKTOP].map((input) => resolveReviewPolicy(detectDeviceTier(input)));
+        expect(new Set(policies.map((review) => review.tier)).size).toBe(3);
+        for (const review of policies) {
+            expect(review.base).toEqual(policies[0].base);
+            expect(review.alternative).toEqual(policies[0].alternative);
+            expect(review.signature).toBe(policies[0].signature);
+            expect(review.threads).toBe(REVIEW_THREADS);
+            expect(review.hashMB).toBe(REVIEW_HASH_MB);
+        }
+    });
+
+    it('searches to a fixed depth, with time only as a safety cap', () => {
+        const review = resolveReviewPolicy({ tier: 'low' });
+        expect(review.base.depth).toBe(REVIEW_SEARCH_DEPTH);
+        expect(review.base.goCmd).toBe(`go depth ${REVIEW_SEARCH_DEPTH} movetime ${REVIEW_SAFETY_CAP_MS}`);
+        expect(review.alternative.goCmd).toBe(`go depth ${REVIEW_ALTERNATIVE_DEPTH} movetime ${REVIEW_SAFETY_CAP_MS}`);
+        expect(REVIEW_ALTERNATIVE_DEPTH).toBeLessThanOrEqual(REVIEW_SEARCH_DEPTH);
+        expect(REVIEW_THREADS).toBe(1);
     });
 });

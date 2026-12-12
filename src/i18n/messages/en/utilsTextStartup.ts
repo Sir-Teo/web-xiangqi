@@ -207,6 +207,9 @@ export const utilsTextStartup = {
     'ut.opening.h2e2-f9e8': 'Central Cannon — Guard Reply',
     'ut.opening.b0c2-b9c7-h0g2-h9g7-a0b0-a9b9': 'Mirror Horse Opening',
     'ut.opening.c3c4-c6c5-g3g4-g6g5': 'Mirror Pawn Opening',
+    'ut.reviewLabel.onlyMove': 'Only move',
+    'ut.reviewLabel.missedWin': 'Missed win',
+    'ut.reviewLabel.slowerMate': 'Slower mate',
 } as const;
 
 registerEnglish(utilsTextStartup);

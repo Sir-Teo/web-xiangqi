@@ -63,11 +63,14 @@ export interface LiveAnalysisPolicy {
 }
 
 export interface ReviewPolicy {
+    /** The device the review runs on; the budget is the same on every tier. */
     tier: DeviceTier;
+    /** A fixed depth; `moveTimeMs` is only the safety cap. */
     base: SearchBudget;
-    revisit: SearchBudget | null;
-    revisitThreshold: number;
-    revisitLimit: number;
+    /** The search without the move played, which only has to show a much worse second choice. */
+    alternative: SearchBudget;
+    threads: number;
+    hashMB: number;
     signature: string;
 }
 
@@ -402,43 +405,36 @@ export function resolveDeepDiveBudget(tier: DeviceTier): SearchBudget {
     return { ...budget, goCmd: buildGoCmd(budget.depth, budget.moveTimeMs) };
 }
 
-export function resolveReviewPolicy(profile: DeviceProfile): ReviewPolicy {
-    // Lower than live analysis: a review searches every move, so it must finish promptly.
-    // The revisit pass spends the depth on the moves that mattered.
-    const baseByTier = {
-        low: { depth: 12, moveTimeMs: 900 },
-        mid: { depth: 14, moveTimeMs: 1200 },
-        high: { depth: 16, moveTimeMs: 1500 },
-    } as const;
+/**
+ * Review searches run one way on every device, so a game gets the same grades anywhere
+ * (docs/grading.md): one thread, a fixed table cleared before each position, a fixed depth.
+ * The time cap is a safety stop for a position that never reaches the depth; when it
+ * fires the review reports it, because that reading then depends on the machine.
+ */
+export const REVIEW_SEARCH_DEPTH = 14;
+export const REVIEW_ALTERNATIVE_DEPTH = 12;
+export const REVIEW_THREADS = 1;
+export const REVIEW_HASH_MB = 16;
+export const REVIEW_SAFETY_CAP_MS = 20_000;
 
-    const baseBudget = baseByTier[profile.tier];
+export function resolveReviewPolicy(profile: Pick<DeviceProfile, 'tier'>): ReviewPolicy {
     const base: SearchBudget = {
-        ...baseBudget,
-        goCmd: buildGoCmd(baseBudget.depth, baseBudget.moveTimeMs),
+        depth: REVIEW_SEARCH_DEPTH,
+        moveTimeMs: REVIEW_SAFETY_CAP_MS,
+        goCmd: buildGoCmd(REVIEW_SEARCH_DEPTH, REVIEW_SAFETY_CAP_MS),
     };
-
-    let revisit: SearchBudget | null = null;
-    if (profile.tier === 'mid') {
-        revisit = {
-            depth: base.depth + 2,
-            moveTimeMs: base.moveTimeMs + 1200,
-            goCmd: buildGoCmd(base.depth + 2, base.moveTimeMs + 1200),
-        };
-    } else if (profile.tier === 'high') {
-        revisit = {
-            depth: base.depth + 2,
-            moveTimeMs: base.moveTimeMs + 1500,
-            goCmd: buildGoCmd(base.depth + 2, base.moveTimeMs + 1500),
-        };
-    }
-
+    const alternative: SearchBudget = {
+        depth: REVIEW_ALTERNATIVE_DEPTH,
+        moveTimeMs: REVIEW_SAFETY_CAP_MS,
+        goCmd: buildGoCmd(REVIEW_ALTERNATIVE_DEPTH, REVIEW_SAFETY_CAP_MS),
+    };
     return {
         tier: profile.tier,
         base,
-        revisit,
-        revisitThreshold: 220,
-        revisitLimit: 4,
-        signature: `${profile.signature}:review:${base.depth}:${base.moveTimeMs}:${revisit ? `${revisit.depth}:${revisit.moveTimeMs}` : 'norevisit'}`,
+        alternative,
+        threads: REVIEW_THREADS,
+        hashMB: REVIEW_HASH_MB,
+        signature: `review:${base.depth}:${alternative.depth}:${base.moveTimeMs}:${REVIEW_THREADS}:${REVIEW_HASH_MB}`,
     };
 }
 

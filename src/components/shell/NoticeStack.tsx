@@ -4,21 +4,11 @@ import { IconX } from '../icons';
 import { downloadTextFile } from '../../utils/fileOutput';
 import type { RecoveryProblem } from '../../utils/autoSaveDrafts';
 import type { RecoveryState } from '../../utils/autoSaveDrafts';
-import type { SavedMoveTreeNode } from '../../utils/gameLibrary';
-import type { LibrarySource } from '../../utils/librarySource';
-import type { GameMetadata } from '../../utils/gameMetadata';
-import type { RecordedResult } from '../../utils/recordedResult';
 import type { AutoSavedGame } from '../../utils/autoSave';
 import type { SavedGame } from '../../utils/gameLibrary';
 import type { MoveTreeSnapshot } from '../../hooks/useXiangqi';
 import type { RecoveryDraft } from '../../utils/autoSaveDrafts';
 import type { ExportFailureKey } from '../../utils/appUiTypes';
-import type { AutoSaveInput } from '../../utils/autoSave';
-import type { ReviewEngineSummary } from '../../utils/review';
-import type { ReviewKeyMoment } from '../../utils/review';
-import type { EvaluationScoreKind } from '../../utils/engineEvalReading';
-import type { ReviewMoveQuality } from '../../utils/review';
-import type { GameMode } from '../../utils/gameModes';
 
 export interface NoticeStackProps {
   discardedAutoSave: { snapshot: AutoSavedGame; failed?: boolean; downloadFailed?: boolean; } | null;
@@ -50,9 +40,8 @@ export interface NoticeStackProps {
   autoSaveIssue: "failed" | "too-large" | null;
   handleDownloadPgn: () => void;
   exportFailureKey: ExportFailureKey | null;
-  persistAutoSave: (snapshot: AutoSaveInput) => void;
-  snapshotForStorage: (snapshot: { opening: string | undefined; startFen: string | undefined; result: SavedGame["result"]; moveTree: SavedMoveTreeNode[] | undefined; review: { summary: { lineSignature: string; totalMoves: number; accuracy: number; averageCentipawnLoss?: number; redAccuracy?: number; blackAccuracy?: number; redAverageCentipawnLoss?: number; blackAverageCentipawnLoss?: number; bestCount: number; goodCount: number; inaccuracyCount: number; mistakeCount: number; blunderCount: number; reviewedAt: number; engine?: ReviewEngineSummary; keyMoments: ReviewKeyMoment[]; }; annotations: { moveIndex: number; evalScore: number | undefined; evalScoreKind: EvaluationScoreKind | undefined; bestMove: string | undefined; bestLine: string[] | undefined; quality: ReviewMoveQuality | undefined; swing: number | undefined; winPercentLoss: number | undefined; reviewNote: string | undefined; }[]; } | undefined; moveTreePath?: number[] | undefined; gameMode: GameMode; sourceLibrary: LibrarySource | undefined; metadata: GameMetadata | undefined; rootComment: string | undefined; rootResult: RecordedResult | undefined; mainLinePinned: true | undefined; moves: string[]; cursorPly: number; }) => { finalEval: number | undefined; finalEvalKind: EvaluationScoreKind | undefined; opening: string | undefined; startFen: string | undefined; result: SavedGame["result"]; moveTree: SavedMoveTreeNode[] | undefined; review: { summary: { lineSignature: string; totalMoves: number; accuracy: number; averageCentipawnLoss?: number; redAccuracy?: number; blackAccuracy?: number; redAverageCentipawnLoss?: number; blackAverageCentipawnLoss?: number; bestCount: number; goodCount: number; inaccuracyCount: number; mistakeCount: number; blunderCount: number; reviewedAt: number; engine?: ReviewEngineSummary; keyMoments: ReviewKeyMoment[]; }; annotations: { moveIndex: number; evalScore: number | undefined; evalScoreKind: EvaluationScoreKind | undefined; bestMove: string | undefined; bestLine: string[] | undefined; quality: ReviewMoveQuality | undefined; swing: number | undefined; winPercentLoss: number | undefined; reviewNote: string | undefined; }[]; } | undefined; moveTreePath?: number[] | undefined; gameMode: GameMode; sourceLibrary: LibrarySource | undefined; metadata: GameMetadata | undefined; rootComment: string | undefined; rootResult: RecordedResult | undefined; mainLinePinned: true | undefined; moves: string[]; cursorPly: number; };
-  currentGameSnapshot: { opening: string | undefined; startFen: string | undefined; result: SavedGame["result"]; moveTree: SavedMoveTreeNode[] | undefined; review: { summary: { lineSignature: string; totalMoves: number; accuracy: number; averageCentipawnLoss?: number; redAccuracy?: number; blackAccuracy?: number; redAverageCentipawnLoss?: number; blackAverageCentipawnLoss?: number; bestCount: number; goodCount: number; inaccuracyCount: number; mistakeCount: number; blunderCount: number; reviewedAt: number; engine?: ReviewEngineSummary; keyMoments: ReviewKeyMoment[]; }; annotations: { moveIndex: number; evalScore: number | undefined; evalScoreKind: EvaluationScoreKind | undefined; bestMove: string | undefined; bestLine: string[] | undefined; quality: ReviewMoveQuality | undefined; swing: number | undefined; winPercentLoss: number | undefined; reviewNote: string | undefined; }[]; } | undefined; moveTreePath?: number[] | undefined; gameMode: GameMode; sourceLibrary: LibrarySource | undefined; metadata: GameMetadata | undefined; rootComment: string | undefined; rootResult: RecordedResult | undefined; mainLinePinned: true | undefined; moves: string[]; cursorPly: number; };
+  /** Saves the current game again after an autosave failed. */
+  retryAutoSave: () => void;
   emptySavedStudy: boolean;
 }
 
@@ -86,9 +75,7 @@ export function NoticeStack({
   autoSaveIssue,
   handleDownloadPgn,
   exportFailureKey,
-  persistAutoSave,
-  snapshotForStorage,
-  currentGameSnapshot,
+  retryAutoSave,
   emptySavedStudy,
 }: NoticeStackProps) {
   return (
@@ -188,7 +175,7 @@ export function NoticeStack({
             <button type="button" className="undo-toast-btn" onClick={handleDownloadPgn}>
               {exportFailureKey === 'download-pgn' ? 'Download failed — try again' : 'Download PGN'}
             </button>
-            <button type="button" className="undo-toast-btn" onClick={() => persistAutoSave(snapshotForStorage(currentGameSnapshot))}>Retry autosave</button>
+            <button type="button" className="undo-toast-btn" onClick={retryAutoSave}>Retry autosave</button>
           </div>
         ) : null}
         {emptySavedStudy && <div className="study-empty-notice" role="status" data-testid="empty-study-save-notice">

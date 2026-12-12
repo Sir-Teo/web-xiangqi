@@ -207,4 +207,7 @@ export const utilsTextStartup: AreaTranslation<typeof source> = {
     'ut.opening.h2e2-f9e8': '中炮对右士',
     'ut.opening.b0c2-b9c7-h0g2-h9g7-a0b0-a9b9': '对起马',
     'ut.opening.c3c4-c6c5-g3g4-g6g5': '对仙人指路',
+    'ut.reviewLabel.onlyMove': '唯一着法',
+    'ut.reviewLabel.missedWin': '错失胜机',
+    'ut.reviewLabel.slowerMate': '绕远的杀棋',
 };

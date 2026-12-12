@@ -72,3 +72,21 @@ describe('the review note under a move', () => {
         expect(render({ quality: 'blunder', bestMove: 'b2e2' })).not.toContain('mtree-review-note');
     });
 });
+
+describe('the review label under a move', () => {
+    it('names an only move, which the review approved of', () => {
+        const html = render({ quality: 'best', bestMove: 'h2e2', reviewLabel: 'only-move' });
+        expect(html).toContain('data-testid="move-review-label"');
+        expect(html).toContain('>Only move<');
+    });
+
+    it('names a missed win beside the note', () => {
+        const html = render({ quality: 'blunder', bestMove: 'b2e2', reviewNote: 'Big miss.', reviewLabel: 'missed-win' });
+        expect(html).toContain('>Missed win<');
+        expect(html).toContain('Big miss.');
+    });
+
+    it('shows nothing for an unlabelled move', () => {
+        expect(render({ quality: 'best', bestMove: 'h2e2' })).not.toContain('move-review-label');
+    });
+});

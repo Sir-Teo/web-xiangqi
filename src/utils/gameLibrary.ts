@@ -23,6 +23,8 @@ import { MAX_REPORTED_CENTIPAWN_LOSS, getWinPercentLossForMove, makeReviewLineSi
 import { GAME_LIBRARY_STORAGE_KEY, LEGACY_STORAGE_KEYS, readVersionedStorage } from './storageKeys';
 import { normalizeMoveComment } from './moveComment';
 import { bestLineForMove } from './engineBestLine';
+import { isReviewMoveLabel, REVIEW_MOVE_LABELS, type ReviewMoveLabel, type ReviewStanding } from './reviewLabels';
+import { REVIEW_WHY_IDS, REVIEW_WHY_PIECES, type ReviewWhy, type ReviewWhyParams } from './reviewWhy';
 
 export { GAME_LIBRARY_STORAGE_KEY };
 /**
@@ -241,6 +243,9 @@ function normalizeReviewEngineSummary(raw: unknown): ReviewEngineSummary | undef
 
     const revisitDepth = asClampedInteger(raw.revisitDepth, 1, MAX_REVIEW_ENGINE_DEPTH);
     const revisitMoveTimeMs = asClampedInteger(raw.revisitMoveTimeMs, 1, MAX_REVIEW_ENGINE_MOVE_TIME_MS);
+    const threads = asClampedInteger(raw.threads, 1, 256);
+    const hashMB = asClampedInteger(raw.hashMB, 1, 65_536);
+    const cappedPositions = asClampedInteger(raw.cappedPositions, 0, MAX_REVIEW_ANNOTATIONS + 1);
     return {
         tier,
         baseDepth,
@@ -248,7 +253,55 @@ function normalizeReviewEngineSummary(raw: unknown): ReviewEngineSummary | undef
         ...(typeof revisitDepth === 'number' && typeof revisitMoveTimeMs === 'number'
             ? { revisitDepth, revisitMoveTimeMs }
             : {}),
+        ...(raw.reproducible === true ? { reproducible: true } : {}),
+        ...(typeof threads === 'number' ? { threads } : {}),
+        ...(typeof hashMB === 'number' ? { hashMB } : {}),
+        ...(cappedPositions ? { cappedPositions } : {}),
     };
+}
+
+const REVIEW_STANDINGS = listOf({
+    losing: true, worse: true, level: true, better: true, winning: true,
+} satisfies Record<ReviewStanding, true>);
+
+const REVIEW_WHY_NEEDS: Record<ReviewWhy['id'], Array<keyof ReviewWhyParams>> = {
+    'misses-mate': ['mate'],
+    'allows-mate': ['mate'],
+    'loses-piece': ['piece'],
+    'drops-standing': ['from', 'to'],
+    'gives-up-chances': ['points'],
+};
+
+function normalizeReviewWhy(raw: unknown): ReviewWhy | undefined {
+    if (!isRecord(raw) || !isRecord(raw.params)) return undefined;
+    const stored = raw.params;
+    const id = REVIEW_WHY_IDS.find((candidate) => candidate === raw.id);
+    const best = normalizeSavedMove(stored.best);
+    if (!id || !best) return undefined;
+    const mate = asClampedInteger(stored.mate, 0, 1000);
+    const piece = REVIEW_WHY_PIECES.find((candidate) => candidate === stored.piece);
+    const from = REVIEW_STANDINGS.find((candidate) => candidate === stored.from);
+    const to = REVIEW_STANDINGS.find((candidate) => candidate === stored.to);
+    const points = asClampedInteger(stored.points, 0, 100);
+    const params: ReviewWhyParams = {
+        best,
+        ...(typeof mate === 'number' ? { mate } : {}),
+        ...(piece ? { piece } : {}),
+        ...(from ? { from } : {}),
+        ...(to ? { to } : {}),
+        ...(typeof points === 'number' ? { points } : {}),
+    };
+    return REVIEW_WHY_NEEDS[id].every((key) => params[key] !== undefined) ? { id, params } : undefined;
+}
+
+function normalizeLabelCounts(raw: unknown, moveCount: number): Partial<Record<ReviewMoveLabel, number>> | undefined {
+    if (!isRecord(raw)) return undefined;
+    const counts: Partial<Record<ReviewMoveLabel, number>> = {};
+    for (const label of REVIEW_MOVE_LABELS) {
+        const count = asClampedInteger(raw[label], 0, moveCount);
+        if (count) counts[label] = count;
+    }
+    return Object.keys(counts).length ? counts : undefined;
 }
 
 function normalizeSavedReviewAnnotation(raw: unknown, moveCount: number): SavedReviewAnnotation | null {
@@ -267,6 +320,7 @@ function normalizeSavedReviewAnnotation(raw: unknown, moveCount: number): SavedR
         swing: asFiniteNumber(raw.swing),
         winPercentLoss: asWinPercentLoss(raw.winPercentLoss),
         reviewNote: asBoundedString(raw.reviewNote, MAX_REVIEW_TEXT_LENGTH) || undefined,
+        ...(isReviewMoveLabel(raw.reviewLabel) ? { reviewLabel: raw.reviewLabel } : {}),
     };
 }
 
@@ -318,6 +372,8 @@ function normalizeReviewKeyMoment(raw: unknown, fallbackNodeId: string, moveCoun
         bestLine: bestLineForMove(normalizeSavedMove(raw.bestMove) ?? undefined, raw.bestLine),
         playedMove,
         note,
+        ...(isReviewMoveLabel(raw.label) ? { label: raw.label } : {}),
+        ...(normalizeReviewWhy(raw.why) ? { why: normalizeReviewWhy(raw.why) } : {}),
     };
 }
 
@@ -349,6 +405,8 @@ function normalizeReviewSummary(raw: unknown, moves: string[]): ReviewSummary | 
         lineSignature: asBoundedString(raw.lineSignature, MAX_REVIEW_LINE_SIGNATURE_LENGTH) || makeReviewLineSignatureFromMoves(moves),
         engine: normalizeReviewEngineSummary(raw.engine),
         keyMoments,
+        ...(typeof asFiniteNumber(raw.rootEval) === 'number' ? { rootEval: asFiniteNumber(raw.rootEval) } : {}),
+        ...(normalizeLabelCounts(raw.labelCounts, moves.length) ? { labelCounts: normalizeLabelCounts(raw.labelCounts, moves.length) } : {}),
     };
 }
 

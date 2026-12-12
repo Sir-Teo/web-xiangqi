@@ -11,7 +11,7 @@ import { librarySource, resolveLibrarySource } from './utils/librarySource';
 import { isWorthAutoSaving } from './utils/autoSave';
 import { commitPreparedAutoSaveDraft, currentDraftId, readAutoSaveDraftRaw, readRecoveryState, clearAutoSaveDraft, readAutoSaveDrafts, writeAutoSaveDraft, type RecoveryDraft } from './utils/autoSaveDrafts';
 import { normalizeRecordedResult, recordedResultFromSavedResult } from './utils/recordedResult';
-import { evaluationKindOverride, formatEvaluationText, type EvaluationScoreKind } from './utils/engineEvalReading';
+import { evaluationKindOverride, formatEvaluationText } from './utils/engineEvalReading';
 import { captureStudyAnalysis, sameStudyAnalysis } from './utils/studyAnalysis';
 import { type StudyNotesViewState } from './components/StudyNotes';
 import { collectStudyNotes } from './utils/studyNotes';
@@ -78,14 +78,12 @@ import {
   parseHintTag,
   parseReviewTag,
   parseThreatTag,
-  type ReviewPhase
 } from './utils/engineTags';
 import { buildShareUrl, moveTreeContainsLine, readShareParams } from './utils/shareUrl';
 import { distinctMoveTreePath } from './utils/moveTreePath';
 import { decodeSavedTreePathParam, isSavedTreePath } from './utils/savedTreePath';
 import {
   formatRedPovEngineScore,
-  normalizeEvalForFen,
   normalizeEvalForSide,
   normalizeScoreBoundForSide,
   normalizeWdlForSide
@@ -93,7 +91,8 @@ import {
 
 import type { HistoricalGame } from './utils/historicalGames';
 import { useGameReview } from './hooks/useGameReview';
-import { LazyAutoSaveRecoveryModal as AutoSaveRecoveryModal, LazyGameOverModal as GameOverModal, LazyNoticeStack as NoticeStack, LazyStudyPracticeDialog as StudyPracticeDialog } from './components/LazyComponents';
+import { AutoSaveRecoveryModal } from './components/AutoSaveRecoveryModal';
+import { LazyGameOverModal as GameOverModal, LazyNoticeStack as NoticeStack, LazyStudyPracticeDialog as StudyPracticeDialog } from './components/LazyComponents';
 import { preloadDeferredUi } from './components/deferredUi';
 import { copyToClipboard, downloadTextFile } from './utils/fileOutput';
 import { gameExportModule } from './utils/lazyModules';
@@ -181,12 +180,12 @@ import {
   makeReviewLineSignature,
   makeReviewLineSignatureFromMoves,
   remapReviewSummaryToLine,
-  type ReviewEngineSummary,
   type ReviewMoveQuality,
   rebuildSummaryFromAnnotations,
   reviewSideFromStartFen,
-  selectRevisitNodes,
-  nextCriticalSwing } from './utils/review';
+} from './utils/review';
+import { createReviewController, recordReviewSearch, reviewEngineSummaryForPolicy, startReviewController, takeNextReviewSearch, type ReviewController } from './utils/reviewRun';
+import { useReviewEngineRegime } from './hooks/useReviewEngineRegime';
 import {
   WORKER_SAFE_MAX_DEPTH,
   buildAiGoCommand,
@@ -278,36 +277,6 @@ function orientationForHuman(mode: GameMode): BoardOrientation | null {
 
 
 
-
-type ReviewController = {
-  active: boolean;
-  phase: ReviewPhase;
-  baseQueue: string[];
-  revisitQueue: string[];
-  provisionalEvals: Map<string, number>;
-  provisionalKinds: Map<string, EvaluationScoreKind | undefined>;
-  criticalDecisionSwings: Map<string, number>;
-  recommendations: Map<string, Pick<MoveRecord, 'bestMove' | 'bestLine'>>;
-  completed: number;
-  total: number;
-  currentNodeId: string | null;
-};
-
-function createReviewController(): ReviewController {
-  return {
-    active: false,
-    phase: 'base',
-    baseQueue: [],
-    revisitQueue: [],
-    provisionalEvals: new Map(),
-    provisionalKinds: new Map(),
-    criticalDecisionSwings: new Map(),
-    recommendations: new Map(),
-    completed: 0,
-    total: 0,
-    currentNodeId: null,
-  };
-}
 
 
 
@@ -864,17 +833,7 @@ function App() {
   }), [analysisEngineMode, engineBootConfig.tier, engineDetailEnabled, searchDepth]);
 
   const reviewPolicy = useMemo(() => resolveReviewPolicy(deviceProfile), [deviceProfile]);
-  const reviewEngineSummary = useMemo<ReviewEngineSummary>(() => ({
-    tier: reviewPolicy.tier,
-    baseDepth: reviewPolicy.base.depth,
-    baseMoveTimeMs: reviewPolicy.base.moveTimeMs,
-    ...(reviewPolicy.revisit
-      ? {
-          revisitDepth: reviewPolicy.revisit.depth,
-          revisitMoveTimeMs: reviewPolicy.revisit.moveTimeMs,
-        }
-      : {}),
-  }), [reviewPolicy]);
+  const reviewEngineSummary = useMemo(() => reviewEngineSummaryForPolicy(reviewPolicy), [reviewPolicy]);
   const analysisRequestKey = useMemo(
     () => `${currentPositionCommand}::mode:${analysisEngineMode}::policy:${liveAnalysisPolicy.signature}::detail:${engineDetailEnabled ? 'detail' : 'compact'}::multipv:${analysisMultiPv}`,
     [analysisEngineMode, analysisMultiPv, currentPositionCommand, engineDetailEnabled, liveAnalysisPolicy.signature]
@@ -893,15 +852,6 @@ function App() {
   const resetReviewController = useCallback(() => {
     reviewControllerRef.current = createReviewController();
   }, []);
-
-  const getEffectiveNodeEval = useCallback((nodeId: string | null) => {
-    if (!nodeId) return undefined;
-    const provisional = reviewControllerRef.current.provisionalEvals.get(nodeId);
-    if (typeof provisional === 'number') {
-      return provisional;
-    }
-    return treeNodes[nodeId]?.record?.evalScore;
-  }, [treeNodes]);
 
   const finalizeReview = useCallback(() => {
     const controller = reviewControllerRef.current;
@@ -925,6 +875,7 @@ function App() {
       reviewedAt,
       reviewEngineSummary,
       controller.provisionalKinds,
+      controller,
     );
     setNodeReviewDataBulk(annotations, { replaceRecommendations: true });
     resetReviewController();
@@ -1016,7 +967,7 @@ function App() {
       const reviewTag = parseReviewTag(searchTag);
       if (reviewTag && reviewControllerRef.current.active) {
         const controller = reviewControllerRef.current;
-        if (controller.currentNodeId !== reviewTag.nodeId) {
+        if (controller.currentNodeId !== reviewTag.nodeId || controller.phase !== reviewTag.phase) {
           return;
         }
         // Grade only the retained exact reading. The latest PV can be a
@@ -1026,36 +977,18 @@ function App() {
           cancelReview(`Review stopped: the engine returned ${hasEvaluation ? 'only a score bound' : 'no evaluation'}. Existing scores were kept. Try reviewing again.`);
           return;
         }
-
-        controller.currentNodeId = null;
-        const normalizedScore = normalizeEvalForFen(score, getNodeFen(reviewTag.nodeId));
-        controller.provisionalEvals.set(reviewTag.nodeId, normalizedScore);
-        controller.provisionalKinds.set(reviewTag.nodeId, scoreKind);
-
-        // The engine's best move and line for the played child, for the coach hint.
-        if (uci) {
-          const childNodeId = treeNodes[reviewTag.nodeId]?.childrenIds
-            .find(cid => activeLineNodeIds.includes(cid));
-          if (childNodeId) controller.recommendations.set(childNodeId, { bestMove: uci, bestLine: completedPvLines[0]?.moves });
-        }
-
-        if (reviewTag.phase === 'base' && reviewPolicy.revisit) {
-          const record = treeNodes[reviewTag.nodeId]?.record;
-          const parentId = treeNodes[reviewTag.nodeId]?.parentId ?? null;
-          const parentEval = parentId ? getEffectiveNodeEval(parentId) : undefined;
-          if (record && parentId && typeof parentEval === 'number') {
-            const side = getReviewSideForRecord(record, Math.max(0, record.ply - 1));
-            const swing = getEvalLossForMove(parentEval, normalizedScore, side);
-            const recorded = nextCriticalSwing(
-              controller.criticalDecisionSwings.get(parentId),
-              swing,
-              reviewPolicy.revisitThreshold
-            );
-            if (recorded !== null) controller.criticalDecisionSwings.set(parentId, recorded);
-          }
-        }
-
-        controller.completed += 1;
+        const childNodeId = treeNodes[reviewTag.nodeId]?.childrenIds.find(cid => activeLineNodeIds.includes(cid));
+        const childUci = childNodeId ? treeNodes[childNodeId]?.record?.uci : undefined;
+        recordReviewSearch(controller, {
+          phase: reviewTag.phase,
+          nodeId: reviewTag.nodeId,
+          fen: getNodeFen(reviewTag.nodeId),
+          child: childNodeId && childUci ? { nodeId: childNodeId, uci: childUci } : undefined,
+          bestMove: uci,
+          score,
+          scoreKind,
+          lines: completedPvLines,
+        }, reviewPolicy);
         updateReviewProgress(controller.completed, controller.total);
         return;
       }
@@ -1169,7 +1102,6 @@ function App() {
     );
   }, [engineSafetyBootLevel, isReady, readySessionId]);
 
-  const reviewRevisitGoCmd = reviewPolicy.revisit?.goCmd ?? null;
   const aiSearchConfig = useMemo(
     () => getAiSearchConfig(aiStrength, WORKER_SAFE_MAX_DEPTH),
     [aiStrength]
@@ -1682,6 +1614,10 @@ function App() {
     return () => clearTimeout(timer);
   }, [aiSearchConfig, aiSpeed, aiStrength, currentPositionCommand, gameResult, isAiTurn, isPageVisible, isReady, readySessionId, isSearchQueued, isSearching, paused, queueSearch, reviewStatus]);
 
+  // One thread and a fixed table while a review runs (docs/grading.md); must run before the queue below.
+  useReviewEngineRegime({ isReady, readySessionId, running: reviewStatus === 'running', setOption,
+    review: reviewPolicy, analysis: engineBootConfig });
+
   // Completed steps also drive this effect: an instant bestmove can batch
   // searching -> idle into one render, leaving both engine flags unchanged.
   useEffect(() => {
@@ -1691,43 +1627,18 @@ function App() {
     if (!isReady) return;
     if (controller.currentNodeId) return;
 
-    if (controller.phase === 'base' && controller.baseQueue.length === 0) {
-      if (reviewPolicy.revisit && controller.revisitQueue.length === 0) {
-        controller.revisitQueue = selectRevisitNodes(
-          controller.criticalDecisionSwings,
-          reviewPolicy.revisitLimit
-        );
-
-        if (controller.revisitQueue.length > 0) {
-          controller.phase = 'revisit';
-          controller.total = controller.completed + controller.revisitQueue.length;
-          updateReviewProgress(controller.completed, controller.total);
-        }
-      }
-
-      if (controller.phase === 'base' && controller.baseQueue.length === 0) {
-        finalizeReview();
-        return;
-      }
-    }
-
-    if (controller.phase === 'revisit' && controller.revisitQueue.length === 0) {
+    const next = takeNextReviewSearch(controller, reviewPolicy);
+    if (!next) {
       finalizeReview();
       return;
     }
-
-    const queue = controller.phase === 'base' ? controller.baseQueue : controller.revisitQueue;
-    const nodeId = queue.shift() ?? null;
-    if (!nodeId) {
-      return;
-    }
-    controller.currentNodeId = nodeId;
-    const goCmd = controller.phase === 'base' ? reviewPolicy.base.goCmd : (reviewRevisitGoCmd ?? reviewPolicy.base.goCmd);
+    // A cleared table makes each reading depend on the position alone, not on the one before.
+    setOption('Clear Hash');
     // Same command shape as live analysis: the move list lets the engine see repetitions
     // (perpetual check/chase lose in xiangqi), which a bare FEN hides.
-    const positionCommand = makeEnginePositionCommand(rootFen, getNodeMoves(nodeId));
-    queueSearch(positionCommand, goCmd, 0, makeReviewTag(controller.phase, nodeId));
-  }, [finalizeReview, getNodeMoves, isReady, readySessionId, isSearchQueued, isSearching, queueSearch, reviewPolicy.base.goCmd, reviewPolicy.revisit, reviewPolicy.revisitLimit, reviewRevisitGoCmd, reviewCompletedSteps, reviewStatus, rootFen, updateReviewProgress]);
+    const positionCommand = makeEnginePositionCommand(rootFen, getNodeMoves(next.nodeId));
+    queueSearch(positionCommand, next.goCmd, 0, makeReviewTag(next.phase, next.nodeId));
+  }, [finalizeReview, getNodeMoves, isReady, readySessionId, isSearchQueued, isSearching, queueSearch, reviewPolicy, reviewCompletedSteps, reviewStatus, rootFen, setOption]);
 
   const startGameReview = useCallback(() => {
     if (applyBestMoveRef.current) return;
@@ -1757,13 +1668,7 @@ function App() {
       return;
     }
 
-    reviewControllerRef.current = {
-      ...createReviewController(),
-      active: true,
-      phase: 'base',
-      baseQueue: [rootNodeId, ...activeLineNodeIds],
-      total: totalSteps,
-    };
+    reviewControllerRef.current = startReviewController([rootNodeId, ...activeLineNodeIds]);
   }, [activeLineNodeIds, applyBestMoveRef, clearPvLines, clearWdl, completeReview, currentLineSignature, engineEnabled, isAiMode, isReady, resetReviewController, reviewEngineSummary, rootNodeId, setOption, startReview, stopAnalysis, treeNodes]);
 
   const clearBoardMarkers = useCallback(() => {
@@ -3876,6 +3781,7 @@ function App() {
         swing: record.swing,
         winPercentLoss: record.winPercentLoss,
         reviewNote: record.reviewNote,
+        reviewLabel: record.reviewLabel,
       })),
     };
   }, [reviewedHistory, reviewSummary]);
@@ -4207,6 +4113,7 @@ function App() {
               swing: annotation.swing,
               winPercentLoss: annotation.winPercentLoss,
               reviewNote: annotation.reviewNote,
+              reviewLabel: annotation.reviewLabel,
             };
           })
           .filter((annotation): annotation is NonNullable<typeof annotation> => Boolean(annotation))
@@ -5292,9 +5199,7 @@ function App() {
           autoSaveIssue={autoSaveIssue}
           handleDownloadPgn={handleDownloadPgn}
           exportFailureKey={exportFailureKey}
-          persistAutoSave={persistAutoSave}
-          snapshotForStorage={snapshotForStorage}
-          currentGameSnapshot={currentGameSnapshot}
+          retryAutoSave={() => persistAutoSave(snapshotForStorage(currentGameSnapshot))}
           emptySavedStudy={emptySavedStudy}
         />
       </div>

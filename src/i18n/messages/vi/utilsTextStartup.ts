@@ -207,4 +207,7 @@ export const utilsTextStartup: AreaTranslation<typeof source> = {
     'ut.opening.h2e2-f9e8': 'Pháo đầu đối Hữu sĩ',
     'ut.opening.b0c2-b9c7-h0g2-h9g7-a0b0-a9b9': 'Đối khởi mã',
     'ut.opening.c3c4-c6c5-g3g4-g6g5': 'Đối Tiên nhân chỉ lộ',
+    'ut.reviewLabel.onlyMove': 'Nước duy nhất',
+    'ut.reviewLabel.missedWin': 'Bỏ lỡ thắng',
+    'ut.reviewLabel.slowerMate': 'Chiếu bí chậm hơn',
 };

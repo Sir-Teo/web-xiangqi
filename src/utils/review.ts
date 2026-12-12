@@ -1,8 +1,10 @@
-import type { EvaluationScoreKind } from './engineEvalReading';
+import { mateDistanceFromScore, type EvaluationScoreKind } from './engineEvalReading';
 import { GAME_PHASES, type GamePhase, getMovePhaseForRecord } from './gamePhase';
 import { MIN_WEIGHT, aggregateAccuracy, volatilityWeights } from './accuracyAggregate';
 import type { BoardState } from './xiangqi';
 import { bestLineForMove } from './engineBestLine';
+import { classifyReviewLabel, qualityWithLabel, type MoverReading, type ReviewMoveLabel } from './reviewLabels';
+import { buildReviewWhy, type ReviewWhy } from './reviewWhy';
 
 export const REVIEW_THRESHOLDS = {
     best: 40,
@@ -32,6 +34,8 @@ export interface ReviewRecordLike {
     bestMove?: string;
     /** The engine's line from the parent position; see `utils/engineBestLine`. */
     bestLine?: string[];
+    /** The board after the move, for reading the reply line's captures. */
+    board?: BoardState;
 }
 
 export interface ReviewTreeNodeLike {
@@ -57,14 +61,24 @@ export interface ReviewKeyMoment {
     bestLine?: string[];
     playedMove: string;
     note: string;
+    label?: ReviewMoveLabel;
+    /** Why a mistake or blunder was one; see `utils/reviewWhy`. */
+    why?: ReviewWhy;
 }
 
 export interface ReviewEngineSummary {
     tier: ReviewEngineTier;
     baseDepth: number;
+    /** For a reproducible review, the safety cap rather than a time budget. */
     baseMoveTimeMs: number;
     revisitDepth?: number;
     revisitMoveTimeMs?: number;
+    /** One thread and a cleared table per position at a fixed depth: the same grades on any device. */
+    reproducible?: boolean;
+    threads?: number;
+    hashMB?: number;
+    /** Positions the safety cap stopped short of the depth; their readings depend on the device. */
+    cappedPositions?: number;
 }
 
 export interface ReviewSummary {
@@ -84,6 +98,12 @@ export interface ReviewSummary {
     lineSignature: string;
     engine?: ReviewEngineSummary;
     keyMoments: ReviewKeyMoment[];
+    /**
+     * The reading before the first graded move (the root's, when every move was graded). It
+     * seeds the winning-chances series, so accuracy rebuilt from saved annotations matches.
+     */
+    rootEval?: number;
+    labelCounts?: Partial<Record<ReviewMoveLabel, number>>;
 }
 
 export interface ReviewAnnotation {
@@ -97,6 +117,7 @@ export interface ReviewAnnotation {
     swing: number;
     winPercentLoss?: number;
     reviewNote: string;
+    reviewLabel?: ReviewMoveLabel;
 }
 
 export interface SavedReviewAnnotation {
@@ -109,6 +130,7 @@ export interface SavedReviewAnnotation {
     swing?: number;
     winPercentLoss?: number;
     reviewNote?: string;
+    reviewLabel?: ReviewMoveLabel;
 }
 
 export interface SavedReviewSnapshot {
@@ -304,8 +326,17 @@ export function formatReviewEngineMoveTime(moveTimeMs: number): string {
     return `${Number(seconds.toFixed(Number.isInteger(seconds) ? 0 : 1))}s`;
 }
 
+function formatCappedPositions(count: number | undefined): string {
+    return count ? `${count} ${count === 1 ? 'position' : 'positions'}` : '';
+}
+
 export function formatReviewEngineSummary(engine?: ReviewEngineSummary): string {
     if (!engine) return 'Previous review';
+    if (engine.reproducible) {
+        const threads = engine.threads ?? 1;
+        const capped = engine.cappedPositions ? ` · ${engine.cappedPositions} capped` : '';
+        return `Depth ${engine.baseDepth} · ${threads} thread${threads === 1 ? '' : 's'}${capped}`;
+    }
     const base = `D${engine.baseDepth}/${formatReviewEngineMoveTime(engine.baseMoveTimeMs)}`;
     const revisit = typeof engine.revisitDepth === 'number'
         ? ` · revisit D${engine.revisitDepth}/${formatReviewEngineMoveTime(engine.revisitMoveTimeMs ?? 0)}`
@@ -315,6 +346,13 @@ export function formatReviewEngineSummary(engine?: ReviewEngineSummary): string 
 
 export function describeReviewEngineSummary(engine?: ReviewEngineSummary): string {
     if (!engine) return 'Review engine details unavailable for this saved review';
+    if (engine.reproducible) {
+        const table = engine.hashMB ? ` and a ${engine.hashMB} MB table` : '';
+        const capped = engine.cappedPositions
+            ? `; ${formatCappedPositions(engine.cappedPositions)} stopped at the ${formatReviewEngineMoveTime(engine.baseMoveTimeMs)} safety limit, so their readings depend on this device`
+            : '';
+        return `Depth ${engine.baseDepth} on ${engine.threads ?? 1} thread${table} cleared before each position, the same on every device${capped}`;
+    }
     const base = `${engine.tier} tier engine, base depth ${engine.baseDepth} for ${formatReviewEngineMoveTime(engine.baseMoveTimeMs)}`;
     if (typeof engine.revisitDepth === 'number') {
         return `${base}, revisit depth ${engine.revisitDepth} for ${formatReviewEngineMoveTime(engine.revisitMoveTimeMs ?? 0)}`;
@@ -354,17 +392,25 @@ export function buildReviewNote({
     playedMove,
     swing,
     retainedDecisiveAdvantage,
+    label,
 }: {
     quality: ReviewMoveQuality;
     bestMove?: string;
     playedMove: string;
     swing: number;
     retainedDecisiveAdvantage?: boolean;
+    label?: ReviewMoveLabel;
 }): string {
     // "+" marks a capped value; a non-finite swing is reported as 0 without it.
     const bounded = reportedCentipawnLoss(swing);
     const reachedTheCap = Number.isFinite(swing) && swing > MAX_REPORTED_CENTIPAWN_LOSS;
     const cpSwing = `${Math.round(bounded)}${reachedTheCap ? '+' : ''}cp`;
+    if (label === 'only-move') {
+        return 'Only move: every other move gave up much more.';
+    }
+    if (label === 'slower-mate') {
+        return 'Still mates, more slowly than the engine line. Not an error.';
+    }
     if (quality === 'best') {
         return 'Engine-approved move.';
     }
@@ -479,26 +525,27 @@ export function filterKeyMoments(
     });
 }
 
-/** The swing to store for a decision point (at least `threshold`, inclusive, and worse than `previous`), or null. */
-export function nextCriticalSwing(
-    previous: number | undefined,
-    swing: number,
-    threshold: number
-): number | null {
-    if (!Number.isFinite(swing) || swing < threshold) return null;
-    if (typeof previous === 'number' && swing <= previous) return null;
-    return swing;
+/** What a review's searches found besides each position's score. */
+export interface ReviewSearchExtras {
+    /**
+     * By move node: the engine's best move other than the one played, from the position
+     * before it, at the same depth. Red-positive. Searched only when the move played was
+     * the engine's first choice.
+     */
+    alternatives?: ReadonlyMap<string, { score: number; kind?: EvaluationScoreKind }>;
+    /** By node: the engine's line from the position after the move. */
+    replies?: ReadonlyMap<string, readonly string[]>;
+    /** Nodes whose search the safety cap stopped before the depth. */
+    capped?: ReadonlySet<string>;
 }
 
-/** Nodes to re-search deeper: biggest swings first, at most `limit`; ties keep recorded order. */
-export function selectRevisitNodes(swings: Map<string, number>, limit: number): string[] {
-    if (!Number.isFinite(limit) || limit <= 0) return [];
-
-    return Array.from(swings.entries())
-        .filter(([, swing]) => Number.isFinite(swing))
-        .sort((left, right) => right[1] - left[1])
-        .slice(0, Math.floor(limit))
-        .map(([nodeId]) => nodeId);
+/** One reading from the mover's side, with a forced mate named by its winner. */
+export function moverReading(score: number, kind: EvaluationScoreKind | undefined, side: ReviewSide): MoverReading {
+    const winPercent = getWinningChancePercent(score, side);
+    const distance = mateDistanceFromScore(score, kind);
+    if (distance === null) return { winPercent };
+    const moverScore = getEvalForReviewSide(score, side);
+    return { winPercent, mate: { winner: moverScore > 0 ? 'mover' : 'opponent', moves: Math.abs(distance) } };
 }
 
 export function computeReviewArtifacts(
@@ -508,8 +555,11 @@ export function computeReviewArtifacts(
     reviewedAt = Date.now(),
     engine?: ReviewEngineSummary,
     kindOverrides?: ReadonlyMap<string, EvaluationScoreKind | undefined>,
+    extras?: ReviewSearchExtras,
 ): { summary: ReviewSummary; annotations: ReviewAnnotation[] } {
     const counts = { best: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 };
+    const labelCounts: Partial<Record<ReviewMoveLabel, number>> = {};
+    let rootEval: number | undefined;
     const annotations: ReviewAnnotation[] = [];
     const keyMoments: ReviewKeyMoment[] = [];
     let evaluated = 0;
@@ -549,10 +599,25 @@ export function computeReviewArtifacts(
         const swing = getEvalLossForMove(parentEval, currentEval, side);
         const winPercentLoss = getWinPercentLossForMove(parentEval, currentEval, side);
         const retainedDecisiveAdvantage = hasDecisiveAdvantageAfterMove(currentEval, side);
-        const quality = classifyMoveQualityForEval(swing, parentEval, currentEval, side);
+        const before = moverReading(parentEval, parentKind, side);
+        const after = moverReading(currentEval, currentKind, side);
+        const alternative = extras?.alternatives?.get(nodeId);
+        const gradedQuality = classifyMoveQualityForEval(swing, parentEval, currentEval, side);
+        const label = classifyReviewLabel({
+            quality: gradedQuality,
+            before,
+            after,
+            playedBest: Boolean(record.bestMove) && record.bestMove === record.uci,
+            ...(alternative ? { alternative: moverReading(alternative.score, alternative.kind, side) } : {}),
+        });
+        const quality = qualityWithLabel(gradedQuality, label);
+        if (label) labelCounts[label] = (labelCounts[label] ?? 0) + 1;
         const moveAccuracy = getMoveAccuracyForWinPercentLoss(winPercentLoss);
         accuracySum += moveAccuracy;
-        if (winPercentSeries.length === 0) winPercentSeries.push(getWinningChancePercent(parentEval, 'red'));
+        if (winPercentSeries.length === 0) {
+            rootEval = parentEval;
+            winPercentSeries.push(getWinningChancePercent(parentEval, 'red'));
+        }
         winPercentSeries.push(getWinningChancePercent(currentEval, 'red'));
         sideWeightIndices[side].push(moveAccuracies.length);
         moveAccuracies.push(moveAccuracy);
@@ -568,6 +633,7 @@ export function computeReviewArtifacts(
             playedMove: record.uci,
             swing,
             retainedDecisiveAdvantage,
+            label,
         });
 
         counts[quality] += 1;
@@ -582,9 +648,22 @@ export function computeReviewArtifacts(
             swing,
             winPercentLoss,
             reviewNote: note,
+            ...(label ? { reviewLabel: label } : {}),
         });
 
         if (isCriticalReviewQuality(quality)) {
+            const why = quality === 'mistake' || quality === 'blunder'
+                ? buildReviewWhy({
+                    played: record.uci,
+                    best: record.bestMove,
+                    before,
+                    after,
+                    winPercentLoss,
+                    boardAfter: record.board,
+                    opponent: side === 'red' ? 'b' : 'w',
+                    reply: extras?.replies?.get(nodeId),
+                })
+                : null;
             keyMoments.push({
                 nodeId,
                 moveIndex,
@@ -602,6 +681,8 @@ export function computeReviewArtifacts(
                 bestLine: bestLineForMove(record.bestMove, record.bestLine),
                 playedMove: record.uci,
                 note,
+                ...(label ? { label } : {}),
+                ...(why ? { why } : {}),
             });
         }
     }
@@ -650,8 +731,10 @@ export function computeReviewArtifacts(
             blunderCount: counts.blunder,
             reviewedAt,
             lineSignature: makeReviewLineSignature(activeLineNodeIds, treeNodes),
-            engine,
+            engine: engine && extras?.capped?.size ? { ...engine, cappedPositions: extras.capped.size } : engine,
             keyMoments,
+            ...(typeof rootEval === 'number' ? { rootEval } : {}),
+            ...(Object.keys(labelCounts).length ? { labelCounts } : {}),
         },
         annotations,
     };
@@ -697,6 +780,10 @@ export function rebuildSummaryFromAnnotations(
     const sideAccuracies: Record<ReviewSide, number[]> = { red: [], black: [] };
     const sideIndices: Record<ReviewSide, number[]> = { red: [], black: [] };
     const series: number[] = [];
+    // Older snapshots lack the root reading; a key moment on the first move still has it.
+    const seed = stored.rootEval
+        ?? stored.keyMoments.find((moment) => moment.moveIndex === annotations[0]?.moveIndex)?.evalBefore
+        ?? 0;
 
     for (const annotation of annotations) {
         if (typeof annotation.winPercentLoss !== 'number' || typeof annotation.evalScore !== 'number') {
@@ -707,7 +794,7 @@ export function rebuildSummaryFromAnnotations(
 
         const evenMove = annotation.moveIndex % 2 === 0;
         const who: ReviewSide = evenMove === (firstMover === 'red') ? 'red' : 'black';
-        if (series.length === 0) series.push(getWinningChancePercent(0, 'red'));
+        if (series.length === 0) series.push(getWinningChancePercent(seed, 'red'));
         series.push(getWinningChancePercent(annotation.evalScore, 'red'));
 
         sideIndices[who].push(accuracies.length);

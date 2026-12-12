@@ -243,10 +243,11 @@ export function extractUciMoveTree(text: string): {
 }
 
 
-/** The human note in a PGN comment: `[%...]` commands and the exporter's "Better was" removed. */
+/** The human note in a PGN comment: `[%...]` commands and the exporter's own words removed. */
 function parseFreeTextComment(comment: string): string | undefined {
     const prose = stripDelimited(comment, '[%', ']')
-        .replace(/\bBetter was\s+[a-i][0-9][a-i][0-9]\b/gi, ' ');
+        .replace(/\bBetter was\s+[a-i][0-9][a-i][0-9]\b/gi, ' ')
+        .replace(/(?:^|\s)(?:Missed win|Slower mate)\.(?=\s|$)/g, ' ');
     return normalizeMoveComment(prose);
 }
 

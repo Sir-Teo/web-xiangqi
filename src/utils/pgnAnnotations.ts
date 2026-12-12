@@ -2,13 +2,15 @@ import { recordedResultPgn, type RecordedResult } from './recordedResult';
 import { studyAnalysisPgn, type StudyAnalysis } from './studyAnalysis';
 import { mateDistanceFromScore, type EvaluationScoreKind } from './engineEvalReading';
 import type { ReviewMoveQuality } from './review';
+import type { ReviewMoveLabel } from './reviewLabels';
 import { normalizeMoveComment } from './moveComment';
 import { normalizeEvalDepth } from './moveEvaluation';
 import { normalizeMoveGlyphs, type MoveGlyphs } from './moveGlyphs';
 
 /**
  * Review annotations for PGN export: NAGs for move quality and Lichess-style `[%eval ...]`
- * comments (pawns, red-positive). Good and best moves get no glyph.
+ * comments (pawns, red-positive). Good and best moves get no glyph; an only move gets `$7`
+ * (forced move), and a missed win or slower mate says so in the comment.
  */
 
 /** `?!`, `?`, `??`. */
@@ -18,6 +20,14 @@ const NAG_FOR_QUALITY: Partial<Record<ReviewMoveQuality, string>> = {
     blunder: '$4',
 };
 
+const ONLY_MOVE_NAG = '$7';
+
+/** The exporter's own words for a label, stripped again on import. */
+export const PGN_LABEL_TEXT: Partial<Record<ReviewMoveLabel, string>> = {
+    'missed-win': 'Missed win.',
+    'slower-mate': 'Slower mate.',
+};
+
 export interface MoveAnnotationInput extends MoveGlyphs {
     recordedResult?: RecordedResult;
     /** After the move, red-positive centipawns. */
@@ -25,6 +35,7 @@ export interface MoveAnnotationInput extends MoveGlyphs {
     evalDepth?: number;
     evalScoreKind?: EvaluationScoreKind;
     quality?: ReviewMoveQuality;
+    reviewLabel?: ReviewMoveLabel;
     /** The engine's choice in the position before this move. */
     bestMove?: string;
     /** The move played, so a redundant "Better was" can be dropped. */
@@ -54,8 +65,10 @@ export function annotationTokensForMove(input: MoveAnnotationInput): string[] {
     const supplied = normalizeMoveGlyphs(input.nags) ?? [];
     tokens.push(...supplied.map(code => `$${code}`));
     // A supplied move judgement ($1-$9) overrides the generated one; position glyphs don't.
-    const nag = !supplied.some(code => code >= 1 && code <= 9) && input.quality ? NAG_FOR_QUALITY[input.quality] : undefined;
+    const judged = supplied.some(code => code >= 1 && code <= 9);
+    const nag = !judged && input.quality ? NAG_FOR_QUALITY[input.quality] : undefined;
     if (nag) tokens.push(nag);
+    else if (!judged && input.reviewLabel === 'only-move') tokens.push(ONLY_MOVE_NAG);
 
     const comment: string[] = [];
     const result = recordedResultPgn(input.recordedResult);
@@ -66,6 +79,8 @@ export function annotationTokensForMove(input: MoveAnnotationInput): string[] {
         const command = formatEvalCommand(input.evalScore, input.evalDepth, input.evalScoreKind);
         if (command) comment.push(command);
     }
+    const labelText = input.reviewLabel ? PGN_LABEL_TEXT[input.reviewLabel] : undefined;
+    if (labelText) comment.push(labelText);
     const worthNamingBest = input.quality === 'inaccuracy'
         || input.quality === 'mistake'
         || input.quality === 'blunder';

@@ -24,6 +24,7 @@ const cpuHeavyUnitTests = [
   'src/utils/notationRecordRoundTrip.test.ts',
   'src/utils/pgnCollection.test.ts',
   'src/utils/savedMoveTree.test.ts',
+  'src/utils/reviewReproducible.test.ts',
 ]
 
 function installIsolationHeaders(server: Pick<ViteDevServer, 'middlewares'>) {

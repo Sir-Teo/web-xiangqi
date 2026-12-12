@@ -23,6 +23,17 @@ import {
 import { formatEvaluationText, type EvaluationScoreKind } from '../../utils/engineEvalReading';
 import { isBestLineWorthShowing } from '../../utils/engineBestLine';
 import { formatUciMove } from '../../utils/moveNotation';
+import { REVIEW_MOVE_LABELS, formatReviewLabel, type ReviewMoveLabel } from '../../utils/reviewLabels';
+import { describeReviewLabel, renderReviewWhy } from '../../utils/reviewText';
+
+/** The published method: budgets, thresholds, labels and the accuracy formula. */
+export const GRADING_DOC_URL = 'https://github.com/Sir-Teo/web-xiangqi/blob/main/docs/grading.md';
+
+const LABEL_QUALITY_CLASS: Record<ReviewMoveLabel, string> = {
+    'only-move': 'quality-best',
+    'missed-win': 'quality-blunder',
+    'slower-mate': 'quality-good',
+};
 
 type Props = {
     status: ReviewStatus;
@@ -139,6 +150,14 @@ export const ReviewPanel = memo(function ReviewPanel({
         { key: 'mistake', label: 'Mistake', count: summary.mistakeCount },
         { key: 'blunder', label: 'Blunder', count: summary.blunderCount },
     ] as const : [];
+    const labelBreakdown = REVIEW_MOVE_LABELS.flatMap((label) => {
+        const count = summary?.labelCounts?.[label] ?? 0;
+        return count > 0 ? [{ label, count }] : [];
+    });
+    /** Why a mistake was one, with the engine's move in the reader's notation; the grading note otherwise. */
+    const explainMoment = (moment: ReviewKeyMoment) => moment.why
+        ? renderReviewWhy(moment.why, (uci) => formatMoveText(moment.nodeId, uci))
+        : formatReviewNoteForDisplay(moment.note, moment.bestMove);
     /**
      * Roving tab stop over the moment list: Up/Down between cards, Home/End to the ends;
      * only the stop card's actions are tabbable.
@@ -361,6 +380,18 @@ export const ReviewPanel = memo(function ReviewPanel({
                     ) : null}
 
                     <div className="review-quality-breakdown" role="group" aria-label="Review quality breakdown">
+                        {labelBreakdown.map((item) => (
+                            <div
+                                key={item.label}
+                                className={`review-quality-chip ${LABEL_QUALITY_CLASS[item.label]}`}
+                                data-testid={`review-label-${item.label}`}
+                                aria-label={`${formatReviewLabel(item.label)}: ${item.count}`}
+                                title={describeReviewLabel(item.label)}
+                            >
+                                <span>{formatReviewLabel(item.label)}</span>
+                                <strong>{item.count}</strong>
+                            </div>
+                        ))}
                         {qualityBreakdown.map((item) => {
                             const countLabel = formatReviewQualityCount(item.key, item.count);
                             return (
@@ -377,12 +408,23 @@ export const ReviewPanel = memo(function ReviewPanel({
                             );
                         })}
                     </div>
+                    <a
+                        className="chip-btn"
+                        href={GRADING_DOC_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Budgets, thresholds, labels and the accuracy formula"
+                        style={{ alignSelf: 'flex-start', textDecoration: 'none' }}
+                        data-testid="review-grading-link"
+                    >
+                        How grading works
+                    </a>
 
                     <div className="review-focus-card" data-testid="review-focus-card">
                         <span>Study focus</span>
                         {focusMoment ? (
                             <>
-                                <strong>{formatReviewQuality(focusMoment.quality)} at ply {focusMoment.ply}</strong>
+                                <strong>{formatMomentGrade(focusMoment)} at ply {focusMoment.ply}</strong>
                                 <div
                                     className="review-eval-transition"
                                     data-testid="review-focus-eval"
@@ -416,7 +458,7 @@ export const ReviewPanel = memo(function ReviewPanel({
                                         {formatLineText(focusMoment.nodeId, focusMoment.bestLine)}
                                     </em>
                                 ) : null}
-                                <p>{formatReviewNoteForDisplay(focusMoment.note, focusMoment.bestMove)}</p>
+                                <p data-testid="review-focus-why">{explainMoment(focusMoment)}</p>
                             </>
                         ) : (
                             <>
@@ -480,7 +522,7 @@ export const ReviewPanel = memo(function ReviewPanel({
                                         aria-current={currentNodeId === moment.nodeId ? 'true' : undefined}
                                     >
                                         <div className="review-moment-topline">
-                                            <span>{formatReviewQuality(moment.quality)}</span>
+                                            <span>{formatMomentGrade(moment)}</span>
                                             <strong>{moment.side} · ply {moment.ply}</strong>
                                         </div>
                                         <div className="review-moment-main">
@@ -507,7 +549,7 @@ export const ReviewPanel = memo(function ReviewPanel({
                                             <span>Chance</span>
                                             <strong>{formatReviewChanceLoss(moment)}</strong>
                                         </div>
-                                        <p>{formatReviewNoteForDisplay(moment.note, moment.bestMove)}</p>
+                                        <p>{explainMoment(moment)}</p>
                                         {moment.bestMove ? (
                                             <em>Best: {formatMoveText(moment.nodeId, moment.bestMove)}</em>
                                         ) : null}
@@ -571,6 +613,11 @@ export const ReviewPanel = memo(function ReviewPanel({
 });
 
 ReviewPanel.displayName = 'ReviewPanel';
+
+function formatMomentGrade(moment: ReviewKeyMoment) {
+    const grade = formatReviewQuality(moment.quality);
+    return moment.label ? `${grade} · ${formatReviewLabel(moment.label)}` : grade;
+}
 
 function formatSwing(swing: number) {
     if (!Number.isFinite(swing)) return 'n/a';

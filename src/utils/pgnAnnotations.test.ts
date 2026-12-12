@@ -53,3 +53,21 @@ describe('the tokens after a move', () => {
         expect(hasAnythingToAnnotate([{ uci: 'h2e2' }, { uci: 'h9g7', evalScore: 12 }])).toBe(true);
     });
 });
+
+describe('the review labels in a PGN', () => {
+    it('marks an only move as forced', () => {
+        expect(annotationTokensForMove({ quality: 'best', reviewLabel: 'only-move' })).toEqual(['$7']);
+        // A judgement the reader gave the move wins.
+        expect(annotationTokensForMove({ quality: 'best', reviewLabel: 'only-move', nags: [3] })).toEqual(['$3']);
+    });
+
+    it('says a win was missed beside the error glyph', () => {
+        expect(annotationTokensForMove({ quality: 'blunder', reviewLabel: 'missed-win', bestMove: 'h2e2', uci: 'a0a1', evalScore: 120 }))
+            .toEqual(['$4', '{ [%eval 1.20] Missed win. Better was h2e2 }']);
+    });
+
+    it('calls a slower mate what it is, without an error glyph', () => {
+        expect(annotationTokensForMove({ quality: 'good', reviewLabel: 'slower-mate', bestMove: 'h2e2', uci: 'a0a1', evalScore: MATE_SCORE_BASE - 4 }))
+            .toEqual(['{ [%eval #4] Slower mate. }']);
+    });
+});

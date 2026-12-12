@@ -13,7 +13,7 @@ export const THREAT_TAG_PREFIX = 'threat';
 export const HINT_TAG_PREFIX = 'hint';
 
 export type AnalysisPhase = 'primary' | 'deepen' | 'deep';
-export type ReviewPhase = 'base' | 'revisit';
+export type ReviewPhase = 'base' | 'alternative';
 
 /**
  * The payload is the last field and is rejoined, since request keys and position commands
@@ -37,9 +37,9 @@ export function makeReviewTag(phase: ReviewPhase, nodeId: string) {
 export function parseReviewTag(tag: string | null) {
   if (!tag || !tag.startsWith(`${REVIEW_TAG_PREFIX}|`)) return null;
   const [, phase, ...rest] = tag.split('|');
-  if ((phase !== 'base' && phase !== 'revisit') || rest.length === 0) return null;
+  if ((phase !== 'base' && phase !== 'alternative') || rest.length === 0) return null;
   const nodeId = rest.join('|');
-  return nodeId ? { phase, nodeId } : null;
+  return nodeId ? { phase: phase as ReviewPhase, nodeId } : null;
 }
 
 /**

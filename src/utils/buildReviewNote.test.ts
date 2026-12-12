@@ -97,3 +97,13 @@ describe('the note under a reviewed move', () => {
         expect(note({ quality: 'good', swing: 24.6 })).toBe('Solid choice. Only 25cp off the best line.');
     });
 });
+
+describe('the note under a labelled move', () => {
+    it('says an only move was one', () => {
+        expect(note({ quality: 'best', label: 'only-move' })).toMatch(/^Only move:/);
+    });
+
+    it('says a slower mate still mates and is not an error', () => {
+        expect(note({ quality: 'good', swing: 0, label: 'slower-mate' })).toMatch(/Not an error/);
+    });
+});
