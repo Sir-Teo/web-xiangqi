@@ -28,16 +28,16 @@ async function openImport(page,width){
    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('xiangqi:auto-saved-game:v1')||'null')?.game?.metadata?.event==='Existing study');
    const original=await page.evaluate(()=>({fen:document.querySelector('.bottombar-fen').getAttribute('title'),recovery:localStorage.getItem('xiangqi:auto-saved-game:v1')}));
    await openImport(page,width);
-   for(const [count,shape] of [[1025,'line'],[1025,'wide'],[8192,'line'],[8192,'refused']]){
+   for(const [count,shape] of [[1025,'line'],[8193,'wide'],[8192,'line'],[8192,'refused']]){
     await page.getByTestId('uci-line-file-input').setInputFiles({name:'Large.xqf',mimeType:'application/octet-stream',buffer:file(count,shape)});
-    await page.getByText('XQF file is too large. Import 1024 moves or fewer across all variations.',{exact:true}).waitFor({timeout:5000});
+    await page.getByText('XQF file is too large. Import up to 1024 moves per line and 8192 across all variations.',{exact:true}).waitFor({timeout:5000});
     assert.equal(await page.getByTestId('uci-line-input').isVisible(),true,'Oversized import closed the dialog');
     const current=await page.evaluate(()=>({fen:document.querySelector('.bottombar-fen').getAttribute('title'),recovery:localStorage.getItem('xiangqi:auto-saved-game:v1')}));
     assert.deepEqual(current,original,'Rejected file changed the board or recovery snapshot');
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
     console.log(`${browserType.name()} ${width}px: ${count} ${shape} rejected before replacing the study`);
    }
-   await page.getByText('XQF file is too large. Import 1024 moves or fewer across all variations.',{exact:true}).scrollIntoViewIfNeeded();
+   await page.getByText('XQF file is too large. Import up to 1024 moves per line and 8192 across all variations.',{exact:true}).scrollIntoViewIfNeeded();
    await page.screenshot({path:`/tmp/xiangqi-xqf-capacity-${browserType.name()}-${width}.png`});
    // Exactly the existing capacity remains usable, including automatic recovery.
    await page.getByTestId('uci-line-file-input').setInputFiles({name:'Boundary.xqf',mimeType:'application/octet-stream',buffer:file(1024)});

@@ -2,7 +2,7 @@ import type { DirectImportRequest, PackedImportResponse } from '../utils/directI
 import { planMoveLineImport } from '../utils/moveLineImportPlan';
 import { validateMoveSequence, validateMoveTree } from '../utils/moveValidation';
 import { isXqfFile, parseXqf } from '../utils/xqf';
-import { MAX_MOVE_IMPORT_UCI_MOVES } from '../utils/moveImport';
+import { MAX_MOVE_IMPORT_TREE_NODES, MAX_MOVE_IMPORT_UCI_MOVES } from '../utils/moveImport';
 import { extractPgnMetadata } from '../utils/gameMetadata';
 import { packCollectionGames } from '../utils/moveTreeTransfer';
 
@@ -13,7 +13,7 @@ self.onmessage = (event: MessageEvent<DirectImportRequest>) => {
         if (request.kind === 'file') {
             const bytes = new Uint8Array(request.bytes);
             if (isXqfFile(bytes) || /\.xqf$/i.test(request.name)) {
-                const record = parseXqf(bytes, MAX_MOVE_IMPORT_UCI_MOVES);
+                const record = parseXqf(bytes, MAX_MOVE_IMPORT_TREE_NODES, MAX_MOVE_IMPORT_UCI_MOVES);
                 if (!record) throw new Error('Could not read this XQF file: it is not one, or its position cannot be placed.');
                 const validation = validateMoveTree(record.moveTree, record.startFen);
                 if (!validation.ok) throw new Error(`Move ${validation.move}: ${validation.reason}`);

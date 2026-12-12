@@ -31,6 +31,22 @@ describe('describeSetupProblem', () => {
         expect(describeSetupProblem(withPieces([['K', 4, 0], ['k', 3, 9], ['p', 1, 3]]), 'w')).toBeNull();
     });
 
+    it('allows one soldier per file until it crosses the river', () => {
+        // A soldier cannot step sideways or back before crossing, so two on one file on their own
+        // half would need one to have changed file.
+        expect(describeFenProblem('4k4/9/9/9/9/4P4/4P4/9/9/4K4 w - - 0 1'))
+            .toBe('Two Red soldiers stand on one file before the river, but only one starts on each file.');
+        expect(describeFenProblem('4k4/9/9/2p6/2p6/9/9/9/9/3K5 b - - 0 1'))
+            .toBe('Two Black soldiers stand on one file before the river, but only one starts on each file.');
+        // One of each side on a file is two starting soldiers.
+        expect(describeFenProblem('4k4/9/9/9/4p4/4P4/9/9/9/3K5 w - - 0 1')).toBeNull();
+        // Once across, a soldier can join any file, including one that still has its own soldier.
+        expect(describeFenProblem('4k4/9/9/4P4/4P4/4P4/9/9/9/3K5 w - - 0 1')).toBeNull();
+        expect(describeFenProblem('3k5/9/9/9/4p4/4p4/4p4/9/9/4K4 w - - 0 1')).toBeNull();
+        // Four crossed soldiers on the file of a fifth that has not crossed.
+        expect(describeFenProblem('3k5/4P4/4P4/4P4/4P4/4P4/9/9/9/4K4 w - - 0 1')).toBeNull();
+    });
+
     it('caps each piece at what the set holds', () => {
         const board = withPieces([['K', 4, 0], ['k', 3, 9], ['R', 0, 0], ['R', 8, 0], ['R', 0, 1]]);
         expect(describeSetupProblem(board, 'w')).toBe('Red can have at most 2 chariots.');

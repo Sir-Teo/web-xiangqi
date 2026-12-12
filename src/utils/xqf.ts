@@ -1,7 +1,7 @@
 /**
  * XQF (XQStudio) reader.
  * - 1024-byte header: `XQ`, version, key bytes, 32 piece squares, GB18030 text fields.
- * - A square is one byte `x * 10 + y` (file from left, rank from Red's side); `0xFF` is off board.
+ * - A square is one byte `x * 10 + y` (file from left, rank from Red's side); past 89 is off board.
  * - Records from 0x400: from + 24, to + 32, flags, pad, optional comment length and comment.
  *   The first record is the root. Version 10 flags `0xF0` = move follows; from 11 the bytes are
  *   key-obscured and flags are 0x80 next, 0x40 variation (sibling), 0x20 comment.
@@ -107,26 +107,18 @@ function textField(header: Uint8Array, offset: number, capacity: number): string
 function boardFromHeader(header: Uint8Array, version: number, keys: Keys | null): BoardState | null {
     const raw = header.subarray(0x10, 0x30);
     const slots = new Uint8Array(32);
-    if (!keys) {
-        slots.set(raw);
-    } else {
-        for (let i = 0; i < 32; i += 1) {
-            const target = version >= 12 ? (keys.keyXY + i + 1) & 0x1f : i;
-            slots[target] = raw[i];
-        }
-        for (let i = 0; i < 32; i += 1) {
-            const value = (slots[i] - keys.keyXY) & 0xff;
-            slots[i] = value > 89 ? 0xff : value;
-        }
+    for (let i = 0; i < 32; i += 1) {
+        const target = keys && version >= 12 ? (keys.keyXY + i + 1) & 0x1f : i;
+        slots[target] = keys ? (raw[i] - keys.keyXY) & 0xff : raw[i];
     }
 
     const board: BoardState = Array.from({ length: 10 }, () => Array(9).fill(''));
     for (let slot = 0; slot < 32; slot += 1) {
         const value = slots[slot];
-        if (value === 0xff) continue;
+        // Any byte past the last square (89), not only 0xFF, is a piece off the board, keyed or not.
+        if (value > 89) continue;
         const x = Math.floor(value / 10);
         const y = value % 10;
-        if (x > 8 || y > 9) return null;
         if (board[y][x]) return null;
         board[y][x] = SLOT_PIECES[slot];
     }
@@ -209,25 +201,28 @@ function readStep(records: Records, version: number, keys: Keys | null, decodeCo
 }
 
 export class XqfMoveLimitError extends Error {
-    constructor(maxNodes: number) {
-        super(`XQF file is too large. Import ${maxNodes} moves or fewer across all variations.`);
+    constructor(maxNodes: number, maxLineMoves = Number.POSITIVE_INFINITY) {
+        super(Number.isFinite(maxLineMoves)
+            ? `XQF file is too large. Import up to ${maxLineMoves} moves per line and ${maxNodes} across all variations.`
+            : `XQF file is too large. Import ${maxNodes} moves or fewer across all variations.`);
         this.name = 'XqfMoveLimitError';
     }
 }
 
-/** Counts records across all branches (refused ones too) without checking moves. */
-function checkMoveLimit(body: Uint8Array, version: number, keys: Keys | null, maxNodes: number): void {
+/** Counts records across all branches (refused ones too) and each line's depth, without checking moves. */
+function checkMoveLimit(body: Uint8Array, version: number, keys: Keys | null, maxNodes: number, maxLineMoves: number): void {
     const records = new Records(body);
     const root = readStep(records, version, keys, false);
-    let pending = root?.hasNext ? 1 : 0;
+    // The ply of each record still to come; the stream is depth-first, so the last pushed comes next.
+    const pending: number[] = root?.hasNext ? [1] : [];
     let count = 0;
-    while (pending > 0) {
+    while (pending.length > 0) {
         const step = readStep(records, version, keys, false);
         if (!step) break;
-        if (++count > maxNodes) throw new XqfMoveLimitError(maxNodes);
-        pending -= 1;
-        if (step.hasNext) pending += 1;
-        if (step.hasVariation) pending += 1;
+        const ply = pending.pop()!;
+        if (++count > maxNodes || ply > maxLineMoves) throw new XqfMoveLimitError(maxNodes, maxLineMoves);
+        if (step.hasVariation) pending.push(ply);
+        if (step.hasNext) pending.push(ply + 1);
     }
 }
 
@@ -236,10 +231,16 @@ export function isXqfFile(bytes: Uint8Array): boolean {
 }
 
 /**
- * Null when not XQF or the position cannot be placed; throws XqfMoveLimitError past `maxNodes`.
- * A branch stops at its first illegal move. The side to move is that of the first moved piece.
+ * Null when not XQF or the position cannot be placed; throws XqfMoveLimitError past `maxNodes`
+ * records in all, or a line deeper than `maxLineMoves`.
+ * A branch stops at its first illegal move. The first move the rules accept sets the side to move
+ * for every move from the root; the header's side (byte 0x32, 1 = Black) is used only without one.
  */
-export function parseXqf(bytes: Uint8Array, maxNodes = Number.POSITIVE_INFINITY): XqfRecord | null {
+export function parseXqf(
+    bytes: Uint8Array,
+    maxNodes = Number.POSITIVE_INFINITY,
+    maxLineMoves = Number.POSITIVE_INFINITY,
+): XqfRecord | null {
     if (!isXqfFile(bytes)) return null;
     const header = bytes.subarray(0, HEADER_SIZE);
     const version = header[2];
@@ -255,7 +256,7 @@ export function parseXqf(bytes: Uint8Array, maxNodes = Number.POSITIVE_INFINITY)
         }
         body = decoded;
     }
-    if (Number.isFinite(maxNodes)) checkMoveLimit(body, version, keys, maxNodes);
+    if (Number.isFinite(maxNodes) || Number.isFinite(maxLineMoves)) checkMoveLimit(body, version, keys, maxNodes, maxLineMoves);
     const records = new Records(body);
 
     const root = readStep(records, version, keys);
@@ -264,7 +265,7 @@ export function parseXqf(bytes: Uint8Array, maxNodes = Number.POSITIVE_INFINITY)
 
     let refused = 0;
     const startBoard = cloneBoardState(board);
-    let firstMoverSide: Side | null = null;
+    let rootSide: Side | null = null;
 
     // Depth-first stream: a child precedes its parent's next sibling. Explicit frames avoid deep recursion.
     type Frame = {
@@ -300,11 +301,11 @@ export function parseXqf(bytes: Uint8Array, maxNodes = Number.POSITIVE_INFINITY)
             const fromRank = Number(fromSquare[1]);
             const toFile = toSquare.charCodeAt(0) - 97;
             const toRank = Number(toSquare[1]);
-            const mover = parentSide ?? pieceSide(parentBoard[fromRank]?.[fromFile] ?? '');
+            const mover: Side | null = parentSide ?? rootSide ?? pieceSide(parentBoard[fromRank]?.[fromFile] ?? '');
             if (mover) {
                 const result = validatePieceMove(parentBoard, { fromFile, fromRank, toFile, toRank, raw: `${fromSquare}${toSquare}` }, mover);
                 if (result.ok) {
-                    if (firstMoverSide === null && depth === 0) firstMoverSide = mover;
+                    if (rootSide === null && depth === 0) rootSide = mover;
                     nextBoard = cloneBoardState(parentBoard);
                     nextBoard[toRank][toFile] = result.piece ?? '';
                     nextBoard[fromRank][fromFile] = '';
@@ -336,7 +337,7 @@ export function parseXqf(bytes: Uint8Array, maxNodes = Number.POSITIVE_INFINITY)
         cursor = cursor[0].children ?? [];
     }
 
-    const sideToMove: Side = firstMoverSide ?? 'w';
+    const sideToMove: Side = rootSide ?? (header[0x32] === 1 ? 'b' : 'w');
     const isStandardStart = boardToFen(board, 'w') === `${START_FEN} w - - 0 1` && sideToMove === 'w';
     const resultByte = header[0x33];
     const result: XqfResult = resultByte === 1 ? 'red' : resultByte === 2 ? 'black' : resultByte === 3 ? 'draw' : 'unknown';
