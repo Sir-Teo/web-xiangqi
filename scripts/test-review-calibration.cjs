@@ -3,9 +3,9 @@
 
 /**
  * End-to-end check that Game Review scores strong play highly. `STRONG` is Pikafish self-play at
- * depth 18 (reviewed at depth 16, so a few inaccuracies are expected); `WEAK` is legal but
- * arbitrary, so the test fails if everything scores highly. Bounds are wide because the
- * movetime-based review varies by machine.
+ * depth 18 (reviewed at depth 14, so a few inaccuracies are expected); `WEAK` is legal but
+ * arbitrary, so the test fails if everything scores highly. Bounds are wide: this checks the
+ * scale, not exact figures, which the review reproduces on every machine (docs/grading.md).
  */
 
 const path = require("node:path");

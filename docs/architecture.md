@@ -75,7 +75,12 @@ batched to React on an interval, not per line.
 `useGameReview` searches every ply, converts scores to win percentages and
 grades each move (`utils/review.ts`); a side's accuracy is the
 volatility-weighted mean of its moves (`utils/accuracyAggregate.ts`). Mate
-scores are excluded from centipawn averages. Mistakes and blunders become
+scores are excluded from centipawn averages. The review searches the same way
+on every device (fixed depth, one thread, a table cleared per position), so a
+game gets the same grades anywhere; `utils/reviewRun.ts` orders the searches,
+`utils/reviewLabels.ts` adds Only move, Missed win and Slower mate, and
+`utils/reviewWhy.ts` explains each mistake. The method and every threshold are
+in [grading.md](grading.md). Mistakes and blunders become
 cards in `utils/mistakeQueue.ts` (five-box Leitner schedule);
 `utils/classicEndgames.ts` holds eleven positions whose results
 `npm run check:endgames` reproduces with the shipped engine.
@@ -97,8 +102,10 @@ unversioned keys are migrated on first read (`utils/storageKeys.ts`).
 ## Formats
 
 - **PGN** (`gameExport.ts`, `moveImport.ts`, `pgnCollection.ts`): review
-  quality as NAGs (`$2`/`$4`/`$6`) and `[%eval]` in comments, read back only
-  when they match the imported line. Mates are written as `#n`.
+  quality as NAGs (`$2`/`$4`/`$6`, `$7` for an only move) and `[%eval]` in
+  comments, read back only when they match the imported line. Mates are
+  written as `#n`; "Missed win." and "Slower mate." in a comment are the
+  review's and are dropped on import.
 - **XQF** (`xqf.ts`): 象棋桥 / XQStudio binary, versions 10–18 including keyed
   files.
 - **DhtmlXQ** (`dhtmlxq.ts`): the 东萍 page block.
