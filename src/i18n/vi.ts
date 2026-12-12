@@ -12,7 +12,6 @@ import { libraryStartup } from './messages/vi/libraryStartup';
 import { panelsStartup } from './messages/vi/panelsStartup';
 import { utilsTextStartup } from './messages/vi/utilsTextStartup';
 import { studyStartup } from './messages/vi/studyStartup';
-import { shellStartup } from './messages/vi/shellStartup';
 
 export const catalogue: Catalogue = {
     messages: {
@@ -269,7 +268,6 @@ export const catalogue: Catalogue = {
         ...panelsStartup,
         ...utilsTextStartup,
         ...studyStartup,
-        ...shellStartup,
     },
     endgames: {
         'pawn-vs-general': { name: 'Một Tốt đấu Tướng trơ', lesson: 'Tướng của bạn chiếm cột giữa; Tốt làm nốt phần còn lại.' },

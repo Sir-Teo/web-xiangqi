@@ -12,7 +12,13 @@ export const shell = {
     'shell.incoming.moreFiles': 'Opened 1 of {count} files',
     'shell.incoming.moreFilesLabel': 'Opened {name}. Open the other files one at a time.',
     'shell.incoming.unreadable': 'Could not read {name}. Try opening it again.',
-    // What became of a picture of the position (`utils/boardImage.ts`).
+    // A picture of the position, from the phone's board menu and the palette (`utils/boardImageCommand.ts`),
+    // and what became of it (`utils/boardImage.ts`).
+    'shell.image.download': 'Download PNG',
+    'shell.image.downloadHint': 'A picture of this position',
+    'shell.image.copy': 'Copy image',
+    'shell.image.copyHint': 'A picture of this position, to paste into a chat or a document',
+    'shell.image.copyUnsupported': 'This browser cannot copy pictures; download the PNG instead',
     'shell.image.copied': 'Image copied',
     'shell.image.copiedLabel': 'A picture of this position is on the clipboard.',
     'shell.image.copyFailed': 'Image not copied',

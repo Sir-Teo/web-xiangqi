@@ -207,7 +207,7 @@ import { MobileAnalysisNav } from './components/shell/MobileAnalysisNav';
 import { BoardStage } from './components/shell/BoardStage';
 import { LeftPanel } from './components/shell/LeftPanel';
 import { useIncomingFiles } from './hooks/useIncomingFiles';
-import { runBoardImage, type BoardImageAction } from './utils/boardImageCommand';
+import type { BoardImageRequest } from './utils/boardImageCommand';
 import { boardImageCommands } from './utils/boardImagePalette';
 
 /**
@@ -2511,12 +2511,11 @@ function App() {
     if (importNoticeTimerRef.current !== null) window.clearTimeout(importNoticeTimerRef.current);
   }, []);
   // A PNG of the board as shown: orientation, piece style, coordinates and the last move.
-  const exportBoardImage = useCallback((action: BoardImageAction) => {
-    runBoardImage(action, {
-      fen: currentFen, orientation, pieceStyle, notation: notationStyle,
-      lastMove: lastMoveFrom && lastMoveTo ? { from: lastMoveFrom, to: lastMoveTo } : null, lastMoveColor: lastMoveArrowColor,
-    }, t, showImportNotice);
-  }, [currentFen, orientation, pieceStyle, notationStyle, lastMoveFrom, lastMoveTo, lastMoveArrowColor, t, showImportNotice]);
+  const boardImage = useMemo<BoardImageRequest>(() => ({
+    fen: currentFen, orientation, pieceStyle, notation: notationStyle,
+    lastMove: lastMoveFrom && lastMoveTo ? { from: lastMoveFrom, to: lastMoveTo } : null, lastMoveColor: lastMoveArrowColor,
+    notice: showImportNotice,
+  }), [currentFen, orientation, pieceStyle, notationStyle, lastMoveFrom, lastMoveTo, lastMoveArrowColor, showImportNotice]);
   const copiedPvTimerRef = useRef<number | null>(null);
   const exportFailureTimerRef = useRef<number | null>(null);
   const fenErrorTimerRef = useRef<number | null>(null);
@@ -4454,7 +4453,7 @@ function App() {
       keywords: ['position', 'clipboard', 'export'],
       run: () => { void handleCopyFen(); },
     },
-    ...boardImageCommands(t, exportBoardImage),
+    ...boardImageCommands(t, boardImage),
     {
       id: 'restart-engine',
       label: 'Restart engine',
@@ -4501,7 +4500,7 @@ function App() {
       deepDiveBudget.moveTimeMs, engineEnabled, engineRequired, goToFirstMove, goToLatestMove, handleClearEngineHash,
       handleCopyFen, handleCopyPgn, handleCopyShareLink, handleDownloadPgn, handleRestartEngine,
       handleSaveGame, handleUpdateSavedStudy, loadedSavedStudy, savingWouldDropTheReview, isReady, openGraphPanel, openLibraryPanel, openNewGameMenu, resetGame, runDeepDive, startGameReview,
-      stopDeepDive, studyNotes.length, clearBoardMarkers, userArrows.length, userHighlights.length, openMoveCommentEditor, t, exportBoardImage])
+      stopDeepDive, studyNotes.length, clearBoardMarkers, userArrows.length, userHighlights.length, openMoveCommentEditor, t, boardImage])
   const handleLoadGame = useCallback((game: SavedGame, initialPly?: number, openPrimaryLine = false, selectedMoves?: string[], selectedPath?: number[]) => {
     initialPly ??= selectedMoves?.length === 0 ? 0 : selectedMoves || openPrimaryLine ? undefined : game.cursorPly;
     if (selectedMoves && !moveTreeContainsLine(game.moveTree, selectedMoves)) return false;
@@ -5379,7 +5378,7 @@ function App() {
           canShareCurrentPosition={canShareCurrentPosition}
           copiedFenToast={copiedFenToast}
           handleCopyFen={handleCopyFen}
-          exportBoardImage={exportBoardImage}
+          boardImage={boardImage}
           showArrows={showArrows}
           setShowArrows={setShowArrows}
           setOrientation={setOrientation}
