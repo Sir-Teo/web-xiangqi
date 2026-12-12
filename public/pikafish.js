@@ -253,10 +253,14 @@
 
   // A request names the threading; SIMD is the best the browser and build allow, so
   // "threaded-simd" becomes "threaded-relaxed-simd" unless `allowRelaxedSIMD` is false.
+  // A caller's own core was built for the variant it named, so it moves to relaxed SIMD
+  // only when `allowRelaxedSIMD` is true.
   function resolveVariant(opts) {
     const requested = String((opts && opts.variant) || "auto").trim();
     const simdOK = BUILD_HAS_SIMD && !(opts && opts.allowSIMD === false) && wasmSIMDSupported();
-    const relaxedOK = simdOK && !(opts && opts.allowRelaxedSIMD === false) && wasmRelaxedSIMDSupported();
+    const ownCore = !!(opts && (opts.coreFactory || opts.coreJsPath || opts.coreScript || opts.coreScripts));
+    const relaxedAllowed = ownCore ? opts.allowRelaxedSIMD === true : !(opts && opts.allowRelaxedSIMD === false);
+    const relaxedOK = simdOK && relaxedAllowed && wasmRelaxedSIMDSupported();
     const threadOK = isNode() ? true : wasmThreadsSupported();
     const threaded = requested.indexOf("single") !== 0 && threadOK;
     const base = threaded ? "threaded" : "single";
@@ -674,7 +678,8 @@
     const basePath = opts.basePath || defaultBasePath();
     const wrapperScript = opts.workerScript || joinPath(basePath, "pikafish.js");
     const requestedVariant = opts.variant || "auto";
-    const bootstrapVariant = resolveVariant({ variant: requestedVariant, allowSIMD: opts.allowSIMD, allowRelaxedSIMD: opts.allowRelaxedSIMD });
+    const bootstrapVariant = resolveVariant({ variant: requestedVariant, allowSIMD: opts.allowSIMD, allowRelaxedSIMD: opts.allowRelaxedSIMD,
+      coreScript: opts.coreScript, coreScripts: opts.coreScripts });
     const coreScript = opts.coreScript || joinPath(basePath, coreMeta(bootstrapVariant).jsFile);
     const coreScripts = opts.coreScripts || null;
 
