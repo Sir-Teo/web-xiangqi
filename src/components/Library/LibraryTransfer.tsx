@@ -7,14 +7,19 @@ import {
   type LibraryRestorePreview, type LibraryRestoreChoices, type LibraryState,
 } from '../../utils/gameLibrary';
 import { downloadTextFile } from '../../utils/gameExport';
+import { useI18n } from '../../i18n/react';
+import type { MessageKey } from '../../i18n/core';
+import { countText, dateLocaleFor, gameCountText } from './libraryText';
 
-const RESOLUTION_DETAILS = {
-  keep: 'Keep the current study. Skip this version from the backup.',
-  replace: 'Replace the current study with the backup version.',
-  copy: 'Keep the current study and add the backup version as a separate copy.',
+const RESOLUTION_DETAILS: Record<'keep' | 'replace' | 'copy', MessageKey> = {
+  keep: 'library.resolveKeepDetail',
+  replace: 'library.resolveReplaceDetail',
+  copy: 'library.resolveCopyDetail',
 };
 
 export function LibraryTransfer({ state, onChange }: { state: LibraryState; onChange: () => void }) {
+  const { t, locale } = useI18n();
+  const dateLocale = dateLocaleFor(locale);
   const salvage = useMemo(() => state.mutationBlocked ? previewLibrarySalvage(state.raw) : null, [state]);
   const originalRecovery = latestLibraryRecovery();
   const [pending, setPending] = useState<{ text: string; preview: LibraryRestorePreview; choices: LibraryRestoreChoices } | null>(null);
@@ -45,16 +50,16 @@ export function LibraryTransfer({ state, onChange }: { state: LibraryState; onCh
     setMessage('');
     const text = kind === 'archived' ? latestLibraryRecovery() : kind === 'recovery' ? loadLibraryState().raw : exportLibraryBackup();
     if (text === null) {
-      setError('The library could not be read. No download was created.');
+      setError(t('library.readFailed'));
       onChange();
       return;
     }
     const filename = kind === 'archived' ? 'xiangqi-library-original-recovery.json'
       : `xiangqi-library-${kind === 'recovery' ? 'recovery-' : ''}${new Date().toISOString().slice(0, 10)}.json`;
     if (downloadTextFile(filename, text, 'application/json;charset=utf-8')) {
-      setMessage(kind === 'archived' ? 'Archived original download started. Keep this file before making further repairs.'
-        : kind === 'recovery' ? 'Recovery download started. Keep this original file before repairing the data.' : 'Backup download started. Keep the file somewhere safe.');
-    } else setError('The download could not start. Please try again.');
+      setMessage(kind === 'archived' ? t('library.archivedStarted')
+        : kind === 'recovery' ? t('library.recoveryStarted') : t('library.backupStarted'));
+    } else setError(t('library.downloadFailed'));
   }
 
   async function selectFile(file: File | undefined) {
@@ -65,7 +70,7 @@ export function LibraryTransfer({ state, onChange }: { state: LibraryState; onCh
     if (!file) return;
     // UTF-8 can use three bytes per UTF-16 code unit. Bound allocation before reading.
     if (file.size > (MAX_LIBRARY_JSON_LENGTH + 1024) * 3) {
-      setError('This backup is too large.');
+      setError(t('library.backupTooLarge'));
       return;
     }
     try {
@@ -75,7 +80,7 @@ export function LibraryTransfer({ state, onChange }: { state: LibraryState; onCh
       if (preview.error) setError(preview.error);
       else setPending({ text, preview, choices: Object.fromEntries((preview.conflicts ?? []).map(conflict => [conflict.id, { choice: 'keep', expected: JSON.stringify(conflict.current) }])) });
     } catch {
-      if (current === generation.current) setError('This file could not be read. Please try again.');
+      if (current === generation.current) setError(t('library.backupUnreadable'));
     }
   }
 
@@ -102,7 +107,10 @@ export function LibraryTransfer({ state, onChange }: { state: LibraryState; onCh
     if (result.error) setError(result.error);
     else {
       closePreview(restoreLostFocus);
-      setMessage(`Restored ${result.added} ${result.added === 1 ? 'game' : 'games'}. Skipped ${result.duplicates} identical ${result.duplicates === 1 ? 'game' : 'games'}.${result.conflicts?.length ? ` Replaced ${result.replaced ?? 0}; kept ${result.kept ?? 0} current studies.` : ''}`);
+      setMessage([
+        t('library.restoreDone', { games: gameCountText(result.added, t), identical: countText(t, result.duplicates, 'library.identicalGamesOne', 'library.identicalGamesMany') }),
+        result.conflicts?.length ? t('library.restoreConflicts', { replaced: result.replaced ?? 0, kept: result.kept ?? 0 }) : '',
+      ].filter(Boolean).join(' '));
     }
   }
 
@@ -113,33 +121,40 @@ export function LibraryTransfer({ state, onChange }: { state: LibraryState; onCh
     const result = await withLibraryMutation(() => salvageLibrary(state.raw!), { restored: 0, error: LIBRARY_LOCK_ERROR });
     restoringRef.current = false; setRestoring(false); onChange();
     if (result.error) setError(result.error);
-    else setMessage(`Recovered ${result.restored} ${result.restored === 1 ? 'study' : 'studies'}. The original data is archived in this browser and can be downloaded below.`);
+    else setMessage(countText(t, result.restored, 'library.recoveredOne', 'library.recoveredMany'));
   }
 
   return (
-    <section className="lib-transfer" aria-label="Library backup and recovery">
+    <section className="lib-transfer" aria-label={t('library.transferLabel')}>
       {state.mutationBlocked && (
         <div className="lib-action-error" role="alert">
-          Your saved library could not be fully read. Its original data has been preserved. Saving, renaming, deleting, and restoring are paused.
-          {state.raw !== null && <button type="button" onClick={() => download('recovery')}>Download recovery file</button>}
+          {t('library.blocked')}
+          {state.raw !== null && <button type="button" onClick={() => download('recovery')}>{t('library.downloadRecovery')}</button>}
           {salvage && <details>
-            <summary>Review readable studies for recovery</summary>
+            <summary>{t('library.reviewSalvage')}</summary>
             {salvage.error ? <p>{salvage.error}</p> : <>
-              <p>Keep {salvage.games.length} readable {salvage.games.length === 1 ? 'study' : 'studies'}; skip {salvage.skipped} invalid or identical {salvage.skipped === 1 ? 'entry' : 'entries'}. Preserve {salvage.copies} conflicting {salvage.copies === 1 ? 'ID as a separate copy' : 'IDs as separate copies'}. The original data will be archived before replacement.</p>
-              <ul>{salvage.games.slice(0, 10).map(game => <li key={game.id}>{game.label || game.opening || `${game.moves.length} ${game.moves.length === 1 ? 'move' : 'moves'}`}</li>)}</ul>
-              {salvage.games.length > 10 && <p>And {salvage.games.length - 10} more readable {salvage.games.length === 11 ? 'study' : 'studies'}.</p>}
-              <button type="button" disabled={restoring} onClick={event => { void repair(event.currentTarget); }}>Keep {salvage.games.length} readable {salvage.games.length === 1 ? 'study' : 'studies'}</button>
+              <p>{[
+                t('library.salvagePlan', {
+                  keep: countText(t, salvage.games.length, 'library.salvageKeepOne', 'library.salvageKeepMany'),
+                  skip: countText(t, salvage.skipped, 'library.salvageSkipOne', 'library.salvageSkipMany'),
+                }),
+                countText(t, salvage.copies, 'library.salvageCopiesOne', 'library.salvageCopiesMany'),
+                t('library.salvageArchive'),
+              ].join(' ')}</p>
+              <ul>{salvage.games.slice(0, 10).map(game => <li key={game.id}>{game.label || game.opening || countText(t, game.moves.length, 'library.movesOne', 'library.movesMany')}</li>)}</ul>
+              {salvage.games.length > 10 && <p>{countText(t, salvage.games.length - 10, 'library.salvageMoreOne', 'library.salvageMoreMany')}</p>}
+              <button type="button" disabled={restoring} onClick={event => { void repair(event.currentTarget); }}>{countText(t, salvage.games.length, 'library.salvageKeepOne', 'library.salvageKeepMany')}</button>
             </>}
           </details>}
         </div>
       )}
       <details>
-        <summary ref={backupSummary}>Backup and restore</summary>
-        {originalRecovery && <button type="button" onClick={() => download('archived')}>Download archived original</button>}
-        <p>Keep a copy of all saved games, variations, notes, and reviews, or move them to another browser.</p>
-        <button type="button" disabled={state.mutationBlocked} onClick={() => download('backup')}>Download library backup</button>
+        <summary ref={backupSummary}>{t('library.backupSummary')}</summary>
+        {originalRecovery && <button type="button" onClick={() => download('archived')}>{t('library.downloadArchived')}</button>}
+        <p>{t('library.backupIntro')}</p>
+        <button type="button" disabled={state.mutationBlocked} onClick={() => download('backup')}>{t('library.downloadBackup')}</button>
         <label className="lib-backup-file">
-          Restore library backup
+          {t('library.restoreBackup')}
           <input ref={restoreInput} type="file" accept=".json,application/json" disabled={state.mutationBlocked} onChange={event => {
             const file = event.currentTarget.files?.[0];
             event.currentTarget.value = '';
@@ -148,29 +163,38 @@ export function LibraryTransfer({ state, onChange }: { state: LibraryState; onCh
         </label>
         {pending && (
           <div className="lib-restore-preview" ref={restorePreview}>
-            <p role="status">Ready to add {pending.preview.added} {pending.preview.added === 1 ? 'game' : 'games'} and skip {pending.preview.duplicates} identical {pending.preview.duplicates === 1 ? 'game' : 'games'}. Replacements: {pending.preview.replaced ?? 0}. Current versions kept: {pending.preview.kept ?? 0}.</p>
+            <p role="status">{t('library.restoreReady', {
+              games: gameCountText(pending.preview.added, t),
+              identical: countText(t, pending.preview.duplicates, 'library.identicalGamesOne', 'library.identicalGamesMany'),
+              replaced: pending.preview.replaced ?? 0, kept: pending.preview.kept ?? 0,
+            })}</p>
             {pending.preview.conflicts?.map((conflict, index) => <fieldset key={conflict.id} className="lib-restore-conflict">
-              <legend>{conflict.current.label || conflict.incoming.label || "Conflicting study"}</legend>
-              <p>Current: {conflict.current.moves.length} {conflict.current.moves.length === 1 ? 'ply' : 'plies'}, {new Date(conflict.current.modifiedAt ?? conflict.current.savedAt).toLocaleString()}. Backup: {conflict.incoming.moves.length} {conflict.incoming.moves.length === 1 ? 'ply' : 'plies'}, {new Date(conflict.incoming.modifiedAt ?? conflict.incoming.savedAt).toLocaleString()}.</p>
-              <details><summary>Compare notes and players</summary>
-                <p>Current: {[conflict.current.metadata?.redPlayer, conflict.current.metadata?.blackPlayer, conflict.current.rootComment, conflict.current.moveTree?.[0]?.comment].filter(Boolean).join(" · ") || "No player names or opening notes"}</p>
-                <p>Backup: {[conflict.incoming.metadata?.redPlayer, conflict.incoming.metadata?.blackPlayer, conflict.incoming.rootComment, conflict.incoming.moveTree?.[0]?.comment].filter(Boolean).join(" · ") || "No player names or opening notes"}</p>
+              <legend>{conflict.current.label || conflict.incoming.label || t('library.conflictingStudy')}</legend>
+              <p>{t('library.conflictVersions', {
+                current: countText(t, conflict.current.moves.length, 'library.pliesOne', 'library.pliesMany'),
+                currentDate: new Date(conflict.current.modifiedAt ?? conflict.current.savedAt).toLocaleString(dateLocale),
+                backup: countText(t, conflict.incoming.moves.length, 'library.pliesOne', 'library.pliesMany'),
+                backupDate: new Date(conflict.incoming.modifiedAt ?? conflict.incoming.savedAt).toLocaleString(dateLocale),
+              })}</p>
+              <details><summary>{t('library.compareNotes')}</summary>
+                <p>{t('library.conflictCurrent', { details: [conflict.current.metadata?.redPlayer, conflict.current.metadata?.blackPlayer, conflict.current.rootComment, conflict.current.moveTree?.[0]?.comment].filter(Boolean).join(" · ") || t('library.noConflictDetails') })}</p>
+                <p>{t('library.conflictBackup', { details: [conflict.incoming.metadata?.redPlayer, conflict.incoming.metadata?.blackPlayer, conflict.incoming.rootComment, conflict.incoming.moveTree?.[0]?.comment].filter(Boolean).join(" · ") || t('library.noConflictDetails') })}</p>
               </details>
-              <label>Resolve
-                <select className="lib-filter-select app-select app-select-roomy" aria-label={`Resolve ${conflict.current.label || conflict.id}`} aria-describedby={`${resolutionId}-${index}`} disabled={restoring} value={pending.choices[conflict.id]?.choice ?? "keep"} onChange={event => {
+              <label>{t('library.resolve')}
+                <select className="lib-filter-select app-select app-select-roomy" aria-label={t('library.resolveLabel', { name: conflict.current.label || conflict.id })} aria-describedby={`${resolutionId}-${index}`} disabled={restoring} value={pending.choices[conflict.id]?.choice ?? "keep"} onChange={event => {
                   const choices = { ...pending.choices, [conflict.id]: { expected: JSON.stringify(conflict.current), choice: event.target.value as "keep" | "replace" | "copy" } };
                   const preview = previewLibraryRestore(pending.text, choices);
                   setPending({ ...pending, choices, preview: preview.error ? { ...pending.preview, error: preview.error } : preview });
                 }}>
-                  <option value="keep">Keep current</option><option value="replace">Replace with backup</option><option value="copy">Import backup as a copy</option>
+                  <option value="keep">{t('library.keepCurrent')}</option><option value="replace">{t('library.replaceWithBackup')}</option><option value="copy">{t('library.importAsCopy')}</option>
                 </select>
               </label>
-              <p id={`${resolutionId}-${index}`} className="lib-restore-resolution">{RESOLUTION_DETAILS[pending.choices[conflict.id]?.choice ?? 'keep']}</p>
+              <p id={`${resolutionId}-${index}`} className="lib-restore-resolution">{t(RESOLUTION_DETAILS[pending.choices[conflict.id]?.choice ?? 'keep'])}</p>
             </fieldset>)}
             {pending.preview.error && <p role="alert">{pending.preview.error}</p>}
             <div className="lib-transfer-actions">
-              <button type="button" disabled={restoring || state.mutationBlocked || (pending.preview.added === 0 && !pending.preview.conflicts?.length) || Boolean(pending.preview.error)} onClick={restore}>Restore {pending.preview.added} {pending.preview.added === 1 ? 'game' : 'games'}</button>
-              <button type="button" onClick={() => { generation.current += 1; closePreview(); setError(''); }}>Cancel</button>
+              <button type="button" disabled={restoring || state.mutationBlocked || (pending.preview.added === 0 && !pending.preview.conflicts?.length) || Boolean(pending.preview.error)} onClick={restore}>{t('library.restoreButton', { games: gameCountText(pending.preview.added, t) })}</button>
+              <button type="button" onClick={() => { generation.current += 1; closePreview(); setError(''); }}>{t('library.cancel')}</button>
             </div>
           </div>
         )}
