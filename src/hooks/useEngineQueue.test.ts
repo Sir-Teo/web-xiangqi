@@ -48,6 +48,8 @@ async function bootEngine() {
         Pikafish: Object.assign(() => {}, { createWorkerEngine: async () => engine }),
     });
     vi.stubGlobal('document', { ...listeners, visibilityState: 'visible', scripts: [] });
+    // Node 20, which CI runs, has no `navigator`; Node 22's has no deviceMemory or storage either.
+    vi.stubGlobal('navigator', { hardwareConcurrency: 4, userAgent: 'node', language: 'en-US' });
     const engineHook = await import('./useEngine');
     const bestMoves: Array<{ uci: string; tag: string | null }> = [];
     const api = engineHook.useEngine({
