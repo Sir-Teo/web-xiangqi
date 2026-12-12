@@ -15,7 +15,7 @@ import type { StudyNotesViewState } from './components/StudyNotes';
 import { collectStudyNotes } from './utils/studyNotes';
 import { normalizeGameMetadata } from './utils/gameMetadata';
 import type { LibrarySearchFocusRequest, LibraryViewState } from './components/Library/LibraryPanel';
-import { readStorage, writeStorage } from './utils/storage';
+import { writeStorage } from './utils/storage';
 import { DeferredNewGameDialog as NewGameDialog, DeferredSettingsDialog as SettingsDialog, DeferredRuleLessons as RuleLessons, DeferredBoardEditor as BoardEditor } from './components/DeferredDialogs';
 import { hasMoveTreeLine } from './utils/appendMoveTreeLine';
 import { BEGINNER_GUIDE_STORAGE_KEY } from './utils/storageKeys';
@@ -23,13 +23,13 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import './App.css';
 import './theme-light.css';
 import { useEnginePrefetch } from './hooks/useEnginePrefetch';
-import { detectLocale, type Locale, type MessageKey } from './i18n/core';
+import { type MessageKey } from './i18n/core';
 import './i18n/messages/en/utilsTextStartup';
 import './i18n/messages/en/appStartup';
 import './i18n/messages/en/controlsStartup';
 import './i18n/messages/en/studyStartup';
 import './i18n/messages/en/shell';
-import { I18nContext, useLocaleCatalogue } from './i18n/react';
+import { I18nContext } from './i18n/react';
 import { useMistakeQueue } from './hooks/useMistakeQueue';
 import { addMistakes, dueMistakes, gradeMistake, nextDueAt, replaceCard, type MistakeCard, type NewMistake } from './utils/mistakeQueue';
 import type { ClassicEndgame } from './utils/classicEndgames';
@@ -46,7 +46,7 @@ import { useXiangqi, type MoveRecord, type MoveTreeSnapshot } from './hooks/useX
 import { START_FEN, START_POSITION_FEN, hasAnyLegalMove, parseFenBoard, pieceSide, squareToUci, uciToSquare, validateMoveStr, validatePieceMove, type BoardState, type Side } from './utils/xiangqi';
 import { findFenProblem, setupProblemText } from './utils/positionSetup';
 import { importErrorText, importProblemText } from './utils/importProblem';
-import { playMoveSound, playCaptureSound, playCheckSound, prepareSoundEffects, suspendSoundEffects, unlockSoundEffects } from './utils/sounds';
+import { playMoveSound, playCaptureSound, playCheckSound } from './utils/sounds';
 import { formatMoveRuleHint } from './utils/moveRuleHints';
 import { reviewEngineDetailText, reviewQualityCountText } from './utils/reviewSummaryText';
 import { formatMaterialValue, isPieceCode, summarizeMaterial, type PieceCode } from './utils/material';
@@ -101,9 +101,7 @@ import { normalizeMoveComment } from './utils/moveComment';
 import { passMoveFen } from './utils/threatPosition';
 import { isDrillSuccess, judgeCompletedDrillAttempt, judgeDrillAttempt, orderDrillMoments } from './utils/mistakeDrill';
 import type { XqfRecord } from './utils/xqf';
-import type { PieceStyle } from './utils/pieceStyle';
 import { BoardLookContext } from './components/Board/boardLookContext';
-import { boardLookFrom, type BoardLook } from './utils/boardLook';
 import { useGameClock } from './hooks/useGameClock';
 import { formatPgnTimeControl, parseTimeControl } from './utils/timeControl';
 import { formatRecordText } from './utils/recordText';
@@ -111,30 +109,8 @@ import { useCloudBook } from './hooks/useCloudBook';
 import { useCloudRule } from './hooks/useCloudRule';
 import { useCloudPv } from './hooks/useCloudPv';
 import { CLOUD_BOOK_SITE_NAME} from './utils/cloudBook';
-import {
-  boardBeforeRecord,
-  formatLineInStyle,
-  formatLineTokensInStyle,
-  formatMoveInStyle,
-  notationChoiceOf,
-  notationForLocale,
-  type XiangqiNotationStyle
-} from './utils/xiangqiNotation';
+import { boardBeforeRecord, formatLineInStyle, formatLineTokensInStyle, formatMoveInStyle, notationChoiceOf } from './utils/xiangqiNotation';
 import { getMovePhaseForRecord, plyOffsetFromRootFen } from './utils/gamePhase';
-import { PREFERENCES_STORAGE_KEY } from './utils/storageKeys';
-import {
-  clearStoredPreferences,
-  normalizeStoredPreferencesValue,
-  readStoredPreferences,
-  writeStoredPreferences,
-  type AnalysisEngineMode,
-  type AssistMode,
-  type DeepSearchMode,
-  type PvLineCount,
-  type StoredPreferences,
-  type ThemeChoice
-} from './utils/preferences';
-import { applyTheme } from './utils/theme';
 import type { BoardArrow, BoardSquare } from './utils/boardArrows';
 import type { BoardArrowContext } from './components/shell/LiveAnalysisViews';
 import { peekLiveAnalysis, type LiveAnalysisSource } from './hooks/useLiveAnalysis';
@@ -161,18 +137,7 @@ import {
   isMoveImportTextTooLarge,
   MAX_MOVE_IMPORT_TEXT_LENGTH
   } from './utils/moveImport';
-import {
-  detectDeviceProfile,
-  detectDeviceScreen,
-  detectSimdSupport,
-  detectThreadSupport,
-  hashChoicesForProfile,
-  resolveDeepDiveBudget,
-  resolveEngineBootConfig,
-  resolveLiveAnalysisPolicy,
-  resolveReviewPolicy,
-  threadChoicesForProfile
-} from './utils/analysisProfile';
+import { detectDeviceProfile, detectSimdSupport, detectThreadSupport, hashChoicesForProfile, resolveDeepDiveBudget, resolveEngineBootConfig, resolveLiveAnalysisPolicy, resolveReviewPolicy, threadChoicesForProfile } from './utils/analysisProfile';
 import {
   classifyMoveQualityForEval,
   summarizeAccuracyByPhase,
@@ -190,13 +155,7 @@ import {
 } from './utils/review';
 import { createReviewController, reviewEngineSummaryForPolicy, startReviewController, type ReviewController } from './utils/reviewController';
 import { useReviewEngineRegime } from './hooks/useReviewEngineRegime';
-import {
-  WORKER_SAFE_MAX_DEPTH,
-  buildAiGoCommand,
-  chooseAiMoveFromPv,
-  getAiSearchConfig,
-  type AiStrength
-} from './utils/aiOpponent';
+import { WORKER_SAFE_MAX_DEPTH, buildAiGoCommand, chooseAiMoveFromPv, getAiSearchConfig } from './utils/aiOpponent';
 import { nodeLabel } from './utils/moveBreadcrumb';
 import { TopBar } from './components/shell/TopBar';
 import { MobileTabBar } from './components/shell/MobileTabBar';
@@ -210,6 +169,7 @@ import type { BoardImageRequest } from './utils/boardImageCommand';
 import { useLayoutMode } from './hooks/useLayoutMode';
 import { useSideColumnReveal } from './hooks/useSideColumnReveal';
 import { isSideTabShown } from './utils/layoutMode';
+import { usePreferences } from './hooks/usePreferences';
 
 const NO_OPENING_CANDIDATES: readonly { move: string }[] = [];
 
@@ -330,13 +290,14 @@ function App() {
     moveLineInput: setMoveLineInput, moveLineFileName: setMoveLineFileName,
     moveLineFileUndo: setMoveLineFileUndo, moveLineError: setMoveLineError } = newGameForm.setters;
   const newGameInitialFocus = useRef<'default' | 'import'>('default');
-  const storedPreferences = useMemo(() => readStoredPreferences(), []);
-  // Deep enough that the tier's ceiling and move-time budget bound the search, not this
-  // preference. Uses the screen, not the window, so a small window is not a weak machine.
-  const [defaultSearchDepth] = useState(() => detectDeviceScreen().width <= 900 ? 14 : 22);
-  const initialSoundEnabled = storedPreferences.soundEnabled ?? true;
-  const initialAiSpeed = storedPreferences.aiSpeed ?? 'normal';
-  const [guideDismissed, setGuideDismissed] = useState(() => readStorage(BEGINNER_GUIDE_STORAGE_KEY) === 'true');
+  const { guideDismissed, setGuideDismissed, assistMode, setAssistMode, showArrows, setShowArrows, aiStrength,
+    setAiStrength, setOrientation, orientation, setLocaleChoice, locale, i18n, t, translateRef, themeChoice,
+    setThemeChoice, setNotationStyle, notationChoice, notationStyle, uiDensity, setUiDensity, pieceStyle,
+    setPieceStyle, boardLook, setBoardLook, timeControlChoice, setTimeControlChoice, soundEnabled, soundEnabledRef,
+    handleSoundToggle, searchDepth, setSearchDepth, analysisEngineMode, setAnalysisEngineMode, engineHashMB,
+    setEngineHashMB, engineThreads, setEngineThreads, enginePvLineCount, setEnginePvLineCount, deepSearchMode,
+    setDeepSearchMode, cloudBookEnabled, setCloudBookEnabled, aiSpeed, setAiSpeed, aiSpeedRef, handleSpeedChange,
+    resetPreferences } = usePreferences();
   const [gameMode, setGameMode] = useState<GameMode>('PvP');
   const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>('analysis');
   const [engineRequested, setEngineRequested] = useAnalysisActivation();
@@ -344,7 +305,6 @@ function App() {
     setEngineRequested(true);
     setWorkspaceMode('analysis');
   }, [setEngineRequested]);
-  const [assistMode, setAssistMode] = useState<AssistMode>(storedPreferences.assistMode ?? 'coach');
   const [leftWidth, setLeftWidth] = useState(() => initialPanelWidth(DEFAULT_LEFT_PANEL_WIDTH));
   const [rightWidth, setRightWidth] = useState(() => initialPanelWidth(DEFAULT_RIGHT_PANEL_WIDTH));
   const [topPanelOpen, setTopPanelOpen] = useState(true);
@@ -353,7 +313,6 @@ function App() {
   const [mobileView, setMobileView] = useState<'board' | 'analysis'>('board');
   const showMobileBoard = useCallback(() => setMobileView('board'), []);
   const [mobileAnalysisTab, setMobileAnalysisTab] = useState<'moves' | 'review' | 'engine' | 'graph' | 'library' | 'train'>('moves');
-  const [showArrows, setShowArrows] = useState(storedPreferences.showArrows ?? true);
   const [userHighlights, setUserHighlights] = useState<BoardSquare[]>([]);
   const [userArrows, setUserArrows] = useState<BoardArrow[]>([]);
   const [showMobileBoardActionMenu, setShowMobileBoardActionMenu] = useState(false);
@@ -383,7 +342,6 @@ function App() {
   const mobileActionMenuInitialFocus = useRef<'first' | 'last'>('first');
 
   const newGameDialogRef = useRef<HTMLDivElement | null>(null);
-  const [aiStrength, setAiStrength] = useState<AiStrength>(storedPreferences.aiStrength ?? 2);
   const [leftPanelTab, setLeftPanelTab] = useState<'graph' | 'library' | 'train'>('graph');
   // Keep search choices and revealed pages while the library unmounts. A ref
   // avoids rerendering the board on each keystroke; a fresh page starts clear.
@@ -394,32 +352,6 @@ function App() {
     setLibrarySearchRequest(current => current === request ? undefined : current);
   }, []);
   const [graphLoadSweepToken, setGraphLoadSweepToken] = useState(0);
-  const [orientation, setOrientation] = useState<BoardOrientation>(storedPreferences.orientation ?? 'red');
-  const [localeChoice, setLocaleChoice] = useState<Locale | undefined>(storedPreferences.locale);
-  const locale = localeChoice ?? detectLocale(typeof navigator === 'undefined' ? [] : navigator.languages);
-  const i18n = useLocaleCatalogue(locale);
-  const { t } = i18n;
-  /** For effects and engine callbacks, which should not run again when the language changes. */
-  const translateRef = useRef(t);
-  useEffect(() => { translateRef.current = t; }, [t]);
-  useEffect(() => {
-    document.documentElement.lang = i18n.locale;
-  }, [i18n.locale]);
-  const [themeChoice, setThemeChoice] = useState<ThemeChoice | undefined>(storedPreferences.theme);
-  useEffect(() => applyTheme(themeChoice), [themeChoice]);
-  // Chinese readers default to Chinese notation.
-  const defaultNotationStyle: XiangqiNotationStyle = locale.startsWith('zh') ? 'chinese' : 'wxf';
-  const [notationChoice, setNotationStyle] = useState<XiangqiNotationStyle>(
-    storedPreferences.notationStyle ?? defaultNotationStyle
-  );
-  /** How moves are written: the reader's choice, in simplified characters for Simplified Chinese. */
-  const notationStyle = notationForLocale(notationChoice, i18n.locale);
-  const [uiDensity, setUiDensity] = useState<'comfortable' | 'compact'>(storedPreferences.uiDensity ?? 'compact');
-  const [pieceStyle, setPieceStyle] = useState<PieceStyle>(storedPreferences.pieceStyle ?? 'traditional');
-  const [boardLook, setBoardLookState] = useState<BoardLook>(() => boardLookFrom(storedPreferences));
-  const setBoardLook = useCallback((change: Partial<BoardLook>) => setBoardLookState((look) => ({ ...look, ...change })), []);
-  /** The New Game dialog's clock: 'none' or PGN form. */
-  const [timeControlChoice, setTimeControlChoice] = useState(storedPreferences.timeControl ?? 'none');
   const [viewportSize, setViewportSize] = useState(() => ({
     width: typeof window === 'undefined' ? 1280 : window.innerWidth,
     height: typeof window === 'undefined' ? 800 : window.innerHeight,
@@ -427,40 +359,6 @@ function App() {
   const [isPageVisible, setIsPageVisible] = useState(() => (
     typeof document === 'undefined' ? true : !document.hidden
   ));
-
-  const [soundEnabled, setSoundEnabled] = useState(initialSoundEnabled);
-  const soundEnabledRef = useRef(initialSoundEnabled);
-  const updateSoundEnabled = useCallback((enabled: boolean) => {
-    soundEnabledRef.current = enabled;
-    setSoundEnabled(enabled);
-  }, []);
-  const handleSoundToggle = useCallback((enabled: boolean) => {
-    if (enabled) unlockSoundEffects();
-    updateSoundEnabled(enabled);
-  }, [updateSoundEnabled]);
-
-  useEffect(() => {
-    if (!soundEnabled || typeof window === 'undefined') return;
-    const unlock = () => unlockSoundEffects();
-    // The first gesture can precede idle audio preparation, so keep listening.
-    window.addEventListener('pointerdown', unlock, { passive: true });
-    window.addEventListener('keydown', unlock);
-    // Prepare the audio device while idle so the first tap only needs resume().
-    const cancelPrepare = prepareSoundEffects();
-    return () => {
-      cancelPrepare();
-      window.removeEventListener('pointerdown', unlock);
-      window.removeEventListener('keydown', unlock);
-      // Suspend explicitly: once primed, the device stays open until suspended.
-      suspendSoundEffects();
-    };
-  }, [soundEnabled]);
-
-  const [searchDepth, setSearchDepth] = useState(storedPreferences.searchDepth ?? defaultSearchDepth);
-  const [analysisEngineMode, setAnalysisEngineMode] = useState<AnalysisEngineMode>(storedPreferences.analysisEngineMode ?? 'optimized');
-  const [engineHashMB, setEngineHashMB] = useState<number | undefined>(storedPreferences.engineHashMB);
-  const [engineThreads, setEngineThreads] = useState<number | undefined>(storedPreferences.engineThreads);
-  const [enginePvLineCount, setEnginePvLineCount] = useState<PvLineCount>(storedPreferences.enginePvLineCount ?? 3);
   const [engineRestartToken, setEngineRestartToken] = useState(0);
   // State, not just the stage ref, so the button can re-render to "Stop".
   const [deepDiveActive, setDeepDiveActiveState] = useState(false);
@@ -473,13 +371,6 @@ function App() {
     deepDiveActiveRef.current = next;
     setDeepDiveActiveState(next);
   }, []);
-  /**
-   * Bounded by default. Infinite keeps searching this position until stopped or the
-   * position changes; navigation cancels it like any other search.
-   */
-  const [deepSearchMode, setDeepSearchMode] = useState<DeepSearchMode>(storedPreferences.deepSearchMode ?? 'bounded');
-  /** Off until asked: the cloud book sends the position to chessdb.cn. */
-  const [cloudBookEnabled, setCloudBookEnabled] = useState(storedPreferences.cloudBookEnabled ?? false);
   /**
    * Whether the board shows the opponent's threat instead of the position's analysis.
    * State, since it drives the button, the panel and the live analysis gate.
@@ -501,106 +392,6 @@ function App() {
     && { ...engineNoticeState, text: t(ENGINE_NOTICE_TEXT[engineNoticeState.kind]) }, [engineNoticeState, t]);
   const [spotlightPvIndex, setSpotlightPvIndex] = useState<number | null>(null);
   const [shareLinkNotice, setShareLinkNotice] = useState<ShareLinkNotice>(null);
-  const [aiSpeed, setAiSpeed] = useState<AiSpeed>(initialAiSpeed);
-  const aiSpeedRef = useRef<AiSpeed>(initialAiSpeed);
-  const handleSpeedChange = useCallback((s: AiSpeed) => {
-    setAiSpeed(s);
-    aiSpeedRef.current = s;
-  }, []);
-
-  const applyPreferences = useCallback((preferences: StoredPreferences) => {
-    setUiDensity(preferences.uiDensity ?? 'compact');
-    setAssistMode(preferences.assistMode ?? 'coach');
-    setOrientation(preferences.orientation ?? 'red');
-    setShowArrows(preferences.showArrows ?? true);
-    updateSoundEnabled(preferences.soundEnabled ?? true);
-    setSearchDepth(preferences.searchDepth ?? defaultSearchDepth);
-    setAnalysisEngineMode(preferences.analysisEngineMode ?? 'optimized');
-    setEngineHashMB(preferences.engineHashMB);
-    setEngineThreads(preferences.engineThreads);
-    setEnginePvLineCount(preferences.enginePvLineCount ?? 3);
-    setAiStrength(preferences.aiStrength ?? 2);
-    setLocaleChoice(preferences.locale);
-    setThemeChoice(preferences.theme);
-    setNotationStyle(preferences.notationStyle ?? (detectLocale(navigator.languages).startsWith('zh') ? 'chinese' : 'wxf'));
-    setPieceStyle(preferences.pieceStyle ?? 'traditional');
-    setBoardLookState(boardLookFrom({ boardTheme: preferences.boardTheme, pieceSet: preferences.pieceSet, moveAnimation: preferences.moveAnimation }));
-    setTimeControlChoice(preferences.timeControl ?? 'none');
-    setDeepSearchMode(preferences.deepSearchMode ?? 'bounded');
-    setCloudBookEnabled(preferences.cloudBookEnabled ?? false);
-    handleSpeedChange(preferences.aiSpeed ?? 'normal');
-  }, [defaultSearchDepth, handleSpeedChange, updateSoundEnabled]);
-
-  const resetPreferences = useCallback(() => {
-    clearStoredPreferences();
-    setGuideDismissed(false);
-    writeStorage(BEGINNER_GUIDE_STORAGE_KEY, 'false');
-    applyPreferences({});
-  }, [applyPreferences]);
-
-  useEffect(() => {
-    writeStoredPreferences({
-      uiDensity,
-      assistMode,
-      orientation,
-      showArrows,
-      soundEnabled,
-      searchDepth,
-      engineHashMB,
-      engineThreads,
-      analysisEngineMode,
-      enginePvLineCount,
-      aiStrength,
-      aiSpeed,
-      notationStyle: notationChoiceOf(notationChoice),
-      pieceStyle,
-      deepSearchMode,
-      cloudBookEnabled,
-      locale: localeChoice,
-      theme: themeChoice,
-      boardTheme: boardLook.boardTheme,
-      pieceSet: boardLook.pieceSet,
-      moveAnimation: boardLook.moveAnimation,
-      timeControl: timeControlChoice,
-    });
-  }, [
-    boardLook,
-    timeControlChoice,
-    localeChoice,
-    themeChoice,
-    uiDensity,
-    aiSpeed,
-    cloudBookEnabled,
-    deepSearchMode,
-    aiStrength,
-    analysisEngineMode,
-    assistMode,
-    engineHashMB,
-    enginePvLineCount,
-    engineThreads,
-    notationChoice,
-    orientation,
-    pieceStyle,
-    searchDepth,
-    showArrows,
-    soundEnabled,
-  ]);
-
-  useEffect(() => {
-    const onStorage = (event: StorageEvent) => {
-      if (event.storageArea && event.storageArea !== window.localStorage) return;
-      if (event.key === BEGINNER_GUIDE_STORAGE_KEY) {
-        setGuideDismissed(event.newValue === 'true');
-        return;
-      }
-      if (event.key === null) setGuideDismissed(false);
-      if (event.key !== PREFERENCES_STORAGE_KEY && event.key !== null) return;
-      applyPreferences(normalizeStoredPreferencesValue(event.newValue));
-    };
-
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
-  }, [applyPreferences]);
 
   const [paused, setPaused] = useState(false);
   const [aiMoveError, setAiMoveError] = useState<string | null>(null);
@@ -948,7 +739,7 @@ function App() {
     }
 
     restartEngine();
-  }, [cancelReview, clearAnalysisDeepenTimer, resetReviewController, restartEngine, workspaceMode]);
+  }, [cancelReview, clearAnalysisDeepenTimer, resetReviewController, restartEngine, workspaceMode, setAnalysisEngineMode]);
 
   const engineBootKey = `${engineRestartToken}:${engineBootConfig.variant}:${engineBootConfig.allowSIMD}:${engineBootConfig.threads}:${engineBootConfig.hashMB}`;
   useEffect(() => {
@@ -958,7 +749,7 @@ function App() {
     reviewLineSignatureRef.current = '';
     resetReviewController();
     cancelReview(translateRef.current('app.review.stoppedRestart'));
-  }, [engineBootKey, cancelReview, resetReviewController]);
+  }, [engineBootKey, cancelReview, resetReviewController, translateRef]);
 
   const reportEngineWorkerError = useEngineErrorRecovery(
     handleEngineWorkerError,
@@ -1437,7 +1228,7 @@ function App() {
         else { playMoveSound(); }
       }
     }
-  }, [currentMoveIndex, currentNodeId, treeNodes]);
+  }, [currentMoveIndex, currentNodeId, treeNodes, soundEnabledRef]);
 
   useEffect(() => {
     if (!isReady) {
@@ -1652,7 +1443,7 @@ function App() {
     }, delayMs);
 
     return () => clearTimeout(timer);
-  }, [aiSearchConfig, aiSpeed, aiStrength, currentPositionCommand, fitClockAiDelay, fitClockAiSearch, gameResult, isAiTurn, isPageVisible, isReady, readySessionId, isSearchQueued, isSearching, paused, queueSearch, reviewStatus]);
+  }, [aiSearchConfig, aiSpeed, aiStrength, currentPositionCommand, fitClockAiDelay, fitClockAiSearch, gameResult, isAiTurn, isPageVisible, isReady, readySessionId, isSearchQueued, isSearching, paused, queueSearch, reviewStatus, aiSpeedRef]);
 
   // One thread and a fixed table while a review runs (docs/grading.md); must run before the queue below.
   useReviewEngineRegime({ isReady, readySessionId, running: reviewStatus === 'running', setOption,
@@ -1693,7 +1484,7 @@ function App() {
     // (perpetual check/chase lose in xiangqi), which a bare FEN hides.
     const positionCommand = makeEnginePositionCommand(rootFen, getNodeMoves(next.nodeId));
     queueSearch(positionCommand, next.goCmd, 0, makeReviewTag(next.phase, next.nodeId));
-  }, [finalizeReview, getNodeMoves, isReady, readySessionId, isSearchQueued, isSearching, queueSearch, reviewPolicy, reviewCompletedSteps, reviewStatus, rootFen, setOption, reviewCodeLoads, resetReviewController, cancelReview]);
+  }, [finalizeReview, getNodeMoves, isReady, readySessionId, isSearchQueued, isSearching, queueSearch, reviewPolicy, reviewCompletedSteps, reviewStatus, rootFen, setOption, reviewCodeLoads, resetReviewController, cancelReview, translateRef]);
 
   const startGameReview = useCallback(() => {
     if (applyBestMoveRef.current) return;
@@ -1846,7 +1637,7 @@ function App() {
     const facing = orientationForHuman(mode);
     if (facing) setOrientation(facing);
     return resetGame();
-  }, [gameMode, resetGame]);
+  }, [gameMode, resetGame, setOrientation]);
 
   /**
    * Keep this position and play it against the engine. The reader takes the side to move
@@ -1867,7 +1658,7 @@ function App() {
     setGameMetadata(gameMetadata);
     setGraphLoadSweepToken((token) => token + 1);
     setMobileView('board');
-  }, [currentLineMoves, gameMetadata, setGameMetadata, handleCancelReview, loadMoves, resetReview, rootFen, rootNodeId, treeNodes, sideToMove, stopAnalysis]);
+  }, [currentLineMoves, gameMetadata, setGameMetadata, handleCancelReview, loadMoves, resetReview, rootFen, rootNodeId, treeNodes, sideToMove, stopAnalysis, setOrientation]);
 
   const showBeginnerGuide = !guideDismissed && assistMode === 'coach' && gameMode === 'PvP'
     && moveHistory.length === 0 && rootFen === START_POSITION_FEN;
@@ -2749,7 +2540,7 @@ function App() {
     setMoveLineError(null);
     setGraphLoadSweepToken((token) => token + 1);
     closeNewGameMenu();
-  }, [newGameForm, showImportNotice, stopAnalysis, handleCancelReview, resetReview, gameMode, loadMoveTree, restoreRecordedResult, rootNodeId, setGameMetadata, setFenInput, clearFenError, setMoveLineInput, setMoveLineFileName, setMoveLineError, closeNewGameMenu, t]);
+  }, [newGameForm, showImportNotice, stopAnalysis, handleCancelReview, resetReview, gameMode, loadMoveTree, restoreRecordedResult, rootNodeId, setGameMetadata, setFenInput, clearFenError, setMoveLineInput, setMoveLineFileName, setMoveLineError, closeNewGameMenu, t, setOrientation]);
 
   const readMoveLineFile = useCallback(async (file: File) => {
     cancelDirectImport();
@@ -3284,7 +3075,7 @@ function App() {
     setMobileAnalysisTab('moves');
     setGraphLoadSweepToken((token) => token + 1);
     setMobileView('board');
-  }, [gameMetadata, setGameMetadata, getNodeFen, getNodeMoves, handleCancelReview, loadMoves, resetReview, rootFen, rootNodeId, setGameResult, stopAnalysis, treeNodes]);
+  }, [gameMetadata, setGameMetadata, getNodeFen, getNodeMoves, handleCancelReview, loadMoves, resetReview, rootFen, rootNodeId, setGameResult, stopAnalysis, treeNodes, setOrientation]);
 
   /**
    * Learn from mistakes: walk the key moments, put the position before each on the board
@@ -3466,7 +3257,7 @@ function App() {
     clearFenError();
     closeNewGameMenu();
     return true;
-  }, [clearFenError, closeNewGameMenu, gameMode, handleCancelReview, loadFen, resetReview, setFenError, setFenInput, stopAnalysis]);
+  }, [clearFenError, closeNewGameMenu, gameMode, handleCancelReview, loadFen, resetReview, setFenError, setFenInput, stopAnalysis, setOrientation, translateRef]);
 
   const handleLoadFenRef = useRef<typeof handleLoadFen | null>(null);
   handleLoadFenRef.current = handleLoadFen;
@@ -3592,7 +3383,7 @@ function App() {
     setOrientation(next.side);
     setPuzzle(next);
     setMobileView('board');
-  }, [handleLoadFen, puzzle, setEngineRequested]);
+  }, [handleLoadFen, puzzle, setEngineRequested, setOrientation]);
   // --- end puzzles ---
 
   const playClassicEndgame = useCallback((endgame: ClassicEndgame) => {
@@ -3681,7 +3472,7 @@ function App() {
     setMoveLineError(null);
     setGraphLoadSweepToken((token) => token + 1);
     closeNewGameMenu();
-  }, [newGameForm, cancelDirectImport, showImportNotice, setMoveLineError, setDirectImportBusy, stopAnalysis, handleCancelReview, resetReview, gameMode, loadMoveTree, loadMoves, restoreRecordedResult, rootNodeId, setGameMetadata, setFenInput, clearFenError, setMoveLineInput, setMoveLineFileName, closeNewGameMenu, handleLoadFen, setNodeComments, t, locale]);
+  }, [newGameForm, cancelDirectImport, showImportNotice, setMoveLineError, setDirectImportBusy, stopAnalysis, handleCancelReview, resetReview, gameMode, loadMoveTree, loadMoves, restoreRecordedResult, rootNodeId, setGameMetadata, setFenInput, clearFenError, setMoveLineInput, setMoveLineFileName, closeNewGameMenu, handleLoadFen, setNodeComments, t, locale, setOrientation]);
 
   // The reader's language for a link's notice, which may arrive after the catalogue loads.
   useEffect(() => {
@@ -3726,7 +3517,7 @@ function App() {
       const translate = translateRef.current;
       setShareLinkNotice({ tone: 'warning', text: translate('ut.share.linkHeadline'), detail: translate('ut.share.readerUnavailable') });
     });
-  }, [restoreRecordedResult, rootNodeId, handleCancelReview, loadFen, loadMoves, loadMoveTree, resetReview, stopAnalysis]);
+  }, [restoreRecordedResult, rootNodeId, handleCancelReview, loadFen, loadMoves, loadMoveTree, resetReview, stopAnalysis, translateRef]);
 
   const savedReviewSnapshot = useMemo(() => {
     if (!reviewSummary) return undefined;
@@ -4479,7 +4270,7 @@ function App() {
   }, [
     startEngineAnalysis, openAnalysisPanel, aDialogIsOpen, showMobileBoardActionMenu, analysisTab, canDeepDive, canHint, canPlayEngineMove, canShowThreat, deepDiveActive,
     handlePlayPvLine, runDeepDive, runHint, runThreatSearch, stopDeepDive,
-    stopThreat, threatActive,
+    stopThreat, threatActive, setOrientation,
   ]);
 
   useEffect(() => {
