@@ -49,6 +49,7 @@ import type { LiveAnalysisPolicy } from '../../utils/analysisProfile';
 import type { PvLine } from '../../hooks/useEngine';
 import type { StoreUpdate } from '../../utils/selectorStore';
 import { useI18n } from '../../i18n/react';
+import '../../i18n/messages/en/shell';
 
 export interface RightPanelProps {
   startRightResize: (event: PointerEvent<HTMLElement>) => void;
@@ -92,6 +93,8 @@ export interface RightPanelProps {
   selectedRecordedResult: RecordedResult | undefined;
   automaticPositionResult: "red-wins" | "black-wins" | undefined;
   moveCommentTarget: string | null;
+  /** A game is being played: notes, game details and the result editor wait until it ends. */
+  noteEditorsHidden?: boolean;
   setNodeRecordedResult: (nodeId: string, value: unknown) => void;
   setGameResult: Dispatch<SetStateAction<GameResult>>;
   studyNotes: StudyNote[];
@@ -235,6 +238,7 @@ export function RightPanel({
   selectedRecordedResult,
   automaticPositionResult,
   moveCommentTarget,
+  noteEditorsHidden = false,
   setNodeRecordedResult,
   setGameResult,
   studyNotes,
@@ -455,6 +459,9 @@ export function RightPanel({
                 {hasMoveTreeMoves && (hasStudyBranches || mainLinePinned || Boolean(treeNodes[rootNodeId]?.mainLineRevision)) && <StudyMainLineControls
                   pinned={Boolean(mainLinePinned)} viewingMainLine={viewingStudyMainLine} disabled={studyControlsDisabled}
                   onPin={pinActiveStudyLine} onOpen={openStudyMainLine} onUnpin={unpinMainLine} />}
+                {noteEditorsHidden ? (
+                  <p className="recorded-line-result" data-testid="note-editors-hidden">{t('shell.notes.hiddenInPlay')}</p>
+                ) : <>
                 {/* The reader's own note, separate from the engine-written review note. */}
                 <GameMetadataEditor metadata={gameMetadata} onChange={setGameMetadata}>
                   <PositionResultEditor value={selectedRecordedResult} automaticResult={automaticPositionResult}
@@ -474,6 +481,7 @@ export function RightPanel({
                 {treeNodes[currentNodeId]?.record && <ImportedGlyphs nodeId={currentNodeId} gameIdentity={gameIdentity}
                   nags={treeNodes[currentNodeId]?.record?.nags} disabled={studyControlsDisabled}
                   onChange={nags => setNodeGlyphs(currentNodeId, nags)} />}
+                </>}
                 {[currentNodeId, ...(treeNodes[currentNodeId]?.childrenIds ?? [])].map(id => {
                   const node = treeNodes[id];
                   const analysis = node?.record?.analysis;
@@ -481,7 +489,7 @@ export function RightPanel({
                     move={nodeLabel(id, rootNodeId, treeNodes, notationStyle, rootFen)}
                     onSource={() => jumpToNode(node.parentId!)} /> : null;
                 })}
-                <div className="move-comment">
+                {noteEditorsHidden ? null : <div className="move-comment">
                   <label className="move-comment-label" htmlFor="move-comment-input">
                     <span>Note</span>
                     <em>{moveCommentTarget ?? 'Step to a move to write one'}</em>
@@ -513,7 +521,7 @@ export function RightPanel({
                   <p id="move-comment-limit" className="move-comment-count" data-at-limit={moveCommentDraft.length >= MAX_MOVE_COMMENT_LENGTH || undefined}>
                     {moveCommentDraft.length} / {MAX_MOVE_COMMENT_LENGTH} characters{moveCommentDraft.length >= MAX_MOVE_COMMENT_LENGTH ? ' · Limit reached' : ''}
                   </p>
-                </div>
+                </div>}
                 {canCopyRecord ? (
                   <div className="tree-actions">
                     {/* The record in the list's notation, for people; Copy PGN is for programs. */}

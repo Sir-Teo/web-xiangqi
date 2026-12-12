@@ -1258,6 +1258,9 @@ function App() {
     ? mobileView === 'analysis' && mobileAnalysisTab === 'graph'
     : leftPanelOpen;
   const cloudPanelVisible = isPageVisible && graphVisible && leftPanelTab === 'graph';
+  // A person is playing: no book moves, cloud book or library explorer, and nothing sent to
+  // the cloud book. Analysis and watching two engines keep them.
+  const bookHelpHidden = workspaceMode === 'play' && gameMode !== 'AIvAI';
 
   // Panel widths go to CSS custom properties before first paint, so the panels do
   // not animate from the 320px fallback on load.
@@ -2144,7 +2147,7 @@ function App() {
     ? currentNodeRecord.evalScore : null;
   // Cloud PV: also requested while the local engine is still downloading (see below).
   const engineStillLoading = engineEnabled && !isReady;
-  const cloudPvReading = useCloudPv(currentFen, cloudBookEnabled && (cloudPanelVisible || (engineStillLoading && isPageVisible)));
+  const cloudPvReading = useCloudPv(currentFen, cloudBookEnabled && !bookHelpHidden && (cloudPanelVisible || (engineStillLoading && isPageVisible)));
   const cloudPv = cloudPvReading.fen === currentFen || cloudPvReading.status === 'off'
     ? cloudPvReading
     : { status: 'loading' as const, line: null, fen: currentFen };
@@ -2444,7 +2447,7 @@ function App() {
     return getOpeningCandidates(currentLineMoves, assistMode === 'pro' ? 6 : 4, rootFen);
   }, [assistMode, currentLineMoves, rootFen]);
 
-  const cloudBookReading = useCloudBook(currentFen, cloudBookEnabled && cloudPanelVisible);
+  const cloudBookReading = useCloudBook(currentFen, cloudBookEnabled && !bookHelpHidden && cloudPanelVisible);
   // Treat a reply for another position (the frame after navigation) as loading.
   const cloudBook = cloudBookReading.fen === currentFen || cloudBookReading.status === 'off'
     ? cloudBookReading
@@ -2458,7 +2461,7 @@ function App() {
   const { games: savedGames, loading: libraryLoading, save: saveGameToLibrary, update: updateGameInLibrary, saveError: librarySaveError, libraryState, refresh: refreshGameLibrary, remove: deleteGameFromLibrary, restore: restoreGameToLibrary, rename: renameGameInLibrary } = useGameLibrary();
 
   const { report: libraryPositionReport, status: loadedLibraryExplorerStatus, skipped: libraryExplorerSkipped, retry: retryLibraryExplorer } =
-    useLibraryExplorer(savedGames, board, sideToMove, !libraryLoading && graphVisible && leftPanelTab === 'graph');
+    useLibraryExplorer(savedGames, board, sideToMove, !libraryLoading && !bookHelpHidden && graphVisible && leftPanelTab === 'graph');
   const libraryExplorerStatus = libraryLoading ? 'loading' : loadedLibraryExplorerStatus;
 
   const [copiedToast, setCopiedToast] = useState(false);
@@ -3024,7 +3027,10 @@ function App() {
     if (moveCommentTimerRef.current !== null) window.clearTimeout(moveCommentTimerRef.current);
   }, []);
 
-  const moveCommentTarget = currentNodeId === rootNodeId ? 'starting position'
+  // While a game is being played, notes, game details and the result editor wait until it
+  // ends or the reader switches to Analysis; no target means no note can be opened.
+  const noteEditorsHidden = workspaceMode === 'play' && !gameResult;
+  const moveCommentTarget = noteEditorsHidden ? null : currentNodeId === rootNodeId ? 'starting position'
     : currentNodeId ? nodeLabel(currentNodeId, rootNodeId, treeNodes, notationStyle, rootFen) : null;
   const canSaveCurrentPosition = !libraryWritePending && (moveHistory.length > 0 || rootFen !== START_POSITION_FEN
     || hasMoveTreeMoves || Boolean(rootResult || (currentNodeId === rootNodeId ? normalizeMoveComment(moveCommentDraft) : rootComment)) || hasGameMetadata);
@@ -4236,7 +4242,7 @@ function App() {
       label: 'Write a note on this move',
       hint: moveCommentTarget
         ? `Your own note on ${moveCommentTarget}, kept apart from the review's`
-        : 'Step to a move first',
+        : noteEditorsHidden ? 'Notes open when the game ends, or in Analysis' : 'Step to a move first',
       keywords: ['comment', 'annotate', 'study', 'remark', '注释'],
       disabled: !moveCommentTarget,
       run: openMoveCommentEditor,
@@ -4246,7 +4252,7 @@ function App() {
       label: 'Find study notes',
       hint: studyNotes.length ? 'Search notes in every variation and jump to a position' : 'Write or import a note first',
       keywords: ['search', 'comment', 'annotation', 'variation', '注释'],
-      disabled: !studyNotes.length,
+      disabled: !studyNotes.length || noteEditorsHidden,
       run: () => {
         const request = ++studyEditorFocusRequestRef.current;
         const source = dialogLauncherRef.current;
@@ -4490,7 +4496,7 @@ function App() {
       deepDiveBudget.moveTimeMs, engineEnabled, engineRequired, goToFirstMove, goToLatestMove, handleClearEngineHash,
       handleCopyFen, handleCopyPgn, handleCopyShareLink, handleDownloadPgn, handleRestartEngine,
       handleSaveGame, handleUpdateSavedStudy, loadedSavedStudy, savingWouldDropTheReview, isReady, openGraphPanel, openLibraryPanel, openNewGameMenu, resetGame, runDeepDive, startGameReview,
-      stopDeepDive, studyNotes.length, clearBoardMarkers, userArrows.length, userHighlights.length, openMoveCommentEditor])
+      stopDeepDive, studyNotes.length, noteEditorsHidden, clearBoardMarkers, userArrows.length, userHighlights.length, openMoveCommentEditor])
   const handleLoadGame = useCallback((game: SavedGame, initialPly?: number, openPrimaryLine = false, selectedMoves?: string[], selectedPath?: number[]) => {
     initialPly ??= selectedMoves?.length === 0 ? 0 : selectedMoves || openPrimaryLine ? undefined : game.cursorPly;
     if (selectedMoves && !moveTreeContainsLine(game.moveTree, selectedMoves)) return false;
@@ -5034,10 +5040,10 @@ function App() {
     spotlightPvIndex,
     spotlightPvLine,
     // No book arrows in a game against the engine; hints are opt-in there.
-    openingCandidates: aiPlayActive ? NO_OPENING_CANDIDATES : openingCandidates,
+    openingCandidates: aiPlayActive || bookHelpHidden ? NO_OPENING_CANDIDATES : openingCandidates,
     assistMode,
     userArrows,
-  }), [selectBoardArrows, candidateActive, candidatePvLines, assistMode, drillAsking, hintMove, lastMoveFrom, lastMoveTo, lastMoveArrowColor, currentAnalysisPvLines, engineEnabled, openingCandidates, aiPlayActive, showArrows, spotlightPvIndex, spotlightPvLine, threatMove, userArrows]);
+  }), [selectBoardArrows, candidateActive, candidatePvLines, assistMode, drillAsking, hintMove, lastMoveFrom, lastMoveTo, lastMoveArrowColor, currentAnalysisPvLines, engineEnabled, openingCandidates, aiPlayActive, bookHelpHidden, showArrows, spotlightPvIndex, spotlightPvLine, threatMove, userArrows]);
   const boardArrows = useMemo(() => selected
     ? allBoardArrows?.filter((arrow) => arrow.kind === 'last' || arrow.kind === 'user')
     : allBoardArrows, [allBoardArrows, selected]);
@@ -5213,6 +5219,7 @@ function App() {
           leftPanelTab={leftPanelTab}
           setLeftPanelTab={setLeftPanelTab}
           focusedPlay={focusedPlay}
+          bookHelpHidden={bookHelpHidden}
           dueMistakeCount={dueMistakeCount}
           mistakeCards={mistakeCards}
           nextMistakeDueAt={nextMistakeDueAt}
@@ -5484,6 +5491,7 @@ function App() {
           selectedRecordedResult={selectedRecordedResult}
           automaticPositionResult={automaticPositionResult}
           moveCommentTarget={moveCommentTarget}
+          noteEditorsHidden={noteEditorsHidden}
           setNodeRecordedResult={setNodeRecordedResult}
           setGameResult={setGameResult}
           studyNotes={studyNotes}

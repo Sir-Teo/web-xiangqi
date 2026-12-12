@@ -33,6 +33,7 @@ import type { CloudPvState } from '../../hooks/useCloudPv';
 import type { LibraryPositionReport } from '../../utils/positionExplorer';
 import type { LibraryState } from '../../utils/gameLibrary';
 import { useI18n } from '../../i18n/react';
+import '../../i18n/messages/en/shell';
 import { DEFAULT_PANEL_WIDTH } from '../../utils/panelWidth';
 
 const LazyLibraryPanel = React.lazy(() =>
@@ -58,6 +59,8 @@ export interface LeftPanelProps {
   leftPanelTab: "graph" | "library" | "train";
   setLeftPanelTab: Dispatch<SetStateAction<"graph" | "library" | "train">>;
   focusedPlay: boolean;
+  /** Two people playing: no book continuations, cloud book or library explorer. */
+  bookHelpHidden?: boolean;
   dueMistakeCount: number;
   mistakeCards: MistakeCard[];
   nextMistakeDueAt: number | null;
@@ -151,6 +154,7 @@ export function LeftPanel({
   leftPanelTab,
   setLeftPanelTab,
   focusedPlay,
+  bookHelpHidden = false,
   dueMistakeCount,
   mistakeCards,
   nextMistakeDueAt,
@@ -344,7 +348,10 @@ export function LeftPanel({
                   onNavigate={jumpToMove}
                   plain={assistMode === 'coach'}
                 />}
-                {openingCandidates.length > 0 ? (
+                {bookHelpHidden ? (
+                  <p className="library-explorer-note" data-testid="book-help-hidden">{t('shell.book.hiddenInTwoPlayer')}</p>
+                ) : null}
+                {!bookHelpHidden && openingCandidates.length > 0 ? (
                   <div className="opening-candidates-card">
                     <div className="opening-candidates-head">
                       <span>Book continuations</span>
@@ -372,7 +379,7 @@ export function LeftPanel({
                     </div>
                   </div>
                 ) : null}
-                <div className="opening-candidates-card cloud-book-card" data-testid="cloud-book-card" data-status={cloudBook.status} data-fen={cloudBook.fen}>
+                {bookHelpHidden ? null : <div className="opening-candidates-card cloud-book-card" data-testid="cloud-book-card" data-status={cloudBook.status} data-fen={cloudBook.fen}>
                   <div className="opening-candidates-head">
                     <span>Cloud book</span>
                     <strong>
@@ -486,7 +493,7 @@ export function LeftPanel({
                       Turn off
                     </button>
                   ) : null}
-                </div>
+                </div>}
                 <div className="graph-jump-controls">
                   <button type="button" className="chip-btn graph-jump-btn" onClick={goToFirstMove} disabled={!canGoBack} title="Go to first position" aria-label="Go to first position">
                     <IconSkipBack aria-hidden="true" focusable="false" />
@@ -504,19 +511,19 @@ export function LeftPanel({
                 <p className="panel-copy small">
                   Active ply: <strong>{viewedPly}</strong> / {moveHistory.length}
                 </p>
-                {libraryExplorerStatus !== 'ready' || libraryExplorerSkipped > 0 ? (
+                {!bookHelpHidden && (libraryExplorerStatus !== 'ready' || libraryExplorerSkipped > 0) ? (
                   <p className="library-explorer-note" role="status" data-testid="library-explorer-status">
                     {libraryExplorerStatus === 'loading' ? 'Checking your saved games…'
                       : libraryExplorerStatus === 'error' ? 'Library explorer unavailable. Try again; your saved games are unchanged.'
                         : `${libraryExplorerSkipped} saved ${libraryExplorerSkipped === 1 ? 'game contains' : 'games contain'} invalid moves. Only reachable positions are shown.`}
                   </p>
                 ) : null}
-                {libraryExplorerStatus === 'error' ? (
+                {!bookHelpHidden && libraryExplorerStatus === 'error' ? (
                   <button type="button" className="chip-btn library-explorer-retry" onClick={retryLibraryExplorer} data-testid="library-explorer-retry">
                     Retry library explorer
                   </button>
                 ) : null}
-                {libraryPositionReport.games > 0 ? (
+                {!bookHelpHidden && libraryPositionReport.games > 0 ? (
                   <div className="opening-candidates-card library-explorer-card">
                     <div className="opening-candidates-head">
                       <span>From your library</span>
