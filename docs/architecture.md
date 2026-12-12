@@ -80,9 +80,11 @@ batched to React on an interval, not per line.
   `.xqf`, `.cbr`, `.cbl`) arrive through `launchQueue`; its `share_target`
   POSTs to the scope, where `coi-sw.js` keeps the files and text in the
   `web-xiangqi-share-target` cache and redirects to `?share-target=<id>`.
-  `hooks/useIncomingFiles.ts` only watches for either; once the recovery
-  prompt is answered it loads `utils/incomingDelivery.ts`, which reads the
-  share once (`utils/shareStash.ts`, then the cache is deleted) and routes it
+  Once the recovery prompt is answered, and only in a browser with
+  `launchQueue` or on an address with a share, `hooks/useIncomingFiles.ts`
+  loads `utils/incomingDelivery.ts`, which takes the parameter off the
+  address, reads the share once (`utils/shareStash.ts`, then the cache is
+  deleted), takes launches one at a time, and routes each
   (`utils/incomingRoute.ts`): one game or an XQF/CBR file to the New Game
   import box, a FEN onto the board, a link to this board as the link, and a
   CBL file or several games to the library's collection import

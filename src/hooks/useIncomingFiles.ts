@@ -1,48 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
-import type { IncomingActions, IncomingSource, LaunchFileHandle } from '../utils/incomingDelivery';
-
-/** Added by coi-sw.js when it opens the app on a stored share (`utils/shareStash.ts`). */
-const SHARE_PARAM = 'share-target';
-
-type LaunchQueue = { setConsumer: (consumer: (params: { files?: readonly LaunchFileHandle[] }) => void) => void };
+import { useEffect, useRef } from 'react';
+import type { IncomingActions } from '../utils/incomingDelivery';
 
 /**
  * Files opened with the installed app (the manifest's `file_handlers`, through `launchQueue`) and
- * items shared to it (`share_target`). Only the detection is here: the reading and routing
- * (`utils/incomingDelivery.ts`) load once something arrives, and wait while `ready` is false.
+ * items shared to it (`share_target`, which coi-sw.js hands over as `?share-target=`). Once `ready`,
+ * and only where either can happen, this loads `utils/incomingDelivery.ts`, which does the rest.
  */
 export function useIncomingFiles(actions: IncomingActions, ready: boolean): void {
     const actionsRef = useRef(actions);
     useEffect(() => { actionsRef.current = actions; });
-    const waiting = useRef<IncomingSource[]>([]);
-    const [arrivals, setArrivals] = useState(0);
-
     useEffect(() => {
-        const arrive = (source: IncomingSource) => {
-            waiting.current.push(source);
-            setArrivals((count) => count + 1);
-        };
-        const url = new URL(window.location.href);
-        const id = url.searchParams.get(SHARE_PARAM);
-        if (id !== null) {
-            // Off the address at once, so a reload does not look for the share again.
-            url.searchParams.delete(SHARE_PARAM);
-            window.history.replaceState(window.history.state, '', url.href);
-            arrive({ kind: 'share', id });
-        }
-        (window as Window & { launchQueue?: LaunchQueue }).launchQueue?.setConsumer((params) => {
-            if (params.files?.length) arrive({ kind: 'launch', files: params.files });
-        });
-    }, []);
-
-    useEffect(() => {
-        if (!ready || !waiting.current.length) return;
-        const sources = waiting.current.splice(0);
-        void import('../utils/incomingDelivery').then(async ({ deliverIncoming, latestActions }) => {
-            // Each step reads the latest render's actions: the dialog opens between steps.
-            for (const source of sources) await deliverIncoming(source, latestActions(actionsRef));
-        }).catch(() => {
+        if (!ready || !('launchQueue' in window || window.location.search.includes('share-target='))) return;
+        import('../utils/incomingDelivery').then(({ watchIncoming }) => watchIncoming(actionsRef), () => {
             // The chunk failed to load (offline before it was stored): nothing opens.
         });
-    }, [ready, arrivals]);
+    }, [ready]);
 }

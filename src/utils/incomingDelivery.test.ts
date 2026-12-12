@@ -167,3 +167,54 @@ describe('deliverIncoming', () => {
         ]);
     });
 });
+
+describe('watchIncoming', () => {
+    /** A fresh copy of the module: only its first call watches. */
+    async function freshWatch() {
+        vi.resetModules();
+        return (await import('./incomingDelivery')).watchIncoming;
+    }
+
+    function fakePage(href: string) {
+        const consumers: Array<(params: { files?: readonly { kind?: string; getFile?: () => Promise<File> }[] }) => void> = [];
+        const page = {
+            location: fakeLocation(href),
+            history: { state: { kept: true }, replaceState: vi.fn() },
+            launchQueue: { setConsumer: (consumer: (typeof consumers)[number]) => { consumers.push(consumer); } },
+        };
+        return { page, consumers };
+    }
+
+    /** Lets the queued deliveries run. */
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+    it('takes the share off the address, opens it, then opens launches in turn', async () => {
+        const watchIncoming = await freshWatch();
+        const scope = new URL(import.meta.env.BASE_URL, 'https://example.test/').href;
+        const stash = new Map([[shareStashKey(scope, 'abc', 'meta'), new Response(JSON.stringify({ text: START, files: [] }))]]);
+        vi.stubGlobal('caches', {
+            has: async (name: string) => name === SHARE_TARGET_CACHE,
+            open: async () => ({ match: async (key: string) => stash.get(key)?.clone() }),
+            delete: async () => true,
+        });
+        const { actions, calls } = recorder();
+        const { page, consumers } = fakePage('https://example.test/?share-target=abc&moves=h2e2');
+        watchIncoming({ current: actions }, page, ready);
+        expect(page.history.replaceState).toHaveBeenCalledWith({ kept: true }, '', 'https://example.test/?moves=h2e2');
+        const game = new File([ONE_GAME], 'game.pgn');
+        consumers[0]({ files: [] });
+        consumers[0]({ files: [{ kind: 'file', getFile: async () => game }] });
+        await settle();
+        expect(calls).toEqual([['loadFen', START], ['openImportBox'], ['readFile', game]]);
+    });
+
+    it('watches once, and leaves an address without a share alone', async () => {
+        const watchIncoming = await freshWatch();
+        const { actions } = recorder();
+        const { page, consumers } = fakePage('https://example.test/?moves=h2e2');
+        watchIncoming({ current: actions }, page, ready);
+        watchIncoming({ current: actions }, page, ready);
+        expect(page.history.replaceState).not.toHaveBeenCalled();
+        expect(consumers).toHaveLength(1);
+    });
+});

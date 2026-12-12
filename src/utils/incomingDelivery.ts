@@ -1,11 +1,12 @@
 /**
- * Opens what the installed app was handed (`hooks/useIncomingFiles.ts` detects it): reads the
- * files or the share, decides where each goes (`incomingRoute.ts`) and hands it to the app's own
- * import flows. Loaded only when something arrives.
+ * Opens what the installed app was handed: takes the share the address names and each file
+ * `launchQueue` passes on, reads them, decides where each goes (`incomingRoute.ts`) and hands it
+ * to the app's own import flows. `hooks/useIncomingFiles.ts` loads this once the app can take an
+ * import, and only in a browser with `launchQueue` or on an address with a share.
  */
 import type { Translate } from '../i18n/core';
 import { routeIncoming, type IncomingDelivery, type IncomingRoute } from './incomingRoute';
-import { takeSharedStash } from './shareStash';
+import { SHARE_TARGET_PARAM, takeSharedStash } from './shareStash';
 import { offerCollectionFile } from './pendingCollectionImport';
 import '../i18n/messages/en/shell';
 
@@ -138,4 +139,41 @@ export async function deliverIncoming(source: IncomingSource, actions: IncomingA
     if (skipped > 0 && (route.kind === 'file' || route.kind === 'collection')) {
         actions.notice(t('shell.incoming.moreFiles', { count: skipped + 1 }), t('shell.incoming.moreFilesLabel', { name: route.file.name }));
     }
+}
+
+type LaunchQueue = { setConsumer: (consumer: (params: { files?: readonly LaunchFileHandle[] }) => void) => void };
+/** The parts of `window` this reads; a test passes its own. */
+export type IncomingPage = {
+    location: Location;
+    history: Pick<History, 'state' | 'replaceState'>;
+    launchQueue?: LaunchQueue;
+};
+
+let watching = false;
+
+/**
+ * Opens the share the address names, then each launch as it comes, one at a time. Each step
+ * reads the actions of the latest render, since the dialog opens between steps. Only the first
+ * call does anything.
+ */
+export function watchIncoming(ref: { readonly current: IncomingActions }, page: IncomingPage = window,
+    ready: () => Promise<void> = importBoxReady): void {
+    if (watching) return;
+    watching = true;
+    const actions = latestActions(ref);
+    let queue = Promise.resolve();
+    const arrive = (source: IncomingSource) => {
+        queue = queue.then(() => deliverIncoming(source, actions, page.location, ready)).catch(() => undefined);
+    };
+    const url = new URL(page.location.href);
+    const id = url.searchParams.get(SHARE_TARGET_PARAM);
+    if (id !== null) {
+        // Off the address first, so a reload does not look for the share again.
+        url.searchParams.delete(SHARE_TARGET_PARAM);
+        page.history.replaceState(page.history.state, '', url.href);
+        arrive({ kind: 'share', id });
+    }
+    page.launchQueue?.setConsumer((params) => {
+        if (params.files?.length) arrive({ kind: 'launch', files: params.files });
+    });
 }
