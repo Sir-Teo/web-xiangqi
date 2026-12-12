@@ -27,4 +27,10 @@ export const gameImportActionsModule = deferredModule(() => import('../hooks/gam
 /** The engine panel's commands (`useEngineTools`); loaded on idle. */
 export const engineToolsActionsModule = deferredModule(() => import('../hooks/engineToolsActions'));
 
-export const deferredUtilityModules = [gameImportActionsModule, engineToolsActionsModule, gameExportModule, libraryActionsModule, reviewArtifactsModule, reviewRunModule, directImportModule, engineSessionModule];
+/** Copying and saving the game (`useExportActions`); loaded on idle so a copy keeps the click's activation. */
+export const exportActionsModule = deferredModule(() => import('../hooks/exportActions'));
+
+/** Starting and grading Train-tab sessions (`useTrainingQueue`); loaded on idle. */
+export const trainingActionsModule = deferredModule(() => import('../hooks/trainingActions'));
+
+export const deferredUtilityModules = [gameImportActionsModule, trainingActionsModule, exportActionsModule, engineToolsActionsModule, gameExportModule, libraryActionsModule, reviewArtifactsModule, reviewRunModule, directImportModule, engineSessionModule];
