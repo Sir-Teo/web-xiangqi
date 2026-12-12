@@ -182,6 +182,9 @@ const scripts = [
   'test-train-browser.cjs',
   'test-i18n-browser.cjs',
   'test-theme-browser.cjs',
+  'test-board-looks-browser.cjs',
+  'test-game-clock-browser.cjs',
+  'test-play-book-gating-browser.cjs',
   'test-cloud-tablebase-browser.cjs',
   'test-offline-browser.cjs',
   'test-a11y-browser.cjs'];
