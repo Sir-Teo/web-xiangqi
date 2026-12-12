@@ -1,6 +1,6 @@
 import type { Translate } from '../i18n/core';
 import { englishTranslate } from '../i18n/english';
-import '../i18n/messages/en/utilsTextStartup';
+import '../i18n/messages/en/utilsText';
 import { AI_MULTI_PV_LIMIT, getAiSearchConfig, WORKER_SAFE_MAX_DEPTH, aiStrengthLabel, type AiCandidateLine, type AiStrength, type AiMoveChoice } from './aiOpponent';
 
 /**

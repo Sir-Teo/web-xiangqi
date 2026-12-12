@@ -1,7 +1,7 @@
 import type { Translate } from '../i18n/core';
 import type { Command } from './commandPalette';
 import { canCopyImages, runBoardImage, type BoardImageRequest } from './boardImageCommand';
-import '../i18n/messages/en/shell';
+import '../i18n/messages/en/shellDeferred';
 
 /** The two palette entries; Copy is shown but disabled where the browser cannot copy pictures. */
 export function boardImageCommands(t: Translate, request: BoardImageRequest): Command[] {

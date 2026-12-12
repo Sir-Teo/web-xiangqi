@@ -4,7 +4,7 @@ import type { ClockSide } from '../utils/timeControl';
 import type { GameClockView } from '../hooks/useGameClock';
 import { useI18n } from '../i18n/react';
 import './BoardClock.css';
-import '../i18n/messages/en/shell';
+import '../i18n/messages/en/shellDeferred';
 
 /** Below this the clock turns to its warning colour. */
 const LOW_TIME_MS = 20_000;

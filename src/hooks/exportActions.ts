@@ -1,5 +1,5 @@
 /** Copying and saving the game, link, FEN, record and engine lines; bound by `useExportActions`. */
-import '../i18n/messages/en/appStartup';
+import '../i18n/messages/en/appDeferred';
 import type { ExportFailureKey } from '../utils/appUiTypes';
 import { START_POSITION_FEN } from '../utils/xiangqi';
 import { serializeSavedMoveTree } from '../utils/savedMoveTree';

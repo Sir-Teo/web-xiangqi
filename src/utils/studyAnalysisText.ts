@@ -1,7 +1,7 @@
 import { formatRedPovEngineScore } from './engineScore';
 import type { Translate } from '../i18n/core';
 import { englishTranslate } from '../i18n/english';
-import '../i18n/messages/en/studyStartup';
+import '../i18n/messages/en/study';
 import { normalizeStudyAnalysis, type StudyAnalysis } from './studyAnalysis';
 
 /**

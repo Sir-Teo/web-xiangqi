@@ -1,6 +1,6 @@
 import type { Translate } from '../i18n/core';
 import { boardImageFileName, boardImageLayout, type BoardImageInput, type BoardImageLayout, type Point } from './boardImageLayout';
-import '../i18n/messages/en/shell';
+import '../i18n/messages/en/shellDeferred';
 
 /**
  * A PNG of the position, drawn on a canvas the way `components/Board/Board.css` draws the board:

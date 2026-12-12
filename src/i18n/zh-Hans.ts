@@ -20,6 +20,8 @@ import { libraryStartup } from './messages/zh-Hans/libraryStartup';
 import { panelsStartup } from './messages/zh-Hans/panelsStartup';
 import { utilsTextStartup } from './messages/zh-Hans/utilsTextStartup';
 import { studyStartup } from './messages/zh-Hans/studyStartup';
+import { shellDeferred } from './messages/zh-Hans/shellDeferred';
+import { appDeferred } from './messages/zh-Hans/appDeferred';
 
 export const catalogue: Catalogue = {
     messages: {
@@ -235,6 +237,8 @@ export const catalogue: Catalogue = {
         ...panelsStartup,
         ...utilsTextStartup,
         ...studyStartup,
+        ...appDeferred,
+        ...shellDeferred,
     },
     endgames: {
         'pawn-vs-general': { name: '单兵胜单将', lesson: '帅占中路，兵来完成其余。' },

@@ -10,7 +10,7 @@ import { IconX } from './icons';
 import { SearchText } from './SearchText';
 import { useI18n } from '../i18n/react';
 import './StudyNotes.css';
-import '../i18n/messages/en/studyStartup';
+import '../i18n/messages/en/study';
 
 const PAGE_SIZE = 20;
 export interface StudyNotesViewState { query: string; limit: number; expanded: boolean }

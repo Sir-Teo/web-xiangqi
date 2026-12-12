@@ -2,17 +2,11 @@ import type { AreaTranslation } from '../../core';
 import type { reviewStartup as source } from '../en/reviewStartup';
 
 export const reviewStartup: AreaTranslation<typeof source> = {
-    'review.engine.previous': '先前的復盤',
     'review.engine.unavailable': '這份已儲存的復盤沒有引擎詳情',
     'review.engine.unknownTime': '時間未知',
     'review.engine.tierLow': '低',
     'review.engine.tierMid': '中',
     'review.engine.tierHigh': '高',
-    'review.engine.depthThreadOne': '深度 {depth} · {threads} 執行緒',
-    'review.engine.depthThreadMany': '深度 {depth} · {threads} 執行緒',
-    'review.engine.capped': '{count} 個局面達到上限',
-    'review.engine.tierShort': '{tier}階 · D{depth}/{time}',
-    'review.engine.revisitShort': '複查 D{depth}/{time}',
     'review.engine.detailFixed': '深度 {depth}，{threads} 執行緒，每個局面前清空，在所有裝置上結果相同',
     'review.engine.detailFixedTable': '深度 {depth}，{threads} 執行緒，{hash} MB 置換表在每個局面前清空，在所有裝置上結果相同',
     'review.engine.detailCappedOne': '{detail}；{count} 個局面在 {time} 安全上限處停止，其讀數取決於本裝置',

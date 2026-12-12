@@ -119,4 +119,10 @@ export const review: AreaTranslation<typeof source> = {
     'review.labelInfo.missedWin': '錯失勝機：放走了勝勢局面（有殺棋或勝率至少 {winning}%）',
     'review.labelInfo.slowerMate': '繞遠的殺棋：仍然是必殺，只是步數更多。不算失誤',
 
+    'review.engine.previous': '先前的復盤',
+    'review.engine.depthThreadOne': '深度 {depth} · {threads} 執行緒',
+    'review.engine.depthThreadMany': '深度 {depth} · {threads} 執行緒',
+    'review.engine.capped': '{count} 個局面達到上限',
+    'review.engine.tierShort': '{tier}階 · D{depth}/{time}',
+    'review.engine.revisitShort': '複查 D{depth}/{time}',
 };

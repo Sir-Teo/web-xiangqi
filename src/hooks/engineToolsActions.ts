@@ -1,5 +1,6 @@
 /** The engine panel's commands (threat, candidates, deep dive, hint, hash, restart); bound by `useEngineTools`. */
 import '../i18n/messages/en/appStartup';
+import '../i18n/messages/en/appDeferred';
 import { candidateGoCommand, makeCandidateTag } from '../utils/candidateCommands';
 import { makeAnalysisTag } from '../utils/engineTags';
 import { makeHintTag, makeThreatTag } from '../utils/engineTagParsers';

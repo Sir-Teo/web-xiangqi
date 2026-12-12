@@ -119,4 +119,10 @@ export const review: AreaTranslation<typeof source> = {
     'review.labelInfo.missedWin': 'Bỏ lỡ thắng: để tuột một thế thắng (có chiếu bí bắt buộc hoặc cơ hội thắng ít nhất {winning}%)',
     'review.labelInfo.slowerMate': 'Chiếu bí chậm hơn: vẫn chiếu bí bắt buộc, chỉ dài hơn. Không phải lỗi',
 
+    'review.engine.previous': 'Bản đánh giá trước',
+    'review.engine.depthThreadOne': 'Độ sâu {depth} · {threads} luồng',
+    'review.engine.depthThreadMany': 'Độ sâu {depth} · {threads} luồng',
+    'review.engine.capped': '{count} thế cờ chạm giới hạn',
+    'review.engine.tierShort': 'mức {tier} · D{depth}/{time}',
+    'review.engine.revisitShort': 'xét lại D{depth}/{time}',
 };

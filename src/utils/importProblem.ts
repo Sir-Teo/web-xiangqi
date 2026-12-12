@@ -3,7 +3,7 @@ import { englishTranslate } from '../i18n/english';
 import { formatMoveRuleHint } from './moveRuleHints';
 import { setupProblemText, type SetupProblem } from './positionSetup';
 import type { FileProblem } from './fileProblem';
-import '../i18n/messages/en/utilsTextStartup';
+import '../i18n/messages/en/utilsText';
 
 /**
  * Why a pasted record or a dropped file could not be imported, as data. The import worker

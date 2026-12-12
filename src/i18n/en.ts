@@ -25,6 +25,8 @@ import type { libraryStartup } from './messages/en/libraryStartup';
 import type { panelsStartup } from './messages/en/panelsStartup';
 import type { utilsTextStartup } from './messages/en/utilsTextStartup';
 import type { studyStartup } from './messages/en/studyStartup';
+import type { appDeferred } from './messages/en/appDeferred';
+import type { shellDeferred } from './messages/en/shellDeferred';
 import { englishMessages, registerEnglish } from './englishRegistry';
 
 const core = {
@@ -224,7 +226,7 @@ registerEnglish(core);
 
 type English = typeof core & typeof library & typeof panels & typeof study & typeof dialogs
     & typeof utilsText & typeof review & typeof train & typeof shell & typeof palette & typeof controlsStartup
-    & typeof dialogsStartup & typeof libraryStartup & typeof panelsStartup & typeof utilsTextStartup & typeof studyStartup
+    & typeof dialogsStartup & typeof libraryStartup & typeof panelsStartup & typeof utilsTextStartup & typeof studyStartup & typeof appDeferred & typeof shellDeferred
     & typeof notices & typeof book & typeof appStartup & typeof reviewStartup & typeof fileProblems & typeof ruling;
 export type MessageKey = keyof English;
 export type Messages = Record<MessageKey, string>;

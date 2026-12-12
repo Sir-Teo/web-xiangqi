@@ -1,7 +1,7 @@
 import { useI18n } from '../../i18n/react';
 import { canCopyImages, runBoardImage, type BoardImageRequest } from '../../utils/boardImageCommand';
 import { IconCopy, IconDownload } from '../icons';
-import '../../i18n/messages/en/shell';
+import '../../i18n/messages/en/shellDeferred';
 
 /**
  * "Download PNG" and "Copy image" in the phone's board menu. They load with the menu

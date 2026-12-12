@@ -119,6 +119,12 @@ export const review = {
     'review.labelInfo.missedWin': 'Missed win: a winning position (a forced mate or at least {winning}% winning chances) let go',
     'review.labelInfo.slowerMate': 'Slower mate: the mate is still forced, only longer. Not an error',
 
+    'review.engine.previous': 'Previous review',
+    'review.engine.depthThreadOne': 'Depth {depth} · {threads} thread',
+    'review.engine.depthThreadMany': 'Depth {depth} · {threads} threads',
+    'review.engine.capped': '{count} capped',
+    'review.engine.tierShort': '{tier} · D{depth}/{time}',
+    'review.engine.revisitShort': 'revisit D{depth}/{time}',
 } as const;
 
 registerEnglish(review);

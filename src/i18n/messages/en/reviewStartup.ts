@@ -2,17 +2,11 @@ import { registerEnglish } from '../../englishRegistry';
 
 /** The words for a finished review's summary, which the bottom bar shows: the review engine and the move-quality counts. */
 export const reviewStartup = {
-    'review.engine.previous': 'Previous review',
     'review.engine.unavailable': 'Review engine details unavailable for this saved review',
     'review.engine.unknownTime': 'unknown time',
     'review.engine.tierLow': 'low',
     'review.engine.tierMid': 'mid',
     'review.engine.tierHigh': 'high',
-    'review.engine.depthThreadOne': 'Depth {depth} · {threads} thread',
-    'review.engine.depthThreadMany': 'Depth {depth} · {threads} threads',
-    'review.engine.capped': '{count} capped',
-    'review.engine.tierShort': '{tier} · D{depth}/{time}',
-    'review.engine.revisitShort': 'revisit D{depth}/{time}',
     'review.engine.detailFixed': 'Depth {depth} on {threads} thread cleared before each position, the same on every device',
     'review.engine.detailFixedTable': 'Depth {depth} on {threads} thread and a {hash} MB table cleared before each position, the same on every device',
     'review.engine.detailCappedOne': '{detail}; {count} position stopped at the {time} safety limit, so their readings depend on this device',

@@ -4,7 +4,6 @@ import type { SavedGame } from '../../utils/savedGameFormat';
 import type { HistoricalGame } from '../../utils/historicalGames';
 import { formatReviewEngineMoveTime, type ReviewEngineSummary } from '../../utils/review';
 import '../../i18n/messages/en/library';
-import '../../i18n/messages/en/libraryStartup';
 
 export const englishTranslate: Translate = createTranslator({});
 

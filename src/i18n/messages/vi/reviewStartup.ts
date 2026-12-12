@@ -2,17 +2,11 @@ import type { AreaTranslation } from '../../core';
 import type { reviewStartup as source } from '../en/reviewStartup';
 
 export const reviewStartup: AreaTranslation<typeof source> = {
-    'review.engine.previous': 'Bản đánh giá trước',
     'review.engine.unavailable': 'Bản đánh giá đã lưu này không có thông tin về engine',
     'review.engine.unknownTime': 'không rõ thời gian',
     'review.engine.tierLow': 'thấp',
     'review.engine.tierMid': 'vừa',
     'review.engine.tierHigh': 'cao',
-    'review.engine.depthThreadOne': 'Độ sâu {depth} · {threads} luồng',
-    'review.engine.depthThreadMany': 'Độ sâu {depth} · {threads} luồng',
-    'review.engine.capped': '{count} thế cờ chạm giới hạn',
-    'review.engine.tierShort': 'mức {tier} · D{depth}/{time}',
-    'review.engine.revisitShort': 'xét lại D{depth}/{time}',
     'review.engine.detailFixed': 'Độ sâu {depth} trên {threads} luồng, xóa bộ nhớ trước mỗi thế cờ, giống nhau trên mọi thiết bị',
     'review.engine.detailFixedTable': 'Độ sâu {depth} trên {threads} luồng với bảng băm {hash} MB được xóa trước mỗi thế cờ, giống nhau trên mọi thiết bị',
     'review.engine.detailCappedOne': '{detail}; {count} thế cờ dừng ở giới hạn an toàn {time}, nên kết quả của chúng phụ thuộc vào thiết bị này',

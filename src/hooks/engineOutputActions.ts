@@ -1,5 +1,6 @@
 import type React from 'react';
 import '../i18n/messages/en/appStartup';
+import '../i18n/messages/en/appDeferred';
 import type { Translate } from '../i18n/core';
 import type * as ReviewArtifacts from '../utils/reviewArtifacts';
 import type { EngineNoticeState, WorkspaceMode } from '../utils/appUiTypes';

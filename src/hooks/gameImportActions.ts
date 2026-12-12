@@ -11,7 +11,7 @@ import { isMoveImportTextTooLarge, MAX_MOVE_IMPORT_TEXT_LENGTH } from '../utils/
 import { directImportModule } from '../utils/lazyModules';
 import type { DirectImportRequest, DirectImportResponse } from '../utils/directImport';
 import type { GameImportsDeps } from './useGameImports';
-import '../i18n/messages/en/appStartup';
+import '../i18n/messages/en/appDeferred';
 
 /**
  * The import worker's client stays out of startup; once the idle preload has it, the worker

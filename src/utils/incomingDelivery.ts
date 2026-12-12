@@ -8,7 +8,7 @@ import type { Translate } from '../i18n/core';
 import { routeIncoming, type IncomingDelivery, type IncomingRoute } from './incomingRoute';
 import { SHARE_TARGET_PARAM, takeSharedStash } from './shareStash';
 import { offerCollectionFile } from './pendingCollectionImport';
-import '../i18n/messages/en/shell';
+import '../i18n/messages/en/shellDeferred';
 
 /** What the app does with each route; supplied by `App.tsx`. */
 export interface IncomingActions {

@@ -1,7 +1,7 @@
 import type { Translate } from '../i18n/core';
 import { englishTranslate } from '../i18n/english';
 import type { ReviewEngineSummary } from './review';
-import '../i18n/messages/en/reviewStartup';
+import '../i18n/messages/en/review';
 import { engineTier, engineTime } from './reviewSummaryText';
 
 /**

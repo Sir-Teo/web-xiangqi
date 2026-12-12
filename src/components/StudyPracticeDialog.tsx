@@ -8,7 +8,7 @@ import { LazyPanelBoundary } from './LazyPanelBoundary';
 import './StudyPracticeDialog.css';
 import { IconX } from './icons';
 import { useI18n } from '../i18n/react';
-import '../i18n/messages/en/studyStartup';
+import '../i18n/messages/en/study';
 
 const Practice = lazy(() => import('./StudyPractice').then(module => ({ default: module.StudyPractice })));
 
