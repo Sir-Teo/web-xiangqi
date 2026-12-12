@@ -513,7 +513,7 @@ body.resizing * {
   }
 }
 
-/* Bleed the hit area to 24px on the constrained axis; the visible grip stays a 3px pill. */
+/* Bleed the side grips' hit area to 24px; the visible grip stays a 3px pill. */
 .resize-handle {
   --grip-bleed: 5px;
 }
@@ -523,13 +523,6 @@ body.resizing * {
   content: '';
   position: absolute;
   inset: 0 calc(-1 * var(--grip-bleed));
-}
-
-.resize-handle-top::after,
-.resize-handle-bottom::after {
-  content: '';
-  position: absolute;
-  inset: calc(-1 * var(--grip-bleed)) 0;
 }
 
 .resize-handle-left,
@@ -548,20 +541,42 @@ body.resizing * {
   left: -7px;
 }
 
+/* The toolbar and command-bar toggles are 64x24 tabs centred on the bar's edge, not full-width
+   strips: a strip over the bar's edge covered the top of its buttons (New Game) and was too short
+   to be a target. Each tab stays off its bar's buttons and reaches into the stage's padding; the
+   pill sits on the bar's edge. */
 .resize-handle-top,
 .resize-handle-bottom {
-  left: 0;
-  right: 0;
-  height: 14px;
+  left: 50%;
+  width: 64px;
+  height: 24px;
+  margin-left: -32px;
   cursor: pointer;
 }
 
-.resize-handle-top {
-  top: -7px;
+/* Toolbar: buttons end 8px above its bottom edge; the stage pads the board 16px below it. */
+.resize-handle-bottom {
+  bottom: -16px;
+  align-items: flex-start;
+  padding-top: 7px;
 }
 
-.resize-handle-bottom {
-  bottom: -7px;
+/* Command bar: buttons start 7px below its top edge; stop a pixel short of them. */
+.resize-handle-top {
+  top: -18px;
+  align-items: flex-end;
+  padding-bottom: 5px;
+}
+
+/* A collapsed bar is 0px tall at the window's edge: the tab sits wholly inside the window. */
+.top.hidden .resize-handle-bottom {
+  bottom: -24px;
+  padding-top: 2px;
+}
+
+.bottom.hidden .resize-handle-top {
+  top: -24px;
+  padding-bottom: 2px;
 }
 
 .resize-pill {
@@ -7411,6 +7426,15 @@ summary:active {
   /* Clear the board's 13px box-shadow frame (Board.css), which layout does not see. */
   .board-stage {
     padding: 1rem var(--space-lg) 0.5rem;
+  }
+
+  /* A collapsed bar's toggle tab lies over the stage's edge; keep it off the board and dock. */
+  .app-shell:has(> .top.hidden) .board-stage {
+    padding-top: calc(24px + 0.5rem);
+  }
+
+  .app-shell:has(> .bottom.hidden) .board-stage {
+    padding-bottom: calc(24px + 0.25rem);
   }
 
   .board-workspace {
