@@ -28,6 +28,8 @@ const buildDepth = Number(args["build-depth"] || 14);
 const slipRate = Number(args.slip || 0.1);
 const buildGap = Number(args.gap || 0.5);
 const probeRate = Number(args.probe || 0);
+// Depth range of the shallow searches that pick slips, e.g. "3-6" for subtler ones.
+const [slipMin, slipMax] = String(args["slip-depth"] || "1-3").split("-").map(Number);
 // Mate in one is the commonest find; a run can leave it to others.
 const skipMateInOne = args["skip-mate-in-one"] === "yes";
 
@@ -57,7 +59,8 @@ function chance(best, second, before) {
 
 // A move a very shallow search likes, other than the best one.
 async function shallowMove(engine, fen, legal, bestMove, random) {
-  const shallow = await engine.search(fen, { depth: 1 + Math.floor(random() * 3), lines: Math.min(4, legal.length), fresh: false });
+  const depth = slipMin + Math.floor(random() * (slipMax - slipMin + 1));
+  const shallow = await engine.search(fen, { depth, lines: Math.min(4, legal.length), fresh: false });
   const options = shallow.lines.filter((line) => line.move !== bestMove);
   return options.length ? options[Math.floor(random() * options.length)].move : null;
 }

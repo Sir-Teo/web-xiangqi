@@ -3,11 +3,12 @@
  * Re-checks src/data/puzzles.json with the shipped engine (single-threaded
  * SIMD build from public/, as check:endgames uses).
  *
- *   node scripts/check-puzzles.cjs [--all | --sample 30] [--depth 16]
+ *   node scripts/check-puzzles.cjs [--all | --sample 30] [--depth 16] [--shard 1/4]
  *
  * Every puzzle is replayed under the app's rules (ids, sides, themes, mates).
  * The engine then checks a sample, by default 30 spread across the set, or
- * every puzzle with --all (slow: about a quarter of an hour). For each solver
+ * every puzzle with --all (slow; --shard i/n checks every n-th puzzle from the
+ * i-th, so n processes can share the work). For each solver
  * move it searches with MultiPV 2 and needs the move to be best by 0.4 in win
  * chance (tanh(cp / 500), mate = 1) over the second; the set was built with a
  * 0.5 margin at depth 14, so a stronger or different net has room to differ.
@@ -27,6 +28,7 @@ const all = args.includes("--all");
 const sampleSize = option("sample", 30);
 const depth = option("depth", 16);
 const only = args.includes("--id") ? args[args.indexOf("--id") + 1] : null;
+const [shard, shards] = (args.includes("--shard") ? args[args.indexOf("--shard") + 1] : "1/1").split("/").map(Number);
 
 const set = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "src", "data", "puzzles.json"), "utf8"));
 const sources = new Set(set.sources.map((source) => source.id));
@@ -73,6 +75,7 @@ async function main() {
     const step = set.puzzles.length / Math.min(sampleSize, set.puzzles.length);
     chosen = Array.from({ length: Math.min(sampleSize, set.puzzles.length) }, (_, index) => set.puzzles[Math.floor(index * step)]);
   }
+  chosen = chosen.filter((_, index) => index % shards === shard - 1);
   const engine = await tools.createEngine({ hash: 64, label: "check-puzzles" });
   const started = Date.now();
   for (const puzzle of chosen) {

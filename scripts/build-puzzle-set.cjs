@@ -2,10 +2,18 @@
 /**
  * Turns mined puzzle lines (JSON lines from scripts/mine-puzzles.cjs) into the
  * shipped set, src/data/puzzles.json: drops duplicates (mirror images too),
- * tags themes, estimates a rating and keeps mate-in-one puzzles to a share of
- * the set.
+ * tags themes, estimates a rating and keeps mates in one and one-move wins of
+ * material each to a share of the set.
  *
- *   node scripts/build-puzzle-set.cjs mined-1.jsonl mined-2.jsonl [--mate-in-one-share 0.3]
+ *   node scripts/build-puzzle-set.cjs mined-1.jsonl mined-2.jsonl \
+ *     [--mate-in-one-share 0.3] [--one-move-win-share 0.5]
+ *
+ * The shipped set came from these mine-puzzles.cjs runs, each stopped by hand
+ * (a puzzle's `origin` names its seed, game and ply):
+ *   seeds 1, 2   default options
+ *   seed 3       --skip-mate-in-one yes
+ *   seeds 4, 5, 7  --probe 0.3 --skip-mate-in-one yes
+ *   seeds 8, 9   --probe 0.3 --slip-depth 3-6 --skip-mate-in-one yes
  *
  * Ids are a hash of the position, so rebuilding with more puzzles keeps every
  * existing id (progress in the browser refers to them).
@@ -26,13 +34,14 @@ const option = (name, fallback) => {
   return index >= 0 ? Number(args[index + 1]) : fallback;
 };
 const mateInOneShare = option("mate-in-one-share", 0.3);
+const oneMoveWinShare = option("one-move-win-share", 0.5);
 const out = path.join(__dirname, "..", "src", "data", "puzzles.json");
 
 const SOURCE = {
   id: "self-play-2026-12",
   title: "Self-play by the shipped Pikafish",
   licence: "CC0-1.0",
-  description: "Positions from games the app's own engine played against itself at short searches with occasional shallow-search slips (scripts/mine-puzzles.cjs), December 2026. Original data: no third-party games or problems.",
+  description: "Positions from games the app's own engine played against itself at short searches, with shallow-search slips played now and then or tried on the side (scripts/mine-puzzles.cjs), December 2026. Original data: no third-party games or problems.",
 };
 
 function fnv(text) {
@@ -121,14 +130,24 @@ const puzzles = entries.map((entry) => {
   };
 });
 
-// Mate in one is the most common find; keep it to its share, preferring quiet first moves.
+// Mate in one and one-move wins of material (mostly a piece left hanging) are
+// the commonest finds: each is kept to its share of the set, preferring the
+// higher-rated ones (quiet first moves, moves the engine found late).
 const mateInOne = puzzles.filter((puzzle) => puzzle.themes.includes("mateIn1"));
-const others = puzzles.filter((puzzle) => !puzzle.themes.includes("mateIn1"));
-const mateInOneCap = Math.floor((others.length * mateInOneShare) / (1 - mateInOneShare));
-const keptMateInOne = [...mateInOne]
+const oneMoveWins = puzzles.filter((puzzle) => puzzle.themes.includes("winMaterial") && puzzle.moves.length === 1);
+const rest = puzzles.filter((puzzle) => !mateInOne.includes(puzzle) && !oneMoveWins.includes(puzzle));
+let total = puzzles.length;
+for (;;) {
+  const next = rest.length + Math.min(mateInOne.length, Math.floor(total * mateInOneShare)) + Math.min(oneMoveWins.length, Math.floor(total * oneMoveWinShare));
+  if (next === total) break;
+  total = next;
+}
+const best = (group, share) => [...group]
   .sort((a, b) => b.rating - a.rating || (a.id < b.id ? -1 : 1))
-  .slice(0, mateInOneCap);
-const chosen = [...others, ...keptMateInOne].sort((a, b) => a.rating - b.rating || (a.id < b.id ? -1 : 1));
+  .slice(0, Math.floor(total * share));
+const keptMateInOne = best(mateInOne, mateInOneShare);
+const keptOneMoveWins = best(oneMoveWins, oneMoveWinShare);
+const chosen = [...rest, ...keptMateInOne, ...keptOneMoveWins].sort((a, b) => a.rating - b.rating || (a.id < b.id ? -1 : 1));
 if (new Set(chosen.map((puzzle) => puzzle.id)).size !== chosen.length) throw new Error("Puzzle id collision");
 
 const text = `{"version":1,"sources":${JSON.stringify([SOURCE])},"puzzles":[\n${chosen.map((puzzle) => JSON.stringify(puzzle)).join(",\n")}\n]}\n`;
@@ -137,5 +156,5 @@ fs.writeFileSync(out, text);
 
 const counts = {};
 for (const puzzle of chosen) for (const theme of puzzle.themes) counts[theme] = (counts[theme] || 0) + 1;
-console.log(`Wrote ${chosen.length} puzzles (${mateInOne.length - keptMateInOne.length} mate-in-one left out) to ${path.relative(process.cwd(), out)}`);
+console.log(`Wrote ${chosen.length} puzzles to ${path.relative(process.cwd(), out)}; left out ${mateInOne.length - keptMateInOne.length} of ${mateInOne.length} mates in one and ${oneMoveWins.length - keptOneMoveWins.length} of ${oneMoveWins.length} one-move wins`);
 console.log(JSON.stringify(counts));
