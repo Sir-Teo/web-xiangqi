@@ -8316,6 +8316,12 @@ summary:active {
     grid-row: 4;
   }
 
+  /* Practice needs row 4 for its question and actions; at large text the strips left it 0px and the
+     nav covered it. The strips give way until practice ends, as they already do while it asks. */
+  [data-mobile-view="board"] .board-workspace-drill > :is(.phone-engine-strip, .phone-move-strip) {
+    display: none;
+  }
+
   [data-mobile-view="board"] .mobile-board-nav {
     grid-row: 5;
   }
