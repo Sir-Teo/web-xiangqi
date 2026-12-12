@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import type { MoveRecord } from '../../hooks/useXiangqi';
 import {
     clampWinPercentLoss,
-    formatReviewNoteForDisplay,
     formatWinPercentLoss,
     getMoveQualityClassName,
     isCriticalReviewQuality,
@@ -23,6 +22,7 @@ import {
     type AnalysisActivity,
 } from '../../utils/analysisActivity';
 import '../../i18n/messages/en/panels';
+import { reviewNoteText } from '../../utils/reviewSummaryText';
 
 interface EvalGraphProps {
     history: MoveRecord[];
@@ -722,7 +722,7 @@ export const EvalGraph = React.memo(function EvalGraph({
                                 </em>
                             ) : null}
                             {tooltipPoint?.reviewNote ? (
-                                <span>{formatReviewNoteForDisplay(tooltipPoint.reviewNote, tooltipPoint.bestMove)}</span>
+                                <span>{reviewNoteText(tooltipPoint.reviewNote, tooltipPoint.bestMove, t)}</span>
                             ) : null}
                             {tooltipPoint?.bestMove && tooltipPoint.bestMove !== tooltipPoint.uci ? (
                                 <em>{t('panels.graph.engineMove', { move: tooltipPoint.bestMoveNotation ?? formatUciMove(tooltipPoint.bestMove) })}</em>

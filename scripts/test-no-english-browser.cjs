@@ -23,7 +23,15 @@ const ALLOWED = new Set([
   'pikafish', 'stockfish', 'nnue', 'wasm', 'simd', 'chessdb', 'chessdb.cn', 'multipv', 'elo',
   'kb', 'mb', 'gb', 'ms', 'nps', 'knps', 'mnps', 'cp', 'wdl', 'pv', 'github', 'cc0', 'gpl',
   'ctrl', 'cmd', 'shift', 'alt', 'esc', 'enter', 'tab', 'home', 'end', 'web', 'xiangqi', 'ok',
+  'cpu', 'yyyy', 'xiangqi-setup',
 ]);
+
+/**
+ * Text that stays English on purpose: PGN tag names and values (the format is English), and the
+ * language picker's own label, which says "Language" in English so a reader lost in another
+ * language can find it.
+ */
+const ALLOWED_PHRASES = [/\bTermination\b/g, /\btime forfeit\b/g, /· Language\b/g];
 
 /** Loanwords a language's own text uses on purpose: Vietnamese writes "engine" for the engine. */
 const LOANWORDS = { vi: new Set(['engine']) };
@@ -86,8 +94,10 @@ function collectStrings() {
 
 /** Move notation, coordinates, numbers and file names are not words. */
 function englishWords(text, locale) {
-  const cleaned = text
+  const cleaned = ALLOWED_PHRASES.reduce((rest, phrase) => rest.replace(phrase, ' '), text)
     .replace(/https?:\/\/\S+/g, ' ')
+    // A FEN cut short with an ellipsis, as in the import field's placeholder.
+    .replace(/\b[rnbakcpRNBAKCP1-9]+(?:\/[rnbakcpRNBAKCP1-9]*)*\/…(?: [wb](?: \S+){0,4})?/g, ' ')
     .replace(/\b[rnbakcpRNBAKCP1-9]+(?:\/[rnbakcpRNBAKCP1-9]+){9}(?: [wb](?: \S+){0,4})?/g, ' ')
     .replace(/\b[\w.-]+\.(?:pgn|xqf|cbr|cbl|json|png|txt)\b/gi, ' ')
     .replace(/\b[a-i][0-9][a-i][0-9]\b/g, ' ')

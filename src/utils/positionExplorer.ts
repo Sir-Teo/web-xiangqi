@@ -175,10 +175,10 @@ export function lookupLibraryPosition(
     };
 }
 
-/** Red wins–black wins–draws. */
-export function formatExplorerRecord(move: LibraryPositionMove): string {
+/** Red wins–black wins–draws, or `noRecord` when none of the games has a result. */
+export function formatExplorerRecord(move: LibraryPositionMove, noRecord = 'no result saved'): string {
     const decided = move.redWins + move.blackWins + move.draws;
-    if (decided === 0) return 'no result saved';
+    if (decided === 0) return noRecord;
     return `${move.redWins}–${move.blackWins}–${move.draws}`;
 }
 

@@ -8,7 +8,6 @@ import {
     REVIEW_WIN_PERCENT_LOSS_THRESHOLDS,
     getMoveQualityClassName,
     isCriticalReviewQuality,
-    formatReviewNoteForDisplay,
     type ReviewMoveQuality,
 } from '../../utils/review';
 import { getMoveListQuality } from '../../utils/moveListQuality';
@@ -27,6 +26,7 @@ import { IconSpark, IconCornerDownRight, IconX } from '../icons';
 import type { Translate } from '../../i18n/core';
 import { useI18n } from '../../i18n/react';
 import '../../i18n/messages/en/studyStartup';
+import { reviewNoteText } from '../../utils/reviewSummaryText';
 
 type Props = {
     treeNodes: Record<string, MoveTreeNode>;
@@ -318,7 +318,7 @@ const MoveChip = memo(function MoveChip({ nodeId, record, quality, compact, isCu
     const qualityClass = getMoveQualityClassName(quality);
     const coachMove = record.bestMove && record.bestMove !== record.uci ? record.bestMove : null;
     const note = record.quality && isCriticalReviewQuality(record.quality) && record.reviewNote
-        ? formatReviewNoteForDisplay(record.reviewNote, record.bestMove)
+        ? reviewNoteText(record.reviewNote, record.bestMove, t)
         : null;
     const isBadMove = record.quality ? isCriticalReviewQuality(record.quality) : qualityClass === 'quality-mistake' || qualityClass === 'quality-blunder';
     const comment = record.comment ? summarizeMoveComment(record.comment) : null;

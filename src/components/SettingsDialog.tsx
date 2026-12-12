@@ -9,7 +9,7 @@ import { PIECE_STYLES, PIECE_STYLE_LABELS, type PieceStyle } from '../utils/piec
 import { BOARD_THEMES, MOVE_ANIMATIONS, PIECE_SETS, type BoardLook, type BoardTheme, type PieceSet } from '../utils/boardLook';
 import { isLocale, LOCALES, type Locale, type MessageKey } from '../i18n/core';
 import { useI18n } from '../i18n/react';
-import { NOTATION_STYLES, NOTATION_STYLE_LABELS, type XiangqiNotationStyle } from '../utils/xiangqiNotation';
+import { NOTATION_STYLES, NOTATION_STYLE_LABELS, type NotationChoice, type XiangqiNotationStyle } from '../utils/xiangqiNotation';
 import { writeStorage } from '../utils/storage';
 import { BEGINNER_GUIDE_STORAGE_KEY } from '../utils/storageKeys';
 import { IconX, IconCheck, IconLink, IconRefresh } from './icons';
@@ -68,7 +68,8 @@ export interface SettingsDialogProps {
   setAssistMode: (mode: AssistMode) => void;
   guideDismissed: boolean;
   setGuideDismissed: (dismissed: boolean) => void;
-  notationStyle: XiangqiNotationStyle;
+  /** The reader's choice; Simplified Chinese readers see it written in simplified characters. */
+  notationStyle: NotationChoice;
   setNotationStyle: (style: XiangqiNotationStyle) => void;
   pieceStyle: PieceStyle;
   setPieceStyle: (style: PieceStyle) => void;

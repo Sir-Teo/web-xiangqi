@@ -15,10 +15,10 @@ import { boardImageCommands } from '../utils/boardImagePalette';
 import type { GameMode } from '../utils/gameModes';
 import { pieceStyleDescription, type PieceStyle } from '../utils/pieceStyle';
 import type { BoardState, Side } from '../utils/xiangqi';
-import { NOTATION_STYLES, NOTATION_STYLE_LABELS, formatLineInStyle, type XiangqiNotationStyle } from '../utils/xiangqiNotation';
+import { NOTATION_STYLES, NOTATION_STYLE_LABELS, formatLineInStyle, notationChoiceOf, type NotationChoice, type XiangqiNotationStyle } from '../utils/xiangqiNotation';
 
 /** Extra search words; the in-use style's hint says "in use" instead, so these keep it findable. */
-const NOTATION_STYLE_KEYWORDS: Record<XiangqiNotationStyle, string[]> = {
+const NOTATION_STYLE_KEYWORDS: Record<NotationChoice, string[]> = {
   uci: ['coordinates', 'engine', 'h2e2', 'uci', 'algebraic'],
   wxf: ['letters', 'wxf', 'federation', 'english', 'c2=5'],
   chinese: ['chinese', 'characters', 'hanzi', '中文', '炮二平五'],
@@ -403,9 +403,9 @@ export function buildPaletteCommands(c: PaletteContext, t: Translate): Command[]
       return {
         id: `notation-${style}`,
         label: t(`palette.notation.${style}`),
-        hint: c.notationStyle === style ? t('palette.notationInUse', { description }) : description,
+        hint: notationChoiceOf(c.notationStyle) === style ? t('palette.notationInUse', { description }) : description,
         keywords: ['notation', 'moves', 'record', 'style', 'write', ...NOTATION_STYLE_KEYWORDS[style]],
-        disabled: c.notationStyle === style,
+        disabled: notationChoiceOf(c.notationStyle) === style,
         run: () => c.setNotationStyle(style),
       };
     }),

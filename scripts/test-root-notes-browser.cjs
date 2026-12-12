@@ -7,6 +7,13 @@ async function command(page, label) {
   await page.getByRole('combobox', { name: 'Search commands' }).fill(label);
   await page.keyboard.press('Enter');
 }
+/** Runs a palette command that writes to the clipboard and returns what it wrote. */
+async function copied(page, label) {
+  await page.evaluate(() => { delete window.__copied; });
+  await command(page, label);
+  await page.waitForFunction(() => typeof window.__copied === 'string');
+  return page.evaluate(() => window.__copied);
+}
 async function openImport(page, width) {
   if (width < 900) await page.getByTestId('mobile-view-board').click();
   await page.getByRole('button', { name: width < 900 ? 'Open new game menu' : 'Start new game', exact: true }).click();
@@ -58,19 +65,16 @@ function xqf(diagram = false) {
         await page.waitForFunction(() => JSON.parse(localStorage.getItem('xiangqi:library:v1') || '[]').length === 1);
         let saved = await page.evaluate(() => JSON.parse(localStorage.getItem('xiangqi:library:v1')).at(-1));
         assert.equal(saved.rootComment, rootNote); assert.deepEqual(saved.moves, []);
-        await command(page, 'Copy PGN');
-        const diagramPgn = await page.evaluate(() => window.__copied);
+        const diagramPgn = await copied(page, 'Copy PGN');
         assert.ok(diagramPgn.includes('{ ' + rootNote + ' }'));
-        await command(page, 'Copy share link');
-        const url = await page.evaluate(() => window.__copied);
+        const url = await copied(page, 'Copy share link');
         assert.equal(new URL(url).searchParams.get('note'), rootNote);
         const recipient = await browser.newPage({ viewport: { width, height: 900 } });
         await recipient.goto(url); await recipient.locator('.xiangqi-board').waitFor(); await recipient.keyboard.press('t'); await noteIs(recipient, rootNote); await recipient.close();
         await importPgn(page, width, `{${rootNote}} 1.h2e2 {Central cannon} (1.b2e2 {Other cannon}) h9g7 *`);
         await page.locator('.mtree-chip').filter({ hasText: 'h2e2' }).click(); await noteIs(page, 'Central cannon');
         await atRoot(page); await noteIs(page, rootNote);
-        await command(page, 'Copy PGN');
-        const treePgn = await page.evaluate(() => window.__copied);
+        const treePgn = await copied(page, 'Copy PGN');
         assert.ok(treePgn.indexOf(rootNote) < treePgn.indexOf('h2e2'));
         assert.ok(treePgn.includes('Other cannon'));
         {

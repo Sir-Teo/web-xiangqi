@@ -1,3 +1,7 @@
+import type { Translate } from '../i18n/core';
+import { englishTranslate } from '../i18n/english';
+import '../i18n/messages/en/utilsTextStartup';
+
 /**
  * Download progress of the NNUE weights, which the engine needs before it can answer.
  * Worker fetches are invisible to the page, so `templates/pikafish.js` streams the body
@@ -47,13 +51,13 @@ function megabytes(bytes: number): string {
 }
 
 /** The readout beside "Loading engine"; null before the first byte and once downloaded. */
-export function formatEngineDownload(progress: EngineAssetProgress | null): string | null {
+export function formatEngineDownload(progress: EngineAssetProgress | null, t: Translate = englishTranslate): string | null {
     if (!progress || progress.done) return null;
     if (!Number.isFinite(progress.loaded) || progress.loaded <= 0) return null;
     if (progress.total > 0) {
-        return `${megabytes(progress.loaded)} of ${megabytes(progress.total)} MB`;
+        return t('ut.download.partOf', { loaded: megabytes(progress.loaded), total: megabytes(progress.total) });
     }
-    return `${megabytes(progress.loaded)} MB`;
+    return t('ut.download.loaded', { loaded: megabytes(progress.loaded) });
 }
 
 /** The same in the shortest form that still says what it is, for a phone. */

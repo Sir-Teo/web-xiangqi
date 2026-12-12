@@ -36,4 +36,5 @@ export const dialogsStartup: AreaTranslation<typeof source> = {
     'dlg.error.message': 'Tải lại ứng dụng để khôi phục bàn phân tích.',
     'dlg.error.reload': 'Tải lại ứng dụng',
     'dlg.editor.title': 'Xếp thế cờ',
+    'dlg.boardMenu.label': 'Thêm thao tác với bàn cờ',
 };

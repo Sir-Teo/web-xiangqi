@@ -188,4 +188,6 @@ export const utilsTextStartup: AreaTranslation<typeof source> = {
     'ut.reviewLabel.onlyMove': 'Nước duy nhất',
     'ut.reviewLabel.missedWin': 'Bỏ lỡ thắng',
     'ut.reviewLabel.slowerMate': 'Chiếu bí chậm hơn',
+    'ut.download.partOf': '{loaded} / {total} MB',
+    'ut.download.loaded': '{loaded} MB',
 };

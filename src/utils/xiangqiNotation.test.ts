@@ -9,6 +9,8 @@ import {
     formatRecordInStyle,
     formatWxfMove,
     isNotationStyle,
+    notationChoiceOf,
+    notationForLocale,
     canonicaliseNotationToken,
     parseMoveInNotation,
     parseMoveLineInNotation,
@@ -627,4 +629,27 @@ it('skips short fragments without losing four-character coordinate, WXF or Chine
         expect(parsed.moves).toEqual(['h2e2', 'h9g7']);
         expect(parsed.rejected).toEqual([]);
     }
+});
+
+describe('Chinese notation in simplified characters', () => {
+    const stackedChariots = board('4k4/9/9/9/9/9/9/R8/9/R3K4');
+
+    it('writes a Simplified Chinese reader 马, 车, 进 and 后, with the same numerals', () => {
+        expect(formatMoveInStyle(start(), 'h0g2', 'chinese-simplified')).toBe('马二进三');
+        expect(formatMoveInStyle(start(), 'h9g7', 'chinese-simplified')).toBe('马8进7');
+        expect(formatMoveInStyle(start(), 'h7e7', 'chinese-simplified')).toBe('炮8平5');
+        expect(formatMoveInStyle(start(), 'e0e1', 'chinese-simplified')).toBe('帅五进一');
+        expect(formatMoveInStyle(stackedChariots, 'a0a1', 'chinese-simplified')).toBe('后车进一');
+        expect(formatMoveInStyle(start(), 'h0g2', 'chinese')).toBe('傌二進三');
+    });
+
+    it('is what Simplified Chinese gets for the Chinese choice, and reads back to the same move', () => {
+        expect(notationForLocale('chinese', 'zh-Hans')).toBe('chinese-simplified');
+        expect(notationForLocale('chinese', 'zh-Hant')).toBe('chinese');
+        expect(notationForLocale('wxf', 'zh-Hans')).toBe('wxf');
+        expect(notationChoiceOf('chinese-simplified')).toBe('chinese');
+        expect(isNotationStyle('chinese-simplified')).toBe(false);
+        const written = formatMoveInStyle(start(), 'h0g2', 'chinese-simplified');
+        expect(parseMoveInNotation(start(), 'w', written)).toBe('h0g2');
+    });
 });

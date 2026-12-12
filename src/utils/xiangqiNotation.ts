@@ -16,21 +16,43 @@ import {
  * Two advisors or elephants on one file keep their file (`A6+5`, `仕六進五`), as records write them.
  */
 
-export type XiangqiNotationStyle = 'uci' | 'wxf' | 'chinese';
+/** The notations a reader chooses from (and that preferences store). */
+export type NotationChoice = 'uci' | 'wxf' | 'chinese';
+/**
+ * How moves are written on screen: a reader's choice, or Chinese notation in simplified
+ * characters (马二进三 for 傌二進三), which a Simplified Chinese reader gets for "Chinese".
+ */
+export type XiangqiNotationStyle = NotationChoice | 'chinese-simplified';
 
-export const NOTATION_STYLES: XiangqiNotationStyle[] = ['uci', 'wxf', 'chinese'];
+export const NOTATION_STYLES: NotationChoice[] = ['uci', 'wxf', 'chinese'];
 
-export function isNotationStyle(value: unknown): value is XiangqiNotationStyle {
+export function isNotationStyle(value: unknown): value is NotationChoice {
     return value === 'uci' || value === 'wxf' || value === 'chinese';
+}
+
+/** The style to write moves in for a reader of `locale` who chose `choice`. */
+export function notationForLocale(choice: XiangqiNotationStyle, locale: string): XiangqiNotationStyle {
+    return choice === 'chinese' && locale === 'zh-Hans' ? 'chinese-simplified' : choice;
+}
+
+/** The choice a style comes from: both Chinese scripts are the one "Chinese" choice. */
+export function notationChoiceOf(style: XiangqiNotationStyle): NotationChoice {
+    return style === 'chinese-simplified' ? 'chinese' : style;
+}
+
+/** Either script of Chinese notation. */
+export function isChineseNotation(style: XiangqiNotationStyle): boolean {
+    return style === 'chinese' || style === 'chinese-simplified';
 }
 
 export const NOTATION_STYLE_LABELS: Record<XiangqiNotationStyle, string> = {
     uci: 'UCI',
     wxf: 'WXF',
     chinese: '中文',
+    'chinese-simplified': '中文',
 };
 
-export const NOTATION_STYLE_DESCRIPTIONS: Record<XiangqiNotationStyle, string> = {
+export const NOTATION_STYLE_DESCRIPTIONS: Record<NotationChoice, string> = {
     uci: 'Coordinates the engine uses, such as h2e2.',
     wxf: 'World Xiangqi Federation letters, such as C2=5.',
     chinese: 'Chinese move records, such as 炮二平五.',
@@ -45,6 +67,12 @@ const WXF_LETTERS: Record<string, string> = {
 const CHINESE_PIECES: Record<string, string> = {
     K: '帥', A: '仕', B: '相', N: '傌', R: '俥', C: '炮', P: '兵',
     k: '將', a: '士', b: '象', n: '馬', r: '車', c: '砲', p: '卒',
+};
+
+/** As simplified-character records write them: one 马, 车 and 炮 for both sides. */
+const SIMPLIFIED_CHINESE_PIECES: Record<string, string> = {
+    K: '帅', A: '仕', B: '相', N: '马', R: '车', C: '炮', P: '兵',
+    k: '将', a: '士', b: '象', n: '马', r: '车', c: '炮', p: '卒',
 };
 
 const RED_NUMERALS = ['一', '二', '三', '四', '五', '六', '七', '八', '九'];
@@ -189,23 +217,23 @@ function writeWxf(shape: MoveShape): string | null {
     return `${marker}${letter}${file}${sign}${target}`;
 }
 
-export function formatChineseMove(board: BoardState, uci: string): string | null {
+export function formatChineseMove(board: BoardState, uci: string, simplified = false): string | null {
     const shape = readMoveShape(board, uci);
-    return shape ? writeChinese(shape) : null;
+    return shape ? writeChinese(shape, simplified) : null;
 }
 
-function writeChinese(shape: MoveShape): string | null {
-    const glyph = CHINESE_PIECES[shape.piece];
+function writeChinese(shape: MoveShape, simplified: boolean): string | null {
+    const glyph = (simplified ? SIMPLIFIED_CHINESE_PIECES : CHINESE_PIECES)[shape.piece];
     if (!glyph) return null;
 
     const sign = actionSign(shape);
-    const action = sign === '=' ? '平' : sign === '+' ? '進' : '退';
+    const action = sign === '=' ? '平' : sign === '+' ? (simplified ? '进' : '進') : '退';
     const target = numeral(shape.side, targetValue(shape, sign));
     const fileNumeral = numeral(shape.side, fileNumberFor(shape.side, shape.fromFile));
 
     if (shape.namedByFile) return `${glyph}${fileNumeral}${action}${target}`;
 
-    const labels = CHINESE_STACK_LABELS[shape.stackSize];
+    const labels = CHINESE_STACK_LABELS[shape.stackSize]?.map((label) => simplified && label === '後' ? '后' : label);
     // Deeper than 前中後: count from the front in the mover's own numerals.
     const marker = labels?.[shape.stackIndex] ?? numeral(shape.side, shape.stackIndex + 1);
     const file = shape.needsFileWithMarker ? fileNumeral : '';
@@ -219,6 +247,7 @@ export function formatMoveInStyle(
 ): string {
     if (style === 'wxf') return formatWxfMove(board, uci) ?? uci.toUpperCase();
     if (style === 'chinese') return formatChineseMove(board, uci) ?? uci.toUpperCase();
+    if (style === 'chinese-simplified') return formatChineseMove(board, uci, true) ?? uci.toUpperCase();
     return uci.toUpperCase();
 }
 
@@ -399,11 +428,11 @@ function resolveNotationToken(board: BoardState, sideToMove: Side, token: Notati
     for (const uci of legalMovesInPosition(board, sideToMove)) {
         const shape = readMoveShape(board, uci);
         if (!shape) continue;
-        const forms = [writeWxf(shape), writeChinese(shape)];
+        const forms = [writeWxf(shape), writeChinese(shape, false)];
         // Earlier versions wrote a file-named pair front/rear (`-A+5`, `後仕進五`); keep reading those.
         if (shape.namedByFile && shape.stackSize === 2) {
             const marked = { ...shape, namedByFile: false };
-            forms.push(writeWxf(marked), writeChinese(marked));
+            forms.push(writeWxf(marked), writeChinese(marked, false));
         }
         if (forms.some((form) => form && canonicaliseNotationToken(form) === token.canonical)) return uci;
     }

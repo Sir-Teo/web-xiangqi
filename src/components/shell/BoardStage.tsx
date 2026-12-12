@@ -10,7 +10,7 @@ import type { BoardOrientation } from '../Board/Board';
 import type { Side } from '../../utils/xiangqi';
 import { pieceLabel } from '../../utils/pieceStyle';
 import type { ComponentProps, Dispatch, MouseEvent, MutableRefObject, ReactNode, RefObject, SetStateAction } from 'react';
-import { IconRefresh, IconLibrary, IconPlay, IconPause, IconMore, IconNote, IconSkipBack, IconSpark, IconX, IconCheck, IconCopy, IconSave, IconDownload, IconLink, IconArrow, IconFlip, IconSearch, IconSettings, IconBot, IconChevronLeft, IconChevronRight, IconSkipForward } from '../icons';
+import { IconRefresh, IconLibrary, IconPlay, IconPause, IconMore, IconSkipBack, IconBot, IconChevronLeft, IconChevronRight, IconSkipForward } from '../icons';
 import { isComposingKey } from '../../utils/keyboard';
 import { LazyBoardActionMenu as BoardActionMenu } from '../LazyComponents';
 import { EvalBar } from '../Board/EvalBar';
@@ -18,11 +18,12 @@ import { Board } from '../Board/Board';
 import { DeferredBoardClock, DeferredPhoneEngineStrip, DeferredPhoneMoveStrip, DeferredPuzzleRunner } from '../DeferredAnalysisPanels';
 import type { PuzzleStart } from '../Puzzles/puzzleStore';
 import type { GameClockView } from '../../hooks/useGameClock';
-import { formatMaterialValue, formatCapturedTrayLabel, PIECE_NAMES } from '../../utils/material';
+import { formatMaterialValue, formatCapturedTrayLabel } from '../../utils/material';
+import type { MessageKey } from '../../i18n/core';
 import { formatRepetitionHeadline, formatRepetitionRule } from '../../utils/repetition';
 import { CLOUD_BOOK_SITE_NAME } from '../../utils/cloudBook';
 import { formatCaptureFreeHeadline, formatCaptureFreeRule } from '../../utils/captureFreeRule';
-import type { OpeningEntry } from '../../utils/openings';
+import { openingName, type OpeningEntry } from '../../utils/openings';
 import type { GameResult, MoveRecord } from '../../hooks/useXiangqi';
 import type { CloudPvReading } from '../../utils/cloudPv';
 import type { MaterialSummary } from '../../utils/material';
@@ -32,12 +33,15 @@ import type { CaptureFreeReport } from '../../utils/captureFreeRule';
 import { useI18n } from '../../i18n/react';
 import { lazy, Suspense, useEffect } from 'react';
 import type { BoardImageRequest } from '../../utils/boardImageCommand';
-import { LazyPanelBoundary } from '../LazyPanelBoundary';
 
 // The menu's picture items, out of the startup bundle; phones fetch them once the board is up.
-const loadImageItems = () => import('./BoardImageMenuItems');
-const BoardImageMenuItems = lazy(() => loadImageItems().then(module => ({ default: module.BoardImageMenuItems })));
+const loadMenuItems = () => import('./MobileBoardMenuItems');
+const MobileBoardMenuItems = lazy(() => loadMenuItems().then(module => ({ default: module.MobileBoardMenuItems })));
 import '../../i18n/messages/en/shell';
+import '../../i18n/messages/en/panelsStartup';
+import '../../i18n/messages/en/studyStartup';
+import '../../i18n/messages/en/utilsTextStartup';
+import '../../i18n/messages/en/dialogsStartup';
 
 export interface BoardStageProps {
   isMobile: boolean;
@@ -53,7 +57,8 @@ export interface BoardStageProps {
   liveEvalLabel: string | undefined;
   evalBarText: string | null;
   displayEvalBoundText: string | undefined;
-  evalBarSource: "Cloud" | undefined;
+  /** Marks a stand-in reading from the cloud book, already translated. */
+  evalBarSource: string | undefined;
   engineNotice: EngineNotice;
   mobileEngineLoading: boolean;
   engineDownloadShortText: string | null;
@@ -314,16 +319,16 @@ export function BoardStage({
   canGoForward,
   goToLatestMove,
 }: BoardStageProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   useEffect(() => {
-    if (isMobile) loadImageItems().catch(() => undefined);
+    if (isMobile) loadMenuItems().catch(() => undefined);
   }, [isMobile]);
   const clockAtTop = orientation === 'black' ? 'w' : 'b';
   const yourClockSide = gameMode === 'PvAI-Black' ? 'w' : gameMode === 'PvAI-Red' ? 'b' : null;
   return (
     <>
       {/* Board stage */}
-      <section className="board-stage" aria-label="Xiangqi board">
+      <section className="board-stage" aria-label={t('shell.boardRegion')}>
         {/* No stage header: mode, turn, eval and opening are shown elsewhere. */}
         {isMobile && mobileView === 'board' && (
           <div className="mobile-board-header">
@@ -342,7 +347,7 @@ export function BoardStage({
                   title={liveEvalLabel}
                 >
                   {evalBarText}
-                  {displayEvalBoundText && <span className="board-eval-bound" data-testid="board-eval-bound" aria-hidden="true">Bound</span>}
+                  {displayEvalBoundText && <span className="board-eval-bound" data-testid="board-eval-bound" aria-hidden="true">{t('panels.evalBar.bound')}</span>}
                   {evalBarSource && <span className="board-eval-bound" data-testid="board-eval-source" aria-hidden="true">{evalBarSource}</span>}
                 </span>
               )}
@@ -363,23 +368,23 @@ export function BoardStage({
                   className="mobile-engine-notice"
                   role="status"
                   aria-label={engineDownloadShortText
-                    ? `Loading engine, ${engineDownloadShortText} of the weights downloaded`
-                    : 'Loading engine'}
-                  title={engineDownloadText ? `Loading engine · ${engineDownloadText}` : 'Loading engine'}
+                    ? t('shell.engineLoadingLabel', { size: engineDownloadShortText })
+                    : t('ut.activity.loading')}
+                  title={engineDownloadText ? t('shell.engineLoadingTitle', { progress: engineDownloadText }) : t('ut.activity.loading')}
                 >
                   {/* The percentage replaces the word so the header does not wrap; the label and title
                      carry the meaning. */}
-                  {engineDownloadShortText ?? 'Loading'}
+                  {engineDownloadShortText ?? t('shell.engineLoadingShort')}
                 </span>
               ) : null}
             </div>
-            <div className="mobile-board-actions" role="group" aria-label="Board actions">
+            <div className="mobile-board-actions" role="group" aria-label={t('shell.boardActions')}>
               <button
                 className="mobile-action-btn"
                 type="button"
                 onClick={toggleNewGameMenu}
-                title="New game"
-                aria-label="Open new game menu"
+                title={t('top.newTitle')}
+                aria-label={t('shell.openNewGameMenu')}
                 aria-haspopup="dialog"
                 aria-expanded={showNewGameMenu}
                 aria-controls="new-game-menu-dialog"
@@ -390,14 +395,14 @@ export function BoardStage({
                 className="mobile-action-btn"
                 type="button"
                 onClick={openLibraryPanel}
-                title="Game library"
-                aria-label="Open game library"
+                title={t('top.libraryTitle')}
+                aria-label={t('top.libraryLabel')}
                 data-testid="mobile-open-library-btn"
               >
                 <IconLibrary />
               </button>
               {aiPlayActive && (
-                <button className={`mobile-action-btn ${paused ? 'mobile-action-btn-warn' : ''}`} type="button" onClick={() => paused ? resume() : pause()} title={paused ? 'Resume AI' : 'Pause AI'} aria-label={paused ? 'Resume AI' : 'Pause AI'}>
+                <button className={`mobile-action-btn ${paused ? 'mobile-action-btn-warn' : ''}`} type="button" onClick={() => paused ? resume() : pause()} title={paused ? t('studyUi.watch.resumeTitle') : t('shell.pauseAi')} aria-label={paused ? t('studyUi.watch.resumeTitle') : t('shell.pauseAi')}>
                   {paused ? <IconPlay /> : <IconPause />}
                 </button>
               )}
@@ -417,8 +422,8 @@ export function BoardStage({
                   mobileActionMenuInitialFocus.current = event.key === 'ArrowUp' ? 'last' : 'first';
                   setShowMobileBoardActionMenu(true);
                 }}
-                title="More board actions"
-                aria-label="More board actions"
+                title={t('dlg.boardMenu.label')}
+                aria-label={t('dlg.boardMenu.label')}
                 aria-haspopup="menu"
                 aria-expanded={showMobileBoardActionMenu}
                 aria-controls="mobile-board-action-menu"
@@ -458,184 +463,22 @@ export function BoardStage({
             <BoardActionMenu initialFocus={mobileActionMenuInitialFocus.current}
               openerRef={mobileMoreActionsButtonRef}
               onClose={() => setShowMobileBoardActionMenu(false)}>
-              <button className="mobile-action-menu-btn" type="button" role="menuitem" tabIndex={-1}
-                onClick={openMoveCommentEditor} disabled={!moveCommentTarget}
-                title={!moveCommentTarget ? t('shell.notes.hiddenInPlay') : isAiTurn && !paused ? 'Pause AI and write a note at this position' : `Write a note on ${moveCommentTarget}`}
-                data-testid="mobile-write-note-btn">
-                <IconNote /><span>Write note</span>
-              </button>
-              {/* The desktop bar this mirrors is hidden here; otherwise only the palette reaches it. */}
-              {engineEnabled && canPlayFromHere ? (
-                <button
-                  className="mobile-action-menu-btn"
-                  type="button"
-                  onClick={() => { setShowMobileBoardActionMenu(false); playFromHere(); }}
-                  role="menuitem" tabIndex={-1}
-                  title={`Keep this position and play on as ${sideToMove === 'w' ? 'Red' : 'Black'}`}
-                  aria-label={`Play from here against the engine as ${sideToMove === 'w' ? 'Red' : 'Black'}`}
-                  data-testid="mobile-play-from-here-btn"
-                >
-                  <IconPlay />
-                  <span>Play from here</span>
-                </button>
-              ) : null}
-              {aiPlayActive ? (
-                <button
-                  className="mobile-action-menu-btn"
-                  type="button"
-                  onClick={() => { setShowMobileBoardActionMenu(false); handleTakeBack(); }}
-                  disabled={!canTakeBack}
-                  role="menuitem" tabIndex={-1}
-                  title={canTakeBack ? 'Take back your last move' : 'Nothing to take back'}
-                  data-testid="mobile-take-back-btn"
-                >
-                  <IconSkipBack />
-                  <span>{t('game.takeBack')}</span>
-                </button>
-              ) : null}
-              {/* The bottom bar's Hint is hidden on phones. */}
-              {aiPlayActive ? (
-                <button
-                  className="mobile-action-menu-btn"
-                  type="button"
-                  onClick={() => { setShowMobileBoardActionMenu(false); runHint(); }}
-                  disabled={!canHint}
-                  role="menuitem" tabIndex={-1}
-                  title={canHint ? 'Ask the engine what it would play for you' : isAiTurn ? 'Wait for your turn' : 'No hint right now'}
-                  data-testid="mobile-hint-btn"
-                >
-                  <IconSpark />
-                  <span>{t('game.hint')}</span>
-                </button>
-              ) : null}
-              {/* Copy matters most on phones, where a downloaded file is hard to reuse. */}
-              {showMobilePgnAction ? (
-                <button
-                  className={`mobile-action-menu-btn ${copiedToast ? 'mobile-action-menu-btn-active' : ''} ${exportFailureKey === 'copy-pgn' ? 'mobile-action-menu-btn-warn' : ''}`}
-                  type="button"
-                  onClick={handleCopyPgn}
-                  disabled={!canExportCurrentLine}
-                  role="menuitem" tabIndex={-1}
-                  title={exportFailureKey === 'copy-pgn' ? 'Could not copy PGN to clipboard' : copiedToast ? 'PGN copied' : 'Copy PGN to clipboard'}
-                  aria-label={exportFailureKey === 'copy-pgn' ? 'PGN copy failed' : copiedToast ? 'PGN copied' : 'Copy PGN to clipboard'}
-                  data-testid="mobile-copy-pgn-btn"
-                >
-                  {exportFailureKey === 'copy-pgn' ? <IconX /> : copiedToast ? <IconCheck /> : <IconCopy />}
-                  <span>{exportFailureKey === 'copy-pgn' ? 'Copy failed' : copiedToast ? 'Copied' : 'Copy PGN'}</span>
-                </button>
-              ) : null}
-              <button
-                className={`mobile-action-menu-btn ${savedToast ? 'mobile-action-menu-btn-active' : ''} ${saveFailedToast ? 'mobile-action-menu-btn-warn' : ''}`}
-                type="button"
-                onClick={handleSaveGame}
-                disabled={!canSaveCurrentPosition}
-                role="menuitem" tabIndex={-1}
-                title={saveFailedToast ? 'Save failed' : savedToast ? 'Saved' : savingWouldDropTheReview ? 'Save current game. The review covers a different line, so it is not saved with it.' : 'Save current game'}
-                aria-label={saveFailedToast ? 'Current game save failed' : savedToast ? 'Saved game in this browser' : 'Save game in this browser'}
-                data-testid="mobile-save-game-btn"
-              >
-                {saveFailedToast ? <IconX /> : savedToast ? <IconCheck /> : <IconSave />}
-                <span>{saveFailedToast ? 'Save failed' : savedToast ? 'Saved game' : 'Save game'}</span>
-              </button>
-              {recoveryDraftControl}
-              {showMobilePgnAction ? (
-                <button
-                  className={`mobile-action-menu-btn ${downloadedPgnToast ? 'mobile-action-menu-btn-active' : ''} ${exportFailureKey === 'download-pgn' ? 'mobile-action-menu-btn-warn' : ''}`}
-                  type="button"
-                  onClick={handleDownloadPgn}
-                  disabled={!canExportCurrentLine}
-                  role="menuitem" tabIndex={-1}
-                  title={exportFailureKey === 'download-pgn' ? 'PGN export failed' : downloadedPgnToast ? 'PGN downloaded' : 'Download PGN'}
-                  aria-label={exportFailureKey === 'download-pgn' ? 'PGN export failed' : downloadedPgnToast ? 'PGN exported' : 'Export PGN'}
-                  data-testid="mobile-download-pgn-btn"
-                >
-                  {exportFailureKey === 'download-pgn' ? <IconX /> : downloadedPgnToast ? <IconCheck /> : <IconDownload />}
-                  <span>{exportFailureKey === 'download-pgn' ? 'Export failed' : downloadedPgnToast ? 'Exported' : 'Export PGN'}</span>
-                </button>
-              ) : null}
-              {showMobileShareAction ? (
-                <button
-                  className={`mobile-action-menu-btn ${copiedShareToast ? 'mobile-action-menu-btn-active' : ''} ${exportFailureKey === 'copy-share' ? 'mobile-action-menu-btn-warn' : ''}`}
-                  type="button"
-                  onClick={handleCopyShareLink}
-                  disabled={!canShareCurrentPosition}
-                  role="menuitem" tabIndex={-1}
-                  title={exportFailureKey === 'copy-share' ? 'Copy link failed' : copiedShareToast ? 'Link copied' : 'Copy share link'}
-                  aria-label={exportFailureKey === 'copy-share' ? 'Share link copy failed' : copiedShareToast ? 'Copied link to this position' : 'Copy link to this position'}
-                  data-testid="mobile-copy-share-link-btn"
-                >
-                  {exportFailureKey === 'copy-share' ? <IconX /> : copiedShareToast ? <IconCheck /> : <IconLink />}
-                  <span>{exportFailureKey === 'copy-share' ? 'Copy failed' : copiedShareToast ? 'Copied link' : 'Copy link'}</span>
-                </button>
-              ) : null}
-              <button
-                className={`mobile-action-menu-btn ${copiedFenToast ? 'mobile-action-menu-btn-active' : ''} ${exportFailureKey === 'copy-fen' ? 'mobile-action-menu-btn-warn' : ''}`}
-                type="button"
-                onClick={handleCopyFen}
-                role="menuitem" tabIndex={-1}
-                title={exportFailureKey === 'copy-fen' ? 'Copy FEN failed' : copiedFenToast ? 'FEN copied' : 'Copy FEN'}
-                aria-label={exportFailureKey === 'copy-fen' ? 'FEN copy failed' : copiedFenToast ? 'Copied FEN for this position' : 'Copy FEN for this position'}
-                data-testid="mobile-copy-fen-btn"
-              >
-                {exportFailureKey === 'copy-fen' ? <IconX /> : copiedFenToast ? <IconCheck /> : <IconCopy />}
-                <span>{exportFailureKey === 'copy-fen' ? 'Copy failed' : copiedFenToast ? 'Copied FEN' : 'Copy FEN'}</span>
-              </button>
-              <LazyPanelBoundary><BoardImageMenuItems request={boardImage} /></LazyPanelBoundary>
-              <button
-                className={`mobile-action-menu-btn ${showArrows ? 'mobile-action-menu-btn-active' : ''}`}
-                type="button"
-                onClick={() => setShowArrows(v => !v)}
-                role="menuitem" tabIndex={-1}
-                title="Toggle arrows and markers"
-                // No aria-label: the visible text names the action and its state.
-              >
-                <IconArrow />
-                <span>{showArrows ? 'Hide arrows' : 'Show arrows'}</span>
-              </button>
-              <button
-                className="mobile-action-menu-btn"
-                type="button"
-                onClick={() => setOrientation(o => o === 'red' ? 'black' : 'red')}
-                role="menuitem" tabIndex={-1}
-                title="Flip board"
-                aria-label="Flip board"
-              >
-                <IconFlip />
-                <span>Flip board</span>
-              </button>
-              {/* Keep this compact label short; the palette lists shortcuts. */}
-              <button
-                className="mobile-action-menu-btn"
-                type="button"
-                onClick={() => {
-                  setShowMobileBoardActionMenu(false);
-                  setShowCommandPalette(true);
-                }}
-                role="menuitem" tabIndex={-1}
-                title="Commands"
-                aria-label="Open commands"
-                data-testid="mobile-command-palette-btn"
-              >
-                <IconSearch />
-                <span>Commands</span>
-              </button>
-              <button
-                className="mobile-action-menu-btn"
-                type="button"
-                onClick={() => {
-                  mobileMoreActionsButtonRef.current?.focus({ preventScroll: true });
-                  toggleSettings();
-                }}
-                role="menuitem" tabIndex={-1}
-                aria-label="Open settings"
-                aria-haspopup="dialog"
-                aria-expanded={showSettings}
-                aria-controls="settings-dialog"
-                data-testid="mobile-open-settings-btn"
-              >
-                <IconSettings />
-                <span>Settings</span>
-              </button>
+              <MobileBoardMenuItems
+                openMoveCommentEditor={openMoveCommentEditor} moveCommentTarget={moveCommentTarget} isAiTurn={isAiTurn}
+                paused={paused} engineEnabled={engineEnabled} canPlayFromHere={canPlayFromHere}
+                setShowMobileBoardActionMenu={setShowMobileBoardActionMenu} playFromHere={playFromHere} sideToMove={sideToMove}
+                aiPlayActive={aiPlayActive} handleTakeBack={handleTakeBack} canTakeBack={canTakeBack} runHint={runHint}
+                canHint={canHint} showMobilePgnAction={showMobilePgnAction} copiedToast={copiedToast}
+                exportFailureKey={exportFailureKey} handleCopyPgn={handleCopyPgn} canExportCurrentLine={canExportCurrentLine}
+                savedToast={savedToast} saveFailedToast={saveFailedToast} handleSaveGame={handleSaveGame}
+                canSaveCurrentPosition={canSaveCurrentPosition} savingWouldDropTheReview={savingWouldDropTheReview}
+                recoveryDraftControl={recoveryDraftControl} downloadedPgnToast={downloadedPgnToast}
+                handleDownloadPgn={handleDownloadPgn} showMobileShareAction={showMobileShareAction}
+                copiedShareToast={copiedShareToast} handleCopyShareLink={handleCopyShareLink}
+                canShareCurrentPosition={canShareCurrentPosition} copiedFenToast={copiedFenToast} handleCopyFen={handleCopyFen}
+                boardImage={boardImage} showArrows={showArrows} setShowArrows={setShowArrows} setOrientation={setOrientation}
+                setShowCommandPalette={setShowCommandPalette} mobileMoreActionsButtonRef={mobileMoreActionsButtonRef}
+                toggleSettings={toggleSettings} showSettings={showSettings} />
             </BoardActionMenu>
           </Suspense>
         ) : null}
@@ -798,9 +641,12 @@ export function BoardStage({
               </div>
               {/* Desktop only (see App.css): the bottom bar's badge truncates the opening name. */}
               {detectedOpening ? (
-                <div className="position-stat position-stat-opening" title={`${detectedOpening.chinese} ${detectedOpening.name}`}>
+                <div className="position-stat position-stat-opening"
+                  title={locale.startsWith('zh') ? openingName(detectedOpening, t) : `${detectedOpening.chinese} ${openingName(detectedOpening, t)}`}>
                   <span>{t('dock.opening')}</span>
-                  <strong><span lang="zh-Hans">{detectedOpening.chinese}</span> {detectedOpening.name}</strong>
+                  <strong>{locale.startsWith('zh')
+                    ? openingName(detectedOpening, t)
+                    : <><span lang="zh-Hant">{detectedOpening.chinese}</span> {openingName(detectedOpening, t)}</>}</strong>
                 </div>
               ) : null}
               <div className="position-stat position-stat-material">
@@ -818,10 +664,10 @@ export function BoardStage({
                   data-testid="repetition-notice"
                   data-verdict={visibleRepetition.verdict}
                 >
-                  <span>Repetition</span>
-                  <strong>{formatRepetitionHeadline(visibleRepetition)}</strong>
-                  <em title={formatRepetitionRule(visibleRepetition)}>
-                    {formatRepetitionRule(visibleRepetition)}
+                  <span>{t('shell.repetition')}</span>
+                  <strong>{formatRepetitionHeadline(visibleRepetition, t)}</strong>
+                  <em title={formatRepetitionRule(visibleRepetition, t)}>
+                    {formatRepetitionRule(visibleRepetition, t)}
                   </em>
                   {cloudRuleText ? (
                     <em className="position-stat-cloud-rule" title={cloudRuleText} data-testid="repetition-cloud-rule">
@@ -833,16 +679,16 @@ export function BoardStage({
                       className="position-stat-cloud-ask"
                       onClick={() => setCloudBookEnabled(true)}
                       data-testid="repetition-ask-cloud"
-                      title={`Look this repetition up on ${CLOUD_BOOK_SITE_NAME}. The position and the moves that reached it leave this machine, and the cloud book stays on until you turn it off.`}
+                      title={t('shell.askCloudChaseTitle', { site: CLOUD_BOOK_SITE_NAME })}
                     >
-                      Ask {CLOUD_BOOK_SITE_NAME} whether this is a chase
+                      {t('shell.askCloudChase', { site: CLOUD_BOOK_SITE_NAME })}
                     </button>
                   ) : null}
                   {cloudRule.status === 'error' && <button type="button" className="position-stat-cloud-ask"
                     data-testid="repetition-cloud-retry" onClick={event => {
                       if (document.activeElement === event.currentTarget) repetitionNoticeRef.current?.focus({ preventScroll: true });
                       cloudRule.retry();
-                    }}>Retry cloud ruling</button>}
+                    }}>{t('shell.retryCloudRuling')}</button>}
                 </div>
               ) : null}
               {/* Pikafish can draw at sixty capture-free moves and discounts its eval toward it; say
@@ -854,10 +700,10 @@ export function BoardStage({
                   data-testid="capture-free-notice"
                   data-reached={captureFree.reached ? 'true' : 'false'}
                 >
-                  <span>60-move rule</span>
-                  <strong>{formatCaptureFreeHeadline(captureFree)}</strong>
-                  <em title={formatCaptureFreeRule(captureFree)}>
-                    {formatCaptureFreeRule(captureFree)}
+                  <span>{t('shell.sixtyMoveRule')}</span>
+                  <strong>{formatCaptureFreeHeadline(captureFree, t)}</strong>
+                  <em title={formatCaptureFreeRule(captureFree, t)}>
+                    {formatCaptureFreeRule(captureFree, t)}
                   </em>
                 </div>
               ) : null}
@@ -873,23 +719,23 @@ export function BoardStage({
               ) : null}
               <div className="capture-trays">
                 <div className="capture-tray">
-                  <span>Red took</span>
-                  <div className="captured-pieces" role="group" aria-label={formatCapturedTrayLabel('Red', materialSummary.redCaptured)}>
+                  <span>{t('shell.redTook')}</span>
+                  <div className="captured-pieces" role="group" aria-label={formatCapturedTrayLabel('Red', materialSummary.redCaptured, t)}>
                     {materialSummary.redCaptured.length > 0 ? materialSummary.redCaptured.map(({ piece, count }) => (
-                      <span key={piece} className="captured-piece captured-piece-black" title={PIECE_NAMES[piece]}>
+                      <span key={piece} className="captured-piece captured-piece-black" title={t(`ut.piece.${piece}` as MessageKey)}>
                         {pieceLabel(piece, 'traditional')}{count > 1 ? <sup>{count}</sup> : null}
                       </span>
-                    )) : <em>None</em>}
+                    )) : <em>{t('shell.noneTaken')}</em>}
                   </div>
                 </div>
                 <div className="capture-tray">
-                  <span>Black took</span>
-                  <div className="captured-pieces" role="group" aria-label={formatCapturedTrayLabel('Black', materialSummary.blackCaptured)}>
+                  <span>{t('shell.blackTook')}</span>
+                  <div className="captured-pieces" role="group" aria-label={formatCapturedTrayLabel('Black', materialSummary.blackCaptured, t)}>
                     {materialSummary.blackCaptured.length > 0 ? materialSummary.blackCaptured.map(({ piece, count }) => (
-                      <span key={piece} className="captured-piece captured-piece-red" title={PIECE_NAMES[piece]}>
+                      <span key={piece} className="captured-piece captured-piece-red" title={t(`ut.piece.${piece}` as MessageKey)}>
                         {pieceLabel(piece, 'traditional')}{count > 1 ? <sup>{count}</sup> : null}
                       </span>
-                    )) : <em>None</em>}
+                    )) : <em>{t('shell.noneTaken')}</em>}
                   </div>
                 </div>
               </div>
@@ -909,13 +755,13 @@ export function BoardStage({
         </div>
         {isMobile && (
           <div className="mobile-board-nav">
-            <button className="mobile-nav-btn" type="button" onClick={goToFirstMove} disabled={!canGoBack} aria-label="Go to first position"><IconSkipBack /></button>
-            <button className="mobile-nav-btn" type="button" onClick={goToPreviousMove} disabled={!canGoBack} aria-label="Go to previous move"><IconChevronLeft /></button>
+            <button className="mobile-nav-btn" type="button" onClick={goToFirstMove} disabled={!canGoBack} aria-label={t('studyUi.watch.firstLabel')}><IconSkipBack /></button>
+            <button className="mobile-nav-btn" type="button" onClick={goToPreviousMove} disabled={!canGoBack} aria-label={t('studyUi.watch.previousLabel')}><IconChevronLeft /></button>
             <span className="mobile-nav-label" aria-label={timelineA11yText}>
               {timelineCompactText}
             </span>
-            <button className="mobile-nav-btn" type="button" onClick={goToNextMove} disabled={!canGoForward} aria-label="Go to next move"><IconChevronRight /></button>
-            <button className="mobile-nav-btn" type="button" onClick={goToLatestMove} disabled={!canGoForward} aria-label="Go to latest move"><IconSkipForward /></button>
+            <button className="mobile-nav-btn" type="button" onClick={goToNextMove} disabled={!canGoForward} aria-label={t('studyUi.watch.nextLabel')}><IconChevronRight /></button>
+            <button className="mobile-nav-btn" type="button" onClick={goToLatestMove} disabled={!canGoForward} aria-label={t('studyUi.watch.latestLabel')}><IconSkipForward /></button>
           </div>
         )}
       </section>

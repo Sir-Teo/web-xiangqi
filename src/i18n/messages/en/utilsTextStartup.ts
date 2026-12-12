@@ -188,6 +188,8 @@ export const utilsTextStartup = {
     'ut.reviewLabel.onlyMove': 'Only move',
     'ut.reviewLabel.missedWin': 'Missed win',
     'ut.reviewLabel.slowerMate': 'Slower mate',
+    'ut.download.partOf': '{loaded} of {total} MB',
+    'ut.download.loaded': '{loaded} MB',
 } as const;
 
 registerEnglish(utilsTextStartup);

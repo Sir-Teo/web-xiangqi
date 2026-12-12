@@ -15,6 +15,9 @@ import type { shell } from './messages/en/shell';
 import type { palette } from './messages/en/palette';
 import type { controlsStartup } from './messages/en/controlsStartup';
 import type { notices } from './messages/en/notices';
+import type { book } from './messages/en/book';
+import type { appStartup } from './messages/en/appStartup';
+import type { reviewStartup } from './messages/en/reviewStartup';
 import type { dialogsStartup } from './messages/en/dialogsStartup';
 import type { libraryStartup } from './messages/en/libraryStartup';
 import type { panelsStartup } from './messages/en/panelsStartup';
@@ -220,7 +223,7 @@ registerEnglish(core);
 type English = typeof core & typeof library & typeof panels & typeof study & typeof dialogs
     & typeof utilsText & typeof review & typeof train & typeof shell & typeof palette & typeof controlsStartup
     & typeof dialogsStartup & typeof libraryStartup & typeof panelsStartup & typeof utilsTextStartup & typeof studyStartup
-    & typeof notices;
+    & typeof notices & typeof book & typeof appStartup & typeof reviewStartup;
 export type MessageKey = keyof English;
 export type Messages = Record<MessageKey, string>;
 

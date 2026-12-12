@@ -10,6 +10,9 @@ import { shell } from './messages/zh-Hans/shell';
 import { palette } from './messages/zh-Hans/palette';
 import { controlsStartup } from './messages/zh-Hans/controlsStartup';
 import { notices } from './messages/zh-Hans/notices';
+import { book } from './messages/zh-Hans/book';
+import { appStartup } from './messages/zh-Hans/appStartup';
+import { reviewStartup } from './messages/zh-Hans/reviewStartup';
 import { dialogsStartup } from './messages/zh-Hans/dialogsStartup';
 import { libraryStartup } from './messages/zh-Hans/libraryStartup';
 import { panelsStartup } from './messages/zh-Hans/panelsStartup';
@@ -220,6 +223,9 @@ export const catalogue: Catalogue = {
         ...palette,
         ...controlsStartup,
         ...notices,
+        ...book,
+        ...appStartup,
+        ...reviewStartup,
         ...dialogsStartup,
         ...libraryStartup,
         ...panelsStartup,

@@ -36,4 +36,5 @@ export const dialogsStartup: AreaTranslation<typeof source> = {
     'dlg.error.message': '重新加载应用即可恢复分析棋盘。',
     'dlg.error.reload': '重新加载',
     'dlg.editor.title': '摆放局面',
+    'dlg.boardMenu.label': '更多棋盘操作',
 };

@@ -4,7 +4,7 @@ import { formatReviewProgressDetail, formatAverageCentipawnLoss } from '../../ut
 import { WatchControls } from '../Controls/WatchControls';
 import type { ReviewStatus } from '../../hooks/useGameReview';
 import type { ReviewSummary } from '../../utils/review';
-import type { OpeningEntry } from '../../utils/openings';
+import { openingName, type OpeningEntry } from '../../utils/openings';
 import type { ExportFailureKey } from '../../utils/appUiTypes';
 import type { Side } from '../../utils/xiangqi';
 import type { MoveRecord } from '../../hooks/useXiangqi';
@@ -53,7 +53,8 @@ export interface BottomBarProps {
   startGameReview: () => void;
   reviewStartTitle: string;
   canStartReview: boolean;
-  reviewStartLabel: "Run Review" | "Analysis Off" | "No Moves Yet" | "Engine Paused" | "Recovering Engine" | "Engine Loading" | "AI Thinking";
+  /** Why a review cannot start yet, or the start label, already translated. */
+  reviewStartLabel: string;
   reviewCompletedSteps: number;
   reviewTotalSteps: number;
   reviewProgress: number;
@@ -391,11 +392,16 @@ export function BottomBar({
                 {t(`gameModeLong.${gameMode}`)}
               </span>
               {detectedOpening && (
-                // A Chinese reader gets the opening's Chinese name alone; the English one is a translation of it.
-                <span className="opening-badge" title={locale.startsWith('zh') ? detectedOpening.chinese : detectedOpening.name}>
+                // A Chinese reader gets the opening's name in their script alone; others get the
+                // original (traditional characters) beside the name in their language.
+                <span className="opening-badge" title={openingName(detectedOpening, t)}>
                   {/* Wrapped so it can have its own flex-shrink. */}
-                  <span className="opening-badge-chinese">{detectedOpening.chinese}</span>
-                  {!locale.startsWith('zh') && <span className="opening-badge-name">{detectedOpening.name}</span>}
+                  {locale.startsWith('zh')
+                    ? <span className="opening-badge-chinese">{openingName(detectedOpening, t)}</span>
+                    : <>
+                      <span className="opening-badge-chinese" lang="zh-Hant">{detectedOpening.chinese}</span>
+                      <span className="opening-badge-name">{openingName(detectedOpening, t)}</span>
+                    </>}
                 </span>
               )}
             </div>

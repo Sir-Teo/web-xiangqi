@@ -1,6 +1,7 @@
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { IconPawn, IconBarChart } from '../icons';
 import { useI18n } from '../../i18n/react';
+import '../../i18n/messages/en/shell';
 
 export interface MobileTabBarProps {
   isMobile: boolean;
@@ -22,7 +23,7 @@ export function MobileTabBar({
     <>
       {/* Mobile bottom tab bar */}
       {isMobile && (
-        <nav className="mobile-tab-bar" aria-label="Mobile view">
+        <nav className="mobile-tab-bar" aria-label={t('shell.mobileView')}>
           {studySaveControl}
           <button
             className={`mobile-tab-bar-btn ${mobileView === 'board' ? 'active' : ''}`}

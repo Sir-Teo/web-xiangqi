@@ -188,4 +188,6 @@ export const utilsTextStartup: AreaTranslation<typeof source> = {
     'ut.reviewLabel.onlyMove': '唯一著法',
     'ut.reviewLabel.missedWin': '錯失勝機',
     'ut.reviewLabel.slowerMate': '繞遠的殺棋',
+    'ut.download.partOf': '{loaded} / {total} MB',
+    'ut.download.loaded': '{loaded} MB',
 };

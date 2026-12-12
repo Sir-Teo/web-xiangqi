@@ -23,9 +23,8 @@ import { MoveListTree } from '../Controls/MoveListTree';
 import { RESULT_TAG } from '../../utils/recordedResult';
 import { GameMetadataEditor } from '../GameMetadataEditor';
 import { PositionResultEditor } from '../PositionResultEditor';
-import { StudyNotes } from '../StudyNotes';
 import { DeferredImportedGlyphs as ImportedGlyphs, DeferredEnginePanel as EnginePanel, DeferredEngineLinesStrip } from '../DeferredAnalysisPanels';
-import { LazyStudyAnalysisCard as StudyAnalysisCard, LazyStudyMainLineControls as StudyMainLineControls } from '../LazyComponents';
+import { LazyStudyAnalysisCard as StudyAnalysisCard, LazyStudyMainLineControls as StudyMainLineControls, LazyStudyNotes as StudyNotes } from '../LazyComponents';
 import { isComposingKey } from '../../utils/keyboard';
 import { MAX_MOVE_COMMENT_LENGTH } from '../../utils/moveComment';
 import { NOTATION_STYLE_LABELS } from '../../utils/xiangqiNotation';
@@ -49,6 +48,7 @@ import type { PvLine } from '../../hooks/useEngine';
 import type { StoreUpdate } from '../../utils/selectorStore';
 import { useI18n } from '../../i18n/react';
 import '../../i18n/messages/en/shell';
+import '../../i18n/messages/en/studyStartup';
 
 export interface RightPanelProps {
   startRightResize: (event: PointerEvent<HTMLElement>) => void;
@@ -119,7 +119,8 @@ export interface RightPanelProps {
   reviewPhaseAccuracy: PhaseAccuracySummary[];
   reviewPhaseByMoveIndex: (GamePhase | null)[];
   canStartReview: boolean;
-  reviewStartLabel: "Run Review" | "Analysis Off" | "No Moves Yet" | "Engine Paused" | "Recovering Engine" | "Engine Loading" | "AI Thinking";
+  /** Why a review cannot start yet, or the start label, already translated. */
+  reviewStartLabel: string;
   reviewStartTitle: string;
   startGameReview: () => void;
   handleCancelReview: () => void;
@@ -145,7 +146,6 @@ export interface RightPanelProps {
   runThreatSearch: () => void;
   canShowThreat: boolean;
   threatFen: string | null;
-  sideToMoveLabel: "Red" | "Black";
   sideToMove: Side;
   candidateButtonRef: RefObject<HTMLButtonElement>;
   candidatePickerOpen: boolean;
@@ -160,7 +160,7 @@ export interface RightPanelProps {
   isSearching: boolean;
   isSearchQueued: boolean;
   engineRecoveryNotice: EngineNotice;
-  engineRecoveryHint: "Select Restart to try again." | "Analysis resumes when the engine is ready.";
+  engineRecoveryHint: string;
   currentPositionCommand: string;
   board: BoardState;
   candidateActive: boolean;
@@ -289,7 +289,6 @@ export function RightPanel({
   runThreatSearch,
   canShowThreat,
   threatFen,
-  sideToMoveLabel,
   sideToMove,
   candidateButtonRef,
   candidatePickerOpen,
@@ -350,13 +349,13 @@ export function RightPanel({
           onPointerDown={startRightResize}
           onClick={() => { if (rightWidth === 0) setRightWidth(initialPanelWidth(DEFAULT_PANEL_WIDTH)); }}
           onKeyDown={handleRightResizeKeyDown}
-          aria-label={rightPanelOpen ? `Resize right analysis panel, ${Math.round(rightWidth)} pixels wide` : 'Expand right analysis panel'}
+          aria-label={rightPanelOpen ? t('shell.resizeRight', { width: Math.round(rightWidth) }) : t('shell.expandRight')}
           aria-orientation="vertical"
           aria-controls="right-analysis-content"
           aria-valuemin={0}
           aria-valuemax={PANEL_MAX_WIDTH}
           aria-valuenow={Math.round(rightWidth)}
-          title={rightPanelOpen ? 'Drag to resize. Press arrow keys to adjust, Home to collapse, End to restore.' : 'Click, press Enter, or press End to expand the right panel.'}
+          title={rightPanelOpen ? t('shell.resizeTitle') : t('shell.expandRightTitle')}
           /* Same as its twin: the grip is the way back when collapsed. */
           data-collapsed={rightPanelOpen ? undefined : 'true'}
           data-testid="right-panel-resize-handle"
@@ -365,8 +364,8 @@ export function RightPanel({
         </div>
         <div className="panel-inner" style={{ opacity: (!isMobile && rightWidth === 0) ? 0 : 1 }}>
           <header className="panel-header panel-header-tabs">
-            <h2 id="right-panel-heading">Analysis</h2>
-            <div className="analysis-tab-strip" role="tablist" aria-label="Analysis panels" onKeyDown={handleTablistKeyDown}>
+            <h2 id="right-panel-heading">{t('mode.analysis')}</h2>
+            <div className="analysis-tab-strip" role="tablist" aria-label={t('shell.analysisPanels')} onKeyDown={handleTablistKeyDown}>
               {/* Announce the T/R/E shortcuts, as the other shortcut buttons do. */}
               <button
                 type="button"
@@ -459,7 +458,7 @@ export function RightPanel({
                   onOpenLibrary={openLibraryPanel}
                 />}
                 {lineRecordedResult && <p className="recorded-line-result" data-testid="recorded-line-result">
-                  Recorded line result: {lineRecordedResult === 'draw' ? 'Draw' : lineRecordedResult === 'red-wins' ? 'Red wins' : 'Black wins'} ({RESULT_TAG[lineRecordedResult]})
+                  {t('shell.recordedLineResult', { result: t(lineRecordedResult === 'draw' ? 'studyUi.result.draw' : lineRecordedResult === 'red-wins' ? 'studyUi.result.redWins' : 'studyUi.result.blackWins'), tag: RESULT_TAG[lineRecordedResult] })}
                 </p>}
                 {hasMoveTreeMoves && (hasStudyBranches || mainLinePinned || Boolean(treeNodes[rootNodeId]?.mainLineRevision)) && <StudyMainLineControls
                   pinned={Boolean(mainLinePinned)} viewingMainLine={viewingStudyMainLine} disabled={studyControlsDisabled}
@@ -470,7 +469,7 @@ export function RightPanel({
                 {/* The reader's own note, separate from the engine-written review note. */}
                 <GameMetadataEditor metadata={gameMetadata} onChange={setGameMetadata}>
                   <PositionResultEditor value={selectedRecordedResult} automaticResult={automaticPositionResult}
-                    target={moveCommentTarget ?? 'Selected position'} disabled={studyControlsDisabled}
+                    target={moveCommentTarget ?? t('shell.selectedPosition')} disabled={studyControlsDisabled}
                     onChange={result => {
                       setNodeRecordedResult(currentNodeId, result);
                       // A resignation/draw result is metadata; replacing it also releases the game-wide
@@ -496,8 +495,8 @@ export function RightPanel({
                 })}
                 {noteEditorsHidden ? null : <div className="move-comment">
                   <label className="move-comment-label" htmlFor="move-comment-input">
-                    <span>Note</span>
-                    <em>{moveCommentTarget ?? 'Step to a move to write one'}</em>
+                    <span>{t('shell.note')}</span>
+                    <em>{moveCommentTarget ?? t('shell.noteStepToMove')}</em>
                   </label>
                   <textarea
                     id="move-comment-input"
@@ -520,11 +519,11 @@ export function RightPanel({
                     maxLength={MAX_MOVE_COMMENT_LENGTH}
                     rows={2}
                     spellCheck
-                    placeholder={currentNodeId === rootNodeId ? 'Plans, themes, or questions about this position' : moveCommentTarget ? 'Why this move' : ''}
-                    aria-label={moveCommentTarget ? `Note on ${moveCommentTarget}` : 'Note on the current move'}
+                    placeholder={currentNodeId === rootNodeId ? t('shell.notePlaceholderRoot') : moveCommentTarget ? t('shell.notePlaceholderMove') : ''}
+                    aria-label={moveCommentTarget ? t('shell.noteOn', { target: moveCommentTarget }) : t('shell.noteOnCurrent')}
                   />
                   <p id="move-comment-limit" className="move-comment-count" data-at-limit={moveCommentDraft.length >= MAX_MOVE_COMMENT_LENGTH || undefined}>
-                    {moveCommentDraft.length} / {MAX_MOVE_COMMENT_LENGTH} characters{moveCommentDraft.length >= MAX_MOVE_COMMENT_LENGTH ? ' · Limit reached' : ''}
+                    {t('shell.noteCount', { count: moveCommentDraft.length, max: MAX_MOVE_COMMENT_LENGTH })}{moveCommentDraft.length >= MAX_MOVE_COMMENT_LENGTH ? t('shell.noteLimitReached') : ''}
                   </p>
                 </div>}
                 {canCopyRecord ? (
@@ -534,11 +533,11 @@ export function RightPanel({
                       type="button"
                       className={`chip-btn ${exportFailureKey === 'copy-record' ? 'chip-btn-warning' : ''}`}
                       onClick={handleCopyRecord}
-                      title={exportFailureKey === 'copy-record' ? 'Could not copy the record' : `Copy the moves up to here as a numbered ${NOTATION_STYLE_LABELS[notationStyle]} record`}
-                      aria-label={exportFailureKey === 'copy-record' ? 'Record copy failed' : copiedRecordToast ? 'Record copied' : `Copy record in ${NOTATION_STYLE_LABELS[notationStyle]}`}
+                      title={exportFailureKey === 'copy-record' ? t('shell.copyRecordFailedTitle') : t('shell.copyRecordTitle', { style: NOTATION_STYLE_LABELS[notationStyle] })}
+                      aria-label={exportFailureKey === 'copy-record' ? t('shell.copyRecordFailed') : copiedRecordToast ? t('shell.recordCopied') : t('shell.copyRecordLabel', { style: NOTATION_STYLE_LABELS[notationStyle] })}
                       data-testid="copy-record-btn"
                     >
-                      {exportFailureKey === 'copy-record' ? <><IconX /> Copy failed</> : copiedRecordToast ? <><IconCheck /> Copied</> : <><IconCopy /> Copy record</>}
+                      {exportFailureKey === 'copy-record' ? <><IconX /> {t('shell.copyFailed')}</> : copiedRecordToast ? <><IconCheck /> {t('game.copied')}</> : <><IconCopy /> {t('shell.copyRecord')}</>}
                     </button>
                   </div>
                 ) : null}
@@ -587,7 +586,6 @@ export function RightPanel({
                 runThreatSearch={runThreatSearch}
                 canShowThreat={canShowThreat}
                 threatFen={threatFen}
-                sideToMoveLabel={sideToMoveLabel}
                 sideToMove={sideToMove}
                 candidateButtonRef={candidateButtonRef}
                 candidatePickerOpen={candidatePickerOpen}

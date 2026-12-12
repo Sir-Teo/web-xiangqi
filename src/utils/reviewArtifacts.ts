@@ -12,6 +12,7 @@ import { buildReviewWhy } from './reviewWhy';
 import type { MessageKey } from '../i18n/core';
 import { englishTranslate } from '../i18n/english';
 import '../i18n/messages/en/review';
+import '../i18n/messages/en/reviewStartup';
 import {
     MAX_REPORTED_CENTIPAWN_LOSS,
     classifyMoveQualityForEval,

@@ -1,5 +1,5 @@
 import { prepareAutoSaveInWorker, shouldPrepareAutoSaveInWorker } from './utils/autoSaveWorker';
-import type { EngineNotice, EngineHashFeedback, ExportFailureKey, MistakeDrillState, ShareLinkNotice, WorkspaceMode } from './utils/appUiTypes';
+import type { EngineNotice, EngineNoticeKind, EngineNoticeState, EngineHashFeedback, ExportFailureKey, MistakeDrillState, ShareLinkNotice, WorkspaceMode } from './utils/appUiTypes';
 import type { PuzzleStart } from './components/Puzzles/puzzleStore';
 import { createNewGameForm } from './utils/newGameForm';
 import type { GameMode } from './utils/gameModes';
@@ -14,7 +14,7 @@ import { commitPreparedAutoSaveDraft, currentDraftId, readAutoSaveDraftRaw, read
 import { normalizeRecordedResult, recordedResultFromSavedResult } from './utils/recordedResult';
 import { evaluationKindOverride, formatEvaluationText } from './utils/engineEvalReading';
 import { captureStudyAnalysis, sameStudyAnalysis } from './utils/studyAnalysis';
-import { type StudyNotesViewState } from './components/StudyNotes';
+import type { StudyNotesViewState } from './components/StudyNotes';
 import { collectStudyNotes } from './utils/studyNotes';
 import { normalizeGameMetadata } from './utils/gameMetadata';
 import type { LibrarySearchFocusRequest, LibraryViewState } from './components/Library/LibraryPanel';
@@ -26,8 +26,12 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import './App.css';
 import './theme-light.css';
 import { useEnginePrefetch } from './hooks/useEnginePrefetch';
-import { detectLocale, type Locale } from './i18n/core';
+import { detectLocale, type Locale, type MessageKey } from './i18n/core';
 import './i18n/messages/en/utilsTextStartup';
+import './i18n/messages/en/appStartup';
+import './i18n/messages/en/controlsStartup';
+import './i18n/messages/en/studyStartup';
+import './i18n/messages/en/shell';
 import { I18nContext, useLocaleCatalogue } from './i18n/react';
 import { useMistakeQueue } from './hooks/useMistakeQueue';
 import { addMistakes, dueMistakes, gradeMistake, nextDueAt, replaceCard, type MistakeCard, type NewMistake } from './utils/mistakeQueue';
@@ -46,7 +50,8 @@ import { START_FEN, START_POSITION_FEN, hasAnyLegalMove, parseFenBoard, pieceSid
 import { describeFenProblem } from './utils/positionSetup';
 import { playMoveSound, playCaptureSound, playCheckSound, prepareSoundEffects, suspendSoundEffects, unlockSoundEffects } from './utils/sounds';
 import { formatMoveRuleHint } from './utils/moveRuleHints';
-import { PIECE_NAMES, formatMaterialValue, isPieceCode, summarizeMaterial, type PieceCode } from './utils/material';
+import { reviewEngineDetailText, reviewQualityCountText } from './utils/reviewSummaryText';
+import { formatMaterialValue, isPieceCode, summarizeMaterial, type PieceCode } from './utils/material';
 import { createSavedMoveTreeSerializer, serializeSavedMoveTree } from './utils/savedMoveTree';
 import { pgnDownloadFilename } from './utils/pgnFilename';
 import {
@@ -119,6 +124,8 @@ import {
   formatLineInStyle,
   formatLineTokensInStyle,
   formatMoveInStyle,
+  notationChoiceOf,
+  notationForLocale,
   type XiangqiNotationStyle
 } from './utils/xiangqiNotation';
 import { getMovePhaseForRecord, plyOffsetFromRootFen } from './utils/gamePhase';
@@ -174,11 +181,9 @@ import {
 import {
   classifyMoveQualityForEval,
   summarizeAccuracyByPhase,
-  describeReviewEngineSummary,
   formatAverageCentipawnLoss,
   formatWinPercentLoss,
   getEvalLossForMove,
-  formatReviewCount,
   getReviewSideForRecord,
   type ReviewKeyMoment,
   makeReviewLineSignature,
@@ -225,7 +230,6 @@ const AI_SPEED_MS: Record<Exclude<AiSpeed, 'step'>, number> = {
   fast: 150,
 };
 /** index.html's own title, which the tab returns to between prompts. */
-const DOCUMENT_TITLE = 'Web Xiangqi | Pikafish Analysis Board';
 const FILE_LABELS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'] as const;
 const DEFAULT_LEFT_PANEL_WIDTH = DEFAULT_PANEL_WIDTH;
 /** Saved mistakes asked in one sitting, at most. */
@@ -235,21 +239,11 @@ const DEFAULT_RIGHT_PANEL_WIDTH = DEFAULT_PANEL_WIDTH;
  * One line about the picked-up piece in coach mode, naming the restrictions the
  * rules engine enforces on it.
  */
-const PIECE_MOVE_HINTS: Record<PieceCode, string> = {
-  K: 'General: palace steps; open-file capture',
-  A: 'Advisor: diagonal inside palace',
-  B: 'Elephant: 2 diagonal; eye can block; no river',
-  N: 'Horse: L move; leg can block',
-  R: 'Chariot: straight lines, no blockers',
-  C: 'Cannon: straight; capture over 1 screen',
-  P: 'Soldier: forward; sideways after crossing river',
-  k: 'General: palace steps; open-file capture',
-  a: 'Advisor: diagonal inside palace',
-  b: 'Elephant: 2 diagonal; eye can block; no river',
-  n: 'Horse: L move; leg can block',
-  r: 'Chariot: straight lines, no blockers',
-  c: 'Cannon: straight; capture over 1 screen',
-  p: 'Soldier: forward; sideways after crossing river',
+const PIECE_MOVE_HINTS: Record<PieceCode, MessageKey> = {
+  K: 'app.pieceHint.K', A: 'app.pieceHint.A', B: 'app.pieceHint.B', N: 'app.pieceHint.N',
+  R: 'app.pieceHint.R', C: 'app.pieceHint.C', P: 'app.pieceHint.P',
+  k: 'app.pieceHint.K', a: 'app.pieceHint.A', b: 'app.pieceHint.B', n: 'app.pieceHint.N',
+  r: 'app.pieceHint.R', c: 'app.pieceHint.C', p: 'app.pieceHint.P',
 };
 
 
@@ -327,6 +321,12 @@ function formatSquare(square: BoardSquare | null) {
 
 
 const AUTO_SAVE_DEBOUNCE_MS = 600;
+const ENGINE_NOTICE_TEXT: Record<EngineNoticeKind, MessageKey> = {
+  crashed: 'app.notice.crashed',
+  recovering: 'app.notice.recovering',
+  safe: 'app.notice.safe',
+  restarting: 'app.notice.restarting',
+};
 
 function App() {
   const [newGameForm] = useState(createNewGameForm);
@@ -364,6 +364,8 @@ function App() {
   const [showMobileBoardActionMenu, setShowMobileBoardActionMenu] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showCommandPalette, setShowCommandPalette] = useState(false);
+  // The palette offers Copy PGN and the share commands: fetch the exporter while it is open.
+  useEffect(() => { if (showCommandPalette) void gameExportModule.load().catch(() => undefined); }, [showCommandPalette]);
   const [showNewGameMenu, setShowNewGameMenu] = useState(false);
   const [showBoardEditor, setShowBoardEditor] = useState(false);
   const [showRuleLessons, setShowRuleLessons] = useState(false);
@@ -402,6 +404,9 @@ function App() {
   const locale = localeChoice ?? detectLocale(typeof navigator === 'undefined' ? [] : navigator.languages);
   const i18n = useLocaleCatalogue(locale);
   const { t } = i18n;
+  /** For effects and engine callbacks, which should not run again when the language changes. */
+  const translateRef = useRef(t);
+  useEffect(() => { translateRef.current = t; }, [t]);
   useEffect(() => {
     document.documentElement.lang = i18n.locale;
   }, [i18n.locale]);
@@ -409,9 +414,11 @@ function App() {
   useEffect(() => applyTheme(themeChoice), [themeChoice]);
   // Chinese readers default to Chinese notation.
   const defaultNotationStyle: XiangqiNotationStyle = locale.startsWith('zh') ? 'chinese' : 'wxf';
-  const [notationStyle, setNotationStyle] = useState<XiangqiNotationStyle>(
+  const [notationChoice, setNotationStyle] = useState<XiangqiNotationStyle>(
     storedPreferences.notationStyle ?? defaultNotationStyle
   );
+  /** How moves are written: the reader's choice, in simplified characters for Simplified Chinese. */
+  const notationStyle = notationForLocale(notationChoice, i18n.locale);
   const [uiDensity, setUiDensity] = useState<'comfortable' | 'compact'>(storedPreferences.uiDensity ?? 'compact');
   const [pieceStyle, setPieceStyle] = useState<PieceStyle>(storedPreferences.pieceStyle ?? 'traditional');
   const [boardLook, setBoardLookState] = useState<BoardLook>(() => boardLookFrom(storedPreferences));
@@ -494,7 +501,9 @@ function App() {
   const [hintPending, setHintPending] = useState(false);
   const [hintUnavailable, setHintUnavailable] = useState(false);
   const [engineSafetyBootLevel, setEngineSafetyBootLevel] = useState(0);
-  const [engineNotice, setEngineNotice] = useState<EngineNotice>(null);
+  const [engineNoticeState, setEngineNotice] = useState<EngineNoticeState>(null);
+  const engineNotice: EngineNotice = useMemo(() => engineNoticeState
+    && { ...engineNoticeState, text: t(ENGINE_NOTICE_TEXT[engineNoticeState.kind]) }, [engineNoticeState, t]);
   const [spotlightPvIndex, setSpotlightPvIndex] = useState<number | null>(null);
   const [shareLinkNotice, setShareLinkNotice] = useState<ShareLinkNotice>(null);
   const [aiSpeed, setAiSpeed] = useState<AiSpeed>(initialAiSpeed);
@@ -548,7 +557,7 @@ function App() {
       enginePvLineCount,
       aiStrength,
       aiSpeed,
-      notationStyle,
+      notationStyle: notationChoiceOf(notationChoice),
       pieceStyle,
       deepSearchMode,
       cloudBookEnabled,
@@ -574,7 +583,7 @@ function App() {
     engineHashMB,
     enginePvLineCount,
     engineThreads,
-    notationStyle,
+    notationChoice,
     orientation,
     pieceStyle,
     searchDepth,
@@ -779,16 +788,16 @@ function App() {
   const completedReviewSummaryLabel = useMemo(() => {
     if (!reviewSummary) return '';
     return [
-      `Review summary: ${reviewSummary.accuracy}% accuracy`,
-      typeof reviewSummary.averageCentipawnLoss === 'number' ? `average centipawn loss ${formatAverageCentipawnLoss(reviewSummary.averageCentipawnLoss)}` : '',
-      typeof reviewSummary.redAccuracy === 'number' ? `Red ${reviewSummary.redAccuracy}% accuracy` : '',
-      typeof reviewSummary.blackAccuracy === 'number' ? `Black ${reviewSummary.blackAccuracy}% accuracy` : '',
-      formatReviewCount(reviewSummary.blunderCount, 'blunder'),
-      formatReviewCount(reviewSummary.mistakeCount, 'mistake'),
-      formatReviewCount(reviewSummary.inaccuracyCount, 'inaccuracy', 'inaccuracies'),
-      `Engine: ${describeReviewEngineSummary(reviewSummary.engine)}`,
-    ].filter(Boolean).join(', ');
-  }, [reviewSummary]);
+      t('app.review.summary', { accuracy: reviewSummary.accuracy }),
+      typeof reviewSummary.averageCentipawnLoss === 'number' ? t('app.review.summaryLoss', { loss: formatAverageCentipawnLoss(reviewSummary.averageCentipawnLoss) }) : '',
+      typeof reviewSummary.redAccuracy === 'number' ? t('app.review.summaryRed', { percent: reviewSummary.redAccuracy }) : '',
+      typeof reviewSummary.blackAccuracy === 'number' ? t('app.review.summaryBlack', { percent: reviewSummary.blackAccuracy }) : '',
+      reviewQualityCountText('blunder', reviewSummary.blunderCount, t),
+      reviewQualityCountText('mistake', reviewSummary.mistakeCount, t),
+      reviewQualityCountText('inaccuracy', reviewSummary.inaccuracyCount, t),
+      t('app.review.summaryEngine', { engine: reviewEngineDetailText(reviewSummary.engine, t) }),
+    ].filter(Boolean).join(t('app.review.listSeparator'));
+  }, [reviewSummary, t]);
 
   const applyBestMoveRef = useRef(false);
   /**
@@ -842,20 +851,12 @@ function App() {
   // Explain single-threaded runs: GitHub Pages lacks the COOP/COEP headers that
   // SharedArrayBuffer needs.
   const engineCoreDetail = useMemo(() => {
-    const size = `${engineBootConfig.hashMB}MB hash`;
-    if (engineBootConfig.saferBoot) {
-      return `Running ${engineBootConfig.variant} on one thread with ${size}, after the engine failed to start.`;
-    }
-    if (!engineCapabilities.allowThreads) {
-      return (
-        `Running ${engineBootConfig.variant} on one thread with ${size}. ` +
-        `A multi-threaded search needs SharedArrayBuffer, which a browser only grants a ` +
-        `cross-origin isolated page, and this one is not served with the COOP and COEP ` +
-        `headers that would make it so. The search is correct, just slower.`
-      );
-    }
-    return `Running ${engineBootConfig.variant} on ${engineBootConfig.threads} thread${engineBootConfig.threads === 1 ? '' : 's'} with ${size}.`;
-  }, [engineBootConfig, engineCapabilities]);
+    const hash = t('app.core.hash', { size: engineBootConfig.hashMB });
+    const variant = engineBootConfig.variant;
+    if (engineBootConfig.saferBoot) return t('app.core.safer', { variant, hash });
+    if (!engineCapabilities.allowThreads) return t('app.core.noThreads', { variant, hash });
+    return t(engineBootConfig.threads === 1 ? 'app.core.threadsOne' : 'app.core.threadsMany', { variant, threads: engineBootConfig.threads, hash });
+  }, [engineBootConfig, engineCapabilities, t]);
 
   const engineDetailEnabled = engineEnabled && analysisTab === 'engine' && !isAiTurn && reviewStatus !== 'running';
   const analysisMultiPv = engineDetailEnabled ? enginePvLineCount : 1;
@@ -939,11 +940,11 @@ function App() {
 
     if (engineRecoveryTimestampsRef.current.length > 3) {
       logDiagnosticError('Pikafish worker crashed repeatedly; automatic restart suppressed.', message);
-      setEngineNotice({ tone: 'danger', text: 'Engine paused after crashes' });
+      setEngineNotice({ tone: 'danger', kind: 'crashed' });
       return;
     }
 
-    setEngineNotice({ tone: 'warning', text: 'Recovering engine' });
+    setEngineNotice({ tone: 'warning', kind: 'recovering' });
     if (workspaceMode === 'analysis') {
       setAnalysisEngineMode('stable');
     }
@@ -961,7 +962,7 @@ function App() {
     if (!reviewControllerRef.current.active) return;
     reviewLineSignatureRef.current = '';
     resetReviewController();
-    cancelReview('Review stopped because the engine restarted. Existing scores were kept. Try reviewing again.');
+    cancelReview(translateRef.current('app.review.stoppedRestart'));
   }, [engineBootKey, cancelReview, resetReviewController]);
 
   const reportEngineWorkerError = useEngineErrorRecovery(
@@ -1009,14 +1010,14 @@ function App() {
         // deeper bound even when the search already supplied an exact score.
         if (!hasExactEvaluation) {
           resetReviewController();
-          cancelReview(`Review stopped: the engine returned ${hasEvaluation ? 'only a score bound' : 'no evaluation'}. Existing scores were kept. Try reviewing again.`);
+          cancelReview(t(hasEvaluation ? 'app.review.stoppedBound' : 'app.review.stoppedNoEval'));
           return;
         }
         // Loaded before this search was queued (see the review queue below).
         const run = reviewRunModule.get();
         if (!run) {
           resetReviewController();
-          cancelReview('Review stopped: part of the app could not load. Existing scores were kept. Check your connection and try again.');
+          cancelReview(t('app.review.stoppedLoad'));
           return;
         }
         const childNodeId = treeNodes[reviewTag.nodeId]?.childrenIds.find(cid => activeLineNodeIds.includes(cid));
@@ -1139,7 +1140,7 @@ function App() {
   useEffect(() => {
     if (!isReady) return;
     setEngineNotice(engineSafetyBootLevel > 0
-      ? { tone: 'warning', text: 'Safe engine mode' }
+      ? { tone: 'warning', kind: 'safe' }
       : null
     );
   }, [engineSafetyBootLevel, isReady, readySessionId]);
@@ -1164,12 +1165,11 @@ function App() {
   }, [jumpToMove, moveHistory.length]);
   const viewedPly = Math.max(0, currentMoveIndex + 1);
   const timelinePly = Math.min(viewedPly, moveHistory.length);
-  const timelineMoveNoun = moveHistory.length === 1 ? 'move' : 'moves';
   const timelineA11yText = moveHistory.length === 0
-    ? 'No moves'
+    ? t('watch.noMoves')
     : timelinePly <= 0
-      ? `Start position, 0 of ${moveHistory.length} ${timelineMoveNoun}`
-      : `Move ${timelinePly} of ${moveHistory.length} ${timelineMoveNoun}`;
+      ? t(moveHistory.length === 1 ? 'studyUi.watch.startOfOne' : 'studyUi.watch.startOfMany', { total: moveHistory.length })
+      : t(moveHistory.length === 1 ? 'studyUi.watch.moveOfOne' : 'studyUi.watch.moveOfMany', { current: timelinePly, total: moveHistory.length });
   const timelineCompactText = moveHistory.length === 0
     ? t('watch.noMoves')
     : timelinePly <= 0
@@ -1677,7 +1677,7 @@ function App() {
       // Loaded when the review started; carry on once it arrives (this effect runs again).
       void reviewRunModule.load().then(() => setReviewCodeLoads((count) => count + 1), () => {
         resetReviewController();
-        cancelReview('Review stopped: part of the app could not load. Existing scores were kept. Check your connection and try again.');
+        cancelReview(translateRef.current('app.review.stoppedLoad'));
       });
       return;
     }
@@ -1688,7 +1688,7 @@ function App() {
       // Loaded when the review started; finish once it arrives (this effect runs again).
       else void reviewArtifactsModule.load().then(() => setReviewCodeLoads((count) => count + 1), () => {
         resetReviewController();
-        cancelReview('Review stopped: part of the app could not load. Existing scores were kept. Check your connection and try again.');
+        cancelReview(translateRef.current('app.review.stoppedLoad'));
       });
       return;
     }
@@ -1811,7 +1811,7 @@ function App() {
             toRank: rank,
             raw: uci,
           }, sideToMove);
-          showMoveRuleHint(formatMoveRuleHint(validation.reason));
+          showMoveRuleHint(formatMoveRuleHint(validation.reason, t));
           return;
         }
       }
@@ -1826,8 +1826,8 @@ function App() {
          * rules after the reason, since the line is clamped to two lines.
          */
         const reached = board[rank]?.[file] || '';
-        const lesson = assistMode === 'coach' && isPieceCode(reached) ? ` · ${PIECE_MOVE_HINTS[reached]}` : '';
-        showMoveRuleHint(`${formatMoveRuleHint('not your piece')}${lesson}`);
+        const lesson = assistMode === 'coach' && isPieceCode(reached) ? ` · ${t(PIECE_MOVE_HINTS[reached])}` : '';
+        showMoveRuleHint(`${formatMoveRuleHint('not your piece', t)}${lesson}`);
       } else if (
         !selected ||
         (selected.file === file && selected.rank === rank) ||
@@ -1836,7 +1836,7 @@ function App() {
         clearMoveRuleHint();
       }
     }
-  }, [assistMode, board, clearBoardMarkers, clearMoveRuleHint, gameResult, isAiTurn, onSquareClick, selected, showMoveRuleHint, sideToMove, validTargets]);
+  }, [assistMode, board, clearBoardMarkers, clearMoveRuleHint, gameResult, isAiTurn, onSquareClick, selected, showMoveRuleHint, sideToMove, validTargets, t]);
 
   const handleCancelBoardSelection = useCallback(() => {
     if (!selected) return;
@@ -2080,10 +2080,10 @@ function App() {
   const currentEvalText = topAnalysisPv
     ? formatRedPovEngineScore(topAnalysisPv, sideToMove)
     : null;
-  const redPerspectiveEvalText = currentEvalText ? `Red POV ${currentEvalText}` : null;
+  const redPerspectiveEvalText = currentEvalText ? t('app.eval.redPov', { score: currentEvalText }) : null;
   const displayEvalBound = normalizeScoreBoundForSide(topAnalysisPv?.bound, sideToMove);
   const displayEvalBoundText = topAnalysisPv?.bounded
-    ? `${displayEvalBound === 'lower' ? 'Lower bound' : displayEvalBound === 'upper' ? 'Upper bound' : 'Bound'}, not an exact score`
+    ? t(displayEvalBound === 'lower' ? 'app.eval.boundLower' : displayEvalBound === 'upper' ? 'app.eval.boundUpper' : 'app.eval.bound')
     : undefined;
   // With no live line (mate, idle after review), fall back to the stored eval; not while
   // comparing candidates or showing a threat, where "—" is intentional.
@@ -2106,11 +2106,13 @@ function App() {
   const evalBarText = currentEvalText
     ?? (storedEvalScore !== null ? formatEvaluationText(storedEvalScore, 1, currentNodeRecord?.evalScoreKind)
       : cloudStandInScore !== null ? formatEvaluationText(cloudStandInScore, 1) : null);
-  const evalBarSource = cloudStandIn ? 'Cloud' : undefined;
+  const evalBarSource = cloudStandIn ? t('app.eval.cloudSource') : undefined;
   const liveEvalLabel = currentEvalText
-    ? `Live engine evaluation, ${redPerspectiveEvalText}${displayEvalBoundText ? `, ${displayEvalBoundText}` : ''}`
-    : cloudStandIn && evalBarText ? `${CLOUD_BOOK_SITE_NAME} evaluation while the engine loads, Red POV ${evalBarText}`
-    : evalBarText ? `Engine evaluation, Red POV ${evalBarText}` : undefined;
+    ? displayEvalBoundText
+      ? t('app.eval.liveBound', { eval: redPerspectiveEvalText ?? '', bound: displayEvalBoundText })
+      : t('app.eval.live', { eval: redPerspectiveEvalText ?? '' })
+    : cloudStandIn && evalBarText ? t('app.eval.cloud', { site: CLOUD_BOOK_SITE_NAME, eval: evalBarText })
+    : evalBarText ? t('app.eval.stored', { eval: evalBarText }) : undefined;
   // Only where the board leaves a gutter; phones show the eval elsewhere.
   const engineHashChoices = useMemo(() => hashChoicesForProfile(deviceProfile), [deviceProfile]);
   const deepDiveBudget = useMemo(() => resolveDeepDiveBudget(deviceProfile.tier), [deviceProfile.tier]);
@@ -2133,8 +2135,6 @@ function App() {
         ? 'eval-negative'
         : '';
 
-  // English names for sentences not yet translated.
-  const sideToMoveLabel = sideToMove === 'w' ? 'Red' : 'Black';
   const sideToMoveText = sideToMove === 'w' ? t('side.red') : t('side.black');
   const selectedPieceRaw = selected ? board[selected.rank][selected.file] : '';
   const selectedPiece = selectedPieceRaw && isPieceCode(selectedPieceRaw) ? selectedPieceRaw : null;
@@ -2144,32 +2144,33 @@ function App() {
   );
   const selectedSquareText = selected ? formatSquare(selected) : '';
   const selectedPieceText = selectedPiece
-    ? `${PIECE_NAMES[selectedPiece]} on ${selectedSquareText}`
+    ? t('app.selectedPiece', { piece: t(`ut.piece.${selectedPiece}`), square: selectedSquareText })
     : t('dock.noPiece');
-  const legalMoveCountText = `${validTargets.length} ${validTargets.length === 1 ? 'move' : 'moves'}${legalCaptureCount > 0 ? ` · ${legalCaptureCount} ${legalCaptureCount === 1 ? 'capture' : 'captures'}` : ''}`;
+  const legalMoveCountText = [
+    t(validTargets.length === 1 ? 'app.legalMovesOne' : 'app.legalMovesMany', { count: validTargets.length }),
+    ...(legalCaptureCount > 0 ? [t(legalCaptureCount === 1 ? 'app.legalCapturesOne' : 'app.legalCapturesMany', { count: legalCaptureCount })] : []),
+  ].join(' · ');
   const legalMoveText = selectedPiece
-    ? `${assistMode === 'coach' ? `${PIECE_MOVE_HINTS[selectedPiece]} · ` : ''}${legalMoveCountText}`
+    ? `${assistMode === 'coach' ? `${t(PIECE_MOVE_HINTS[selectedPiece])} · ` : ''}${legalMoveCountText}`
     : t('dock.toMove', { side: sideToMoveText });
 
   // The live region announces the held piece, otherwise the move now in view.
   const boardAnnouncement = useMemo(() => {
-    if (selectedPiece) return `${selectedPieceText}. ${legalMoveText}.`;
+    if (selectedPiece) return t('app.announce.selected', { piece: selectedPieceText, moves: legalMoveText });
     const record = currentMoveIndex >= 0 ? moveHistory[currentMoveIndex] : null;
-    const move = record ? `${formatMoveRecordTitle(record)}.` : 'Start position.';
+    const move = record ? t('app.announce.move', { move: formatMoveRecordTitle(record, t) }) : t('app.announce.start');
     // After game end there is no side to move; read the outcome as the modal does.
     if (gameResult) {
-      if (gameResult === 'draw') return `${move} Draw.`;
-      const winner = gameResult === 'red-wins' ? 'Red' : 'Black';
-      const how = hasAnyLegalMove(board, sideToMove)
-        ? ''
-        : inCheck ? ' Checkmate.' : ' No legal moves.';
-      return `${move}${how} ${winner} wins.`;
+      if (gameResult === 'draw') return t('app.announce.drawn', { move });
+      const side = t(gameResult === 'red-wins' ? 'side.red' : 'side.black');
+      if (hasAnyLegalMove(board, sideToMove)) return t('app.announce.wins', { move, side });
+      return t(inCheck ? 'app.announce.checkmateWins' : 'app.announce.noMovesWins', { move, side });
     }
-    return `${move}${inCheck ? ' Check.' : ''} ${sideToMoveLabel} to move.`;
+    return t(inCheck ? 'app.announce.checkToMove' : 'app.announce.toMove', { move, side: sideToMoveText });
   }, [
     selectedPiece, selectedPieceText, legalMoveText,
-    currentMoveIndex, moveHistory, inCheck, sideToMoveLabel,
-    gameResult, board, sideToMove,
+    currentMoveIndex, moveHistory, inCheck, sideToMoveText,
+    gameResult, board, sideToMove, t,
   ]);
 
   // Captures are counted from the start position, not the standard set, for FEN games.
@@ -2212,13 +2213,14 @@ function App() {
   const visibleGameResult = gameResult && gameOverKey !== dismissedGameOverKey ? gameResult : null;
   // Lead the tab title with what wants the reader back (engine reply, game over).
   useEffect(() => {
-    const prefix = gameResult === 'draw' ? 'Draw'
-      : gameResult === 'red-wins' ? 'Red wins'
-        : gameResult === 'black-wins' ? 'Black wins'
-          : aiPlayActive && gameMode !== 'AIvAI' && !isAiTurn ? 'Your move'
+    const prefix = gameResult === 'draw' ? t('app.titleDraw')
+      : gameResult === 'red-wins' ? t('app.titleRedWins')
+        : gameResult === 'black-wins' ? t('app.titleBlackWins')
+          : aiPlayActive && gameMode !== 'AIvAI' && !isAiTurn ? t('app.titleYourMove')
             : null;
-    document.title = prefix ? `${prefix} · ${DOCUMENT_TITLE}` : DOCUMENT_TITLE;
-  }, [aiPlayActive, gameMode, gameResult, isAiTurn]);
+    const title = t('app.documentTitle');
+    document.title = prefix ? t('app.documentTitlePrefixed', { prefix, title }) : title;
+  }, [aiPlayActive, gameMode, gameResult, isAiTurn, t]);
   const visibleGameOverReason = useMemo(() => {
     if (!visibleGameResult || visibleGameResult === 'draw') return undefined;
     if (gameClock.flagged && visibleGameResult === (gameClock.flagged === 'w' ? 'black-wins' : 'red-wins')) return 'timeout';
@@ -2228,12 +2230,12 @@ function App() {
   const aiMoveSearchActive = isAiTurn && (isSearching || isSearchQueued);
   const boardAiStatusText = aiMoveError
     ?? (paused
-      ? 'AI paused'
+      ? t('app.aiPaused')
       : aiMoveSearchActive && applyBestMoveRef.current
-        ? 'AI thinking'
+        ? t('app.aiThinking')
         // Say the AI is waiting for the engine, or the game looks stalled.
         : isAiTurn && !isReady
-          ? 'Waiting for engine'
+          ? t('app.waitingForEngine')
           : '');
   const analysisActivity = resolveAnalysisActivity({
     engineEnabled,
@@ -2247,24 +2249,24 @@ function App() {
   const analysisIsStalled = isAnalysisActivityStalled(analysisActivity);
   // A boot failure message is more specific than "Loading engine".
   const bottomEngineStatus = !isReady
-    ? engineNotice?.text ?? formatAnalysisActivity(analysisActivity)
-    : formatAnalysisActivity(analysisActivity);
+    ? engineNotice?.text ?? formatAnalysisActivity(analysisActivity, t)
+    : formatAnalysisActivity(analysisActivity, t);
   const engineRecoveryNotice = !isReady ? engineNotice : null;
   const engineRecoveryHint = engineRecoveryNotice?.tone === 'danger'
-    ? 'Select Restart to try again.'
-    : 'Analysis resumes when the engine is ready.';
+    ? t('app.recoveryHintRestart')
+    : t('app.recoveryHintWait');
   /** Download progress from the worker, so a slow engine load is not mistaken for a hang. */
-  const engineDownloadText = formatEngineDownload(assetProgress);
+  const engineDownloadText = formatEngineDownload(assetProgress, t);
   const engineDownloadShortText = formatEngineDownloadShort(assetProgress);
   const topEngineStatusText = engineNotice?.text ?? (
     isReady
-      ? 'Engine ready'
+      ? t('app.engineReady')
       : engineDownloadText
-        ? `Loading engine · ${engineDownloadText}`
-        : 'Loading engine'
+        ? t('shell.engineLoadingTitle', { progress: engineDownloadText })
+        : t('ut.activity.loading')
   );
   const topEngineStatusLabel = isReady
-    ? `${topEngineStatusText}, runtime ${engineVariant}`
+    ? t('app.engineReadyRuntime', { status: topEngineStatusText, variant: engineVariant })
     : topEngineStatusText;
   /**
    * One move of the reviewed line in the reader's notation; key moments carry node ids,
@@ -2315,49 +2317,48 @@ function App() {
     [currentFen]
   );
   const cloudRuleText = useMemo(() => {
-    if (cloudRule.status === 'loading') return `${CLOUD_BOOK_SITE_NAME}: checking the repetition ruling…`;
-    if (cloudRule.status === 'error') return `${CLOUD_BOOK_SITE_NAME}: repetition ruling unavailable. Perpetual chase has not been checked.`;
+    const site = CLOUD_BOOK_SITE_NAME;
+    if (cloudRule.status === 'loading') return t('app.cloudRule.checking', { site });
+    if (cloudRule.status === 'error') return t('app.cloudRule.error', { site });
     // No ruling is not a failure, but chase still went unchecked.
-    if (cloudRule.status === 'unknown') return `${CLOUD_BOOK_SITE_NAME} has no ruling for this repetition. Perpetual chase has not been checked.`;
+    if (cloudRule.status === 'unknown') return t('app.cloudRule.unknown', { site });
     if (!cloudRuleHasVerdict) return null;
-    const name = (uci: string) => formatMoveInStyle(board, uci, notationStyle);
-    const parts: string[] = [];
-    if (cloudRule.banned.length > 0) {
-      parts.push(`${cloudRule.banned.map(name).join(', ')} ${cloudRule.banned.length === 1 ? 'is' : 'are'} forbidden: repeating it loses.`);
-    }
-    if (cloudRule.drawing.length > 0) {
-      parts.push(`${cloudRule.drawing.map(name).join(', ')} would be ruled a draw.`);
-    }
-    return `${CLOUD_BOOK_SITE_NAME}: ${parts.join(' ')}`;
-  }, [board, cloudRule.status, cloudRule.banned, cloudRule.drawing, cloudRuleHasVerdict, notationStyle]);
+    const names = (moves: string[]) => moves.map(uci => formatMoveInStyle(board, uci, notationStyle)).join(t('app.moveListSeparator'));
+    const banned = cloudRule.banned.length > 0
+      ? t(cloudRule.banned.length === 1 ? 'app.cloudRule.bannedOne' : 'app.cloudRule.bannedMany', { moves: names(cloudRule.banned) })
+      : '';
+    const drawing = cloudRule.drawing.length > 0 ? t('app.cloudRule.drawing', { moves: names(cloudRule.drawing) }) : '';
+    const ruling = banned && drawing ? t('app.cloudRule.both', { banned, drawing }) : banned || drawing;
+    return t('app.cloudRule.verdict', { site, ruling });
+  }, [board, cloudRule.status, cloudRule.banned, cloudRule.drawing, cloudRuleHasVerdict, notationStyle, t]);
 
   const canStartReview = engineEnabled && isReady && moveHistory.length > 0 && !aiMoveSearchActive;
-  const engineUnavailableReviewTitle = engineNotice?.text ?? 'Engine is still loading';
-  const engineUnavailableReviewLabel = engineNotice?.text === 'Engine paused after crashes'
-    ? 'Engine Paused'
-    : engineNotice?.text === 'Recovering engine'
-      ? 'Recovering Engine'
-      : 'Engine Loading';
+  const engineUnavailableReviewTitle = engineNotice?.text ?? t('app.engineStillLoading');
+  const engineUnavailableReviewLabel = engineNotice?.kind === 'crashed'
+    ? t('app.review.pausedLabel')
+    : engineNotice?.kind === 'recovering'
+      ? t('app.review.recoveringLabel')
+      : t('app.review.loadingLabel');
   const reviewStartTitle = !engineEnabled
-    ? 'Start engine analysis to review this line'
+    ? t('app.review.startTitleOff')
     : moveHistory.length === 0
-      ? 'Play or import moves before running review'
+      ? t('app.review.startTitleNoMoves')
       : !isReady
         ? engineUnavailableReviewTitle
         : aiMoveSearchActive
-          ? 'AI is finishing its move'
-          : 'Analyze all moves in the current line';
+          ? t('app.review.startTitleAi')
+          : t('app.review.startTitle');
   const reviewStartLabel = canStartReview
-    ? 'Run Review'
+    ? t('app.review.run')
     : !engineEnabled
-      ? 'Analysis Off'
+      ? t('app.review.analysisOff')
       : moveHistory.length === 0
-        ? 'No Moves Yet'
+        ? t('app.review.noMoves')
         : !isReady
           ? engineUnavailableReviewLabel
           : aiMoveSearchActive
-            ? 'AI Thinking'
-            : 'No Moves Yet';
+            ? t('app.review.aiThinking')
+            : t('app.review.noMoves');
 
   useEffect(() => {
     if (!gameResult) {
@@ -2726,7 +2727,7 @@ function App() {
       share = buildShareUrl(window.location.href, rootFen, currentLineMoves, gameMode, moveTree, rootComment, mainLinePinned, rootResult,
         distinctMoveTreePath(moveStructure, rootNodeId, activeLineNodeIds.slice(0, currentMoveIndex + 1)));
     } catch {
-      setShareLinkNotice({ tone: 'warning', text: 'Link not copied', detail: 'This study is too large for a share link. Export PGN to keep all of it.' });
+      setShareLinkNotice({ tone: 'warning', text: t('app.share.notCopied'), detail: t('app.share.tooLarge') });
       return;
     }
     if (!share || !canShareCurrentPosition) return;
@@ -2741,8 +2742,8 @@ function App() {
     setShareLinkNotice(share.treeOmitted
       ? {
           tone: 'warning',
-          text: 'Variations omitted',
-          detail: 'The link was copied. This study is larger than a link can hold, so only the line on screen went with it -- its variations, move notes, and saved analysis stayed behind.',
+          text: t('app.share.variationsOmitted'),
+          detail: t('app.share.variationsOmittedDetail'),
           positionKey: shareNoticePositionKey,
         }
       : null
@@ -2755,7 +2756,7 @@ function App() {
       copiedShareToastTimerRef.current = null;
       setCopiedShareToast(false);
     }, 2000);
-  }, [canShareCurrentPosition, clearExportFailure, currentLineMoves, gameMode, hasAnnotatedStudyMoves, hasMoveTreeMoves, hasStudyBranches, rootFen, rootComment, rootResult, mainLinePinned, rootNodeId, shareNoticePositionKey, showExportFailure, treeNodes, moveStructure, activeLineNodeIds, currentMoveIndex]);
+  }, [canShareCurrentPosition, clearExportFailure, currentLineMoves, gameMode, hasAnnotatedStudyMoves, hasMoveTreeMoves, hasStudyBranches, rootFen, rootComment, rootResult, mainLinePinned, rootNodeId, shareNoticePositionKey, showExportFailure, treeNodes, moveStructure, activeLineNodeIds, currentMoveIndex, t]);
 
   const handlePickMoveLineFile = useCallback(() => {
     moveLineFileInputRef.current?.click();
@@ -2769,16 +2770,16 @@ function App() {
     const metadata = normalizeGameMetadata(record);
     const reportRecovery = () => {
       if (!record.mainLineComplete) {
-        showImportNotice('Incomplete XQF main line', 'The original main line could not be recovered completely. Available legal moves were imported without the file\'s game result.');
+        showImportNotice(t('app.import.xqfIncomplete'), t('app.import.xqfIncompleteDetail'));
       } else if (record.refused > 0) {
         showImportNotice(
-          `Skipped ${record.refused} ${record.refused === 1 ? 'move' : 'moves'}`,
-          `The file holds ${record.refused} ${record.refused === 1 ? 'move' : 'moves'} the rules refuse; each branch stops at the first one.`
+          t(record.refused === 1 ? 'app.import.skippedOne' : 'app.import.skippedMany', { count: record.refused }),
+          t(record.refused === 1 ? 'app.import.skippedDetailOne' : 'app.import.skippedDetailMany', { count: record.refused })
         );
       }
     };
     if (record.moves.length === 0 && !record.startFen && !normalizeMoveComment(record.rootComment) && !recordedResult) {
-      setMoveLineError('This XQF file holds no moves and no position.');
+      setMoveLineError(t('app.import.xqfEmpty'));
       return;
     }
     if (record.moves.length === 0) {
@@ -2813,7 +2814,7 @@ function App() {
     setMoveLineError(null);
     setGraphLoadSweepToken((token) => token + 1);
     closeNewGameMenu();
-  }, [newGameForm, showImportNotice, stopAnalysis, handleCancelReview, resetReview, gameMode, loadMoveTree, restoreRecordedResult, rootNodeId, setGameMetadata, setFenInput, clearFenError, setMoveLineInput, setMoveLineFileName, setMoveLineError, closeNewGameMenu]);
+  }, [newGameForm, showImportNotice, stopAnalysis, handleCancelReview, resetReview, gameMode, loadMoveTree, restoreRecordedResult, rootNodeId, setGameMetadata, setFenInput, clearFenError, setMoveLineInput, setMoveLineFileName, setMoveLineError, closeNewGameMenu, t]);
 
   const readMoveLineFile = useCallback(async (file: File) => {
     cancelDirectImport();
@@ -2822,7 +2823,7 @@ function App() {
     const previous = { text: moveLineInput, name: moveLineFileName };
 
     if (file.size > MAX_MOVE_IMPORT_TEXT_LENGTH) {
-      setMoveLineError('File is too large for direct import. For an annotated PGN, use Library → Import PGN collection, then Open on board.');
+      setMoveLineError(t('app.import.fileTooLarge'));
       return;
     }
 
@@ -2842,9 +2843,9 @@ function App() {
       }
       if (response.kind !== 'text') return;
       const text = response.text;
-      if (!text.trim()) throw new Error('The file is empty. Choose a game record with moves or a position.');
+      if (!text.trim()) throw new Error(t('app.import.fileEmpty'));
       if (isMoveImportTextTooLarge(text)) {
-        setMoveLineError('File is too large for direct import. For an annotated PGN, use Library → Import PGN collection, then Open on board.');
+        setMoveLineError(t('app.import.fileTooLarge'));
         return;
       }
       setMoveLineInput(text);
@@ -2854,9 +2855,9 @@ function App() {
     } catch (error) {
       if (generation !== directImportGenerationRef.current) return;
       setDirectImportBusy(false);
-      setMoveLineError(error instanceof Error ? error.message : 'Could not read file');
+      setMoveLineError(error instanceof Error ? error.message : t('app.import.couldNotReadFile'));
     }
-  }, [cancelDirectImport, newGameForm, setMoveLineError, setDirectImportBusy, setMoveLineInput, setMoveLineFileName, setMoveLineFileUndo, handleImportXqf]);
+  }, [cancelDirectImport, newGameForm, setMoveLineError, setDirectImportBusy, setMoveLineInput, setMoveLineFileName, setMoveLineFileUndo, handleImportXqf, t]);
 
   const handleUndoMoveLineFile = useCallback(() => {
     const { moveLineFileUndo } = newGameForm.getSnapshot();
@@ -2891,11 +2892,11 @@ function App() {
     const file = event.dataTransfer.files[0];
     if (event.dataTransfer.files.length !== 1 || !file) {
       cancelDirectImport();
-      setMoveLineError('Drop one game file at a time.');
+      setMoveLineError(t('app.import.dropOne'));
       return;
     }
     void readMoveLineFile(file);
-  }, [cancelDirectImport, readMoveLineFile, setMoveLineError, setMoveLineFileDragActive]);
+  }, [cancelDirectImport, readMoveLineFile, setMoveLineError, setMoveLineFileDragActive, t]);
 
   const handleCopyFen = useCallback(async () => {
     const request = ++exportRequestRef.current;
@@ -2992,7 +2993,7 @@ function App() {
   // While a game is being played, notes, game details and the result editor wait until it
   // ends or the reader switches to Analysis; no target means no note can be opened.
   const noteEditorsHidden = workspaceMode === 'play' && !gameResult;
-  const moveCommentTarget = noteEditorsHidden ? null : currentNodeId === rootNodeId ? 'starting position'
+  const moveCommentTarget = noteEditorsHidden ? null : currentNodeId === rootNodeId ? t('app.noteTargetStart')
     : currentNodeId ? nodeLabel(currentNodeId, rootNodeId, treeNodes, notationStyle, rootFen) : null;
   const canSaveCurrentPosition = !libraryWritePending && (moveHistory.length > 0 || rootFen !== START_POSITION_FEN
     || hasMoveTreeMoves || Boolean(rootResult || (currentNodeId === rootNodeId ? normalizeMoveComment(moveCommentDraft) : rootComment)) || hasGameMetadata);
@@ -3100,7 +3101,7 @@ function App() {
 
   const canCompareCandidates = isReady && engineEnabled && !isAiTurn && !gameResult && isPageVisible
     && reviewStatus !== 'running' && !deepDiveActive && !threatActive;
-  const candidateBudgetLabel = `Up to ${liveAnalysisPolicy.primary.moveTimeMs / 1000}s · target depth ${liveAnalysisPolicy.primary.depth}`;
+  const candidateBudgetLabel = t('app.budget.upTo', { seconds: liveAnalysisPolicy.primary.moveTimeMs / 1000, depth: liveAnalysisPolicy.primary.depth });
 
   const leaveCandidateSearch = useCallback(() => {
     if (!candidateActiveKeyRef.current) return;
@@ -3145,7 +3146,7 @@ function App() {
     clearWdl();
     setDeepDiveActive(deep);
     const budgetLabel = deep
-      ? deepSearchMode === 'infinite' ? 'Until stopped' : `Up to ${deepDiveBudget.moveTimeMs / 1000}s · target depth ${deepDiveBudget.depth}`
+      ? deepSearchMode === 'infinite' ? t('app.budget.untilStopped') : t('app.budget.upTo', { seconds: deepDiveBudget.moveTimeMs / 1000, depth: deepDiveBudget.depth })
       : candidateBudgetLabel;
     setCandidateSearch({ requestKey: analysisRequestKey, key, moves: [...moves], completed: false, backgroundAllowed: deep, budgetLabel });
     // Options before the search, so the predecessor stops before MultiPV changes.
@@ -3154,7 +3155,7 @@ function App() {
     setOption('MultiPV', moves.length);
     setOption('UCI_ShowWDL', false);
     queueSearch(currentPositionCommand, goCmd, 0, makeCandidateTag(key));
-  }, [analysisRequestKey, board, canCompareCandidates, candidateBudgetLabel, clearAnalysisDeepenTimer, clearPvLines, clearWdl,
+  }, [analysisRequestKey, board, canCompareCandidates, candidateBudgetLabel, clearAnalysisDeepenTimer, clearPvLines, clearWdl, t,
     currentPositionCommand, deepDiveBudget, deepSearchMode, liveAnalysisPolicy.primary.goCmd, queueSearch, setDeepDiveActive, setOption, sideToMove]);
 
   useEffect(() => {
@@ -3219,11 +3220,11 @@ function App() {
   }, [currentNodeId, aiPlayActive, engineBootKey, readySessionId, isReady]);
 
   const hintText = useMemo(() => {
-    if (hintPending) return 'Thinking of a hint…';
-    if (hintUnavailable) return 'No hint available. Try again.';
+    if (hintPending) return t('app.hint.thinking');
+    if (hintUnavailable) return t('app.hint.none');
     if (!hintMove) return null;
-    return `Hint: ${formatLineInStyle(board, [hintMove], notationStyle, 1)}`;
-  }, [board, hintMove, hintPending, hintUnavailable, notationStyle]);
+    return t('app.hint.move', { move: formatLineInStyle(board, [hintMove], notationStyle, 1) });
+  }, [board, hintMove, hintPending, hintUnavailable, notationStyle, t]);
 
   const handleClearEngineHash = useCallback(() => {
     if (clearedHashTimerRef.current !== null) {
@@ -3269,7 +3270,7 @@ function App() {
     clearAnalysisDeepenTimer();
     clearQueuedSearch();
     setEngineSafetyBootLevel(0);
-    setEngineNotice({ tone: 'warning', text: 'Restarting engine' });
+    setEngineNotice({ tone: 'warning', kind: 'restarting' });
     restartEngine();
   }, [clearAnalysisDeepenTimer, clearQueuedSearch, restartEngine]);
 
@@ -3298,13 +3299,13 @@ function App() {
     if (!isReady || gameResult || isAiTurn || reviewStatus === 'running') return;
     const result = keepUciLineAtNode(currentNodeId, moves, analysisForLine(moves));
     showImportNotice(result === 'kept'
-      ? 'Engine line kept in the move tree.'
+      ? t('app.line.kept')
       : result === 'full'
-        ? `Study limit reached (${MAX_STUDY_TREE_NODES.toLocaleString('en-US')} moves). Remove a variation before keeping another line.`
+        ? t('app.line.studyFull', { count: MAX_STUDY_TREE_NODES.toLocaleString(locale) })
         : result === 'line-full'
-          ? 'Line limit reached (1,024 moves). Step back before keeping another engine line.'
-        : 'The complete engine line is not legal here. Nothing was added.');
-  }, [analysisForLine, currentNodeId, gameResult, isAiTurn, isReady, keepUciLineAtNode, reviewStatus, showImportNotice]);
+          ? t('app.line.lineFull')
+        : t('app.line.illegal'));
+  }, [analysisForLine, currentNodeId, gameResult, isAiTurn, isReady, keepUciLineAtNode, locale, reviewStatus, showImportNotice, t]);
 
   const handlePlayBookMove = useCallback((uci: string) => {
     if (!uci || gameResult || isAiTurn) return;
@@ -3678,7 +3679,7 @@ function App() {
     catch (error) {
       if (generation !== directImportGenerationRef.current) return;
       setDirectImportBusy(false);
-      setMoveLineError(error instanceof Error ? error.message : 'Could not read this game.');
+      setMoveLineError(error instanceof Error ? error.message : t('app.import.couldNotReadGame'));
       return;
     }
     if (generation !== directImportGenerationRef.current || response.kind !== 'plan') return;
@@ -3717,13 +3718,13 @@ function App() {
     if (notationRejected.length > 0) {
       // Takes precedence over the first-game notice.
       showImportNotice(
-        `Stopped at ${notationRejected[0]}`,
-        `Imported ${moves.length} ${moves.length === 1 ? 'move' : 'moves'}. The record then reads ${notationRejected[0]}, which names no legal move in the position it had reached, so the rest was not imported.`
+        t('app.import.stoppedAt', { token: notationRejected[0] }),
+        t(moves.length === 1 ? 'app.import.stoppedAtDetailOne' : 'app.import.stoppedAtDetailMany', { count: moves.length, token: notationRejected[0] })
       );
     } else if (plan.hadMoreGames) {
       showImportNotice(
-        'Imported first game',
-        'Imported the first game only. To save several games, open Library → Import PGN collection.'
+        t('app.import.firstGame'),
+        t('app.import.firstGameDetail')
       );
     }
 
@@ -3745,11 +3746,9 @@ function App() {
     setMoveLineError(null);
     setGraphLoadSweepToken((token) => token + 1);
     closeNewGameMenu();
-  }, [newGameForm, cancelDirectImport, showImportNotice, setMoveLineError, setDirectImportBusy, stopAnalysis, handleCancelReview, resetReview, gameMode, loadMoveTree, loadMoves, restoreRecordedResult, rootNodeId, setGameMetadata, setFenInput, clearFenError, setMoveLineInput, setMoveLineFileName, closeNewGameMenu, handleLoadFen, setNodeComments]);
+  }, [newGameForm, cancelDirectImport, showImportNotice, setMoveLineError, setDirectImportBusy, stopAnalysis, handleCancelReview, resetReview, gameMode, loadMoveTree, loadMoves, restoreRecordedResult, rootNodeId, setGameMetadata, setFenInput, clearFenError, setMoveLineInput, setMoveLineFileName, closeNewGameMenu, handleLoadFen, setNodeComments, t]);
 
   // The reader's language for a link's notice, which may arrive after the catalogue loads.
-  const shareTranslateRef = useRef(t);
-  useEffect(() => { shareTranslateRef.current = t; }, [t]);
   useEffect(() => {
     if (shareLinkLoadedRef.current || typeof window === 'undefined') return;
     shareLinkLoadedRef.current = true;
@@ -3763,7 +3762,7 @@ function App() {
       if (plan.kind === 'none') return;
       if (plan.warning) logDiagnosticWarning(String(plan.warning[0]), ...plan.warning.slice(1));
       // Tell the recipient why the link failed; they cannot see the sender's console.
-      setShareLinkNotice(plan.failure ? sharedLinkNotice(plan.failure, shareTranslateRef.current) : null);
+      setShareLinkNotice(plan.failure ? sharedLinkNotice(plan.failure, translateRef.current) : null);
       if (plan.kind === 'refuse') return;
       stopAnalysis();
       handleCancelReview();
@@ -3789,7 +3788,7 @@ function App() {
     const reader = sharedLinkPlanModule.get();
     if (reader) { openLink(reader); return; }
     void sharedLinkPlanModule.load().then(openLink, () => {
-      const translate = shareTranslateRef.current;
+      const translate = translateRef.current;
       setShareLinkNotice({ tone: 'warning', text: translate('ut.share.linkHeadline'), detail: translate('ut.share.readerUnavailable') });
     });
   }, [restoreRecordedResult, rootNodeId, handleCancelReview, loadFen, loadMoves, loadMoveTree, resetReview, stopAnalysis]);
@@ -4200,7 +4199,7 @@ function App() {
   const showDrillAnswer = useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
     if (!drill || !drillMoment?.bestMove || !drillParentNodeId) return;
     if (!applyUciMoveAtNode(drillParentNodeId, drillMoment.bestMove)) {
-      showImportNotice('Answer unavailable', 'The saved answer could not be played here. Try another move or skip this question.');
+      showImportNotice(t('app.drill.answerUnavailable'), t('app.drill.answerUnavailableDetail'));
       const button = event.currentTarget;
       requestAnimationFrame(() => {
         if (button === document.activeElement) button.scrollIntoView({ block: 'nearest' });
@@ -4211,7 +4210,7 @@ function App() {
     setDrill({ ...drill, verdict: { kind: 'shown' } });
     clearBoardMarkers();
     focusBoard();
-  }, [applyUciMoveAtNode, clearBoardMarkers, drill, drillMoment, drillParentNodeId, focusBoard, showImportNotice]);
+  }, [applyUciMoveAtNode, clearBoardMarkers, drill, drillMoment, drillParentNodeId, focusBoard, showImportNotice, t]);
 
   const incomingLink = useMemo(() => {
     if (typeof window === 'undefined') return null;
@@ -4433,21 +4432,21 @@ function App() {
     const games = await readLibraryGames();
     const restored = handleLoadGame(autoSaveRecovery.game);
     if (!restored) {
-      setRecoveryError('This draft could not be loaded. Its original data is still kept; download it for repair or decide later.');
+      setRecoveryError(t('app.recoveryLoadFailed'));
       return;
     }
     setRecoveryError(null);
     const source = resolveLibrarySource(autoSaveRecovery.sourceLibrary, games);
     setLoadedSavedStudy(source);
     if (autoSaveRecovery.sourceLibrary && !source) {
-      setShareLinkNotice({ tone: 'warning', text: 'Recovered as a separate study', detail: 'The saved library entry changed or was removed. Use Save to keep this draft as another copy.' });
+      setShareLinkNotice({ tone: 'warning', text: t('app.recoveredSeparate'), detail: t('app.recoveredSeparateDetail') });
     }
     if (restored && writeAutoSaveDraft({ ...autoSaveRecovery.game, sourceLibrary: source ? librarySource(source) : undefined }) === 'saved') {
       clearAutoSaveDraft(autoSaveRecovery.draftId);
       setRecoveryState(state => ({ ...state, drafts: state.drafts.filter(draft => draft.draftId !== autoSaveRecovery.draftId) }));
     }
     setAutoSaveRecovery(null);
-  }, [autoSaveRecovery, handleLoadGame, readLibraryGames]);
+  }, [autoSaveRecovery, handleLoadGame, readLibraryGames, t]);
 
   useEffect(() => {
     const onSaveShortcut = (event: KeyboardEvent) => {
@@ -4663,9 +4662,9 @@ function App() {
   const recoveryDraftControl = !autoSaveRecovery && recoveryDrafts.length > 0 ? (
     <button type="button" className={isMobile ? 'mobile-action-menu-btn' : 'top-action-btn'}
       role={isMobile ? 'menuitem' : undefined} tabIndex={isMobile ? -1 : undefined} data-testid="recovery-drafts-btn"
-      aria-label={`Recovery drafts (${recoveryDrafts.length})`} title="Restore an unfinished study or replacement checkpoint"
+      aria-label={t('app.recoveryDrafts', { count: recoveryDrafts.length })} title={t('app.recoveryDraftsTitle')}
       onClick={() => { setShowMobileBoardActionMenu(false); setAutoSaveRecovery(recoveryDrafts[0]); }}>
-      <IconRefresh /><span className={isMobile ? undefined : 'btn-label-desktop'}>Recovery drafts ({recoveryDrafts.length})</span>
+      <IconRefresh /><span className={isMobile ? undefined : 'btn-label-desktop'}>{t('app.recoveryDrafts', { count: recoveryDrafts.length })}</span>
     </button>
   ) : null;
 
@@ -4696,8 +4695,8 @@ function App() {
     aria-describedby={[isMobile && studySaveLabel !== mobileStudySaveLabel ? 'study-save-state' : undefined,
       emptySavedStudy ? 'empty-study-save-help' : undefined].filter(Boolean).join(' ') || undefined}
     aria-keyshortcuts={SAVE_STUDY_ARIA_KEYSHORTCUTS}
-    title={emptySavedStudy ? 'Add a move, note, or game details before saving'
-      : `${loadedSavedStudy ? 'Update saved study' : 'Save study'} (${saveStudyShortcutLabel()})`}
+    title={emptySavedStudy ? t('app.saveStudyEmpty')
+      : t(loadedSavedStudy ? 'app.updateStudyTitle' : 'app.saveStudyTitle', { shortcut: saveStudyShortcutLabel() })}
     onClick={loadedSavedStudy ? handleUpdateSavedStudy : handleSaveGame}>
     <span id="study-save-state" role="status" className={isMobile ? 'sr-only' : undefined}>{studySaveLabel}</span>
     {isMobile && <span id="study-save-action">{mobileStudySaveLabel}</span>}
@@ -4771,7 +4770,7 @@ function App() {
         setAssistMode={setAssistMode}
         guideDismissed={guideDismissed}
         setGuideDismissed={setGuideDismissed}
-        notationStyle={notationStyle}
+        notationStyle={notationChoiceOf(notationChoice)}
         setNotationStyle={setNotationStyle}
         pieceStyle={pieceStyle}
         setPieceStyle={setPieceStyle}
@@ -4884,7 +4883,6 @@ function App() {
           setCloudBookEnabled={setCloudBookEnabled}
           cloudBookMoveLimit={cloudBookMoveLimit}
           sideToMove={sideToMove}
-          sideToMoveLabel={sideToMoveLabel}
           cloudBookReading={cloudBookReading}
           cloudPv={cloudPv}
           cloudPvReading={cloudPvReading}
@@ -5185,7 +5183,6 @@ function App() {
           runThreatSearch={runThreatSearch}
           canShowThreat={canShowThreat}
           threatFen={threatFen}
-          sideToMoveLabel={sideToMoveLabel}
           sideToMove={sideToMove}
           candidateButtonRef={candidateButtonRef}
           candidatePickerOpen={candidatePickerOpen}
@@ -5388,7 +5385,7 @@ function App() {
           error={recoveryError}
           onDownload={() => {
             const raw = readAutoSaveDraftRaw(autoSaveRecovery.draftId) ?? JSON.stringify(autoSaveRecovery);
-            if (!downloadTextFile('xiangqi-recovery.json', raw, 'application/json')) setRecoveryError('Download failed. Your recovery data is still kept; try again.');
+            if (!downloadTextFile('xiangqi-recovery.json', raw, 'application/json')) setRecoveryError(t('app.recoveryDownloadFailed'));
           }}
           drafts={recoveryDrafts}
           draftId={autoSaveRecovery.draftId}

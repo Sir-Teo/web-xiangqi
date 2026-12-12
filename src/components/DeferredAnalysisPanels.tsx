@@ -10,6 +10,7 @@ import type { EngineLinesStripProps } from './Panels/EngineLinesStrip';
 import type { PhoneMoveStripProps } from './Board/PhoneMoveStrip';
 import type { BoardClockProps } from './BoardClock';
 import type { ImportedGlyphs } from './ImportedGlyphs';
+import type { LibraryExplorerCardsProps, OpeningBookCardsProps } from './shell/PositionBookCards';
 import { LazyPanelBoundary } from './LazyPanelBoundary';
 import { useI18n } from '../i18n/react';
 import './ImportedGlyphs.css';
@@ -25,6 +26,8 @@ const Puzzle = lazy(() => import('./Puzzles/PuzzleRunner').then(module => ({ def
 const Clock = lazy(() => import('./BoardClock').then(module => ({ default: module.BoardClock })));
 const PhoneStrip = lazy(() => import('./Board/PhoneEngineStrip').then(module => ({ default: module.PhoneEngineStrip })));
 const LinesStrip = lazy(() => import('./Panels/EngineLinesStrip').then(module => ({ default: module.EngineLinesStrip })));
+const BookCards = lazy(() => import('./shell/PositionBookCards').then(module => ({ default: module.OpeningBookCards })));
+const ExplorerCards = lazy(() => import('./shell/PositionBookCards').then(module => ({ default: module.LibraryExplorerCards })));
 const MoveStrip = lazy(() => import('./Board/PhoneMoveStrip').then(module => ({ default: module.PhoneMoveStrip })));
 
 export const DeferredEvalGraph = memo(function DeferredEvalGraph(props: ComponentProps<typeof EvalGraph>) {
@@ -78,4 +81,11 @@ export function DeferredCandidatePanel(props: ComponentProps<typeof CandidatePan
     <button type="button" className="chip-btn" onClick={props.onClose}>{t('panels.loading.closeComparison')}</button>
   </div>;
   return <LazyPanelBoundary fallback={notice(true)}><Suspense fallback={notice()}><Candidates {...props} /></Suspense></LazyPanelBoundary>;
+}
+// Below the graph, which also arrives after first paint.
+export function DeferredOpeningBookCards(props: OpeningBookCardsProps) {
+  return <LazyPanelBoundary><Suspense fallback={null}><BookCards {...props} /></Suspense></LazyPanelBoundary>;
+}
+export function DeferredLibraryExplorerCards(props: LibraryExplorerCardsProps) {
+  return <LazyPanelBoundary><Suspense fallback={null}><ExplorerCards {...props} /></Suspense></LazyPanelBoundary>;
 }

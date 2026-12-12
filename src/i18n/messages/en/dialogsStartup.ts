@@ -36,6 +36,7 @@ export const dialogsStartup = {
     'dlg.error.message': 'Reload the app to recover the analysis board.',
     'dlg.error.reload': 'Reload App',
     'dlg.editor.title': 'Set up a position',
+    'dlg.boardMenu.label': 'More board actions',
 } as const;
 
 registerEnglish(dialogsStartup);

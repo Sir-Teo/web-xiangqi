@@ -202,7 +202,17 @@ scores (30000 − plies) are shown as forced results, not centipawns.
   only when the parameter is there). They load nothing
   from elsewhere, since the service worker serves them isolated
   (`src/utils/landingPages.test.ts`, `scripts/test-landing-pages-browser.cjs`).
-  fails. Non-English catalogues are lazy chunks.
+- Text areas: English text is split by area under `i18n/messages/en/<area>.ts`
+  and registers itself when imported, so the English for a lazy panel loads
+  with that panel. An area whose name ends in `Startup` (`appStartup`,
+  `reviewStartup`, `controlsStartup` and the like) is on screen at first paint;
+  the rest load with their components (`book` with the book cards, `dialogs`
+  with the dialogs). A module that uses a key imports its area
+  (`src/i18n/englishAreas.test.ts` checks), and a new area is added to
+  `en.ts` and spread into each other catalogue. Chinese text uses Chinese
+  punctuation next to Chinese characters. `scripts/test-no-english-browser.cjs`
+  lists English left on screen in the other languages; names that stay English
+  everywhere (formats, the engine, PGN tags) are allowed there.
 - Board looks: `utils/boardLook.ts` holds the board theme, piece set and move
   animation speed. The default wood board and drawn pieces need no assets;
   the other looks are CC0 SVGs from xiangqi-setup under `public/themes/`
@@ -211,7 +221,13 @@ scores (30000 − plies) are shown as forced results, not centipawns.
   labels, highlights and arrows stay on the board's own grid, so every look
   flips and reads the same; forced colours fall back to the plain grid.
 - Startup budget: `node scripts/measure-startup-bundle.mjs --check` holds the
-  static JS closure under 175,000 gzip bytes.
+  static JS closure under 175,000 gzip bytes. Code the first screen does not
+  need waits behind `utils/lazyModules.ts`: `deferredModule(loader)` answers
+  `get()` at once after its first `load()`, and the export, library, review and
+  import-reader modules are fetched when the browser is idle after first paint.
+  A shared link's reader (`utils/sharedLinkPlan.ts`) loads before the first
+  render only when the address holds a game (`mayHoldSharedGame`). The book and
+  explorer cards and the phone's board menu are lazy as well.
 
 ## Clocks
 

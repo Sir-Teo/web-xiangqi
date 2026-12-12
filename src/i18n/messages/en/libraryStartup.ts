@@ -15,6 +15,8 @@ export const libraryStartup = {
     'library.matchesShowing': 'Showing the {count} most recently saved matching games.',
     'library.matchOpenFailed': 'This saved game could not be opened. Its moves or variations may be invalid. Your current board is unchanged; open the library to download a backup.',
     'library.openLibrary': 'Open library',
+    'library.loadingLibrary': 'Loading library…',
+    'library.loadingSavedGames': 'Loading saved games…',
 } as const;
 
 registerEnglish(libraryStartup);

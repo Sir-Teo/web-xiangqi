@@ -15,4 +15,6 @@ export const libraryStartup: AreaTranslation<typeof source> = {
     'library.matchesShowing': '显示最近保存的 {count} 盘匹配对局。',
     'library.matchOpenFailed': '无法打开这盘已保存的对局，其着法或变例可能无效。当前棋盘没有变化；请打开棋谱库下载备份。',
     'library.openLibrary': '打开棋谱库',
+    'library.loadingLibrary': '正在加载棋谱库…',
+    'library.loadingSavedGames': '正在加载已保存的对局…',
 };

@@ -31,10 +31,6 @@ const PV_LINE_CONTROL_COPY: Record<PvLineCount, { ariaLabel: MessageKey; title: 
   3: { ariaLabel: 'panels.engine.pvLines3Label', title: 'panels.engine.pvLines3Title' },
   5: { ariaLabel: 'panels.engine.pvLines5Label', title: 'panels.engine.pvLines5Title' },
 };
-const RECOVERY_HINTS: Record<EnginePanelProps['engineRecoveryHint'], MessageKey> = {
-  'Select Restart to try again.': 'panels.engine.recoveryRestart',
-  'Analysis resumes when the engine is ready.': 'panels.engine.recoveryWait',
-};
 const ENGINE_MODE_NAMES: Record<AnalysisEngineMode, MessageKey> = {
   stable: 'panels.engine.modeStable',
   optimized: 'panels.engine.modeOptimized',
@@ -64,7 +60,6 @@ export interface EnginePanelProps {
   canShowThreat: boolean;
   threatFen: string | null;
   /** Unused: the panel names the side from `sideToMove` in the reader's language. */
-  sideToMoveLabel: "Red" | "Black";
   sideToMove: Side;
   candidateButtonRef: React.RefObject<HTMLButtonElement>;
   candidatePickerOpen: boolean;
@@ -79,7 +74,8 @@ export interface EnginePanelProps {
   isSearching: boolean;
   isSearchQueued: boolean;
   engineRecoveryNotice: EngineNotice;
-  engineRecoveryHint: "Select Restart to try again." | "Analysis resumes when the engine is ready.";
+  /** What to do about a stopped engine, already translated. */
+  engineRecoveryHint: string;
   currentPositionCommand: string;
   board: BoardState;
   notationStyle: XiangqiNotationStyle;
@@ -196,7 +192,7 @@ export function EnginePanel({
   const coachBestMoveText = topAnalysisPv?.moves[0] ? formatLineInStyle(board, [topAnalysisPv.moves[0]], notationStyle, 1) : t(isSearchQueued || isSearching ? 'panels.engine.waitingForEngine' : 'panels.engine.noEngineMove');
   const coachLineText = topAnalysisPv?.moves.length ? formatLineInStyle(board, topAnalysisPv.moves, notationStyle, 5) : t(isSearchQueued || isSearching ? 'panels.engine.waitingForLine' : 'panels.engine.noEngineLine');
   const deepSeconds = Math.round(deepDiveBudget.moveTimeMs / 1000);
-  const recoveryHint = t(RECOVERY_HINTS[engineRecoveryHint]);
+  const recoveryHint = engineRecoveryHint;
   // The side that moves in the threat search: the opponent of the side to move.
   const passSide = sideName(sideToMove === 'w' ? 'b' : 'w', t);
   return (
@@ -532,7 +528,7 @@ export function EnginePanel({
                   <div className="engine-dashboard" role="group" aria-label={t('panels.engine.diagnosticsGroup')}>
                     <div className="engine-stat" title={engineCoreDetail} aria-label={engineCoreDetail}>
                       <span>{t('panels.engine.core')}</span>
-                      <strong>{engineVariant}</strong>
+                      <strong>{engineVariant === 'unknown' ? t('panels.engine.coreLoading') : engineVariant}</strong>
                       <em>{t('panels.engine.coreResources', { threads: engineBootConfig.threads, hash: engineBootConfig.hashMB })}</em>
                     </div>
                     <div className="engine-stat">

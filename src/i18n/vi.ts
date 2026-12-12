@@ -10,6 +10,9 @@ import { shell } from './messages/vi/shell';
 import { palette } from './messages/vi/palette';
 import { controlsStartup } from './messages/vi/controlsStartup';
 import { notices } from './messages/vi/notices';
+import { book } from './messages/vi/book';
+import { appStartup } from './messages/vi/appStartup';
+import { reviewStartup } from './messages/vi/reviewStartup';
 import { dialogsStartup } from './messages/vi/dialogsStartup';
 import { libraryStartup } from './messages/vi/libraryStartup';
 import { panelsStartup } from './messages/vi/panelsStartup';
@@ -220,6 +223,9 @@ export const catalogue: Catalogue = {
         ...palette,
         ...controlsStartup,
         ...notices,
+        ...book,
+        ...appStartup,
+        ...reviewStartup,
         ...dialogsStartup,
         ...libraryStartup,
         ...panelsStartup,

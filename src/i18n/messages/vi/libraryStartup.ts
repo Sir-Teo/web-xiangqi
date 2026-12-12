@@ -15,4 +15,6 @@ export const libraryStartup: AreaTranslation<typeof source> = {
     'library.matchesShowing': 'Đang hiện {count} ván khớp được lưu gần đây nhất.',
     'library.matchOpenFailed': 'Không thể mở ván đã lưu này. Nước đi hoặc biến của nó có thể không hợp lệ. Bàn cờ hiện tại không thay đổi; hãy mở thư viện để tải bản sao lưu.',
     'library.openLibrary': 'Mở thư viện',
+    'library.loadingLibrary': 'Đang tải thư viện…',
+    'library.loadingSavedGames': 'Đang tải các ván đã lưu…',
 };

@@ -1,7 +1,7 @@
 /**
  * Parts of the page that appear only after something happens: a game ends, a notice is
  * raised, a dialog or menu opens, a first-time player gets the guide, a study grows branches
- * or carries saved analysis. (The autosave recovery dialog stays in startup: it is
+ * carries saved analysis or notes. (The autosave recovery dialog stays in startup: it is
  * what a returning reader sees first.) Each loads as its own chunk, so startup carries none of
  * them; `preloadDeferredUi` fetches them once the page is idle, so they are ready before
  * they are needed and appear without a gap.
@@ -17,6 +17,7 @@ const Practice = lazy(() => loaders.practice().then(module => ({ default: module
 const Guide = lazy(() => loaders.guide().then(module => ({ default: module.BeginnerGuide })));
 const MainLine = lazy(() => loaders.mainLine().then(module => ({ default: module.StudyMainLineControls })));
 const StudyAnalysis = lazy(() => loaders.studyAnalysis().then(module => ({ default: module.StudyAnalysisCard })));
+const Notes = lazy(() => loaders.studyNotes().then(module => ({ default: module.StudyNotes })));
 const ActionMenu = lazy(() => loaders.actionMenu().then(module => ({ default: module.BoardActionMenu })));
 
 /** The stack's row stays in the layout; its notices load the first time one is raised. */
@@ -47,6 +48,12 @@ export function LazyBeginnerGuide(props: ComponentProps<typeof Guide>) {
 
 export function LazyStudyMainLineControls(props: ComponentProps<typeof MainLine>) {
   return <LazyPanelBoundary><Suspense fallback={null}><MainLine {...props} /></Suspense></LazyPanelBoundary>;
+}
+
+/** The notes finder shows nothing until the study has a note, so it loads with the first one. */
+export function LazyStudyNotes(props: ComponentProps<typeof Notes>) {
+  if (props.notes.length === 0) return null;
+  return <LazyPanelBoundary><Suspense fallback={null}><Notes {...props} /></Suspense></LazyPanelBoundary>;
 }
 
 export function LazyStudyAnalysisCard(props: ComponentProps<typeof StudyAnalysis>) {

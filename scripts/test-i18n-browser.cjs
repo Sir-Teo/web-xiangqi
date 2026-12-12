@@ -38,8 +38,9 @@ const modePills = (page) => page.locator('.top-mode-pills').innerText();
       await page.getByText('對弈', { exact: true }).waitFor();
       assert.equal(await page.getByTestId('left-panel-tab-train').innerText(), '訓練');
       // Chinese readers start with Chinese notation.
-      await page.locator('button[aria-label^="h2,"]').first().click();
-      await page.locator('button[aria-label^="e2,"]').first().click();
+      // Square labels are translated too, with a Chinese comma.
+      await page.locator('button[aria-label^="h2，"]').first().click();
+      await page.locator('button[aria-label^="e2，"]').first().click();
       await page.getByText('炮二平五').first().waitFor();
 
       // Settings: the picker is labelled in English too, and the choice sticks.
