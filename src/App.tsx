@@ -19,7 +19,6 @@ import { collectStudyNotes } from './utils/studyNotes';
 import { normalizeGameMetadata } from './utils/gameMetadata';
 import type { LibrarySearchFocusRequest, LibraryViewState } from './components/Library/LibraryPanel';
 import { readStorage, writeStorage } from './utils/storage';
-import { BeginnerGuide } from './components/BeginnerGuide';
 import { DeferredNewGameDialog as NewGameDialog, DeferredSettingsDialog as SettingsDialog, DeferredRuleLessons as RuleLessons, DeferredBoardEditor as BoardEditor } from './components/DeferredDialogs';
 import { hasMoveTreeLine } from './utils/appendMoveTreeLine';
 import { BEGINNER_GUIDE_STORAGE_KEY } from './utils/storageKeys';
@@ -95,7 +94,7 @@ import {
 import type { HistoricalGame } from './utils/historicalGames';
 import { useGameReview } from './hooks/useGameReview';
 import { AutoSaveRecoveryModal } from './components/AutoSaveRecoveryModal';
-import { LazyGameOverModal as GameOverModal, LazyNoticeStack as NoticeStack, LazyStudyPracticeDialog as StudyPracticeDialog } from './components/LazyComponents';
+import { LazyBeginnerGuide, LazyGameOverModal as GameOverModal, LazyNoticeStack as NoticeStack, LazyStudyPracticeDialog as StudyPracticeDialog } from './components/LazyComponents';
 import { preloadDeferredUi } from './components/deferredUi';
 import { copyToClipboard, downloadTextFile } from './utils/fileOutput';
 import { gameExportModule, reviewArtifactsModule } from './utils/lazyModules';
@@ -2538,7 +2537,7 @@ function App() {
   }, [cancelDirectImport, setPendingGameMode, gameMode, setFenInput, setMoveLineInput, setMoveLineFileName, setMoveLineFileUndo, clearFenError, setMoveLineError]);
 
   const beginnerGuide = showBeginnerGuide ? (
-    <BeginnerGuide
+    <LazyBeginnerGuide
       compact={isMobile && viewportSize.height < 700}
       letters={pieceStyle === 'letters'}
       onToggleLetters={() => setPieceStyle(style => style === 'letters' ? 'traditional' : 'letters')}

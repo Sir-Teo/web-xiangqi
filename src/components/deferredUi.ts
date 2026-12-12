@@ -6,6 +6,7 @@ export const deferredUiLoaders = {
   gameOver: () => import('./GameOverModal'),
   practice: () => import('./StudyPracticeDialog'),
   actionMenu: () => import('./BoardActionMenu'),
+  guide: () => import('./BeginnerGuide'),
 };
 
 let preloaded = false;

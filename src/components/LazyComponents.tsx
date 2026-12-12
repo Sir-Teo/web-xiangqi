@@ -1,6 +1,6 @@
 /**
  * Parts of the page that appear only after something happens: a game ends, a notice is
- * raised, a dialog or menu opens. (The autosave recovery dialog stays in startup: it is
+ * raised, a dialog or menu opens, a first-time player gets the guide. (The autosave recovery dialog stays in startup: it is
  * what a returning reader sees first.) Each loads as its own chunk, so startup carries none of
  * them; `preloadDeferredUi` fetches them once the page is idle, so they are ready before
  * they are needed and appear without a gap.
@@ -13,6 +13,7 @@ import { deferredUiLoaders as loaders } from './deferredUi';
 const Notices = lazy(() => loaders.notices().then(module => ({ default: module.NoticeStack })));
 const GameOver = lazy(() => loaders.gameOver().then(module => ({ default: module.GameOverModal })));
 const Practice = lazy(() => loaders.practice().then(module => ({ default: module.StudyPracticeDialog })));
+const Guide = lazy(() => loaders.guide().then(module => ({ default: module.BeginnerGuide })));
 const ActionMenu = lazy(() => loaders.actionMenu().then(module => ({ default: module.BoardActionMenu })));
 
 /** The stack's row stays in the layout; its notices load the first time one is raised. */
@@ -35,4 +36,8 @@ export function LazyStudyPracticeDialog(props: ComponentProps<typeof Practice>) 
 
 export function LazyBoardActionMenu(props: ComponentProps<typeof ActionMenu>) {
   return <LazyPanelBoundary><Suspense fallback={null}><ActionMenu {...props} /></Suspense></LazyPanelBoundary>;
+}
+
+export function LazyBeginnerGuide(props: ComponentProps<typeof Guide>) {
+  return <LazyPanelBoundary><Suspense fallback={null}><Guide {...props} /></Suspense></LazyPanelBoundary>;
 }

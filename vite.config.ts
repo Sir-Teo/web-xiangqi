@@ -95,6 +95,18 @@ export default defineConfig({
   }, buildFileList()],
   build: {
     emptyOutDir: false, // WASM artifacts in dist/ are built first; don't wipe them
+    // The startup chunk is one file by design (below); `test:performance` holds its budget.
+    chunkSizeWarningLimit: 640,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          // Everything the first paint imports goes in one chunk. Left alone, the bundler
+          // splits each module that a lazy chunk shares with startup into its own small file:
+          // more requests, and each compresses on its own.
+          groups: [{ name: 'startup', tags: ['$initial'] }],
+        },
+      },
+    },
   },
   test: {
     // emsdk in .deps/ ships its own *.test.js suites, and .claude/ holds agent worktrees
