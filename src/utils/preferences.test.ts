@@ -25,6 +25,9 @@ const complete: Required<StoredPreferences> = {
   cloudBookEnabled: true,
   locale: 'vi',
   theme: 'light',
+  boardTheme: 'playok',
+  pieceSet: 'retro',
+  moveAnimation: 'slow',
 };
 
 describe('normalizeStoredPreferencesValue', () => {
@@ -127,5 +130,14 @@ describe('normalizeStoredPreferencesValue', () => {
       expect(normalizeStoredPreferencesValue(JSON.stringify({ enginePvLineCount: count })).enginePvLineCount)
         .toBeUndefined();
     }
+  });
+
+  it('takes only the board themes, piece sets and animation speeds there are', () => {
+    const result = normalizeStoredPreferencesValue(
+      JSON.stringify({ boardTheme: 'marble', pieceSet: 'Retro', moveAnimation: 'instant' })
+    );
+    expect(result.boardTheme).toBeUndefined();
+    expect(result.pieceSet).toBeUndefined();
+    expect(result.moveAnimation).toBeUndefined();
   });
 });

@@ -1,0 +1,148 @@
+/* The optional boards and piece sets (utils/boardLook.ts). Loaded with themeArt.ts, so none of
+   this reaches the default look. */
+
+/* Board art sits under the grid layers. Its playing area is mapped onto the board's: --art-l,
+   --art-t, --art-pw and --art-ph are the art's playing-area box and --art-w, --art-h its size,
+   in the art's own units. The art stretches (preserveAspectRatio="none") and its strokes keep
+   their width. */
+.board-art {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.board-art img {
+    position: absolute;
+    max-width: none;
+    max-height: none;
+    left: calc(var(--board-pad) - (100% - 2 * var(--board-pad)) * var(--art-l) / var(--art-pw));
+    top: calc(var(--board-pad) - (100% - 2 * var(--board-pad)) * var(--art-t) / var(--art-ph));
+    width: calc((100% - 2 * var(--board-pad)) * var(--art-w) / var(--art-pw));
+    height: calc((100% - 2 * var(--board-pad)) * var(--art-h) / var(--art-ph));
+    user-select: none;
+}
+
+.xiangqi-board-container[data-board-theme="playok"] .board-art img {
+    --art-l: 82; --art-t: 48.8; --art-pw: 488; --art-ph: 495; --art-w: 652.14; --art-h: 593.81;
+}
+
+.xiangqi-board-container[data-board-theme="ccbridge"] .board-art img {
+    --art-l: 11.5; --art-t: 11.5; --art-pw: 176; --art-ph: 198; --art-w: 200; --art-h: 222;
+}
+
+.xiangqi-board-container[data-board-theme="paper"] .board-art img {
+    --art-l: 33; --art-t: 33; --art-pw: 448; --art-ph: 504; --art-w: 514; --art-h: 570;
+}
+
+/* The art draws its own lines. */
+.xiangqi-board-container:not([data-board-theme="wood"]) .board-svg-grid,
+.xiangqi-board-container:not([data-board-theme="wood"]) .xiangqi-board::before {
+    display: none;
+}
+
+.xiangqi-board-container:not([data-board-theme="wood"]) .xiangqi-board {
+    border: 1px solid rgba(0, 0, 0, 0.28);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), var(--shadow-lg);
+}
+
+.xiangqi-board-container[data-board-theme="playok"] .xiangqi-board { background: #e0b562; }
+.xiangqi-board-container[data-board-theme="ccbridge"] .xiangqi-board { background: #f3ce9a; }
+.xiangqi-board-container[data-board-theme="paper"] .xiangqi-board { background: #fff; }
+
+.xiangqi-board-container:not([data-board-theme="wood"]) .river-text {
+    text-shadow: none;
+}
+
+.xiangqi-board-container[data-board-theme="playok"] .river-text { color: rgba(112, 78, 30, 0.78); }
+.xiangqi-board-container[data-board-theme="ccbridge"] .river-text { color: rgba(60, 32, 8, 0.72); }
+.xiangqi-board-container[data-board-theme="paper"] .river-text { color: rgba(0, 0, 0, 0.7); }
+
+/* Coordinates sit in the margin, on the art's paper; dark enough for 4.5:1 there. */
+.xiangqi-board-container:not([data-board-theme="wood"]) .coord-label {
+    text-shadow: none;
+}
+
+.xiangqi-board-container[data-board-theme="playok"] .coord-label { color: #5a3c12; }
+.xiangqi-board-container[data-board-theme="ccbridge"] .coord-label { color: #5b3a16; }
+.xiangqi-board-container[data-board-theme="paper"] .coord-label { color: #444; }
+
+/* The wood's pale hover tint vanishes on light paper. */
+@media (hover: hover) and (pointer: fine) {
+    .xiangqi-board-container:not([data-board-theme="wood"]) .hitbox:hover {
+        background: rgba(60, 35, 5, 0.12);
+    }
+}
+
+.xiangqi-board-container:not([data-board-theme="wood"]) .hitbox:focus-visible {
+    background: rgba(60, 35, 5, 0.16);
+}
+
+/* Image pieces: the drawing replaces the disc and glyph. The box stays the selection circle;
+   the glyph stays in the DOM, visually hidden, and is what forced colours show. */
+@media not all and (forced-colors: active) {
+    .piece.piece-image {
+        background: none;
+        outline: none;
+        box-shadow: none;
+        text-shadow: none;
+    }
+
+    .piece.piece-image::after {
+        display: none;
+    }
+
+    .piece-art {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        max-width: none;
+        pointer-events: none;
+        user-select: none;
+    }
+
+    /* PlayOK's drawing is 82 by 92 with a disc of radius 39 at its centre, plus a cast shadow. */
+    .xiangqi-board-container[data-piece-set="playok"] .piece-art {
+        left: -2.564%;
+        top: -8.974%;
+        width: 105.128%;
+        height: 117.949%;
+    }
+
+    /* The other sets are flat discs; lift them off the board as the drawn pieces are. */
+    .xiangqi-board-container[data-piece-set="ccbridge"] .piece.piece-image,
+    .xiangqi-board-container[data-piece-set="retro"] .piece.piece-image {
+        box-shadow: 0 3px 6px rgba(0, 0, 0, 0.42);
+    }
+
+    .piece-glyph {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .xiangqi-board-container .piece.piece-image.selected {
+        box-shadow:
+            0 18px 26px rgba(0, 0, 0, 0.55),
+            0 0 0 3px var(--accent-glow);
+    }
+}
+
+/* Forced colours ignore the art's colours, so go back to the system-coloured grid and discs. */
+@media (forced-colors: active) {
+    .board-art,
+    .piece-art {
+        display: none;
+    }
+
+    .xiangqi-board-container:not([data-board-theme="wood"]) .board-svg-grid {
+        display: block;
+    }
+}

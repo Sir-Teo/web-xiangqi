@@ -103,6 +103,8 @@ import { passMoveFen } from './utils/threatPosition';
 import { isDrillSuccess, judgeCompletedDrillAttempt, judgeDrillAttempt, orderDrillMoments } from './utils/mistakeDrill';
 import type { XqfRecord } from './utils/xqf';
 import { PIECE_STYLE_DESCRIPTIONS, type PieceStyle } from './utils/pieceStyle';
+import { BoardLookContext } from './components/Board/boardLookContext';
+import { boardLookFrom, type BoardLook } from './utils/boardLook';
 import { formatRecordText } from './utils/recordText';
 import { useCloudBook } from './hooks/useCloudBook';
 import { useCloudRule } from './hooks/useCloudRule';
@@ -458,6 +460,8 @@ function App() {
   );
   const [uiDensity, setUiDensity] = useState<'comfortable' | 'compact'>(storedPreferences.uiDensity ?? 'compact');
   const [pieceStyle, setPieceStyle] = useState<PieceStyle>(storedPreferences.pieceStyle ?? 'traditional');
+  const [boardLook, setBoardLookState] = useState<BoardLook>(() => boardLookFrom(storedPreferences));
+  const setBoardLook = useCallback((change: Partial<BoardLook>) => setBoardLookState((look) => ({ ...look, ...change })), []);
   const [viewportSize, setViewportSize] = useState(() => ({
     width: typeof window === 'undefined' ? 1280 : window.innerWidth,
     height: typeof window === 'undefined' ? 800 : window.innerHeight,
@@ -560,6 +564,7 @@ function App() {
     setThemeChoice(preferences.theme);
     setNotationStyle(preferences.notationStyle ?? (detectLocale(navigator.languages).startsWith('zh') ? 'chinese' : 'wxf'));
     setPieceStyle(preferences.pieceStyle ?? 'traditional');
+    setBoardLookState(boardLookFrom({ boardTheme: preferences.boardTheme, pieceSet: preferences.pieceSet, moveAnimation: preferences.moveAnimation }));
     setDeepSearchMode(preferences.deepSearchMode ?? 'bounded');
     setCloudBookEnabled(preferences.cloudBookEnabled ?? false);
     handleSpeedChange(preferences.aiSpeed ?? 'normal');
@@ -592,8 +597,12 @@ function App() {
       cloudBookEnabled,
       locale: localeChoice,
       theme: themeChoice,
+      boardTheme: boardLook.boardTheme,
+      pieceSet: boardLook.pieceSet,
+      moveAnimation: boardLook.moveAnimation,
     });
   }, [
+    boardLook,
     localeChoice,
     themeChoice,
     uiDensity,
@@ -5084,6 +5093,7 @@ function App() {
 
   return (
     <I18nContext.Provider value={i18n}>
+    <BoardLookContext.Provider value={boardLook}>
     <main
       className="app-shell"
       data-mobile-view={isMobile ? mobileView : undefined}
@@ -5152,6 +5162,8 @@ function App() {
         setNotationStyle={setNotationStyle}
         pieceStyle={pieceStyle}
         setPieceStyle={setPieceStyle}
+        boardLook={boardLook}
+        setBoardLook={setBoardLook}
         gameMode={gameMode}
         applyMode={applyMode}
         orientation={orientation}
@@ -5764,6 +5776,7 @@ function App() {
         />
       )}
     </main>
+    </BoardLookContext.Provider>
     </I18nContext.Provider>
   );
 }

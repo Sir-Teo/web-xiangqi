@@ -94,6 +94,9 @@ describe('every preference is written, normalized, stored and applied', () => {
             cloudBookEnabled: true,
             locale: 'zh-Hant',
             theme: 'system',
+            boardTheme: 'ccbridge',
+            pieceSet: 'playok',
+            moveAnimation: 'off',
         };
         expect(Object.keys(chosen).sort()).toEqual(declared);
         expect(normalizeStoredPreferencesValue(JSON.stringify(chosen))).toEqual(chosen);

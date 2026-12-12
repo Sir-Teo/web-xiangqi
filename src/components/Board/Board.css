@@ -280,8 +280,9 @@
         0 5px 12px rgba(0, 0, 0, 0.58),
         0 2px 4px rgba(0, 0, 0, 0.38);
 
-    /* Selection responds immediately; movement only changes compositor position. */
-    transition: translate 100ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    /* Selection responds immediately; movement only changes compositor position. The speed
+       is the move-animation setting (Board.tsx); reduced motion turns it off below. */
+    transition: translate var(--piece-move-ms, 100ms) cubic-bezier(0.2, 0.8, 0.2, 1);
     z-index: 10;
 }
 

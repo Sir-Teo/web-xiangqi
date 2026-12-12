@@ -158,6 +158,23 @@ export const dialogs = {
     'dlg.editor.validateTitle': 'Validate and load the typed FEN',
     'dlg.editor.loadTitle': 'Load this position',
     'dlg.editor.done': 'Done',
+    'dlg.settings.board': 'Board',
+    'dlg.settings.boardTheme.wood': 'Wood',
+    'dlg.settings.boardTheme.playok': 'Golden',
+    'dlg.settings.boardTheme.ccbridge': 'Sand',
+    'dlg.settings.boardTheme.paper': 'Paper',
+    'dlg.settings.pieceSet': 'Piece set',
+    'dlg.settings.pieceSet.classic': 'Classic',
+    'dlg.settings.pieceSet.playok': 'Glossy',
+    'dlg.settings.pieceSet.ccbridge': 'Bold',
+    'dlg.settings.pieceSet.retro': 'Print',
+    'dlg.settings.lookHint': 'Characters or letters (above) apply to the classic pieces. The other boards and piece sets are public-domain art from the xiangqi-setup project and download only when chosen.',
+    'dlg.settings.moveAnimation': 'Move animation',
+    'dlg.settings.moveAnimation.off': 'Off',
+    'dlg.settings.moveAnimation.fast': 'Fast',
+    'dlg.settings.moveAnimation.normal': 'Normal',
+    'dlg.settings.moveAnimation.slow': 'Slow',
+    'dlg.settings.reducedMotion': 'Your system asks for reduced motion, so pieces move without sliding at any setting.',
 } as const;
 
 registerEnglish(dialogs);

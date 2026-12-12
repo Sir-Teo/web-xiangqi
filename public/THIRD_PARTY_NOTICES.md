@@ -19,3 +19,22 @@ npm run build
 ```
 
 Set `PIKAFISH_UPSTREAM_REF=<commit-or-ref>` only when intentionally testing a newer upstream revision, and update the WebAssembly patch and `pikafish.nnue` together.
+
+## Board and piece themes (xiangqi-setup)
+
+The optional boards in `themes/boards/` and piece sets in `themes/pieces/` come from the theme collection of xiangqi-setup by Sebastian Pipping. Each theme carries its own licence there; only themes dedicated to the public domain under CC0 1.0 were taken. They were optimised with SVGO; strokes on the boards were set to keep a constant width when scaled, and the files were renamed (`r`/`b` for the side plus the piece letter, for example `rk.svg` for the red general). Nothing else was changed.
+
+- Upstream source: https://github.com/hartwork/xiangqi-setup
+- Revision: `bf437f94148ef6c2502c31271b0425848c524cc9`
+- Licence of every file listed here: CC0 1.0 Universal Public Domain Dedication, https://creativecommons.org/publicdomain/zero/1.0/
+
+| Files | Upstream theme | Author, per the theme's `LICENSE.txt` |
+| --- | --- | --- |
+| `themes/boards/playok.svg` | `xiangqi_setup/themes/board/playok_2014_remake` | Sebastian Pipping, generated with xiangqi-board |
+| `themes/boards/ccbridge.svg` | `xiangqi_setup/themes/board/ccbridge_3_0_beta4_default_preview_remake` | Sebastian Pipping, generated with xiangqi-board |
+| `themes/boards/paper.svg` | `xiangqi_setup/themes/board/xiexie_2_5_0_remake_minimal` | Sebastian Pipping, generated with xiangqi-board |
+| `themes/pieces/playok/*.svg` | `xiangqi_setup/themes/pieces/playok_2014_chinese` | Sebastian Pipping, derived from PlayOK's piece drawings, which PlayOK released under CC0 1.0 |
+| `themes/pieces/ccbridge/*.svg` | `xiangqi_setup/themes/pieces/ccbridge_3_0_beta4_default_preview_remake` | Sebastian Pipping |
+| `themes/pieces/retro/*.svg` | `xiangqi_setup/themes/pieces/retro_simple` | Sebastian Pipping |
+
+The characters on the pieces are outlines drawn from fonts (WenQuanYi Micro Hei for the PlayOK and retro sets, Noto Sans T Chinese Medium for the CCBridge set); the files contain the drawn shapes only, no font data.

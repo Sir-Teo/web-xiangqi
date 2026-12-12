@@ -6,12 +6,14 @@ import type { EngineBootConfig } from '../utils/analysisProfile';
 import type { AiSpeed } from './Controls/WatchControls';
 import type { BoardOrientation } from './Board/Board';
 import { PIECE_STYLES, PIECE_STYLE_LABELS, type PieceStyle } from '../utils/pieceStyle';
+import { BOARD_THEMES, MOVE_ANIMATIONS, PIECE_SETS, type BoardLook, type BoardTheme, type PieceSet } from '../utils/boardLook';
 import { isLocale, LOCALES, type Locale, type MessageKey } from '../i18n/core';
 import { useI18n } from '../i18n/react';
 import { NOTATION_STYLES, NOTATION_STYLE_LABELS, type XiangqiNotationStyle } from '../utils/xiangqiNotation';
 import { writeStorage } from '../utils/storage';
 import { BEGINNER_GUIDE_STORAGE_KEY } from '../utils/storageKeys';
 import { IconX, IconCheck, IconLink, IconRefresh } from './icons';
+import './SettingsLook.css';
 import '../i18n/messages/en/dialogs';
 
 const ANALYSIS_ENGINE_MODE_COPY: Record<AnalysisEngineMode, { ariaLabel: MessageKey; title: MessageKey }> = {
@@ -34,6 +36,21 @@ const ASSIST_MODE_COPY: Record<AssistMode, { ariaLabel: MessageKey; title: Messa
     title: 'dlg.settings.proTitle',
   },
 };
+/** Colour chips drawn in CSS, so the choices show without loading any art. */
+const BOARD_SWATCHES: Record<BoardTheme, string> = {
+  wood: 'linear-gradient(160deg, #dda050, #ad6520)',
+  playok: 'linear-gradient(#906b33, #906b33) 50% 50% / 100% 1px no-repeat, #e0b562',
+  ccbridge: 'linear-gradient(#000, #000) 50% 50% / 100% 1px no-repeat, #f3ce9a',
+  paper: 'linear-gradient(#000, #000) 50% 50% / 100% 1px no-repeat, #fff',
+};
+const PIECE_SWATCHES: Record<PieceSet, string> = {
+  classic: 'radial-gradient(circle, #fdf8e6 0 45%, #b81515 46% 58%, #edd898 59%)',
+  playok: 'radial-gradient(circle at 35% 30%, #ff8a80, #c62828 60%, #7f1010)',
+  ccbridge: 'radial-gradient(circle, #fff 0 30%, #f00 31%)',
+  retro: 'radial-gradient(circle, #000 0 30%, #fff 31% 78%, #000 79%)',
+};
+const prefersReducedMotion = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+  && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const THEMES = [['dark', 'settings.themeDark'], ['light', 'settings.themeLight'], ['system', 'settings.themeSystem']] as const;
 const THIRD_PARTY_NOTICES_HREF = `${import.meta.env.BASE_URL}THIRD_PARTY_NOTICES.md`;
 
@@ -53,6 +70,8 @@ export interface SettingsDialogProps {
   setNotationStyle: (style: XiangqiNotationStyle) => void;
   pieceStyle: PieceStyle;
   setPieceStyle: (style: PieceStyle) => void;
+  boardLook: BoardLook;
+  setBoardLook: (change: Partial<BoardLook>) => void;
   gameMode: GameMode;
   applyMode: (mode: GameMode) => void;
   orientation: BoardOrientation;
@@ -97,6 +116,8 @@ export function SettingsDialog({
   setNotationStyle,
   pieceStyle,
   setPieceStyle,
+  boardLook,
+  setBoardLook,
   gameMode,
   applyMode,
   orientation,
@@ -284,6 +305,64 @@ export function SettingsDialog({
             ))}
           </div>
           <p className="settings-hint">{t(`dlg.pieceStyle.${pieceStyle}`)}</p>
+        </div>
+
+        <div className="settings-group">
+          <span id="settings-board-theme-label" className="settings-label">{t('dlg.settings.board')}</span>
+          <div className="settings-inline-toggles" role="group" aria-labelledby="settings-board-theme-label">
+            {BOARD_THEMES.map((theme) => (
+              <button
+                key={theme}
+                type="button"
+                className={`pill-btn settings-look-pill ${boardLook.boardTheme === theme ? 'pill-btn-active' : ''}`}
+                onClick={() => setBoardLook({ boardTheme: theme })}
+                aria-pressed={boardLook.boardTheme === theme}
+                data-testid={`board-theme-${theme}`}
+              >
+                <span className="settings-look-swatch settings-look-swatch-board" style={{ background: BOARD_SWATCHES[theme] }} aria-hidden="true" />
+                {t(`dlg.settings.boardTheme.${theme}`)}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="settings-group">
+          <span id="settings-piece-set-label" className="settings-label">{t('dlg.settings.pieceSet')}</span>
+          <div className="settings-inline-toggles" role="group" aria-labelledby="settings-piece-set-label" aria-describedby="settings-look-hint">
+            {PIECE_SETS.map((set) => (
+              <button
+                key={set}
+                type="button"
+                className={`pill-btn settings-look-pill ${boardLook.pieceSet === set ? 'pill-btn-active' : ''}`}
+                onClick={() => setBoardLook({ pieceSet: set })}
+                aria-pressed={boardLook.pieceSet === set}
+                data-testid={`piece-set-${set}`}
+              >
+                <span className="settings-look-swatch" style={{ background: PIECE_SWATCHES[set] }} aria-hidden="true" />
+                {t(`dlg.settings.pieceSet.${set}`)}
+              </button>
+            ))}
+          </div>
+          <p className="settings-hint" id="settings-look-hint">{t('dlg.settings.lookHint')}</p>
+        </div>
+
+        <div className="settings-group">
+          <span id="settings-move-animation-label" className="settings-label">{t('dlg.settings.moveAnimation')}</span>
+          <div className="settings-inline-toggles" role="group" aria-labelledby="settings-move-animation-label">
+            {MOVE_ANIMATIONS.map((speed) => (
+              <button
+                key={speed}
+                type="button"
+                className={`pill-btn ${boardLook.moveAnimation === speed ? 'pill-btn-active' : ''}`}
+                onClick={() => setBoardLook({ moveAnimation: speed })}
+                aria-pressed={boardLook.moveAnimation === speed}
+                data-testid={`move-animation-${speed}`}
+              >
+                {t(`dlg.settings.moveAnimation.${speed}`)}
+              </button>
+            ))}
+          </div>
+          {prefersReducedMotion() ? <p className="settings-hint">{t('dlg.settings.reducedMotion')}</p> : null}
         </div>
 
         <div className="settings-group">

@@ -7,6 +7,7 @@ import type { AiSpeed } from '../components/Controls/WatchControls';
 import { isAiStrength, type AiStrength } from './aiOpponent';
 import { isNotationStyle, type XiangqiNotationStyle } from './xiangqiNotation';
 import { isPieceStyle, type PieceStyle } from './pieceStyle';
+import { isBoardTheme, isMoveAnimation, isPieceSet, type BoardTheme, type MoveAnimation, type PieceSet } from './boardLook';
 import { PREFERENCES_STORAGE_KEY, readVersionedStorage } from './storageKeys';
 import { isLocale, type Locale } from '../i18n/core';
 
@@ -39,6 +40,10 @@ export type StoredPreferences = {
   locale?: Locale;
   /** Absent means dark. */
   theme?: ThemeChoice;
+  /** Absent means the wood board, the drawn pieces and normal speed. */
+  boardTheme?: BoardTheme;
+  pieceSet?: PieceSet;
+  moveAnimation?: MoveAnimation;
 };
 
 export type ThemeChoice = 'dark' | 'light' | 'system';
@@ -112,6 +117,9 @@ export function normalizeStoredPreferencesValue(raw: string | null): StoredPrefe
       cloudBookEnabled: typeof record.cloudBookEnabled === 'boolean' ? record.cloudBookEnabled : undefined,
       locale: isLocale(record.locale) ? record.locale : undefined,
       theme: isThemeChoice(record.theme) ? record.theme : undefined,
+      boardTheme: isBoardTheme(record.boardTheme) ? record.boardTheme : undefined,
+      pieceSet: isPieceSet(record.pieceSet) ? record.pieceSet : undefined,
+      moveAnimation: isMoveAnimation(record.moveAnimation) ? record.moveAnimation : undefined,
     };
   } catch {
     return {};
