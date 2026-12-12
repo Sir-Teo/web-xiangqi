@@ -287,4 +287,20 @@ export const library = {
     'library.restoreConflicts': 'Replaced {replaced}; kept {kept} current studies.',
     'library.recoveredOne': 'Recovered {count} study. The original data is archived in this browser and can be downloaded below.',
     'library.recoveredMany': 'Recovered {count} studies. The original data is archived in this browser and can be downloaded below.',
+
+    // Shown by App.tsx: the graph tab's library explorer and the library tab's loading states.
+    'library.explorerChecking': 'Checking your saved games…',
+    'library.explorerError': 'Library explorer unavailable. Try again; your saved games are unchanged.',
+    'library.explorerSkippedOne': '{count} saved game contains invalid moves. Only reachable positions are shown.',
+    'library.explorerSkippedMany': '{count} saved games contain invalid moves. Only reachable positions are shown.',
+    'library.explorerRetry': 'Retry library explorer',
+    'library.explorerHeading': 'From your library',
+    'library.explorerWaitAi': 'Wait for the AI move to finish',
+    'library.explorerMoveTitle': 'In the primary line of {count} saved games; other variations are excluded',
+    'library.explorerMoveLabel': 'Play {move}, in {count} saved primary lines, record {record}',
+    'library.explorerNoRecord': 'no result saved',
+    'library.explorerEndsOne': 'One saved game ends here.',
+    'library.explorerEndsMany': '{count} saved games end here.',
+    'library.loadingLibrary': 'Loading library…',
+    'library.loadingSavedGames': 'Loading saved games…',
 } as const;
