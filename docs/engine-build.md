@@ -120,6 +120,20 @@ to evaluate without SIMD, but it reaches depth 18 in 7.1s against 12.1s
 before. On a quiet machine the old cores measured 93,969 (`single`), 197,307
 (`single-simd`), 277,594 (`threaded`) and 586,347 (`threaded-simd`).
 
+A second comparison ran on an idle machine (Dec 12, 4 vCPUs, load average
+1.1-1.4). It alternated the two builds in four rounds of two searches, so any
+drift hits both alike: depth 16 from the opening, one thread, a 256MB hash,
+medians of eight searches.
+
+| Variant | Before (nps) | After (nps) | Gain |
+| --- | ---: | ---: | ---: |
+| `single-simd` | 200,991 | 304,636 | +52% |
+| `threaded-simd`, one thread | 195,204 | 307,498 | +58% |
+| `threaded-relaxed-simd`, one thread | | 341,080 | +75% on `threaded-simd` before |
+
+Nodes per second are not playing strength: the builds use different nets, so
+they search different trees.
+
 | Asset | Before (bytes) | After (bytes) |
 | --- | ---: | ---: |
 | `pikafish.nnue` | 53,719,310 | 50,308,806 |

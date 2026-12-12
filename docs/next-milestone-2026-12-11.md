@@ -46,21 +46,21 @@ Screens checked:
 ## Status (Dec 12, branch `claude/clever-ritchie-m1ie1k`)
 
 Done:
-- **Bugs and guardrails.** The five confirmed bugs and the five suspected ones are fixed, each with a test. The docs now match the code. CI runs the browser smoke suites, offline checks and axe, and the live site is checked daily.
-- **Engine.** Rebuilt on Pikafish 908ef41 (Emscripten 7.0.5), with SIMD, popcnt and relaxed-SIMD cores. The net is cached by its SHA-256, and phones are tiered by what they report.
+- **Bugs and guardrails.** The five confirmed bugs and the five suspected ones are fixed, each with a test. The docs now match the code. CI runs the browser smoke suites, offline checks and axe, and the live site is checked daily. The browser suites that had fallen behind the app pass again, the performance budget included.
+- **Engine.** Rebuilt on Pikafish 908ef41 (Emscripten 7.0.5), with SIMD, popcnt and relaxed-SIMD cores. The net is cached by its SHA-256, and phones are tiered by what they report. On an idle machine it searches 52% more nodes per second than the old build with the SIMD core, and 58% more with the threaded one (`docs/engine-build.md`); the target was +30%. The engine suites pass in Playwright's Firefox and WebKit (`docs/ci.md`).
+- **Foundation, in part.** `App.tsx` is 2,783 lines (from 5,410): its work moved into twelve hooks and seven action modules that load after first paint. Engine output is an external store, so a six-second stream of engine lines renders `App` 0 times (was 25). Startup JS is 165,695 gzip bytes (from 174,378), and the check now fails above 168,000.
 - **Review.** Grades are reproducible and published in `docs/grading.md`, with labels and reasons.
-- **Practice.** 347 engine-checked puzzles, a daily puzzle, a streak, and the mistake deck in backups.
-- **Layout and play.** Two columns below 1,200 px, engine lines above the moves, phone strips, optional clocks, board themes and animation speed.
+- **Practice.** 347 engine-checked puzzles, a daily puzzle, a streak, and the mistake deck in backups. The Train tab shows how many mistakes are due.
+- **Layout and play.** Two columns below 1,200 px, engine lines above the moves, phone strips, board themes and animation speed. Optional clocks are kept in the recovery copy, so a restored game resumes with its times.
 - **Languages and reach.** The strict `scripts/test-no-english-browser.cjs` sweep passes in zh-Hans, zh-Hant and vi, and is now in the audit suite list. Shared and launched files open in the installed app; there are PNG export and language landing pages.
+- **Stretch: rule judgement.** At a third occurrence, a running engine rules on the repetition. The ruling is labelled "Asian rules (approximate)" in the repetition notice. In Play it ends the game, and the computer waits for it before moving (`docs/architecture.md`, Repetition rulings).
 - **Stretch:** CBR and CBL import.
 
 Not done:
-- **Foundation.**
-  - `App.tsx` is 5,410 lines; the target is under 3,000.
-  - Startup JS is 174,378 gzip bytes. That is under the 175,000 check, but the target is 150,000.
-  - Engine output and game state still live in hooks that `App` calls (`useEngine`, `useXiangqi`).
-- **Rule judgement (stretch).** The engine answers `rulejudge` and `utils/engineRuleJudge.ts` parses the reply (`docs/engine-build.md`). Nothing in the UI uses it yet: there is no “Asian rules (approximate)” ruling, and it has not been run against the 110 WXF cases.
-- **Engine speed.** The `bench:nps` gain over the old build is not recorded here.
+- **Startup JS.** 165,695 gzip bytes against the 150,000 target. React DOM alone is 184 KB of it before compression. Most of the rest is the first screen (board, shell, panels, move list and their English text) and the game state behind it, so cutting more would delay parts of that screen.
+- **Game state.** Engine output now lives outside `App`, but game state is still React state in `useXiangqi`, which `App` calls.
+- **WXF cases.** The ruling has not been run against the WXF manual's 110 cases. They are published only as diagrams, so there is no machine-readable set to run.
+- **Apple hardware.** The engine, its caching and offline use are tested in Playwright's Linux WebKit, not in Safari on a Mac, iPhone or iPad.
 
 ## Exit criteria
 
