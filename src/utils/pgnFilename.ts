@@ -1,4 +1,4 @@
-import { formatPgnDate } from './gameExport';
+import { formatPgnDate } from './pgnDate';
 
 /** Uses `formatPgnDate` so the filename agrees with the `[Date]` tag. */
 export function pgnDownloadFilename(

@@ -1,5 +1,5 @@
 import type { SavedGame } from './gameLibrary';
-import { downloadTextFile } from './gameExport';
+import { downloadTextFile } from './fileOutput';
 
 /** Keep a retained record portable even when storage or legal replay refuses it. */
 export function downloadRecoveryGame(game: SavedGame, filename: string): boolean {

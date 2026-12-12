@@ -1,0 +1,23 @@
+/** Loaders for the on-demand parts in `LazyComponents`, and their idle-time preload. */
+import { deferredUtilityModules } from '../utils/lazyModules';
+
+export const deferredUiLoaders = {
+  notices: () => import('./shell/NoticeStack'),
+  gameOver: () => import('./GameOverModal'),
+  practice: () => import('./StudyPracticeDialog'),
+  recovery: () => import('./AutoSaveRecoveryModal'),
+  actionMenu: () => import('./BoardActionMenu'),
+};
+
+let preloaded = false;
+/** Fetch every deferred part once the browser has nothing better to do. */
+export function preloadDeferredUi(): void {
+  if (preloaded || typeof window === 'undefined') return;
+  preloaded = true;
+  const run = () => {
+    for (const load of Object.values(deferredUiLoaders)) void load().catch(() => undefined);
+    for (const module of deferredUtilityModules) void module.load().catch(() => undefined);
+  };
+  if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 4000 });
+  else globalThis.setTimeout(run, 1500);
+}

@@ -12,7 +12,7 @@ import { pieceLabel } from '../../utils/pieceStyle';
 import type { Dispatch, MouseEvent, MutableRefObject, ReactNode, RefObject, SetStateAction } from 'react';
 import { IconRefresh, IconLibrary, IconPlay, IconPause, IconMore, IconNote, IconSkipBack, IconSpark, IconX, IconCheck, IconCopy, IconSave, IconDownload, IconLink, IconArrow, IconFlip, IconSearch, IconSettings, IconBot, IconChevronLeft, IconChevronRight, IconSkipForward } from '../icons';
 import { isComposingKey } from '../../utils/keyboard';
-import { BoardActionMenu } from '../BoardActionMenu';
+import { LazyBoardActionMenu as BoardActionMenu } from '../LazyComponents';
 import { EvalBar } from '../Board/EvalBar';
 import { Board } from '../Board/Board';
 import { DeferredPhoneEngineStrip } from '../DeferredAnalysisPanels';

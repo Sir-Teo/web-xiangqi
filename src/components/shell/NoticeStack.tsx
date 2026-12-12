@@ -1,7 +1,7 @@
 import type { Dispatch, FocusEvent, RefObject, SetStateAction } from 'react';
 import { downloadRecoveryGame } from '../../utils/recoveryDownload';
 import { IconX } from '../icons';
-import { downloadTextFile } from '../../utils/gameExport';
+import { downloadTextFile } from '../../utils/fileOutput';
 import type { RecoveryProblem } from '../../utils/autoSaveDrafts';
 import type { RecoveryState } from '../../utils/autoSaveDrafts';
 import type { SavedMoveTreeNode } from '../../utils/gameLibrary';

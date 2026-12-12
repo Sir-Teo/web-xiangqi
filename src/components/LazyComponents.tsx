@@ -1,0 +1,42 @@
+/**
+ * Parts of the page that appear only after something happens: a game ends, a notice is
+ * raised, a dialog or menu opens. Each loads as its own chunk, so startup carries none of
+ * them; `preloadDeferredUi` fetches them once the page is idle, so they are ready before
+ * they are needed and appear without a gap.
+ */
+import { lazy, Suspense, type ComponentProps } from 'react';
+import type { NoticeStackProps } from './shell/NoticeStack';
+import { LazyPanelBoundary } from './LazyPanelBoundary';
+import { deferredUiLoaders as loaders } from './deferredUi';
+
+const Notices = lazy(() => loaders.notices().then(module => ({ default: module.NoticeStack })));
+const GameOver = lazy(() => loaders.gameOver().then(module => ({ default: module.GameOverModal })));
+const Practice = lazy(() => loaders.practice().then(module => ({ default: module.StudyPracticeDialog })));
+const Recovery = lazy(() => loaders.recovery().then(module => ({ default: module.AutoSaveRecoveryModal })));
+const ActionMenu = lazy(() => loaders.actionMenu().then(module => ({ default: module.BoardActionMenu })));
+
+/** The stack's row stays in the layout; its notices load the first time one is raised. */
+export function LazyNoticeStack(props: NoticeStackProps) {
+  const empty = <div className="app-notice-stack" />;
+  const anyNotice = Boolean(props.discardedAutoSave || props.libraryUndo || props.deleteUndo || props.moveCapacityError
+    || (props.saveFailedToast && props.librarySaveError) || (props.recoveryProblems.length > 0 && !props.autoSaveRecovery)
+    || props.autoSaveIssue || props.emptySavedStudy);
+  if (!anyNotice) return empty;
+  return <LazyPanelBoundary fallback={empty}><Suspense fallback={empty}><Notices {...props} /></Suspense></LazyPanelBoundary>;
+}
+
+export function LazyGameOverModal(props: ComponentProps<typeof GameOver>) {
+  return <LazyPanelBoundary><Suspense fallback={null}><GameOver {...props} /></Suspense></LazyPanelBoundary>;
+}
+
+export function LazyStudyPracticeDialog(props: ComponentProps<typeof Practice>) {
+  return <LazyPanelBoundary><Suspense fallback={null}><Practice {...props} /></Suspense></LazyPanelBoundary>;
+}
+
+export function LazyAutoSaveRecoveryModal(props: ComponentProps<typeof Recovery>) {
+  return <LazyPanelBoundary><Suspense fallback={null}><Recovery {...props} /></Suspense></LazyPanelBoundary>;
+}
+
+export function LazyBoardActionMenu(props: ComponentProps<typeof ActionMenu>) {
+  return <LazyPanelBoundary><Suspense fallback={null}><ActionMenu {...props} /></Suspense></LazyPanelBoundary>;
+}

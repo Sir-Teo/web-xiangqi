@@ -1,4 +1,4 @@
-import type { CommandPaletteModal } from './CommandPaletteModal';
+import type { PaletteContext } from './paletteCommands';
 import type { SettingsDialogProps } from './SettingsDialog';
 import type { NewGameDialogProps } from './NewGameDialog';
 import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode, type ComponentProps } from 'react';
@@ -11,7 +11,7 @@ import { useI18n } from '../i18n/react';
 import './DeferredDialogs.css';
 import '../i18n/messages/en/dialogsStartup';
 
-const Commands = lazy(() => import('./CommandPaletteModal').then(module => ({ default: module.CommandPaletteModal })));
+const Commands = lazy(() => import('./CommandPaletteHost').then(module => ({ default: module.CommandPaletteHost })));
 const Editor = lazy(() => import('./Board/BoardEditor').then(module => ({ default: module.BoardEditor })));
 const Lessons = lazy(() => import('./RuleLessons').then(module => ({ default: module.RuleLessons })));
 const Settings = lazy(() => import('./SettingsDialog').then(module => ({ default: module.SettingsDialog })));
@@ -77,7 +77,8 @@ export function DeferredNewGameDialog(props: NewGameDialogProps) {
   return <DeferredDialog title="dlg.newGame.label" onClose={props.closeNewGameMenu}><NewGame {...props} /></DeferredDialog>;
 }
 
-export function DeferredCommandPalette(props: ComponentProps<typeof CommandPaletteModal>) {
-  if (!props.open) return null;
-  return <DeferredDialog title="top.commands" onClose={props.onClose}><Commands {...props} /></DeferredDialog>;
+/** `context` is null while the palette is closed, so App builds it only while open. */
+export function DeferredCommandPalette({ context, onClose }: { context: PaletteContext | null; onClose: () => void }) {
+  if (!context) return null;
+  return <DeferredDialog title="top.commands" onClose={onClose}><Commands context={context} onClose={onClose} /></DeferredDialog>;
 }

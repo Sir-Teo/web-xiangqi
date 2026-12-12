@@ -15,7 +15,6 @@ import { evaluationKindOverride, formatEvaluationText, type EvaluationScoreKind 
 import { captureStudyAnalysis, sameStudyAnalysis } from './utils/studyAnalysis';
 import { type StudyNotesViewState } from './components/StudyNotes';
 import { collectStudyNotes } from './utils/studyNotes';
-import { StudyPracticeDialog } from './components/StudyPracticeDialog';
 import { normalizeGameMetadata } from './utils/gameMetadata';
 import type { LibrarySearchFocusRequest, LibraryViewState } from './components/Library/LibraryPanel';
 import { readStorage, writeStorage } from './utils/storage';
@@ -94,24 +93,22 @@ import {
 
 import type { HistoricalGame } from './utils/historicalGames';
 import { useGameReview } from './hooks/useGameReview';
-import { GameOverModal } from './components/GameOverModal';
-import { AutoSaveRecoveryModal } from './components/AutoSaveRecoveryModal';
-import { exportPgn, exportPgnTree, copyToClipboard, downloadTextFile } from './utils/gameExport';
+import { LazyAutoSaveRecoveryModal as AutoSaveRecoveryModal, LazyGameOverModal as GameOverModal, LazyNoticeStack as NoticeStack, LazyStudyPracticeDialog as StudyPracticeDialog } from './components/LazyComponents';
+import { preloadDeferredUi } from './components/deferredUi';
+import { copyToClipboard, downloadTextFile } from './utils/fileOutput';
+import { gameExportModule } from './utils/lazyModules';
 import { formatMoveRecordTitle, formatUciMove } from './utils/moveNotation';
 import { normalizeMoveComment } from './utils/moveComment';
 import { passMoveFen } from './utils/threatPosition';
 import { isDrillSuccess, judgeCompletedDrillAttempt, judgeDrillAttempt, orderDrillMoments } from './utils/mistakeDrill';
 import type { XqfRecord } from './utils/xqf';
-import { PIECE_STYLE_DESCRIPTIONS, type PieceStyle } from './utils/pieceStyle';
+import type { PieceStyle } from './utils/pieceStyle';
 import { formatRecordText } from './utils/recordText';
 import { useCloudBook } from './hooks/useCloudBook';
 import { useCloudRule } from './hooks/useCloudRule';
 import { useCloudPv } from './hooks/useCloudPv';
 import { CLOUD_BOOK_SITE_NAME} from './utils/cloudBook';
 import {
-  NOTATION_STYLES,
-  NOTATION_STYLE_DESCRIPTIONS,
-  NOTATION_STYLE_LABELS,
   boardBeforeRecord,
   formatLineInStyle,
   formatLineTokensInStyle,
@@ -150,7 +147,7 @@ import {
 } from './utils/analysisActivity';
 import { describeShareLinkFailure, shareLinkHeadline, type ShareLinkFailure } from './utils/shareLinkNotice';
 import { DeferredCommandPalette as CommandPaletteModal } from './components/DeferredDialogs';
-import type { Command } from './utils/commandPalette';
+import type { PaletteContext } from './components/paletteCommands';
 import { SAVE_STUDY_ARIA_KEYSHORTCUTS, saveStudyShortcutLabel } from './utils/commandPalette';
 import {
   extractUciMoveLine,
@@ -201,7 +198,6 @@ import { nodeLabel } from './utils/moveBreadcrumb';
 import { TopBar } from './components/shell/TopBar';
 import { MobileTabBar } from './components/shell/MobileTabBar';
 import { BottomBar } from './components/shell/BottomBar';
-import { NoticeStack } from './components/shell/NoticeStack';
 import { RightPanel } from './components/shell/RightPanel';
 import { MobileAnalysisNav } from './components/shell/MobileAnalysisNav';
 import { BoardStage } from './components/shell/BoardStage';
@@ -232,26 +228,6 @@ const DEFAULT_LEFT_PANEL_WIDTH = DEFAULT_PANEL_WIDTH;
 /** Saved mistakes asked in one sitting, at most. */
 const PUZZLE_SESSION_SIZE = 10;
 const DEFAULT_RIGHT_PANEL_WIDTH = DEFAULT_PANEL_WIDTH;
-/**
- * Palette labels spelled out: "中文" alone is opaque in a palette row and did not
- * match a search for "chinese".
- */
-const NOTATION_PALETTE_LABELS: Record<XiangqiNotationStyle, string> = {
-  uci: 'Write moves in coordinates (UCI)',
-  wxf: 'Write moves in WXF letters',
-  chinese: 'Write moves in Chinese (\u4e2d\u6587)',
-};
-
-/**
- * Extra search words; the in-use style's description says "in use" instead, so these
- * keep it findable.
- */
-const NOTATION_STYLE_KEYWORDS: Record<XiangqiNotationStyle, string[]> = {
-  uci: ['coordinates', 'engine', 'h2e2', 'uci', 'algebraic'],
-  wxf: ['letters', 'wxf', 'federation', 'english', 'c2=5'],
-  chinese: ['chinese', 'characters', 'hanzi', '\u4e2d\u6587', '\u70ae\u4e8c\u5e73\u4e94'],
-};
-
 /**
  * One line about the picked-up piece in coach mode, naming the restrictions the
  * rules engine enforces on it.
@@ -1268,6 +1244,9 @@ function App() {
   useLayoutEffect(() => {
     document.documentElement.style.setProperty('--right-panel-w', rightWidth + 'px');
   }, [rightWidth]);
+
+  // Notices, end-of-game and other on-demand parts load once the page is idle.
+  useEffect(() => { preloadDeferredUi(); }, []);
 
   // Enable the width transition (for dragging) only a frame after first paint.
   useLayoutEffect(() => {
@@ -2667,7 +2646,11 @@ function App() {
     closeNewGameMenu();
   }, [applyMode, closeNewGameMenu, newGameForm]);
 
-  const buildCurrentPgn = useCallback(() => {
+  /** The PGN, `null` when there is nothing to export, `false` when the exporter failed to load. */
+  const buildCurrentPgn = useCallback(async (): Promise<string | null | false> => {
+    const exporter = gameExportModule.get() ?? await gameExportModule.load().catch(() => null);
+    if (!exporter) return false;
+    const { exportPgn, exportPgnTree } = exporter;
     if (hasMoveTreeMoves && (mainLinePinned || hasStudyBranches || currentMoveIndex < 0)) {
       return exportPgnTree(treeNodes, rootNodeId, {
         mainLineNodeIds: activeLineNodeIds,
@@ -2701,7 +2684,9 @@ function App() {
     const request = ++exportRequestRef.current;
     clearToastTimer(copiedToastTimerRef);
     setCopiedToast(false);
-    const pgn = buildCurrentPgn();
+    const pgn = await buildCurrentPgn();
+    if (request !== exportRequestRef.current) return;
+    if (pgn === false) { showExportFailure('copy-pgn'); return; }
     if (!pgn) return;
     const ok = await copyToClipboard(pgn);
     if (request !== exportRequestRef.current) return;
@@ -2720,11 +2705,13 @@ function App() {
     }, 2000);
   }, [buildCurrentPgn, clearExportFailure, showExportFailure]);
 
-  const handleDownloadPgn = useCallback(() => {
-    exportRequestRef.current++;
+  const handleDownloadPgn = useCallback(async () => {
+    const request = ++exportRequestRef.current;
     clearToastTimer(downloadedPgnTimerRef);
     setDownloadedPgnToast(false);
-    const pgn = buildCurrentPgn();
+    const pgn = await buildCurrentPgn();
+    if (request !== exportRequestRef.current) return;
+    if (pgn === false) { showExportFailure('download-pgn'); return; }
     if (!pgn) return;
     const ok = downloadTextFile(
       pgnDownloadFilename(exportOpeningName),
@@ -4160,337 +4147,6 @@ function App() {
       if (input && input === document.activeElement) input.scrollIntoView({ block: 'center', inline: 'nearest' });
     }, 0);
   }, [isAiTurn, moveCommentTarget, openAnalysisPanel, pause, paused]);
-  const paletteCommands = useMemo<Command[]>(() => [
-    { id: 'start-engine-analysis', label: 'Start engine analysis', keywords: ['download', 'pikafish', 'activate'],
-      hint: 'Downloads about 53 MB on first use', disabled: engineEnabled, run: startEngineAnalysis },
-    { id: 'new-game', label: 'New game', keywords: ['restart', 'reset'], run: () => { resetGame(); } },
-    { id: 'library', label: 'Library', hint: 'Saved games', keywords: ['open', 'load'], run: openLibraryPanel },
-    { id: 'search-library', label: 'Search library', hint: 'Find saved games, players, moves or notes', keywords: ['find', 'saved', 'filter'], run: () => {
-      openLibraryPanel();
-      setLibrarySearchRequest({ source: dialogLauncherRef.current });
-    } },
-    {
-      id: 'save-game',
-      label: 'Save game',
-      hint: canSaveCurrentPosition ? undefined : 'Play a move or set up a position first',
-      keywords: ['store', 'keep'],
-      shortcut: loadedSavedStudy ? undefined : saveStudyShortcutLabel(),
-      disabled: !canSaveCurrentPosition,
-      run: handleSaveGame,
-    },
-    {
-      id: 'update-saved-study', label: 'Update saved study',
-      hint: loadedSavedStudy ? (savingWouldDropTheReview ? 'Replace the opened study; its different-line review will not be included' : 'Replace the opened study with this board and its variations') : 'Load or save a study first',
-      keywords: ['replace', 'overwrite', 'library'], disabled: !loadedSavedStudy || !canSaveCurrentPosition,
-      shortcut: loadedSavedStudy ? saveStudyShortcutLabel() : undefined,
-      run: handleUpdateSavedStudy,
-    },
-    {
-      id: 'review-game',
-      label: 'Review game',
-      hint: canStartReview ? undefined : reviewStartTitle,
-      keywords: ['accuracy', 'blunders', 'report'],
-      disabled: !canStartReview,
-      run: startGameReview,
-    },
-    {
-      id: 'copy-pgn',
-      label: 'Copy PGN',
-      hint: canExportCurrentLine ? undefined : 'Play or import a line first',
-      keywords: ['clipboard', 'export'],
-      disabled: !canExportCurrentLine,
-      run: () => { void handleCopyPgn(); },
-    },
-    {
-      id: 'download-pgn',
-      label: 'Export PGN',
-      hint: canExportCurrentLine ? undefined : 'Play or import a line first',
-      keywords: ['download', 'file', 'save'],
-      disabled: !canExportCurrentLine,
-      run: handleDownloadPgn,
-    },
-    {
-      id: 'import-record',
-      label: 'Import a game record',
-      hint: 'Paste WXF, Chinese or coordinate moves',
-      keywords: ['paste', 'load', 'open', 'pgn', 'wxf', 'uci', 'record', 'moves', 'line', 'notation', '\u68cb\u8c31'],
-      run: () => {
-        openNewGameMenu();
-        newGameInitialFocus.current = 'import';
-      },
-    },
-    {
-      id: 'setup-position',
-      label: 'Set up a position',
-      hint: 'Place the pieces by hand',
-      keywords: ['editor', 'board', 'compose', 'endgame', 'fen', 'edit'],
-      run: () => { setShowSettings(false); setEditorGameMode(null); setShowBoardEditor(true); },
-    },
-    {
-      id: 'learn-rules', label: 'Learn the rules', hint: 'Nine guided board exercises',
-      keywords: ['beginner', 'lesson', 'practice', 'learn', 'tutorial'],
-      run: () => { setShowSettings(false); setShowRuleLessons(true); },
-    },
-    {
-      id: 'write-note',
-      label: 'Write a note on this move',
-      hint: moveCommentTarget
-        ? `Your own note on ${moveCommentTarget}, kept apart from the review's`
-        : 'Step to a move first',
-      keywords: ['comment', 'annotate', 'study', 'remark', '注释'],
-      disabled: !moveCommentTarget,
-      run: openMoveCommentEditor,
-    },
-    {
-      id: 'find-study-notes',
-      label: 'Find study notes',
-      hint: studyNotes.length ? 'Search notes in every variation and jump to a position' : 'Write or import a note first',
-      keywords: ['search', 'comment', 'annotation', 'variation', '注释'],
-      disabled: !studyNotes.length,
-      run: () => {
-        const request = ++studyEditorFocusRequestRef.current;
-        const source = dialogLauncherRef.current;
-        openAnalysisPanel('tree');
-        window.setTimeout(() => {
-          if (request !== studyEditorFocusRequestRef.current
-            || document.querySelector('[role="dialog"][aria-modal="true"]')) return;
-          const input = document.getElementById('study-notes-search') as HTMLInputElement | null;
-          const active = document.activeElement;
-          if (active !== document.body && active !== source && active !== input) return;
-          const details = document.getElementById('study-notes') as HTMLDetailsElement | null;
-          if (details) details.open = true;
-          input?.focus(); input?.select();
-        }, 0);
-      },
-    },
-    {
-      id: 'copy-record',
-      label: `Copy record in ${NOTATION_STYLE_LABELS[notationStyle]}`,
-      hint: canCopyRecord ? 'Numbered moves, one pair per line' : 'Play or import a line first',
-      keywords: ['notation', 'chinese', 'wxf', 'text', 'clipboard', '棋谱', 'export'],
-      disabled: !canCopyRecord,
-      run: () => { void handleCopyRecord(); },
-    },
-    {
-      id: 'keep-best-line',
-      label: 'Keep best engine line',
-      hint: canKeepBestLine ? 'Add the full line without moving the board' : 'Wait for a new engine line to keep',
-      keywords: ['variation', 'study', 'store', 'retain', 'analysis'],
-      disabled: !canKeepBestLine,
-      run: () => { if (topAnalysisPv) handleKeepPvLine(topAnalysisPv.moves); },
-    },
-    {
-      id: 'copy-link',
-      label: 'Copy link',
-      hint: canShareCurrentPosition ? undefined : 'Play a move or set up a position first',
-      keywords: ['share', 'url'],
-      disabled: !canShareCurrentPosition,
-      run: () => { void handleCopyShareLink(); },
-    },
-    {
-      id: 'pin-study-main-line', label: 'Set this as study main line',
-      hint: 'Keep this line first in saved studies and PGN', keywords: ['promote', 'variation', 'pin', 'mainline'],
-      disabled: !canPinStudyMainLine, run: pinActiveStudyLine,
-    },
-    {
-      id: 'open-study-main-line', label: 'Go to study main line',
-      keywords: ['mainline', 'return'], disabled: !mainLinePinned || studyControlsDisabled || viewingStudyMainLine,
-      run: openStudyMainLine,
-    },
-    {
-      id: 'unpin-study-main-line', label: 'Let PGN follow the selected line',
-      hint: 'Clear the fixed main-line choice; keep every move', keywords: ['unpin', 'mainline', 'clear'],
-      disabled: !mainLinePinned || studyControlsDisabled, run: unpinMainLine,
-    },
-    {
-      id: 'deep-dive',
-      label: deepDiveActive ? 'Stop deep search' : 'Go deep on this position',
-      hint: deepDiveActive
-        ? undefined
-        : canDeepDive ? (deepSearchMode === 'infinite' ? 'Until stopped' : `Up to ${Math.round(deepDiveBudget.moveTimeMs / 1000)}s`) : 'Analysis engine only',
-      keywords: ['deep', 'search', 'think', 'analyse', 'analyze', 'depth', 'infinite'],
-      shortcut: 'D',
-      disabled: !deepDiveActive && !canDeepDive,
-      run: () => { if (deepDiveActive) stopDeepDive(); else runDeepDive(); },
-    },
-    {
-      id: 'compare-candidates',
-      label: 'Compare candidate moves',
-      hint: canCompareCandidates ? 'Choose up to five legal moves to analyze' : 'Available with the analysis engine ready',
-      keywords: ['candidate', 'compare', 'searchmoves', 'what if', 'analysis'],
-      disabled: !canCompareCandidates,
-      run: openCandidatePicker,
-    },
-    {
-      id: 'show-threat',
-      label: threatActive ? 'Stop showing the threat' : 'Show the threat',
-      hint: threatActive
-        ? 'Back to analysing the position as it stands'
-        : canShowThreat
-          ? `Let ${sideToMove === 'w' ? 'Black' : 'Red'} move first`
-          : threatFen ? 'Analysis engine only' : `${sideToMoveLabel} is in check`,
-      keywords: ['threat', 'null', 'pass', 'opponent', 'danger', 'attack', 'idea'],
-      shortcut: 'X',
-      disabled: !threatActive && !canShowThreat,
-      run: () => { if (threatActive) stopThreat(); else runThreatSearch(); },
-    },
-    {
-      id: 'hint',
-      label: 'Hint',
-      hint: aiPlayActive
-        ? (canHint ? 'What the engine would play for you' : isAiTurn ? 'Wait for your turn' : 'Not right now')
-        : 'Only while playing against the engine',
-      keywords: ['help', 'suggest', 'stuck', 'best move', 'coach'],
-      shortcut: 'H',
-      disabled: !canHint,
-      run: runHint,
-    },
-    {
-      id: 'play-best-move',
-      label: "Play the engine's move",
-      hint: canPlayBestMove && topAnalysisPv?.moves[0]
-        ? formatLineInStyle(board, [topAnalysisPv.moves[0]], notationStyle, 1)
-        : engineEnabled ? 'No engine move yet' : 'Analysis engine only',
-      keywords: ['best', 'engine', 'first', 'line', 'space'],
-      shortcut: 'Space',
-      disabled: !canPlayBestMove,
-      run: () => { if (topAnalysisPv) handlePlayPvLine(topAnalysisPv.moves, 1); },
-    },
-    {
-      id: 'learn-from-mistakes',
-      label: 'Learn from your mistakes',
-      hint: canStartDrill
-        ? `${drillMoments.length} ${drillMoments.length === 1 ? 'moment' : 'moments'} to find a better move for`
-        : reviewStatus === 'done' ? 'The review found nothing to learn from' : 'Run a review first',
-      keywords: ['drill', 'quiz', 'practice', 'blunder', 'train', 'puzzle', 'find'],
-      disabled: !canStartDrill,
-      run: () => { setAnalysisTab('review'); startMistakeDrill(); },
-    },
-    {
-      id: 'take-back',
-      label: 'Take back',
-      hint: aiPlayActive
-        ? (canTakeBack ? (takeBackPlies === 1 ? 'Your last move, before the engine answers it' : 'Your last move and the engine\'s reply') : 'Nothing to take back')
-        : 'Only while playing against the engine',
-      keywords: ['undo', 'retract', 'oops', 'back'],
-      disabled: !canTakeBack,
-      run: handleTakeBack,
-    },
-    {
-      id: 'play-from-here',
-      label: 'Play from this position',
-      hint: canPlayFromHere ? 'You take the side to move' : 'Play a move or set up a position first',
-      keywords: ['practice', 'try', 'again', 'continue', 'engine', 'opponent', 'retry'],
-      disabled: !canPlayFromHere,
-      run: playFromHere,
-    },
-    {
-      id: 'cloud-book',
-      label: cloudBookEnabled ? 'Turn the cloud book off' : 'Turn the cloud book on',
-      hint: cloudBookEnabled ? undefined : `Looks each position up on ${CLOUD_BOOK_SITE_NAME}`,
-      keywords: ['chessdb', 'opening', 'database', 'online', 'book', '云库'],
-      run: () => setCloudBookEnabled((enabled) => !enabled),
-    },
-    { id: 'flip-board', label: 'Flip board', keywords: ['orientation', 'turn', 'rotate', 'side'], shortcut: 'F', run: () => setOrientation((side) => side === 'red' ? 'black' : 'red') },
-    {
-      id: 'toggle-arrows',
-      label: showArrows ? 'Hide arrows and markers' : 'Show arrows and markers',
-      hint: showArrows
-        ? 'Leaves the board bare: no engine suggestions, no last move, none of your own drawings'
-        : 'The engine\'s suggestions, the last move, and anything you have drawn',
-      keywords: ['arrow', 'marker', 'overlay', 'highlight', 'draw', 'annotation', 'clutter', 'clean', '\u7bad\u5934'],
-      run: () => setShowArrows((shown) => !shown),
-    },
-    {
-      id: 'clear-board-markers',
-      label: 'Clear drawn arrows and highlights',
-      hint: userArrows.length || userHighlights.length
-        ? 'Remove your drawings; keep engine arrows and the last move'
-        : 'No drawings to clear',
-      keywords: ['erase', 'remove', 'marker', 'annotation', 'drawing', 'clean'],
-      disabled: !userArrows.length && !userHighlights.length,
-      run: clearBoardMarkers,
-    },
-    /** One command per notation, named so it is findable; the one in use is listed disabled. */
-    ...NOTATION_STYLES.map((style) => ({
-      id: `notation-${style}`,
-      label: NOTATION_PALETTE_LABELS[style],
-      hint: notationStyle === style
-        ? `Already in use. ${NOTATION_STYLE_DESCRIPTIONS[style]}`
-        : NOTATION_STYLE_DESCRIPTIONS[style],
-      keywords: ['notation', 'moves', 'record', 'style', 'write', ...NOTATION_STYLE_KEYWORDS[style]],
-      disabled: notationStyle === style,
-      run: () => setNotationStyle(style),
-    })),
-    {
-      id: 'piece-style',
-      label: pieceStyle === 'letters' ? 'Draw the pieces as characters' : 'Draw the pieces as letters',
-      hint: pieceStyle === 'letters' ? PIECE_STYLE_DESCRIPTIONS.traditional : PIECE_STYLE_DESCRIPTIONS.letters,
-      keywords: ['pieces', 'glyph', 'chinese', 'wxf', 'beginner', 'set', 'style'],
-      run: () => setPieceStyle((style) => (style === 'letters' ? 'traditional' : 'letters')),
-    },
-    {
-      id: 'toggle-sound',
-      label: soundEnabled ? 'Turn sound off' : 'Turn sound on',
-      hint: soundEnabled
-        ? 'Moves, captures and checks stop making a noise'
-        : 'A click for a move, a knock for a capture, a chime for check',
-      keywords: ['sound', 'audio', 'mute', 'unmute', 'silence', 'quiet', 'volume', 'effects', '\u58f0\u97f3'],
-      run: () => handleSoundToggle(!soundEnabled),
-    },
-    {
-      id: 'copy-fen',
-      label: 'Copy FEN',
-      keywords: ['position', 'clipboard', 'export'],
-      run: () => { void handleCopyFen(); },
-    },
-    {
-      id: 'restart-engine',
-      label: 'Restart engine',
-      hint: engineRequired ? undefined : 'Analysis engine only',
-      keywords: ['pikafish', 'reload', 'reboot', 'stuck'],
-      disabled: !engineRequired,
-      run: handleRestartEngine,
-    },
-    {
-      id: 'clear-hash',
-      label: 'Clear engine hash',
-      hint: isReady ? undefined : 'Engine is not ready',
-      keywords: ['transposition', 'table', 'cache', 'reset'],
-      disabled: !isReady,
-      run: handleClearEngineHash,
-    },
-    {
-      id: 'delete-from-here',
-      label: 'Delete this move and what follows',
-      hint: canDeleteCurrentMove ? 'Every branch under it goes too' : 'Nothing to delete at the start position',
-      keywords: ['remove', 'cut', 'prune', 'variation', 'truncate', 'undo'],
-      disabled: !canDeleteCurrentMove,
-      run: () => handleDeleteNode(currentNodeId),
-    },
-    {
-      id: 'tab-tree', label: 'Move tree', keywords: ['moves', 'variations'], shortcut: 'T',
-      run: () => openAnalysisPanel('tree'),
-    },
-    {
-      id: 'tab-review', label: 'Review panel', keywords: ['accuracy'], shortcut: 'R',
-      run: () => openAnalysisPanel('review'),
-    },
-    {
-      id: 'tab-engine', label: 'Engine panel', hint: engineEnabled ? undefined : 'Start analysis; about 53 MB on first use',
-      keywords: ['pikafish', 'depth', 'pv'], shortcut: 'E',
-      run: () => { startEngineAnalysis(); openAnalysisPanel('engine'); },
-    },
-    { id: 'panel-graph', label: 'Evaluation graph', keywords: ['chart', 'swing'], run: openGraphPanel },
-    { id: 'go-first', label: 'Go to start', keywords: ['first', 'beginning'], shortcut: '↑', run: goToFirstMove },
-    { id: 'go-last', label: 'Go to latest move', keywords: ['end', 'last'], shortcut: '↓', run: goToLatestMove },
-    { id: 'settings', label: 'Settings', keywords: ['preferences', 'engine', 'options'], run: () => setShowSettings(true) },
-  ], [startEngineAnalysis, openAnalysisPanel, studyControlsDisabled, canPinStudyMainLine, mainLinePinned, openStudyMainLine, pinActiveStudyLine, unpinMainLine, viewingStudyMainLine, canCompareCandidates, openCandidatePicker, canKeepBestLine, handleKeepPvLine, aiPlayActive, board, canCopyRecord, showArrows, soundEnabled, handleSoundToggle, canDeepDive, canPlayBestMove, canStartDrill, canTakeBack, drillMoments.length, handlePlayPvLine, handleTakeBack, pieceStyle, takeBackPlies, topAnalysisPv, moveCommentTarget, canDeleteCurrentMove, canExportCurrentLine, canHint, canPlayFromHere, canShowThreat, canStartReview, cloudBookEnabled, currentNodeId, handleCopyRecord, handleDeleteNode, isAiTurn, notationStyle, playFromHere, reviewStartTitle, reviewStatus, runHint, startMistakeDrill, canSaveCurrentPosition, canShareCurrentPosition, deepDiveActive, deepSearchMode,
-      runThreatSearch, sideToMove, sideToMoveLabel, stopThreat, threatActive, threatFen,
-      deepDiveBudget.moveTimeMs, engineEnabled, engineRequired, goToFirstMove, goToLatestMove, handleClearEngineHash,
-      handleCopyFen, handleCopyPgn, handleCopyShareLink, handleDownloadPgn, handleRestartEngine,
-      handleSaveGame, handleUpdateSavedStudy, loadedSavedStudy, savingWouldDropTheReview, isReady, openGraphPanel, openLibraryPanel, openNewGameMenu, resetGame, runDeepDive, startGameReview,
-      stopDeepDive, studyNotes.length, clearBoardMarkers, userArrows.length, userHighlights.length, openMoveCommentEditor])
   const handleLoadGame = useCallback((game: SavedGame, initialPly?: number, openPrimaryLine = false, selectedMoves?: string[], selectedPath?: number[]) => {
     initialPly ??= selectedMoves?.length === 0 ? 0 : selectedMoves || openPrimaryLine ? undefined : game.cursorPly;
     if (selectedMoves && !moveTreeContainsLine(game.moveTree, selectedMoves)) return false;
@@ -5063,6 +4719,27 @@ function App() {
     </button>
   ) : null;
 
+  /** Built only while the palette is open; its commands load with the palette. */
+  const paletteContext: PaletteContext | null = showCommandPalette ? {
+    board, sideToMove, currentNodeId, notationStyle, pieceStyle, showArrows, soundEnabled, cloudBookEnabled,
+    engineEnabled, engineRequired, isReady, aiPlayActive, isAiTurn, loadedSavedStudy: !!loadedSavedStudy,
+    savingWouldDropTheReview, canSaveCurrentPosition, canShareCurrentPosition, canExportCurrentLine, canCopyRecord,
+    canStartReview, reviewStartTitle, reviewStatus, moveCommentTarget, studyNoteCount: studyNotes.length,
+    canKeepBestLine, topAnalysisMoves: topAnalysisPv?.moves ?? null, canPinStudyMainLine, mainLinePinned: !!mainLinePinned,
+    studyControlsDisabled, viewingStudyMainLine, deepDiveActive, canDeepDive, deepSearchInfinite: deepSearchMode === 'infinite',
+    deepDiveMoveTimeMs: deepDiveBudget.moveTimeMs, canCompareCandidates, threatActive, canShowThreat, hasThreatFen: !!threatFen,
+    canHint, canPlayBestMove, canStartDrill, drillMomentCount: drillMoments.length, canTakeBack, takeBackPlies,
+    canPlayFromHere, hasUserMarkers: userArrows.length > 0 || userHighlights.length > 0, canDeleteCurrentMove,
+    dialogLauncherRef, newGameInitialFocus, studyEditorFocusRequestRef,
+    startEngineAnalysis, resetGame, openLibraryPanel, setLibrarySearchRequest, handleSaveGame, handleUpdateSavedStudy,
+    startGameReview, handleCopyPgn, handleDownloadPgn, openNewGameMenu, setShowSettings, setEditorGameMode,
+    setShowBoardEditor, setShowRuleLessons, openMoveCommentEditor, openAnalysisPanel, handleCopyRecord, handleKeepPvLine,
+    handleCopyShareLink, pinActiveStudyLine, openStudyMainLine, unpinMainLine, stopDeepDive, runDeepDive,
+    openCandidatePicker, stopThreat, runThreatSearch, runHint, handlePlayPvLine, setAnalysisTab, startMistakeDrill,
+    handleTakeBack, playFromHere, setCloudBookEnabled, setOrientation, setShowArrows, clearBoardMarkers,
+    setNotationStyle, setPieceStyle, handleSoundToggle, handleCopyFen, handleRestartEngine, handleClearEngineHash,
+    handleDeleteNode, openGraphPanel, goToFirstMove, goToLatestMove,
+  } : null;
   const studySaveControl = <button type="button" className={isMobile ? 'mobile-tab-bar-btn study-save-control' : 'gc-pill study-save-control'}
     data-testid="study-save-status" disabled={!canSaveCurrentPosition}
     aria-labelledby={isMobile ? 'study-save-action' : undefined}
@@ -5708,8 +5385,7 @@ function App() {
       />
 
       <CommandPaletteModal
-        open={showCommandPalette}
-        commands={paletteCommands}
+        context={paletteContext}
         onClose={() => setShowCommandPalette(false)}
       />
 
