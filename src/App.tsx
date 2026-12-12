@@ -207,7 +207,8 @@ import { MobileAnalysisNav } from './components/shell/MobileAnalysisNav';
 import { BoardStage } from './components/shell/BoardStage';
 import { LeftPanel } from './components/shell/LeftPanel';
 import { useIncomingFiles } from './hooks/useIncomingFiles';
-import { boardImageCommands, runBoardImage, type BoardImageAction } from './utils/boardImageCommand';
+import { runBoardImage, type BoardImageAction } from './utils/boardImageCommand';
+import { boardImageCommands } from './utils/boardImagePalette';
 
 /**
  * The app's single mobile breakpoint, shared with the CSS mobile queries. Short
