@@ -8020,6 +8020,7 @@ summary:active {
   font-weight: 700;
   line-height: 0.95rem;
   text-align: center;
+  flex-shrink: 0;
 }
 
 /* Six analysis tabs: under 360px the icons go so the labels stay on one row. */
@@ -8155,6 +8156,11 @@ summary:active {
   flex-shrink: 0;
   width: 0.9rem;
   height: 0.9rem;
+}
+
+/* The due count takes the Train tab's icon slot, so a narrow column cannot clip it. */
+[data-layout="two-column"] .mobile-tab-btn:has(> .tab-count) > svg {
+  display: none;
 }
 
 [data-layout="two-column"] .mobile-tab-btn.active {

@@ -5089,6 +5089,7 @@ function App() {
           workspaceMode={workspaceMode}
           startEngineAnalysis={startEngineAnalysis}
           setLeftPanelTab={setLeftPanelTab}
+          dueMistakeCount={dueMistakeCount}
         />
 
         <RightPanel
