@@ -2147,6 +2147,11 @@ async function assertDesktopBoardLayout(page, viewport) {
     timeout: 60000,
   });
   await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
+  // Below 1,200px the graph waits behind its tab in the one side column (utils/layoutMode).
+  if (await page.locator('.app-shell[data-layout="two-column"]').count()) {
+    await page.getByTestId("mobile-analysis-tab-graph").click();
+    await page.locator(".winrate-graph").waitFor({ timeout: 10000 });
+  }
   await page.waitForTimeout(500);
 
   const layout = await page.evaluate(() => {
@@ -2335,6 +2340,10 @@ async function assertOpeningBookArrowsGuideBoard(page) {
     null,
     { timeout: 5000 }
   );
+  // Below 1,200px the book candidates wait behind the Graph tab in the one side column.
+  if (await page.locator('.app-shell[data-layout="two-column"]').count()) {
+    await page.getByTestId("mobile-analysis-tab-graph").click();
+  }
 
   const initial = await page.evaluate(() => {
     const bookArrows = Array.from(document.querySelectorAll(".board-arrow-book"));
