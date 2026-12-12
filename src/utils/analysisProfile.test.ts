@@ -14,6 +14,7 @@ import {
     resolveLiveAnalysisPolicy,
     threadsForCores,
     QUAD_CORE_DESKTOP_THREADS,
+    REVIEW_ALTERNATIVE_DEPTH,
     REVIEW_HASH_MB,
     REVIEW_SAFETY_CAP_MS,
     REVIEW_SEARCH_DEPTH,
@@ -460,6 +461,7 @@ describe('the review budget', () => {
         expect(new Set(policies.map((review) => review.tier)).size).toBe(3);
         for (const review of policies) {
             expect(review.base).toEqual(policies[0].base);
+            expect(review.alternative).toEqual(policies[0].alternative);
             expect(review.signature).toBe(policies[0].signature);
             expect(review.threads).toBe(REVIEW_THREADS);
             expect(review.hashMB).toBe(REVIEW_HASH_MB);
@@ -470,6 +472,8 @@ describe('the review budget', () => {
         const review = resolveReviewPolicy({ tier: 'low' });
         expect(review.base.depth).toBe(REVIEW_SEARCH_DEPTH);
         expect(review.base.goCmd).toBe(`go depth ${REVIEW_SEARCH_DEPTH} movetime ${REVIEW_SAFETY_CAP_MS}`);
+        expect(review.alternative.goCmd).toBe(`go depth ${REVIEW_ALTERNATIVE_DEPTH} movetime ${REVIEW_SAFETY_CAP_MS}`);
+        expect(REVIEW_ALTERNATIVE_DEPTH).toBeLessThanOrEqual(REVIEW_SEARCH_DEPTH);
         expect(REVIEW_THREADS).toBe(1);
     });
 });

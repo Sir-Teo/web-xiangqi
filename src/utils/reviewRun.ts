@@ -2,14 +2,15 @@ import type { ReviewPolicy } from './analysisProfile';
 import { mateDistanceFromScore, type EvaluationScoreKind } from './engineEvalReading';
 import { normalizeEvalForFen } from './engineScore';
 import type { ReviewPhase } from './engineTags';
-import type { ReviewEngineSummary } from './review';
+import { getWinningChancePercent, type ReviewEngineSummary } from './review';
+import { REVIEW_LABEL_THRESHOLDS } from './reviewLabels';
 import { legalMovesFrom, parseFenBoard, pieceSide, squareToUci, type Side } from './xiangqi';
 
 /**
  * The state of a running review: which positions are left to search and what the searches
  * found. Every position is searched once ('base'); when the move played from it was the
- * engine's first choice, it is searched again without that move ('alternative'), at the
- * same depth, to tell an only move from one of several good ones.
+ * engine's first choice, it is searched again without that move ('alternative'), a little
+ * shallower, to tell an only move from one of several good ones.
  */
 export type ReviewController = {
     active: boolean;
@@ -76,14 +77,14 @@ export function legalMovesForFen(fen: string): string[] {
  */
 export function takeNextReviewSearch(
     controller: ReviewController,
-    policy: Pick<ReviewPolicy, 'base'>,
+    policy: Pick<ReviewPolicy, 'base' | 'alternative'>,
 ): { nodeId: string; phase: ReviewPhase; goCmd: string } | null {
     const alternative = controller.alternativeQueue.shift();
     if (alternative) {
         controller.phase = 'alternative';
         controller.currentNodeId = alternative.nodeId;
         // `searchmoves` takes the rest of the line, so it goes last.
-        return { nodeId: alternative.nodeId, phase: 'alternative', goCmd: `${policy.base.goCmd} searchmoves ${alternative.searchMoves.join(' ')}` };
+        return { nodeId: alternative.nodeId, phase: 'alternative', goCmd: `${policy.alternative.goCmd} searchmoves ${alternative.searchMoves.join(' ')}` };
     }
     const nodeId = controller.baseQueue.shift();
     if (!nodeId) return null;
@@ -113,15 +114,19 @@ export interface ReviewSearchResult {
     score: number;
     scoreKind?: EvaluationScoreKind;
     lines: readonly ReviewSearchLine[];
-    depth: number;
 }
 
 /** Folds one finished search into the controller. */
-export function recordReviewSearch(controller: ReviewController, result: ReviewSearchResult): void {
+export function recordReviewSearch(
+    controller: ReviewController,
+    result: ReviewSearchResult,
+    policy: Pick<ReviewPolicy, 'base' | 'alternative'>,
+): void {
     controller.currentNodeId = null;
     controller.completed += 1;
     const score = normalizeEvalForFen(result.score, result.fen);
-    if (reviewSearchWasCapped(result.lines, result.depth, result.score, result.scoreKind)) controller.capped.add(result.nodeId);
+    const depth = result.phase === 'alternative' ? policy.alternative.depth : policy.base.depth;
+    if (reviewSearchWasCapped(result.lines, depth, result.score, result.scoreKind)) controller.capped.add(result.nodeId);
 
     if (result.phase === 'alternative') {
         if (result.child) controller.alternatives.set(result.child.nodeId, { score, ...(result.scoreKind ? { kind: result.scoreKind } : {}) });
@@ -135,6 +140,8 @@ export function recordReviewSearch(controller: ReviewController, result: ReviewS
     if (!result.child || !result.bestMove) return;
     controller.recommendations.set(result.child.nodeId, { bestMove: result.bestMove, bestLine: line });
     if (result.bestMove !== result.child.uci) return;
+    // Without it an only move loses more than the gap; a mover with no more than that left has none.
+    if (getWinningChancePercent(result.score, 'red') <= REVIEW_LABEL_THRESHOLDS.onlyMoveGap) return;
     const played = result.child.uci;
     const searchMoves = legalMovesForFen(result.fen).filter((move) => move !== played);
     if (searchMoves.length === 0) return;

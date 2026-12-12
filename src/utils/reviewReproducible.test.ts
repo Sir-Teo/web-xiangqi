@@ -126,7 +126,12 @@ async function reviewOnTier(input: DeviceProfileInput, allowSIMD = true) {
     const profile = detectDeviceTier(input);
     const boot = resolveEngineBootConfig(profile, { allowSIMD });
     const policy = resolveReviewPolicy(profile);
-    const testPolicy = { ...policy, base: { ...policy.base, depth: DEPTH, goCmd: policy.base.goCmd.replace(/\bdepth \d+/, `depth ${DEPTH}`) } };
+    const atDepth = (budget: typeof policy.base, depth: number) => ({ ...budget, depth, goCmd: budget.goCmd.replace(/\bdepth \d+/, `depth ${depth}`) });
+    const testPolicy = {
+        ...policy,
+        base: atDepth(policy.base, DEPTH),
+        alternative: atDepth(policy.alternative, DEPTH - (policy.base.depth - policy.alternative.depth)),
+    };
     const engine = await bootEngine(boot.variant, boot.threads, boot.hashMB);
     // The reader was analysing before the review, on this device's threads and table.
     await search(engine, [makeEnginePositionCommand(START_POSITION_FEN, GAME.slice(0, 12)), 'go depth 13']);
@@ -152,8 +157,7 @@ async function reviewOnTier(input: DeviceProfileInput, allowSIMD = true) {
             fen: fens[next.nodeId],
             child: child ? { nodeId: child, uci: tree[child].record!.uci } : undefined,
             ...result,
-            depth: DEPTH,
-        });
+        }, testPolicy);
     }
 
     const reviewed = Object.fromEntries(Object.entries(tree).map(([id, node]) => [id, node.record ? {

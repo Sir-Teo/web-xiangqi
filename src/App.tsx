@@ -1074,8 +1074,7 @@ function App() {
           score,
           scoreKind,
           lines: completedPvLines,
-          depth: reviewPolicy.base.depth,
-        });
+        }, reviewPolicy);
         updateReviewProgress(controller.completed, controller.total);
         return;
       }

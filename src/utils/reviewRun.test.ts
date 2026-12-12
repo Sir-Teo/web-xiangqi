@@ -27,15 +27,15 @@ describe('the order a review searches in', () => {
         takeNextReviewSearch(controller, policy);
         recordReviewSearch(controller, {
             phase: 'base', nodeId: 'root', fen: START_POSITION_FEN, child: { nodeId: 'n1', uci: 'h2e2' },
-            bestMove: 'h2e2', score: 30, lines: line(['h2e2', 'h9g7']), depth: policy.base.depth,
-        });
+            bestMove: 'h2e2', score: 30, lines: line(['h2e2', 'h9g7']),
+        }, policy);
         expect(controller.total).toBe(3);
 
         const next = takeNextReviewSearch(controller, policy);
         expect(next?.nodeId).toBe('root');
         expect(next?.phase).toBe('alternative');
         const [goCmd, searchMoves] = next!.goCmd.split(' searchmoves ');
-        expect(goCmd).toBe(policy.base.goCmd);
+        expect(goCmd).toBe(policy.alternative.goCmd);
         expect(searchMoves.split(' ')).toHaveLength(43);
         expect(searchMoves.split(' ')).not.toContain('h2e2');
         expect(takeNextReviewSearch(controller, policy)?.nodeId).toBe('n1');
@@ -46,10 +46,21 @@ describe('the order a review searches in', () => {
         takeNextReviewSearch(controller, policy);
         recordReviewSearch(controller, {
             phase: 'base', nodeId: 'root', fen: START_POSITION_FEN, child: { nodeId: 'n1', uci: 'b2e2' },
-            bestMove: 'h2e2', score: 30, lines: line(['h2e2', 'h9g7']), depth: policy.base.depth,
-        });
+            bestMove: 'h2e2', score: 30, lines: line(['h2e2', 'h9g7']),
+        }, policy);
         expect(controller.total).toBe(2);
         expect(controller.recommendations.get('n1')).toEqual({ bestMove: 'h2e2', bestLine: ['h2e2', 'h9g7'] });
+        expect(takeNextReviewSearch(controller, policy)).toMatchObject({ nodeId: 'n1', phase: 'base' });
+    });
+
+    it('does not search again for a mover with too little left to lose for an only move', () => {
+        const controller = startReviewController(['root', 'n1']);
+        takeNextReviewSearch(controller, policy);
+        recordReviewSearch(controller, {
+            phase: 'base', nodeId: 'root', fen: START_POSITION_FEN, child: { nodeId: 'n1', uci: 'h2e2' },
+            bestMove: 'h2e2', score: -400, lines: line(['h2e2']),
+        }, policy);
+        expect(controller.total).toBe(2);
         expect(takeNextReviewSearch(controller, policy)).toMatchObject({ nodeId: 'n1', phase: 'base' });
     });
 
@@ -58,16 +69,16 @@ describe('the order a review searches in', () => {
         takeNextReviewSearch(controller, policy);
         recordReviewSearch(controller, {
             phase: 'base', nodeId: 'n1', fen: AFTER_CENTRAL_CANNON, child: { nodeId: 'n2', uci: 'h9g7' },
-            bestMove: 'h9g7', score: 25, lines: line(['h9g7']), depth: policy.base.depth,
-        });
+            bestMove: 'h9g7', score: 25, lines: line(['h9g7']),
+        }, policy);
         expect(controller.provisionalEvals.get('n1')).toBe(-25);
         expect(controller.replies.get('n1')).toEqual(['h9g7']);
 
         takeNextReviewSearch(controller, policy);
         recordReviewSearch(controller, {
             phase: 'alternative', nodeId: 'n1', fen: AFTER_CENTRAL_CANNON, child: { nodeId: 'n2', uci: 'h9g7' },
-            bestMove: 'b9c7', score: -300, lines: line(['b9c7']), depth: policy.base.depth,
-        });
+            bestMove: 'b9c7', score: -300, lines: line(['b9c7']),
+        }, policy);
         expect(controller.alternatives.get('n2')).toEqual({ score: 300 });
         // The alternative leaves the position's own reading alone.
         expect(controller.provisionalEvals.get('n1')).toBe(-25);
@@ -93,8 +104,8 @@ describe('a search the safety cap stopped', () => {
         takeNextReviewSearch(controller, policy);
         recordReviewSearch(controller, {
             phase: 'base', nodeId: 'root', fen: START_POSITION_FEN, bestMove: 'h2e2', score: 30,
-            lines: line(['h2e2'], 12), depth: policy.base.depth,
-        });
+            lines: line(['h2e2'], 12),
+        }, policy);
         expect([...controller.capped]).toEqual(['root']);
     });
 });

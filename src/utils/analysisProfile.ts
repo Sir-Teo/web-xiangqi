@@ -53,6 +53,8 @@ export interface ReviewPolicy {
     tier: DeviceTier;
     /** A fixed depth; `moveTimeMs` is only the safety cap. */
     base: SearchBudget;
+    /** The search without the move played, which only has to show a much worse second choice. */
+    alternative: SearchBudget;
     threads: number;
     hashMB: number;
     signature: string;
@@ -338,6 +340,7 @@ export function resolveDeepDiveBudget(tier: DeviceTier): SearchBudget {
  * fires the review reports it, because that reading then depends on the machine.
  */
 export const REVIEW_SEARCH_DEPTH = 14;
+export const REVIEW_ALTERNATIVE_DEPTH = 12;
 export const REVIEW_THREADS = 1;
 export const REVIEW_HASH_MB = 16;
 export const REVIEW_SAFETY_CAP_MS = 20_000;
@@ -348,12 +351,18 @@ export function resolveReviewPolicy(profile: Pick<DeviceProfile, 'tier'>): Revie
         moveTimeMs: REVIEW_SAFETY_CAP_MS,
         goCmd: buildGoCmd(REVIEW_SEARCH_DEPTH, REVIEW_SAFETY_CAP_MS),
     };
+    const alternative: SearchBudget = {
+        depth: REVIEW_ALTERNATIVE_DEPTH,
+        moveTimeMs: REVIEW_SAFETY_CAP_MS,
+        goCmd: buildGoCmd(REVIEW_ALTERNATIVE_DEPTH, REVIEW_SAFETY_CAP_MS),
+    };
     return {
         tier: profile.tier,
         base,
+        alternative,
         threads: REVIEW_THREADS,
         hashMB: REVIEW_HASH_MB,
-        signature: `review:${base.depth}:${base.moveTimeMs}:${REVIEW_THREADS}:${REVIEW_HASH_MB}`,
+        signature: `review:${base.depth}:${alternative.depth}:${base.moveTimeMs}:${REVIEW_THREADS}:${REVIEW_HASH_MB}`,
     };
 }
 
