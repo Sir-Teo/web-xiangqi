@@ -3,11 +3,12 @@ import { MAX_SAVED_GAMES, type SavedMoveTreeNode } from './savedGameFormat';
 import { normalizeGameMetadata } from './gameMetadata';
 import type { CollectionGame } from './pgnCollection';
 import { recordedResultFromSavedResult } from './recordedResult';
+import { FileProblemError, fileProblemOf, type CollectionNotice } from './fileProblem';
 
 export interface CcBridgeCollection {
     games: CollectionGame[];
-    /** What was left out or cut short, for the preview. */
-    notices: string[];
+    /** What was left out or cut short, for the preview; `collectionNoticeText` words each. */
+    notices: CollectionNotice[];
 }
 
 /** The declared result is kept only when the file's main line was read to its end. */
@@ -30,10 +31,6 @@ export function cbrCollectionGame(record: CbrRecord): CollectionGame {
     };
 }
 
-function listed(items: string[]): string {
-    return items.length > 3 ? `${items.slice(0, 3).join(', ')} and ${items.length - 3} more` : items.join(', ');
-}
-
 /**
  * Every game in a `.cbl` library, or the one in a `.cbr` file. A damaged record stops the import
  * with its number in the library, as a bad PGN game does; pages without a position are left out.
@@ -41,7 +38,7 @@ function listed(items: string[]): string {
 export function readCcBridgeCollection(bytes: Uint8Array): CcBridgeCollection {
     const records = isCblFile(bytes) ? readCblLibrary(bytes).records : [bytes];
     const games: CollectionGame[] = [];
-    const refused: string[] = [];
+    const refused: { number: number; title?: string }[] = [];
     let pages = 0;
     let found = 0;
     for (const [index, record] of records.entries()) {
@@ -50,21 +47,20 @@ export function readCcBridgeCollection(bytes: Uint8Array): CcBridgeCollection {
             parsed = parseCbr(record);
         } catch (error) {
             if (error instanceof CcBridgePageError) { pages += 1; continue; }
+            const problem = fileProblemOf(error);
+            if (!problem || records.length === 1) throw error;
             const title = cbrTitle(record);
-            const reason = error instanceof Error ? error.message : 'The record could not be read.';
-            throw new Error(records.length > 1 ? `Game ${index + 1}${title ? ` “${title}”` : ''}: ${reason}` : reason);
+            throw new FileProblemError({ code: 'game', number: index + 1, ...(title ? { title } : {}), problem });
         }
         found += 1;
         if (games.length >= MAX_SAVED_GAMES) continue;
         games.push(cbrCollectionGame(parsed));
-        if (parsed.refused) refused.push(`${games.length}${parsed.title ? ` “${parsed.title}”` : ''}`);
+        if (parsed.refused) refused.push({ number: games.length, ...(parsed.title ? { title: parsed.title } : {}) });
     }
-    if (!games.length) throw new Error(pages ? 'No games found: this library holds only titles and notes.' : 'No games found.');
-    const notices: string[] = [];
-    if (found > games.length) notices.push(`The library holds ${found} games; the first ${games.length} are listed.`);
-    if (pages) notices.push(`${pages} ${pages === 1 ? 'page holds' : 'pages hold'} only a title or note and ${pages === 1 ? 'was' : 'were'} left out.`);
-    if (refused.length) {
-        notices.push(`${refused.length === 1 ? 'Game' : 'Games'} ${listed(refused)} ${refused.length === 1 ? 'holds' : 'hold'} moves the rules refuse; each branch stops at the first one.`);
-    }
+    if (!games.length) throw new FileProblemError({ code: pages ? 'cblNoGamesOnlyPages' : 'collectionNoGames' });
+    const notices: CollectionNotice[] = [];
+    if (found > games.length) notices.push({ code: 'listedFirst', found, listed: games.length });
+    if (pages) notices.push({ code: 'pages', count: pages });
+    if (refused.length) notices.push({ code: 'refused', games: refused });
     return { games, notices };
 }

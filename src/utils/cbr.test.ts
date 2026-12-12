@@ -3,6 +3,9 @@ import {
     CcBridgeError, CcBridgePageError, cbrTitle, isCblFile, isCbrFile, isCcBridgeFile, parseCbr, readCblLibrary, readCcBridgeGame,
 } from './cbr';
 import { readCcBridgeCollection } from './cbrCollection';
+import { collectionNoticeText, fileProblemText, type CollectionNotice } from './fileProblem';
+import { createTranslator } from '../i18n/core';
+import { catalogue as zhHans } from '../i18n/zh-Hans';
 import { normalizeSavedGame, previewGameCollection } from './gameLibrary';
 import { unpackCollectionGames } from './moveTreeTransfer';
 import { START_FEN } from './xiangqi';
@@ -369,9 +372,14 @@ describe('a CBL collection for the library', () => {
         // A refused main-line move means the file's result no longer describes the line on the board.
         expect(games[2]).toMatchObject({ label: '例3', moves: ['h2e2'], result: 'ongoing' });
         expect(games[2].moveTree?.[0].recordedResult).toBeUndefined();
-        expect(notices).toEqual([
+        expect(notices.map((notice) => collectionNoticeText(notice))).toEqual([
             '1 page holds only a title or note and was left out.',
             'Game 3 “例3” holds moves the rules refuse; each branch stops at the first one.',
+        ]);
+        const zh = createTranslator(zhHans.messages);
+        expect(notices.map((notice) => collectionNoticeText(notice, zh, 'zh-Hans'))).toEqual([
+            '有 1 页只有标题或注释，已略去。',
+            '第 3 局“例3”含有不合规则的着法；每个分支停在第一步不合规则的着法之前。',
         ]);
         for (const game of games) expect(normalizeSavedGame({ ...game, id: 'x', savedAt: 1 })).not.toBeNull();
         expect(previewGameCollection(games, { games: [], mutationBlocked: false } as never)).toEqual({ added: 3, duplicates: 0, error: null });
@@ -394,7 +402,7 @@ describe('a CBL collection for the library', () => {
         const { games, notices } = readCcBridgeCollection(writeCbl(slots));
         expect(games).toHaveLength(500);
         expect(games.at(-1)?.label).toBe('Game 500');
-        expect(notices).toEqual(['The library holds 503 games; the first 500 are listed.']);
+        expect(notices.map((notice) => collectionNoticeText(notice))).toEqual(['The library holds 503 games; the first 500 are listed.']);
     });
 });
 
@@ -416,19 +424,26 @@ describe('the import workers', () => {
         const reply = send({ kind: 'file', bytes: file.slice().buffer, name: 'game.bin' }) as { kind: string; record: { moves: string[]; round: string; flatMoveTree: unknown[] } };
         expect(reply).toMatchObject({ kind: 'xqf', record: { moves: ['h2e2', 'h9g7', 'h0g2'], round: DETAILS.round, result: 'red' } });
         expect(reply.record.flatMoveTree).toHaveLength(5);
-        expect(send({ kind: 'file', bytes: new Uint8Array(10).buffer, name: 'broken.CBR' })).toEqual({ error: 'This is not a CCBridge (.cbr) game record.' });
+        const notRecord = 'This is not a CCBridge (.cbr) game record.';
+        expect(send({ kind: 'file', bytes: new Uint8Array(10).buffer, name: 'broken.CBR' }))
+            .toEqual({ error: notRecord, problem: { code: 'file', file: { code: 'cbrNotRecord' }, message: notRecord } });
+        const several = 'This CCBridge library holds several games. Open it from Library → Import PGN collection to choose one.';
         expect(send({ kind: 'file', bytes: writeCbl([{ record: file }, { record: file }]).buffer, name: 'many.cbl' }))
-            .toEqual({ error: 'This CCBridge library holds several games. Open it from Library → Import PGN collection to choose one.' });
+            .toEqual({ error: several, problem: { code: 'file', file: { code: 'cblSeveral' }, message: several } });
         expect(send({ kind: 'file', bytes: new TextEncoder().encode('1. h2e2 h9g7').buffer, name: 'line.txt' })).toEqual({ kind: 'text', text: '1. h2e2 h9g7' });
     });
 
     it('reads a CBL library in the collection worker and still reads PGN text', async () => {
         const { send } = await worker('../workers/pgnCollection.worker');
         const page = writeCbr({ title: '目录', board: '9/9/9/9/9/9/9/9/9/9' });
-        const reply = send(writeCbl([{ record: page }, { record: writeCbr({ ...DETAILS, tree: GAME }) }]).buffer) as { games: never[]; notices: string[] };
+        const reply = send(writeCbl([{ record: page }, { record: writeCbr({ ...DETAILS, tree: GAME }) }]).buffer) as { games: never[]; notices: CollectionNotice[] };
         expect(unpackCollectionGames(reply.games)).toMatchObject([{ label: DETAILS.title, moves: ['h2e2', 'h9g7', 'h0g2'] }]);
-        expect(reply.notices).toEqual(['1 page holds only a title or note and was left out.']);
-        expect(send(new Uint8Array(66624).buffer)).toEqual({ error: 'This is not a CCBridge (.cbr) game record.' });
+        expect(reply.notices).toEqual([{ code: 'pages', count: 1 }]);
+        expect(send(new Uint8Array(66624).buffer)).toEqual({ error: 'This is not a CCBridge (.cbr) game record.', problem: { code: 'cbrNotRecord' } });
+        const refusal = send('1. h2e2 (1. h9g7) *') as { error: string; problem: never };
+        expect(refusal.error).toMatch(/^Game 1: Illegal move h9g7: /);
+        expect(fileProblemText(refusal.problem)).toBe(refusal.error);
+        expect(fileProblemText(refusal.problem, createTranslator(zhHans.messages), 'zh-Hans')).toMatch(/^第 1 局：着法 h9g7 不合规则：/);
         expect(send('[Red "A"] 1. h2e2 *')).toMatchObject({ games: [{ moves: ['h2e2'] }] });
     });
 });

@@ -184,6 +184,7 @@ const scripts = [
   'test-clear-board-markers-browser.cjs',
   'test-train-browser.cjs',
   'test-i18n-browser.cjs',
+  'test-no-english-browser.cjs',
   'test-landing-pages-browser.cjs',
   'test-theme-browser.cjs',
   'test-board-looks-browser.cjs',

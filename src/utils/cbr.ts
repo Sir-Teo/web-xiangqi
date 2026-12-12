@@ -19,7 +19,8 @@
  * deleted slots keep their blocks.
  */
 import type { SerializableMoveTreeNode } from '../hooks/useXiangqi';
-import { describeSetupProblem } from './positionSetup';
+import { findSetupProblem } from './positionSetup';
+import { FileProblemError, type FileProblem } from './fileProblem';
 import { MAX_MOVE_COMMENT_LENGTH, normalizeMoveComment } from './moveComment';
 import { MAX_STUDY_LINE_MOVES, MAX_STUDY_TREE_NODES } from './studyLimits';
 import { boardToFen, pieceSide, START_FEN, validatePieceMove, type BoardState, type Side } from './xiangqi';
@@ -52,10 +53,10 @@ export interface CbrLimits {
     maxLineMoves?: number;
 }
 
-/** A damaged or unsupported file; the message is meant for the person importing it. */
-export class CcBridgeError extends Error {
-    constructor(message: string) {
-        super(message);
+/** A damaged or unsupported file; the message is the English sentence for the person importing it. */
+export class CcBridgeError extends FileProblemError {
+    constructor(problem: FileProblem) {
+        super(problem);
         this.name = 'CcBridgeError';
     }
 }
@@ -63,7 +64,7 @@ export class CcBridgeError extends Error {
 /** A record that only carries a title or note on an empty board, like a library's chapter page. */
 export class CcBridgePageError extends CcBridgeError {
     constructor() {
-        super('This CCBridge record holds no position, only a title or note.');
+        super({ code: 'cbrPage' });
         this.name = 'CcBridgePageError';
     }
 }
@@ -130,17 +131,17 @@ interface Step {
 /** Reads one move record at `cursor.at`; every length is checked against the record's end. */
 function readStep(bytes: Uint8Array, cursor: { at: number }): Step {
     const at = cursor.at;
-    if (at + 4 > bytes.length) throw new CcBridgeError(`The CCBridge move list is cut short at byte ${at}.`);
+    if (at + 4 > bytes.length) throw new CcBridgeError({ code: 'cbrMovesShort', byte: at });
     const flags = bytes[at];
-    if (flags > 7) throw new CcBridgeError(`The CCBridge move list is damaged at byte ${at}: unknown move flags ${flags}.`);
+    if (flags > 7) throw new CcBridgeError({ code: 'cbrFlags', byte: at, flags });
     cursor.at = at + 4;
     let comment: string | undefined;
     if (flags & 4) {
-        if (cursor.at + 4 > bytes.length) throw new CcBridgeError(`The CCBridge move list is cut short at byte ${cursor.at}.`);
+        if (cursor.at + 4 > bytes.length) throw new CcBridgeError({ code: 'cbrMovesShort', byte: cursor.at });
         const length = uint32(bytes, cursor.at);
         cursor.at += 4;
         if (length > bytes.length - cursor.at) {
-            throw new CcBridgeError(`A note in the CCBridge move list runs past the end of the record (byte ${at}).`);
+            throw new CcBridgeError({ code: 'cbrNoteShort', byte: at });
         }
         comment = normalizeMoveComment(decodeUtf16(bytes.subarray(cursor.at, cursor.at + Math.min(length, MAX_NOTE_BYTES))));
         cursor.at += length;
@@ -157,14 +158,12 @@ export function parseCbr(bytes: Uint8Array, limits: CbrLimits = {}): CbrRecord {
     const maxNodes = limits.maxNodes ?? MAX_STUDY_TREE_NODES;
     const maxLineMoves = limits.maxLineMoves ?? MAX_STUDY_LINE_MOVES;
     if (!isCbrFile(bytes)) {
-        throw new CcBridgeError(isOlderCcBridgeFile(bytes)
-            ? 'This is an older CCBridge file, which cannot be read. Save it from CCBridge 3 or later as .cbr or .cbl.'
-            : 'This is not a CCBridge (.cbr) game record.');
+        throw new CcBridgeError({ code: isOlderCcBridgeFile(bytes) ? 'cbrOlder' : 'cbrNotRecord' });
     }
-    if (bytes.length < MOVES_OFFSET + 4) throw new CcBridgeError('The CCBridge record is cut short before its moves.');
+    if (bytes.length < MOVES_OFFSET + 4) throw new CcBridgeError({ code: 'cbrShort' });
     const layout = bytes[19];
     if (layout !== RECORD_LAYOUT) {
-        throw new CcBridgeError(`This CCBridge record uses layout ${layout}, which cannot be read. Save it from CCBridge 3 or later.`);
+        throw new CcBridgeError({ code: 'cbrLayout', layout });
     }
 
     const board: BoardState = Array.from({ length: 10 }, () => Array(9).fill(''));
@@ -173,7 +172,7 @@ export function parseCbr(bytes: Uint8Array, limits: CbrLimits = {}): CbrRecord {
         const code = bytes[BOARD_OFFSET + index];
         if (!code) continue;
         const piece = PIECE_CODES[code];
-        if (!piece) throw new CcBridgeError(`The CCBridge board holds an unknown piece code ${code} at ${squareName(index)}.`);
+        if (!piece) throw new CcBridgeError({ code: 'cbrPiece', piece: code, square: squareName(index) });
         board[9 - Math.floor(index / 9)][index % 9] = piece;
         pieces += 1;
     }
@@ -182,7 +181,7 @@ export function parseCbr(bytes: Uint8Array, limits: CbrLimits = {}): CbrRecord {
     const cursor = { at: MOVES_OFFSET };
     const root = readStep(bytes, cursor);
     if (!pieces) {
-        if (root.hasNext) throw new CcBridgeError('The CCBridge record has moves but no pieces on its board.');
+        if (root.hasNext) throw new CcBridgeError({ code: 'cbrNoPieces' });
         throw new CcBridgePageError();
     }
     // The header's side can be wrong; the first move's piece decides, as in XQF.
@@ -192,8 +191,8 @@ export function parseCbr(bytes: Uint8Array, limits: CbrLimits = {}): CbrRecord {
         const mover = first.from < 90 ? pieceSide(board[9 - Math.floor(first.from / 9)][first.from % 9] || null) : null;
         if (mover) side = mover;
     }
-    const problem = describeSetupProblem(board, side);
-    if (problem) throw new CcBridgeError(`The CCBridge position cannot be set up: ${problem}`);
+    const setup = findSetupProblem(board, side);
+    if (setup) throw new CcBridgeError({ code: 'cbrSetup', setup });
 
     type Frame = {
         parentBoard: BoardState;
@@ -217,7 +216,7 @@ export function parseCbr(bytes: Uint8Array, limits: CbrLimits = {}): CbrRecord {
         const { parentBoard, parentSide, depth, discarded, onMainLine, siblings, owner } = frame;
         const step = readStep(bytes, cursor);
         if (++nodes > maxNodes) {
-            throw new CcBridgeError(`This CCBridge game has more than ${maxNodes.toLocaleString('en-US')} moves across its variations.`);
+            throw new CcBridgeError({ code: 'cbrNodes', max: maxNodes });
         }
         let node: SerializableMoveTreeNode | null = null;
         let nextBoard: BoardState | null = null;
@@ -230,7 +229,7 @@ export function parseCbr(bytes: Uint8Array, limits: CbrLimits = {}): CbrRecord {
             const result = validatePieceMove(parentBoard, { fromFile, fromRank, toFile, toRank, raw: uci }, parentSide);
             if (result.ok) {
                 if (depth >= maxLineMoves) {
-                    throw new CcBridgeError(`A line in this CCBridge game runs past ${maxLineMoves.toLocaleString('en-US')} moves.`);
+                    throw new CcBridgeError({ code: 'cbrLine', max: maxLineMoves });
                 }
                 nextBoard = parentBoard.map((row) => [...row]);
                 nextBoard[toRank][toFile] = result.piece ?? '';
@@ -286,14 +285,12 @@ export interface CblLibrary {
 /** The records of a CBL library; throws CcBridgeError when the container itself is damaged. */
 export function readCblLibrary(bytes: Uint8Array): CblLibrary {
     if (!isCblFile(bytes)) {
-        throw new CcBridgeError(isOlderCcBridgeFile(bytes)
-            ? 'This is an older CCBridge library, which cannot be read. Save it from CCBridge 3 or later.'
-            : 'This is not a CCBridge (.cbl) library.');
+        throw new CcBridgeError({ code: isOlderCcBridgeFile(bytes) ? 'cblOlder' : 'cblNotLibrary' });
     }
-    if (bytes.length < LIBRARY_DIRECTORY) throw new CcBridgeError('The CCBridge library is cut short before its list of games.');
+    if (bytes.length < LIBRARY_DIRECTORY) throw new CcBridgeError({ code: 'cblShortHeader' });
     const slots = uint32(bytes, 60);
     let offset = LIBRARY_DIRECTORY + slots * LIBRARY_ENTRY_SIZE;
-    if (offset > bytes.length) throw new CcBridgeError('The CCBridge library is cut short inside its list of games.');
+    if (offset > bytes.length) throw new CcBridgeError({ code: 'cblShortDirectory' });
     const records: { order: number; record: Uint8Array }[] = [];
     for (let slot = 0; slot < slots; slot += 1) {
         const entry = LIBRARY_DIRECTORY + slot * LIBRARY_ENTRY_SIZE;
@@ -301,11 +298,11 @@ export function readCblLibrary(bytes: Uint8Array): CblLibrary {
         const blocks = uint32(bytes, entry + 8);
         const length = uint32(bytes, entry + 12);
         const space = blocks * LIBRARY_BLOCK_SIZE;
-        if (space > bytes.length - offset) throw new CcBridgeError(`The CCBridge library is cut short in game slot ${slot + 1}.`);
+        if (space > bytes.length - offset) throw new CcBridgeError({ code: 'cblSlotShort', slot: slot + 1 });
         if (flags & 2) {
             const record = bytes.subarray(offset, offset + length);
             if (length > space || length < MOVES_OFFSET + 4 || !isCbrFile(record)) {
-                throw new CcBridgeError(`The CCBridge library is damaged: game slot ${slot + 1} does not hold a readable record.`);
+                throw new CcBridgeError({ code: 'cblSlotDamaged', slot: slot + 1 });
             }
             records.push({ order: uint32(bytes, entry + 4), record });
         }
@@ -329,9 +326,9 @@ export function readCcBridgeGame(bytes: Uint8Array, limits?: CbrLimits): CbrReco
             pages += 1;
         }
         if (games.length > 1) {
-            throw new CcBridgeError('This CCBridge library holds several games. Open it from Library → Import PGN collection to choose one.');
+            throw new CcBridgeError({ code: 'cblSeveral' });
         }
     }
-    if (!games.length) throw new CcBridgeError(pages ? 'This CCBridge library holds no games, only titles or notes.' : 'This CCBridge library is empty.');
+    if (!games.length) throw new CcBridgeError({ code: pages ? 'cblOnlyPages' : 'cblEmpty' });
     return games[0];
 }

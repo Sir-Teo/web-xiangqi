@@ -213,6 +213,16 @@ scores (30000 − plies) are shown as forced results, not centipawns.
   punctuation next to Chinese characters. `scripts/test-no-english-browser.cjs`
   lists English left on screen in the other languages; names that stay English
   everywhere (formats, the engine, PGN tags) are allowed there.
+- Problems as data: code that refuses input in a worker or a shared helper
+  returns why as data, not an English sentence, and the page words it with the
+  reader's translator. `SetupProblem` (`utils/positionSetup.ts`) covers FEN and
+  board-setup problems, `ImportProblem` (`utils/importProblem.ts`) the
+  single-game importer, and `FileProblem` (`utils/fileProblem.ts`) CCBridge
+  files and PGN collections. Each error keeps the English sentence as its
+  `message`, so logs and older callers still read. `fileProblems` text loads
+  with the readers and the Library import, not at first paint: the direct
+  importer hands its wording to `importProblemText` when it loads
+  (`setFileProblemWords`).
 - Board looks: `utils/boardLook.ts` holds the board theme, piece set and move
   animation speed. The default wood board and drawn pieces need no assets;
   the other looks are CC0 SVGs from xiangqi-setup under `public/themes/`

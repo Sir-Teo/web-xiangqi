@@ -13,6 +13,7 @@ import { notices } from './messages/vi/notices';
 import { book } from './messages/vi/book';
 import { appStartup } from './messages/vi/appStartup';
 import { reviewStartup } from './messages/vi/reviewStartup';
+import { fileProblems } from './messages/vi/fileProblems';
 import { dialogsStartup } from './messages/vi/dialogsStartup';
 import { libraryStartup } from './messages/vi/libraryStartup';
 import { panelsStartup } from './messages/vi/panelsStartup';
@@ -226,6 +227,7 @@ export const catalogue: Catalogue = {
         ...book,
         ...appStartup,
         ...reviewStartup,
+        ...fileProblems,
         ...dialogsStartup,
         ...libraryStartup,
         ...panelsStartup,

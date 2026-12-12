@@ -13,6 +13,7 @@ import { notices } from './messages/zh-Hant/notices';
 import { book } from './messages/zh-Hant/book';
 import { appStartup } from './messages/zh-Hant/appStartup';
 import { reviewStartup } from './messages/zh-Hant/reviewStartup';
+import { fileProblems } from './messages/zh-Hant/fileProblems';
 import { dialogsStartup } from './messages/zh-Hant/dialogsStartup';
 import { libraryStartup } from './messages/zh-Hant/libraryStartup';
 import { panelsStartup } from './messages/zh-Hant/panelsStartup';
@@ -226,6 +227,7 @@ export const catalogue: Catalogue = {
         ...book,
         ...appStartup,
         ...reviewStartup,
+        ...fileProblems,
         ...dialogsStartup,
         ...libraryStartup,
         ...panelsStartup,

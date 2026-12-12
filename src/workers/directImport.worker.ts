@@ -7,6 +7,7 @@ import { MAX_MOVE_IMPORT_TREE_NODES, MAX_MOVE_IMPORT_UCI_MOVES } from '../utils/
 import { extractPgnMetadata } from '../utils/gameMetadata';
 import { packCollectionGames } from '../utils/moveTreeTransfer';
 import { importError } from '../utils/importProblem';
+import { fileProblemOf } from '../utils/fileProblem';
 
 self.onmessage = (event: MessageEvent<DirectImportRequest>) => {
     try {
@@ -33,7 +34,10 @@ self.onmessage = (event: MessageEvent<DirectImportRequest>) => {
         }
         self.postMessage(response);
     } catch (error) {
-        const problem = (error as { problem?: unknown } | null)?.problem;
-        self.postMessage({ error: error instanceof Error ? error.message : 'Could not read this game.', ...(problem ? { problem } : {}) });
+        const message = error instanceof Error ? error.message : 'Could not read this game.';
+        // A CCBridge reader's problem is worded on the page with the file wording.
+        const file = fileProblemOf(error);
+        const problem = file ? { code: 'file', file, message } : (error as { problem?: unknown } | null)?.problem;
+        self.postMessage({ error: message, ...(problem ? { problem } : {}) });
     }
 };

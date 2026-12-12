@@ -1,6 +1,7 @@
 import { withLibraryMutation, LIBRARY_LOCK_ERROR } from '../../utils/libraryMutation';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { COLLECTION_SIZE_ERROR, MAX_COLLECTION_TEXT_LENGTH, type CollectionGame } from '../../utils/pgnCollection';
+import { COLLECTION_TOO_LARGE, MAX_COLLECTION_TEXT_LENGTH, type CollectionGame } from '../../utils/pgnCollection';
+import { collectionNoticeText, fileProblemOf, fileProblemText, type CollectionNotice, type FileProblem } from '../../utils/fileProblem';
 import { isSavedGameMode, previewGameCollection, saveGameCollection, type LibraryState } from '../../utils/gameLibrary';
 import { formatRatedPlayer, type GameMetadata } from '../../utils/gameMetadata';
 import { matchesSearchTerms, MAX_SEARCH_QUERY_LENGTH, toSearchTerms, toSearchText } from '../../utils/searchTerms';
@@ -15,6 +16,11 @@ import '../../i18n/messages/en/library';
 const PREVIEW_PAGE_SIZE = 20;
 /** 象棋桥 (CCBridge) files are binary; every one of them starts with this. */
 const CCBRIDGE_MAGIC = 'CCBridge';
+
+function isNotice(notice: unknown): notice is CollectionNotice {
+  const { code } = (notice ?? {}) as { code?: unknown };
+  return code === 'listedFirst' || code === 'pages' || (code === 'refused' && Array.isArray((notice as { games?: unknown }).games));
+}
 
 async function isCcBridgeFile(file: File): Promise<boolean> {
   if (/\.cb[lr]$/i.test(file.name)) return true;
@@ -36,7 +42,7 @@ const CollectionSearchDetails = memo(function CollectionSearchDetails({ metadata
 export function LibraryPgnImport({ state, onChange, onOpenGame }: {
   state: LibraryState; onChange: () => void; onOpenGame: (game: CollectionGame) => boolean;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [games, setGames] = useState<CollectionGame[]>([]);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [includeDuplicates, setIncludeDuplicates] = useState(false);
@@ -82,9 +88,10 @@ export function LibraryPgnImport({ state, onChange, onOpenGame }: {
     readingCancelFocused.current = false;
   }, [busy]);
   const [fileName, setFileName] = useState('');
-  const [error, setError] = useState('');
+  // A reader's problem stays data, so it is worded again when the language changes.
+  const [error, setError] = useState<string | FileProblem>('');
   const [message, setMessage] = useState('');
-  const [notices, setNotices] = useState<string[]>([]);
+  const [notices, setNotices] = useState<CollectionNotice[]>([]);
   const savingRef = useRef(false);
   const [saving, setSaving] = useState(false);
   const initiatingControl = useRef<HTMLElement | null>(null);
@@ -130,28 +137,28 @@ export function LibraryPgnImport({ state, onChange, onOpenGame }: {
     try {
       const content = await isCcBridgeFile(file) ? await file.arrayBuffer() : await file.text();
       if (generation.current !== id) return;
-      if (typeof content === 'string' && content.length > MAX_COLLECTION_TEXT_LENGTH) throw new Error(COLLECTION_SIZE_ERROR);
+      if (typeof content === 'string' && content.length > MAX_COLLECTION_TEXT_LENGTH) { setBusy(false); setError(COLLECTION_TOO_LARGE); return; }
       const parser = new Worker(new URL('../../workers/pgnCollection.worker.ts', import.meta.url), { type: 'module' });
       worker.current = parser;
-      const fail = (message: string) => {
+      const fail = (message: string | FileProblem) => {
         if (generation.current !== id || worker.current !== parser) return;
         stop(); setBusy(false); setError(message);
       };
       parser.onerror = event => { event.preventDefault(); fail(t('library.readerStartFailed')); };
       parser.onmessageerror = () => fail(t('library.readerUnreadable'));
-      parser.onmessage = (event: MessageEvent<{games?: PackedGame<CollectionGame>[]; notices?: string[]; error?: string}>) => {
+      parser.onmessage = (event: MessageEvent<{games?: PackedGame<CollectionGame>[]; notices?: CollectionNotice[]; error?: string; problem?: FileProblem}>) => {
         if (generation.current !== id || worker.current !== parser) return;
         try {
           const data = event.data;
           if (!data || typeof data !== 'object') throw new Error();
-          if (typeof data.error === 'string' && data.error) { fail(data.error); return; }
+          if (typeof data.error === 'string' && data.error) { fail(fileProblemOf(data) ?? data.error); return; }
           if (!Array.isArray(data.games)) throw new Error();
           if (!data.games.length) { fail(t('library.noGamesFound')); return; }
           const parsed = unpackCollectionGames(data.games);
           if (parsed.some(game => !game || !Array.isArray(game.moves) || !isSavedGameMode(game.gameMode))) throw new Error();
           stop(); setBusy(false);
           setGames(parsed); setSelected(new Set(parsed.map((_, index) => index)));
-          setNotices(Array.isArray(data.notices) ? data.notices.filter(notice => typeof notice === 'string') : []);
+          setNotices(Array.isArray(data.notices) ? data.notices.filter(isNotice) : []);
         } catch { fail(t('library.readerUnreadable')); }
       };
       timeout.current = setTimeout(() => fail(t('library.readerTimeout')), 30_000);
@@ -197,7 +204,7 @@ export function LibraryPgnImport({ state, onChange, onOpenGame }: {
       {games.length > 0 && <div className="lib-restore-preview" ref={previewPanel}>
         <p><strong className="lib-pgn-filename">{fileName}</strong><br />{t('library.importChecked', { games: gameCountText(games.length, t) })}</p>
         <p>{t('library.importRetained')}</p>
-        {notices.map(notice => <p key={notice} role="status">{notice}</p>)}
+        {notices.map(notice => <p key={notice.code} role="status">{collectionNoticeText(notice, t, locale)}</p>)}
         <label className="lib-pgn-search">{t('library.importFind')}
           <input type="search" value={query} maxLength={MAX_SEARCH_QUERY_LENGTH}
             placeholder={t('library.importFindPlaceholder')}
@@ -249,7 +256,7 @@ export function LibraryPgnImport({ state, onChange, onOpenGame }: {
           <button type="button" onClick={() => { generation.current++; stop(); clearPreview(); setError(''); }}>{t('library.importCancel')}</button>
         </div>
       </div>}
-      {error && <p className="lib-action-error" role="alert">{t('library.nothingSaved', { error })}</p>}
+      {error && <p className="lib-action-error" role="alert">{t('library.nothingSaved', { error: typeof error === 'string' ? error : fileProblemText(error, t, locale) })}</p>}
       {message && <p role="status">{message}</p>}
     </details>
   </section>;

@@ -2,7 +2,10 @@ import type { MoveLineImportPlan } from './moveLineImportPlan';
 import type { XqfRecord } from './xqf';
 import type { GameMetadata } from './gameMetadata';
 import { inflateMoveTree, type PackedGame } from './moveTreeTransfer';
-import { importError, type ImportProblem } from './importProblem';
+import { importError, setFileProblemWords, type ImportProblem } from './importProblem';
+import { fileProblemText } from './fileProblem';
+
+setFileProblemWords(fileProblemText);
 
 type LinePlan = Extract<MoveLineImportPlan, { kind: 'line' }>;
 export type DirectImportRequest = { kind: 'file'; bytes: ArrayBuffer; name: string } | { kind: 'plan'; text: string; fen: string };

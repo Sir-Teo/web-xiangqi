@@ -8,12 +8,15 @@ import { readStudyAnalysisPgn } from './studyAnalysis';
 import { normalizeSavedGame, type SavedGame, type SavedMoveTreeNode, MAX_SAVED_GAMES } from './savedGameFormat';
 import { extractPgnMetadata } from './gameMetadata';
 import { MAX_MOVE_COMMENT_LENGTH, normalizeMoveComment } from './moveComment';
-import { describeFenProblem } from './positionSetup';
+import { findFenProblem } from './positionSetup';
+import { FileProblemError, fileProblemOf, type FileProblem } from './fileProblem';
 import { START_FEN, parseFenBoard, validateMoveStr, type BoardState, type Side } from './xiangqi';
 
 // Snapshot histories can make a study several MB; parsing runs in a cancellable worker.
 export const MAX_COLLECTION_TEXT_LENGTH = 8_000_000;
-export const COLLECTION_SIZE_ERROR = 'Collection exceeds 8,000,000 characters. Split it into smaller files.';
+/** The problem for a collection over `MAX_COLLECTION_TEXT_LENGTH` characters. */
+export const COLLECTION_TOO_LARGE: FileProblem = { code: 'collectionTooLarge', max: MAX_COLLECTION_TEXT_LENGTH };
+function fail(problem: FileProblem): never { throw new FileProblemError(problem); }
 export type CollectionGame = Omit<SavedGame, 'id' | 'savedAt'>;
 type Token = { kind: 'tag' | 'comment' | 'symbol'; value: string };
 const RESULTS: Record<string, SavedGame['result']> = { '1-0': 'red', '0-1': 'black', '1/2-1/2': 'draw', '*': 'ongoing' };
@@ -32,7 +35,7 @@ function* tokens(text: string): Generator<Token> {
         if (text[i] === ';' || text[i] === '{') {
             const brace = text[i] === '{';
             const end = brace ? text.indexOf('}', i + 1) : pgnLineEnd(text, i + 1);
-            if (brace && end < 0) throw new Error('Unclosed PGN comment. Nothing was imported.');
+            if (brace && end < 0) fail({ code: 'pgnUnclosedComment' });
             yield { kind: 'comment', value: text.slice(i + 1, end < 0 ? text.length : end) };
             i = end < 0 ? text.length : end + 1;
             continue;
@@ -40,7 +43,7 @@ function* tokens(text: string): Generator<Token> {
         const pattern = text[i] === '[' ? tag : symbol;
         pattern.lastIndex = i;
         const match = pattern.exec(text);
-        if (!match) throw new Error(`Unrecognized PGN text near “${text.slice(i, i + 24)}”.`);
+        if (!match) fail({ code: 'pgnUnrecognized', near: text.slice(i, i + 24) });
         yield { kind: text[i] === '[' ? 'tag' : 'symbol', value: match[0] };
         i = pattern.lastIndex;
     }
@@ -62,22 +65,25 @@ function parseGame(input: Token[]): CollectionGame {
     let seenMovetext = false;
     for (const token of input) {
         if (token.kind === 'symbol') seenMovetext = true;
-        if (token.kind === 'tag' && seenMovetext) throw new Error('A header appears inside the movetext.');
+        if (token.kind === 'tag' && seenMovetext) fail({ code: 'pgnHeaderInMoves' });
     }
     const headers = input.filter(t => t.kind === 'tag').map(t => t.value).join('\n');
     const tags: Record<string, string> = Object.create(null);
     for (const token of input.filter(t => t.kind === 'tag')) {
         const match = /^\[\s*(\w+)\s+"((?:\\.|[^"\\])*)"/.exec(token.value)!;
         const key = match[1].toLowerCase();
-        if (key in tags) throw new Error(`Duplicate ${match[1]} header.`);
+        if (key in tags) fail({ code: 'pgnDuplicateHeader', header: match[1] });
         tags[key] = match[2].replace(/\\(["\\])/g, '$1');
     }
-    if (tags.variant && !/^(xiangqi|chinese chess)$/i.test(tags.variant)) throw new Error(`Unsupported variant: ${tags.variant}. Choose Xiangqi coordinate PGN.`);
-    if (tags.result && !(Object.hasOwn(RESULTS, tags.result))) throw new Error('Invalid Result header.');
+    if (tags.variant && !/^(xiangqi|chinese chess)$/i.test(tags.variant)) fail({ code: 'pgnVariant', variant: tags.variant });
+    if (tags.result && !(Object.hasOwn(RESULTS, tags.result))) fail({ code: 'pgnResultHeader' });
     const fen = tags.fen || `${START_FEN} w - - 0 1`;
     const base = normalizeSavedGame({ id: 'preview', savedAt: 1, gameMode: 'PvP', moves: [], startFen: fen });
     // Explain why, using the same sentence as the FEN field.
-    if (!base) throw new Error(`Invalid starting FEN. ${describeFenProblem(fen) ?? 'It does not describe a position a game could reach.'}`);
+    if (!base) {
+        const setup = findFenProblem(fen);
+        fail({ code: 'pgnFen', ...(setup ? { setup } : {}) });
+    }
     const root: SavedMoveTreeNode[] = [];
     let cursor: Cursor = { board: parseFenBoard(fen), side: fen.trim().split(/\s+/)[1] === 'b' ? 'b' : 'w', children: root, ply: 0 };
     const stack: Cursor[] = [];
@@ -91,22 +97,22 @@ function parseGame(input: Token[]): CollectionGame {
         if (!text.trim()) return;
         // A note before a variation's first move has nowhere to live (the cursor still points
         // at the branch point's move), so refuse it rather than misattach it.
-        if (awaitingVariationMove) throw new Error('Attach a variation note to its first move.');
+        if (awaitingVariationMove) fail({ code: 'pgnVariationNote' });
         // No `]` means no commands: refuse an overlong note before decoding.
         if (text.length > MAX_MOVE_COMMENT_LENGTH && !text.includes(']')
             && (cursor.node || nodes === 0)
             && exceedsPlainCommentLimit(cursor.node ? cursor.node.comment : rootComment, text)) {
-            throw new Error(`A ${cursor.node ? 'move' : 'starting-position'} note exceeds ${MAX_MOVE_COMMENT_LENGTH} characters.`);
+            fail({ code: cursor.node ? 'pgnMoveNoteTooLong' : 'pgnStartNoteTooLong', max: MAX_MOVE_COMMENT_LENGTH });
         }
         const recordedResult = readRecordedResultPgn(text);
         const withoutResult = stripDelimited(text, '[%xqresult ', ']', '');
         if (!cursor.node) {
             // Defensive; the variation-preface check above should catch this.
-            if (nodes > 0) throw new Error('Attach a variation note to its first move.');
+            if (nodes > 0) fail({ code: 'pgnVariationNote' });
             if (recordedResult) rootResult = recordedResult;
             const { prose } = extractPgnEvalCommands(stripDelimited(withoutResult, '[%xqanalysis ', ']', ''));
             const joined = [rootComment, prose].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
-            if (joined.length > MAX_MOVE_COMMENT_LENGTH) throw new Error(`A starting-position note exceeds ${MAX_MOVE_COMMENT_LENGTH} characters.`);
+            if (joined.length > MAX_MOVE_COMMENT_LENGTH) fail({ code: 'pgnStartNoteTooLong', max: MAX_MOVE_COMMENT_LENGTH });
             rootComment = normalizeMoveComment(joined);
             return;
         }
@@ -120,7 +126,7 @@ function parseGame(input: Token[]): CollectionGame {
             cursor.node.evalScoreKind = evaluation.evalScoreKind;
         }
         const joined = [cursor.node.comment, prose].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
-        if (joined.length > MAX_MOVE_COMMENT_LENGTH) throw new Error(`A move note exceeds ${MAX_MOVE_COMMENT_LENGTH} characters.`);
+        if (joined.length > MAX_MOVE_COMMENT_LENGTH) fail({ code: 'pgnMoveNoteTooLong', max: MAX_MOVE_COMMENT_LENGTH });
         cursor.node.comment = normalizeMoveComment(joined);
     }
     for (const token of input) {
@@ -136,25 +142,25 @@ function parseGame(input: Token[]): CollectionGame {
             continue;
         }
         if (value === '(') {
-            if (!cursor.parent) throw new Error('A variation has no preceding move.');
+            if (!cursor.parent) fail({ code: 'pgnVariationNoMove' });
             stack.push(cursor); cursor = cursor.parent; awaitingVariationMove = true; continue;
         }
         if (value === ')') {
             const previous = stack.pop();
-            if (!previous || cursor === previous.parent) throw new Error('Unmatched or empty variation.');
+            if (!previous || cursor === previous.parent) fail({ code: 'pgnEmptyVariation' });
             cursor = previous; awaitingVariationMove = false; continue;
         }
         if (Object.hasOwn(RESULTS, value)) {
-            if (stack.length) throw new Error('Result marker inside a variation.');
+            if (stack.length) fail({ code: 'pgnResultInVariation' });
             result = value; continue;
         }
-        if (result) throw new Error('Moves follow the game result.');
-        if (!/^[a-i][0-9][a-i][0-9]$/i.test(value)) throw new Error(`Unsupported move “${value}”. Use coordinate PGN such as h2e2 h9g7.`);
-        if (++nodes > MAX_STUDY_TREE_NODES) throw new Error('A study exceeds 8,192 moves across its variations.');
-        if (cursor.ply >= MAX_STUDY_LINE_MOVES) throw new Error('A line exceeds 1,024 moves.');
+        if (result) fail({ code: 'pgnMovesAfterResult' });
+        if (!/^[a-i][0-9][a-i][0-9]$/i.test(value)) fail({ code: 'pgnUnsupportedMove', move: value });
+        if (++nodes > MAX_STUDY_TREE_NODES) fail({ code: 'pgnNodes', max: MAX_STUDY_TREE_NODES });
+        if (cursor.ply >= MAX_STUDY_LINE_MOVES) fail({ code: 'pgnLine', max: MAX_STUDY_LINE_MOVES });
         const uci = value.toLowerCase();
         const checked = validateMoveStr(uci, cursor.board, cursor.side);
-        if (!checked.ok || !checked.mv) throw new Error(`Illegal move ${uci}: ${checked.reason || 'invalid move'}.`);
+        if (!checked.ok || !checked.mv) fail({ code: 'pgnIllegalMove', move: uci, ...(checked.reason ? { reason: checked.reason } : {}) });
         const board = cursor.board.map(row => [...row]);
         const mv = checked.mv;
         board[mv.toRank][mv.toFile] = board[mv.fromRank][mv.fromFile];
@@ -164,10 +170,10 @@ function parseGame(input: Token[]): CollectionGame {
         cursor = { board, side: cursor.side === 'w' ? 'b' : 'w', node, parent: cursor, children: node.children!, ply: cursor.ply + 1 };
         awaitingVariationMove = false;
     }
-    if (stack.length) throw new Error('Unclosed variation.');
+    if (stack.length) fail({ code: 'pgnUnclosedVariation' });
     const metadata = extractPgnMetadata(headers);
-    if (!nodes && !rootComment && !tags.fen && !rootResult && !parseResultTag(result ?? tags.result) && !metadata) throw new Error('No moves found.');
-    if (result && tags.result && result !== tags.result) throw new Error('The Result header disagrees with the final result marker.');
+    if (!nodes && !rootComment && !tags.fen && !rootResult && !parseResultTag(result ?? tags.result) && !metadata) fail({ code: 'pgnNoMoves' });
+    if (result && tags.result && result !== tags.result) fail({ code: 'pgnResultDisagrees' });
     const moves: string[] = [];
     let finalNode = root[0];
     for (let node = root[0]; node; node = node.children?.[0] as SavedMoveTreeNode) { moves.push(node.uci); finalNode = node; }
@@ -182,7 +188,7 @@ function parseGame(input: Token[]): CollectionGame {
 
 /** Token-aware game boundaries, including multiple games on one physical line. */
 export function parsePgnCollection(text: string): CollectionGame[] {
-    if (text.length > MAX_COLLECTION_TEXT_LENGTH) throw new Error(COLLECTION_SIZE_ERROR);
+    if (text.length > MAX_COLLECTION_TEXT_LENGTH) fail(COLLECTION_TOO_LARGE);
     const games: CollectionGame[] = [];
     let current: Token[] = [];
     let depth = 0;
@@ -190,9 +196,13 @@ export function parsePgnCollection(text: string): CollectionGame[] {
     let ended = false;
     const finish = () => {
         if (!current.length) return;
-        if (games.length >= MAX_SAVED_GAMES) throw new Error(`A collection can contain at most ${MAX_SAVED_GAMES} games.`);
+        if (games.length >= MAX_SAVED_GAMES) fail({ code: 'collectionTooManyGames', max: MAX_SAVED_GAMES });
         try { games.push(parseGame(current)); }
-        catch (error) { throw new Error(`Game ${games.length + 1}: ${error instanceof Error ? error.message : 'Invalid PGN'}`); }
+        catch (error) {
+            const problem = fileProblemOf(error);
+            if (!problem) throw error;
+            fail({ code: 'game', number: games.length + 1, problem });
+        }
         current = []; depth = 0; hasMoves = false; ended = false;
     };
     for (const token of tokens(text)) {
@@ -205,6 +215,6 @@ export function parsePgnCollection(text: string): CollectionGame[] {
         else if (!/^\d+\.+$/.test(token.value)) hasMoves = true;
     }
     finish();
-    if (!games.length) throw new Error('No games found. Choose a Xiangqi coordinate PGN file.');
+    if (!games.length) fail({ code: 'pgnNoGames' });
     return games;
 }

@@ -2,6 +2,7 @@ import type { Translate } from '../i18n/core';
 import { englishTranslate } from '../i18n/english';
 import { formatMoveRuleHint } from './moveRuleHints';
 import { setupProblemText, type SetupProblem } from './positionSetup';
+import type { FileProblem } from './fileProblem';
 import '../i18n/messages/en/utilsTextStartup';
 
 /**
@@ -19,8 +20,21 @@ export type ImportProblem =
     /** `reason` is a rules reason from `validateMoveStr`, worded by `formatMoveRuleHint`. */
     | { code: 'illegalMove'; number: number; move: string; reason?: string }
     | { code: 'illegalVariation' | 'fileMove'; move: string; reason?: string }
+    /** A damaged or unsupported CCBridge file; `message` is its English sentence. */
+    | { code: 'file'; file: FileProblem; message: string }
     /** A reason with no wording of its own, shown as it came. */
     | { code: 'other'; message: string };
+
+type FileProblemWords = (problem: FileProblem, t: Translate, locale: string) => string;
+let fileProblemWords: FileProblemWords | null = null;
+
+/**
+ * The direct importer supplies the words for file problems when it loads, so they stay out of
+ * the first download; only that importer reports them.
+ */
+export function setFileProblemWords(words: FileProblemWords): void {
+    fileProblemWords = words;
+}
 
 const PLAIN_KEYS = {
     resultInvalid: 'ut.import.resultInvalid',
@@ -51,6 +65,8 @@ export function importProblemText(problem: ImportProblem, t: Translate = english
         case 'illegalVariation':
         case 'fileMove':
             return t(problem.code === 'fileMove' ? 'ut.import.fileMove' : 'ut.import.illegalVariation', { move: problem.move, reason: formatMoveRuleHint(problem.reason, t) });
+        case 'file':
+            return fileProblemWords ? fileProblemWords(problem.file, t, locale) : problem.message;
         case 'other':
             return problem.message;
         default:

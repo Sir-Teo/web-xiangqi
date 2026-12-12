@@ -121,5 +121,28 @@ async function openNewGame(page, width) {
         console.log(`${browserType.name()} ${width}px: CBR opens with details and notes, CBL imports with titles, damaged files are refused`);
       } finally { await page.close(); }
     }
+
+    // In Chinese the same refusals and the left-out page are explained in Chinese.
+    const context = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    const page = await context.newPage();
+    const errors = []; page.on('pageerror', e => errors.push(e.message));
+    try {
+      await page.goto(base);
+      await page.getByRole('button', { name: '开始新对局', exact: true }).click();
+      await page.getByTestId('uci-line-file-input').setInputFiles({ name: 'Broken.cbr', mimeType: 'application/octet-stream', buffer: game.subarray(0, game.length - 3) });
+      await page.locator('#new-game-line-error').filter({ hasText: '象棋桥着法列表中有一条注释超出了棋谱末尾' }).waitFor();
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('ControlOrMeta+k');
+      await page.getByRole('combobox', { name: '搜索命令' }).fill('棋谱库');
+      await page.keyboard.press('Enter');
+      const panel = page.getByTestId('pgn-collection-import');
+      await panel.locator('summary').click();
+      await panel.getByLabel('选择 PGN 棋谱集').setInputFiles({ name: '龙化杯.CBL', mimeType: 'application/octet-stream', buffer: cbl('龙化杯', [titlePage, game, blackToMove]) });
+      await panel.getByText('有 1 页只有标题或注释，已略去。').waitFor();
+      await panel.getByLabel('选择 PGN 棋谱集').setInputFiles({ name: 'Broken.cbl', mimeType: 'application/octet-stream', buffer: cbl('Broken', [game, game.subarray(0, game.length - 3)]) });
+      await panel.getByRole('alert').filter({ hasText: '第 2 局“第一轮 红方 先和 黑方”：象棋桥着法列表中有一条注释超出了棋谱末尾' }).waitFor();
+      assert.deepEqual(errors, []);
+      console.log(`${browserType.name()} zh-CN: damaged CCBridge files and left-out pages are explained in Chinese`);
+    } finally { await context.close(); }
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
