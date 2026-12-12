@@ -60,12 +60,19 @@ export function useVirtualRows(keys: readonly string[], container: RefObject<HTM
         const node = container.current;
         if (!node) return;
         let width = node.clientWidth;
+        // State changes wait for the next frame: a render inside the observer's delivery moves
+        // observed rows again, which browsers report as a ResizeObserver loop (Safari as an error).
+        let pending: number | null = null;
         const observer = new ResizeObserver(() => {
-            if (node.clientWidth !== width) { width = node.clientWidth; setMeasured(previous => previous.size ? new Map() : previous); }
-            readViewport();
+            if (pending !== null) return;
+            pending = requestAnimationFrame(() => {
+                pending = null;
+                if (node.clientWidth !== width) { width = node.clientWidth; setMeasured(previous => previous.size ? new Map() : previous); }
+                readViewport();
+            });
         });
         observer.observe(node);
-        return () => observer.disconnect();
+        return () => { observer.disconnect(); if (pending !== null) cancelAnimationFrame(pending); };
     }, [container, readViewport, enabled]);
     const indices = useMemo(() => enabled ? visibleRowIndices(offsets, viewport.top, viewport.height, keep) : keys.map((_, index) => index),
         [enabled, offsets, viewport.top, viewport.height, keep, keys]);
@@ -73,22 +80,32 @@ export function useVirtualRows(keys: readonly string[], container: RefObject<HTM
     useBrowserLayout(() => {
         const node = container.current;
         if (!node || !enabled) return;
-        const observer = new ResizeObserver(entries => {
+        // Heights are collected here and stored once per frame, outside the observer's delivery.
+        const heights = new Map<string, number>();
+        let pending: number | null = null;
+        const store = () => {
+            pending = null;
+            const read = new Map(heights);
+            heights.clear();
             setMeasured(previous => {
                 const next = new Map(previous);
                 let changed = false;
-                for (const entry of entries) {
-                    const key = (entry.target as HTMLElement).dataset.virtualKey;
-                    const height = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height;
-                    if (key && height > 0 && Math.abs((previous.get(key) ?? 36) - height) > .5) {
-                        next.set(key, height); changed = true;
-                    }
+                for (const [key, height] of read) {
+                    if (Math.abs((previous.get(key) ?? 36) - height) > .5) { next.set(key, height); changed = true; }
                 }
                 return changed ? next : previous;
             });
+        };
+        const observer = new ResizeObserver(entries => {
+            for (const entry of entries) {
+                const key = (entry.target as HTMLElement).dataset.virtualKey;
+                const height = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height;
+                if (key && height > 0) heights.set(key, height);
+            }
+            if (heights.size && pending === null) pending = requestAnimationFrame(store);
         });
         node.querySelectorAll<HTMLElement>('[data-virtual-key]').forEach(row => observer.observe(row));
-        return () => observer.disconnect();
+        return () => { observer.disconnect(); if (pending !== null) cancelAnimationFrame(pending); };
     }, [container, enabled, mounted]);
     useEffect(() => () => { if (frame.current !== null) cancelAnimationFrame(frame.current); }, []);
     return { indices, offsets, enabled, scrollToIndex, onScroll, stopAutomaticScroll };

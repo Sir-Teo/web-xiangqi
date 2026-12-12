@@ -43,6 +43,8 @@ const hash = bytes => createHash('sha256').update(bytes).digest('hex');
     const url = `http://127.0.0.1:${server.address().port}/`;
     const page = await browser.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
+    const expected = [];
+    const expectRejection = pattern => { expected.push(pattern); return pattern; };
     const boot = () => page.evaluate(async () => {
       const timings = [];
       window.engine = await window.Pikafish.createWorkerEngine({ variant: 'single', allowSIMD: false, threads: 1, hashMB: 16, onStartupTiming: event => timings.push(event) });
@@ -70,7 +72,7 @@ const hash = bytes => createHash('sha256').update(bytes).digest('hex');
       const request = (await cache.keys()).find(request => new URL(request.url).pathname.endsWith('.nnue'));
       await cache.put(request, new Response(new Uint8Array([0, 0, 0, 0])));
     });
-    await assert.rejects(boot(), /integrity mismatch/);
+    await assert.rejects(boot(), expectRejection(/integrity mismatch/));
     assert.deepEqual((await boot()).bytes, cold.bytes);
     // A core-only rebuild has a new buildId but the same network, which must not be fetched again.
     version = 2; requests.length = 0;
@@ -103,8 +105,10 @@ const hash = bytes => createHash('sha256').update(bytes).digest('hex');
     assert.equal(requests.filter(r => r.name === 'pikafish.nnue').length, 0, 'The network was downloaded although an older cache held it');
     assert.deepEqual(await page.evaluate(async () => (await caches.keys()).filter(name => name.startsWith('pikafish-assets-v1-'))), [], 'The pre-split cache was kept');
     manifestStatus = 503;
-    await assert.rejects(boot(), /manifest/);
-    assert.deepEqual(errors, []);
+    await assert.rejects(boot(), expectRejection(/manifest/));
+    // Playwright's Firefox also reports an evaluation that rejects as a page error; only those this
+    // suite asserted above are expected.
+    assert.deepEqual(errors.filter(message => !expected.some(pattern => pattern.test(message))), []);
     console.log(`${browserType.name()}: overlapping startup, phase timing, zero warm asset requests, hash rejection/repair, core-only and network changes, cache bounds, pre-split cache handover and manifest failure passed`);
   } finally {
     await browser.close();

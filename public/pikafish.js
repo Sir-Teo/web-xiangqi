@@ -1105,13 +1105,21 @@
       self.postMessage({ type: "rpcResult", requestId, op, ok: true, ...(payload || {}) }, transfer || []);
     }
 
+    /** Message and stack: Firefox and Safari leave the message out of `stack`, Chromium starts it with it. */
+    function errorText(errorLike) {
+      const message = errorLike && errorLike.message ? String(errorLike.message) : "";
+      const stack = errorLike && errorLike.stack ? String(errorLike.stack) : "";
+      if (message && stack && !stack.includes(message)) return message + "\n" + stack;
+      return stack || message;
+    }
+
     function postRpcErr(requestId, op, error) {
       self.postMessage({
         type: "rpcResult",
         requestId,
         op,
         ok: false,
-        message: (error && error.stack) ? error.stack : String(error)
+        message: errorText(error) || String(error)
       });
     }
 
@@ -1119,8 +1127,8 @@
     let lastWorkerErrorAt = 0;
 
     function workerErrorMessage(errorLike, fallback) {
-      if (errorLike && errorLike.stack) return String(errorLike.stack);
-      if (errorLike && errorLike.message) return String(errorLike.message);
+      const text = errorText(errorLike);
+      if (text) return text;
       if (typeof fallback !== "undefined") return String(fallback);
       return String(errorLike);
     }
