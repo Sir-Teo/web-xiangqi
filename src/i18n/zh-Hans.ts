@@ -245,7 +245,7 @@ export const catalogue: Catalogue = {
         'settings.title': '设置',
         'settings.close': '关闭设置',
         'settings.language': '语言',
-        'settings.languageHint': '菜单、标签页和主要控件。较长的说明仍为英文。',
+        'settings.languageHint': '菜单、标签页和主要控件。这些译文由机器起草，尚未经母语者校对；较长的说明仍为英文。',
         'settings.workspace': '工作模式',
         'settings.interface': '界面',
         'settings.theme': '主题',

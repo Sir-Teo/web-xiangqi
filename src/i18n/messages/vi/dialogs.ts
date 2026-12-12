@@ -41,6 +41,7 @@ export const dialogs: AreaTranslation<typeof source> = {
     'dlg.settings.proTitle': 'Giao diện Chuyên nghiệp: phân tích gọn, ít lời hướng dẫn hơn.',
     'dlg.settings.coach': 'Huấn luyện',
     'dlg.settings.pro': 'Chuyên nghiệp',
+    'dlg.settings.translationIssues': 'Báo bản dịch sai hoặc chưa tự nhiên trên GitHub',
     'dlg.settings.guide': 'Hướng dẫn nước đầu',
     'dlg.settings.guideHint': 'Hiện trên bàn cờ hai người chưa đi nước nào, ở chế độ Huấn luyện.',
     'dlg.settings.notationLabel': 'Ghi nước đi theo ký hiệu {style}. {description}',

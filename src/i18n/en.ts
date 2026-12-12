@@ -250,7 +250,7 @@ const core = {
     'settings.title': 'Settings',
     'settings.close': 'Close settings',
     'settings.language': 'Language',
-    'settings.languageHint': 'Menus, tabs and the main controls. Longer explanations are still in English.',
+    'settings.languageHint': 'Menus, tabs and the main controls. These translations are machine-drafted and not yet checked by a native speaker, and longer explanations are still in English.',
     'settings.workspace': 'Workspace',
     'settings.interface': 'Interface',
     'settings.theme': 'Theme',

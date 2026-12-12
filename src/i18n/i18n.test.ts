@@ -77,6 +77,13 @@ describe('detectLocale', () => {
         for (const locale of LOCALES) expect(isLocale(locale.id)).toBe(true);
         expect(isLocale('fr')).toBe(false);
     });
+
+    it('marks every machine-drafted translation as a draft in the picker, in its own language', () => {
+        for (const locale of LOCALES) {
+            if (locale.id === 'en') expect(locale.draft).toBeUndefined();
+            else expect(locale.draft).toMatch(new RegExp(`^${locale.name}(（草稿）| \\(bản nháp\\))$`));
+        }
+    });
 });
 
 describe('area catalogues', () => {

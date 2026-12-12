@@ -36,6 +36,8 @@ const ASSIST_MODE_COPY: Record<AssistMode, { ariaLabel: MessageKey; title: Messa
 };
 const THEMES = [['dark', 'settings.themeDark'], ['light', 'settings.themeLight'], ['system', 'settings.themeSystem']] as const;
 const THIRD_PARTY_NOTICES_HREF = `${import.meta.env.BASE_URL}THIRD_PARTY_NOTICES.md`;
+/** Where to report a wrong or awkward translation: the translations are machine-drafted. */
+const TRANSLATION_ISSUES_URL = 'https://github.com/Sir-Teo/web-xiangqi/issues';
 
 export interface SettingsDialogProps {
   closeSettings: () => void;
@@ -167,10 +169,15 @@ export function SettingsDialog({
             data-testid="settings-language"
           >
             {LOCALES.map((option) => (
-              <option key={option.id} value={option.id} lang={option.id}>{option.name}</option>
+              <option key={option.id} value={option.id} lang={option.id}>{option.draft ?? option.name}</option>
             ))}
           </select>
-          {locale === 'en' ? null : <p className="settings-hint">{t('settings.languageHint')}</p>}
+          {locale === 'en' ? null : (
+            <p className="settings-hint" data-testid="settings-language-hint">
+              {t('settings.languageHint')}{' '}
+              <a href={TRANSLATION_ISSUES_URL} target="_blank" rel="noopener noreferrer">{t('dlg.settings.translationIssues')}</a>
+            </p>
+          )}
         </div>
 
         <div className="settings-group">

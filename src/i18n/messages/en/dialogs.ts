@@ -41,6 +41,7 @@ export const dialogs = {
     'dlg.settings.proTitle': 'Pro interface: compact analysis with fewer teaching prompts.',
     'dlg.settings.coach': 'Coach',
     'dlg.settings.pro': 'Pro',
+    'dlg.settings.translationIssues': 'Report a wrong or awkward translation on GitHub',
     'dlg.settings.guide': 'First-move guide',
     'dlg.settings.guideHint': 'Appears on empty local boards in Coach mode.',
     'dlg.settings.notationLabel': 'Write moves in {style} notation. {description}',

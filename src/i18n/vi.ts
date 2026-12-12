@@ -245,7 +245,7 @@ export const catalogue: Catalogue = {
         'settings.title': 'Cài đặt',
         'settings.close': 'Đóng cài đặt',
         'settings.language': 'Ngôn ngữ',
-        'settings.languageHint': 'Menu, các thẻ và điều khiển chính. Phần giải thích dài vẫn bằng tiếng Anh.',
+        'settings.languageHint': 'Menu, các thẻ và điều khiển chính. Bản dịch này do máy soạn và chưa được người bản ngữ kiểm tra; phần giải thích dài vẫn bằng tiếng Anh.',
         'settings.workspace': 'Chế độ làm việc',
         'settings.interface': 'Giao diện',
         'settings.theme': 'Chủ đề',

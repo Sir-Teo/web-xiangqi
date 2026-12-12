@@ -2182,6 +2182,10 @@ summary:active {
   color: var(--text-muted);
 }
 
+.settings-hint a {
+  color: var(--accent);
+}
+
 .settings-guide-toggle {
   gap: 0.4rem;
 }

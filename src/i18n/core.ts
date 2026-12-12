@@ -8,12 +8,15 @@ import { en, type MessageKey, type Messages } from './en';
 export type { MessageKey, Messages };
 export type Locale = 'en' | 'zh-Hans' | 'zh-Hant' | 'vi';
 
-/** Each language named in itself, which is how a reader looks for it. */
-export const LOCALES: readonly { id: Locale; name: string }[] = [
+/**
+ * Each language named in itself, which is how a reader looks for it. The translations are
+ * machine-drafted and not yet checked by native speakers, so the picker says "draft" in each.
+ */
+export const LOCALES: readonly { id: Locale; name: string; draft?: string }[] = [
     { id: 'en', name: 'English' },
-    { id: 'zh-Hans', name: '简体中文' },
-    { id: 'zh-Hant', name: '繁體中文' },
-    { id: 'vi', name: 'Tiếng Việt' },
+    { id: 'zh-Hans', name: '简体中文', draft: '简体中文（草稿）' },
+    { id: 'zh-Hant', name: '繁體中文', draft: '繁體中文（草稿）' },
+    { id: 'vi', name: 'Tiếng Việt', draft: 'Tiếng Việt (bản nháp)' },
 ];
 
 export function isLocale(value: unknown): value is Locale {

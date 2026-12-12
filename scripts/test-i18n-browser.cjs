@@ -46,6 +46,11 @@ const modePills = (page) => page.locator('.top-mode-pills').innerText();
       await page.getByRole('button', { name: '開啟設定' }).click();
       const picker = page.getByTestId('settings-language');
       assert.match(await page.locator('label[for="settings-language"]').innerText(), /語言 · Language/i);
+      // The translations are machine-drafted, and the picker and its hint say so.
+      assert.deepEqual(await picker.locator('option').allInnerTexts(), ['English', '简体中文（草稿）', '繁體中文（草稿）', 'Tiếng Việt (bản nháp)']);
+      const hint = page.getByTestId('settings-language-hint');
+      assert.match(await hint.innerText(), /機器起草/);
+      assert.equal(await hint.getByRole('link').getAttribute('href'), 'https://github.com/Sir-Teo/web-xiangqi/issues');
       await picker.selectOption('vi');
       await page.waitForFunction(() => document.documentElement.lang === 'vi');
       assert.equal(await page.locator('#settings-dialog h2').innerText(), 'Cài đặt');

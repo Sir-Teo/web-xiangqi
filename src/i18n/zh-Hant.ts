@@ -245,7 +245,7 @@ export const catalogue: Catalogue = {
         'settings.title': '設定',
         'settings.close': '關閉設定',
         'settings.language': '語言',
-        'settings.languageHint': '選單、分頁和主要控制項。較長的說明仍為英文。',
+        'settings.languageHint': '選單、分頁和主要控制項。這些譯文由機器起草，尚未經母語者校對；較長的說明仍為英文。',
         'settings.workspace': '工作模式',
         'settings.interface': '介面',
         'settings.theme': '主題',

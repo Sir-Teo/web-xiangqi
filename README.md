@@ -29,8 +29,10 @@ browser, and your games stay in your browser.
 - **Cloud book** (象棋云库, chessdb.cn), off until you turn it on: database
   moves, its main line, endgame tablebase results and repetition rulings.
 - **In your language**: English, 简体中文, 繁體中文 or Tiếng Việt for the menus
-  and main controls (longer explanations are still in English), in a dark or
-  light theme.
+  and main controls, in a dark or light theme. The translations are
+  machine-drafted and not yet checked by native speakers, and longer
+  explanations are still in English; corrections are welcome as
+  [issues](https://github.com/Sir-Teo/web-xiangqi/issues).
 - Works with a keyboard, a mouse or a touch screen, installs as an app that
   opens game files and games shared to it, and opens offline after your first
   visit.
