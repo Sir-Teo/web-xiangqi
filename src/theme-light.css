@@ -179,6 +179,11 @@
   color: var(--accent-hover) !important;
 }
 
+/* Token green falls under 4.5:1 on a tinted chip (Settings' guide toggle: 3.95:1). */
+:root[data-theme="light"] :is(.chip-btn-primary, .new-game-mode-btn-active small) {
+  color: var(--accent-hover);
+}
+
 :root[data-theme="light"] .mobile-eval-chip.eval-positive {
   color: var(--accent);
 }

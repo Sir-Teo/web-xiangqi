@@ -183,7 +183,44 @@ const scripts = [
   'test-i18n-browser.cjs',
   'test-theme-browser.cjs',
   'test-cloud-tablebase-browser.cjs',
-  'test-offline-browser.cjs'];
+  'test-offline-browser.cjs',
+  'test-a11y-browser.cjs'];
+
+// A fast, reliable cross-section that CI runs on every pull request (.github/workflows/browser.yml):
+// the board, lazy dialogs and panels, engine delivery and isolation, saving and import, languages,
+// themes, offline and accessibility. Every entry is also in `scripts`. Ordered so that
+// `--shard=N/4` takes about the same time on each shard (about 250s each, measured locally); left
+// out until fixed: test-dialog-keyboard (closed-disclosure check) and test-mobile-tabs-text (320px
+// at 16px), which fail on main as well.
+const smoke = [
+  'test-beginner-browser.cjs',
+  'test-board-interaction-browser.cjs',
+  'test-xqf-details-browser.cjs',
+  'test-deferred-dialogs-browser.cjs',
+  'test-a11y-browser.cjs',
+  'test-offline-browser.cjs',
+  'test-rule-lessons-browser.cjs',
+  'test-graph-keyboard-browser.cjs',
+  'test-dhtmlxq-browser.cjs',
+  'test-board-coordinates-browser.cjs',
+  'test-unicode-share-browser.cjs',
+  'test-pgn-collection-browser.cjs',
+  'test-train-browser.cjs',
+  'test-engine-on-demand-browser.cjs',
+  'test-deferred-review-browser.cjs',
+  'test-isolation-analysis-resume-browser.cjs',
+  'test-editor-keyboard-browser.cjs',
+  'test-theme-browser.cjs',
+  'test-save-state-browser.cjs',
+  'test-move-tree-keyboard-browser.cjs',
+  'test-i18n-browser.cjs',
+  'test-recovery-startup-browser.cjs',
+  'test-library-backup-browser.cjs',
+  'test-visible-control-names-browser.cjs',
+  'test-deferred-analysis-browser.cjs',
+  'test-weights-cache-browser.cjs',
+  'test-engine-assets-browser.cjs',
+  'test-cloud-tablebase-browser.cjs'];
 
 function selectShard(suites, shard = '1/1') {
   const match = /^([1-9]\d*)\/([1-9]\d*)$/.exec(shard);
@@ -194,4 +231,4 @@ function selectShard(suites, shard = '1/1') {
   }
   return suites.filter((_, i) => i % total === index - 1);
 }
-module.exports = { scripts, selectShard };
+module.exports = { scripts, smoke, selectShard };

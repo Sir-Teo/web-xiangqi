@@ -60,8 +60,8 @@ body.resizing * {
   border: 1px solid var(--border-subtle);
   background: var(--bg-panel);
   box-shadow: var(--shadow-md);
-  backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -4041,8 +4041,8 @@ summary:active {
     min-height: calc(56px + env(safe-area-inset-bottom));
     height: auto;
     background: rgba(13, 17, 23, 0.92);
-    backdrop-filter: blur(24px);
     -webkit-backdrop-filter: blur(24px);
+    backdrop-filter: blur(24px);
     border-top: 1px solid var(--border-subtle);
     z-index: 30;
     padding-bottom: env(safe-area-inset-bottom);
@@ -4282,8 +4282,8 @@ summary:active {
   background:
     linear-gradient(180deg, rgba(13, 17, 23, 0.97), rgba(13, 17, 23, 0.9));
   box-shadow: 0 18px 38px rgba(0, 0, 0, 0.34);
-  backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
 }
 
 /* When two columns leave an odd action, let the last item fill the row. */
@@ -4657,8 +4657,8 @@ summary:active {
   inset: 0;
   z-index: 9000;
   background: rgba(0, 0, 0, 0.62);
-  backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
 }
 
 .settings-body {
@@ -4676,8 +4676,8 @@ summary:active {
   border-radius: var(--radius-lg);
   border: 1px solid var(--border-default);
   background: var(--bg-surface);
-  backdrop-filter: blur(32px);
   -webkit-backdrop-filter: blur(32px);
+  backdrop-filter: blur(32px);
   box-shadow: var(--shadow-lg), 0 0 0 1px var(--border-subtle);
   animation: modal-in 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -5133,8 +5133,8 @@ summary:active {
   background:
     linear-gradient(180deg, rgba(18, 18, 18, 0.99), rgba(8, 10, 12, 0.98)),
     var(--bg-surface);
-  backdrop-filter: blur(32px);
   -webkit-backdrop-filter: blur(32px);
+  backdrop-filter: blur(32px);
   box-shadow: var(--shadow-lg), 0 0 0 1px var(--border-subtle);
   animation: modal-in 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -5423,8 +5423,8 @@ summary:active {
   top: 0;
   z-index: 4;
   background: linear-gradient(180deg, rgba(5, 5, 5, 0.95), rgba(5, 5, 5, 0.76));
-  backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
 }
 
 .left .panel-content,

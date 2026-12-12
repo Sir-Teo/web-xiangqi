@@ -1,0 +1,50 @@
+name: Browser
+
+# The curated browser smoke suites (`smoke` in scripts/ui-audit-suites.cjs: the board, lazy dialogs
+# and panels, engine delivery and isolation, saving and import, languages, themes, offline and the
+# axe scan), sharded over four machines against the production build. Separate from Verify and the
+# deploy, so a flaky browser cannot block a merge or a deploy; see docs/ci.md.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: Smoke ${{ matrix.shard }}/4
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      # Every shard reports, whichever fails first.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup-node
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Build
+        run: npm run build:react
+      # Serves dist/ with vite preview and runs this shard's suites one at a time.
+      - name: Run the smoke suites
+        run: node scripts/test-ui-audit.cjs --smoke --shard=${{ matrix.shard }}/4
+      - name: Keep results and screenshots
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-smoke-${{ matrix.shard }}
+          path: |
+            .cache/ui-smoke-*.json
+            .cache/*.png
+            /tmp/xiangqi-*.png
+          if-no-files-found: ignore
+          retention-days: 14

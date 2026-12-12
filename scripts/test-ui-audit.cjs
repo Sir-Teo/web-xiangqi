@@ -1,17 +1,19 @@
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
-const { scripts, selectShard } = require('./ui-audit-suites.cjs');
+const { scripts, smoke, selectShard } = require('./ui-audit-suites.cjs');
 
 // Optional shards can run separately. Keep scripts serial within each process
 // so browser timing assertions do not compete for CPU or fixed test ports.
+// --smoke runs the curated CI subset instead of every suite.
 (async () => {
   const args = process.argv.slice(2);
-  if (args.some(arg => arg !== '--list' && !arg.startsWith('--shard=')) || args.filter(arg => arg.startsWith('--shard=')).length > 1) {
-    throw new Error('Usage: test-ui-audit.cjs [--shard=INDEX/TOTAL] [--list]');
+  if (args.some(arg => arg !== '--list' && arg !== '--smoke' && !arg.startsWith('--shard=')) || args.filter(arg => arg.startsWith('--shard=')).length > 1) {
+    throw new Error('Usage: test-ui-audit.cjs [--smoke] [--shard=INDEX/TOTAL] [--list]');
   }
   const shard = args.find(arg => arg.startsWith('--shard='))?.slice(8) || '1/1';
-  const selected = selectShard(scripts, shard);
+  const set = args.includes('--smoke') ? 'smoke' : 'audit';
+  const selected = selectShard(set === 'smoke' ? smoke : scripts, shard);
   if (args.includes('--list')) { console.log(selected.join('\n')); return; }
   // Match production performance and test the exact artifact Pages will publish.
   const { preview } = await import('vite');
@@ -37,9 +39,9 @@ const { scripts, selectShard } = require('./ui-audit-suites.cjs');
   } finally {
     await new Promise((resolve, reject) => server.httpServer.close(error => error ? reject(error) : resolve()));
     fs.mkdirSync(path.join(__dirname, '../.cache'), { recursive: true });
-    fs.writeFileSync(path.join(__dirname, `../.cache/ui-audit-${shard.replace('/', '-of-')}.json`), JSON.stringify(results, null, 2));
+    fs.writeFileSync(path.join(__dirname, `../.cache/ui-${set}-${shard.replace('/', '-of-')}.json`), JSON.stringify(results, null, 2));
     if (process.env.GITHUB_STEP_SUMMARY) {
-      fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\n### Browser audit ${shard}\n\n| Script | Result | Seconds |\n| --- | --- | ---: |\n` + results.map(r => `| ${r.script} | ${r.status} | ${r.seconds.toFixed(1)} |`).join('\n') + '\n');
+      fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\n### Browser ${set} ${shard}\n\n| Script | Result | Seconds |\n| --- | --- | ---: |\n` + results.map(r => `| ${r.script} | ${r.status} | ${r.seconds.toFixed(1)} |`).join('\n') + '\n');
     }
   }
   if (results.some(result => result.status === 'failed')) throw new Error('Browser audit failed; see per-script results above');

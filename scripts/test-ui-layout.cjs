@@ -3390,7 +3390,7 @@ async function assertEngineReadyTimeoutShowsNotice(browser) {
     if (
       state.reviewStartText !== "No Moves Yet" ||
       state.reviewStartTitle !== "Play or import moves before running review" ||
-      state.reviewStartLabel !== "Game review unavailable: Play or import moves before running review"
+      state.reviewStartLabel !== "No Moves Yet, game review unavailable: Play or import moves before running review"
     ) {
       throw new Error(`Empty review did not prioritize the actionable no-moves reason: ${JSON.stringify(state)}`);
     }
