@@ -5,6 +5,7 @@ import { describeSetupProblem } from './positionSetup';
 import { formatMoveRuleHint } from './moveRuleHints';
 import { normalizeMoveComment } from './moveComment';
 import { START_POSITION_FEN, cloneBoardState, otherSide, parseFenBoard, validateMoveStr, type BoardState, type Side } from './xiangqi';
+import '../i18n/messages/en/utilsText';
 
 export interface PracticeStudyNote { ply: number; move?: string; comment: string }
 interface PracticeTrie { children: Map<string, PracticeTrie>; parent?: PracticeTrie; line?: number; firstLine: number }

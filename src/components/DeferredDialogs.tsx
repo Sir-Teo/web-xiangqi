@@ -9,6 +9,7 @@ import { LazyPanelBoundary } from './LazyPanelBoundary';
 import type { MessageKey } from '../i18n/core';
 import { useI18n } from '../i18n/react';
 import './DeferredDialogs.css';
+import '../i18n/messages/en/dialogsStartup';
 
 const Commands = lazy(() => import('./CommandPaletteModal').then(module => ({ default: module.CommandPaletteModal })));
 const Editor = lazy(() => import('./Board/BoardEditor').then(module => ({ default: module.BoardEditor })));

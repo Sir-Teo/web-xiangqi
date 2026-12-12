@@ -7,6 +7,10 @@ import { utilsText } from './messages/vi/utilsText';
 import { review } from './messages/vi/review';
 import { train } from './messages/vi/train';
 import { shell } from './messages/vi/shell';
+import { dialogsStartup } from './messages/vi/dialogsStartup';
+import { libraryStartup } from './messages/vi/libraryStartup';
+import { panelsStartup } from './messages/vi/panelsStartup';
+import { utilsTextStartup } from './messages/vi/utilsTextStartup';
 
 export const catalogue: Catalogue = {
     messages: {
@@ -258,6 +262,10 @@ export const catalogue: Catalogue = {
         ...review,
         ...train,
         ...shell,
+        ...dialogsStartup,
+        ...libraryStartup,
+        ...panelsStartup,
+        ...utilsTextStartup,
     },
     endgames: {
         'pawn-vs-general': { name: 'Một Tốt đấu Tướng trơ', lesson: 'Tướng của bạn chiếm cột giữa; Tốt làm nốt phần còn lại.' },

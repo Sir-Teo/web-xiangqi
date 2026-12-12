@@ -1,6 +1,7 @@
 import type { Translate } from '../i18n/core';
 import { englishTranslate } from '../i18n/english';
 import type { BoardState } from './xiangqi';
+import '../i18n/messages/en/utilsTextStartup';
 
 export type PieceCode = 'K' | 'A' | 'B' | 'N' | 'R' | 'C' | 'P' | 'k' | 'a' | 'b' | 'n' | 'r' | 'c' | 'p';
 

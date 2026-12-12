@@ -22,6 +22,7 @@ import { parseCandidateTag } from '../utils/candidateSearch';
 import { useI18n } from '../i18n/react';
 import type { MessageKey, Translate } from '../i18n/core';
 import type { DeviceTier } from '../utils/analysisProfile';
+import '../i18n/messages/en/panels';
 type SearchBudget = ReturnType<typeof import('../utils/analysisProfile').resolveDeepDiveBudget>;
 
 const PV_LINE_OPTIONS: PvLineCount[] = [1, 3, 5];

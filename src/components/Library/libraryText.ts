@@ -3,6 +3,8 @@ import { createTranslator, type Locale, type MessageKey, type Translate } from '
 import type { SavedGame } from '../../utils/gameLibrary';
 import type { HistoricalGame } from '../../utils/historicalGames';
 import { formatReviewEngineMoveTime, type ReviewEngineSummary } from '../../utils/review';
+import '../../i18n/messages/en/library';
+import '../../i18n/messages/en/libraryStartup';
 
 export const englishTranslate: Translate = createTranslator({});
 

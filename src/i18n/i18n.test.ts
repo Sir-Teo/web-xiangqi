@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { CLASSIC_ENDGAMES } from '../utils/classicEndgames';
 import { createTranslator, detectLocale, formatMessage, isLocale, LOCALES, placeholdersOf, type Catalogue, type MessageKey } from './core';
-import { en } from './en';
+import { coreMessages } from './en';
 import { catalogue as vi } from './vi';
 import { catalogue as zhHans } from './zh-Hans';
 import { catalogue as zhHant } from './zh-Hant';
 
 const TRANSLATIONS: Array<[string, Catalogue]> = [['zh-Hans', zhHans], ['zh-Hant', zhHant], ['vi', vi]];
+/** Every area's English, imported here since the app loads each one with the code using it. */
+const AREA_MODULES = import.meta.glob<Record<string, Record<string, string>>>('./messages/en/*.ts', { eager: true });
+const en: Record<string, string> = Object.assign({}, coreMessages,
+    ...Object.values(AREA_MODULES).flatMap((module) => Object.values(module)));
 const KEYS = Object.keys(en) as MessageKey[];
 
 describe('catalogues', () => {
@@ -77,10 +81,10 @@ describe('detectLocale', () => {
 
 describe('area catalogues', () => {
     it('never reuse a key, so a spread cannot silently replace text', async () => {
-        const modules = import.meta.glob<Record<string, Record<string, string>>>('./messages/en/*.ts', { eager: true });
+        const modules = AREA_MODULES;
         const seen = new Map<string, string>();
         const enSource = await import('./en?raw').catch(() => null);
-        const frameKeys = new Set(KEYS);
+        const frameKeys = new Set(Object.keys(coreMessages) as MessageKey[]);
         for (const [file, module] of Object.entries(modules)) {
             for (const area of Object.values(module)) {
                 for (const key of Object.keys(area)) {

@@ -10,6 +10,7 @@ import { downloadTextFile } from '../../utils/gameExport';
 import { useI18n } from '../../i18n/react';
 import type { MessageKey } from '../../i18n/core';
 import { countText, dateLocaleFor, gameCountText } from './libraryText';
+import '../../i18n/messages/en/library';
 
 const RESOLUTION_DETAILS: Record<'keep' | 'replace' | 'copy', MessageKey> = {
   keep: 'library.resolveKeepDetail',

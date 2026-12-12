@@ -1,5 +1,6 @@
 import type { Translate } from '../i18n/core';
 import { utilsEnglishTranslate } from '../i18n/utilsEnglish';
+import '../i18n/messages/en/utilsTextStartup';
 
 /** Supplied PGN annotations, independent of the engine's current move grade. */
 export type MoveGlyphs = { nags?: number[] };

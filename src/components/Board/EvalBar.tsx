@@ -2,6 +2,7 @@ import React from 'react';
 import { describeEvalBar, readEvalBar } from '../../utils/evalBar';
 import type { BoardOrientation } from './Board';
 import { useI18n } from '../../i18n/react';
+import '../../i18n/messages/en/panelsStartup';
 
 interface EvalBarProps {
     /** Red-positive centipawns, or null when nothing has been evaluated. */

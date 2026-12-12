@@ -5,8 +5,9 @@
  */
 import type { MessageParams, Translate } from './core';
 import { utilsText } from './messages/en/utilsText';
+import { utilsTextStartup } from './messages/en/utilsTextStartup';
 
-const TEXT: Readonly<Record<string, string>> = utilsText;
+const TEXT: Readonly<Record<string, string>> = { ...utilsTextStartup, ...utilsText };
 
 /** `formatMessage` from `core.ts`, repeated here so that module is not imported. */
 function fill(template: string, params?: MessageParams): string {

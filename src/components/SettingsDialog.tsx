@@ -12,6 +12,7 @@ import { NOTATION_STYLES, NOTATION_STYLE_LABELS, type XiangqiNotationStyle } fro
 import { writeStorage } from '../utils/storage';
 import { BEGINNER_GUIDE_STORAGE_KEY } from '../utils/storageKeys';
 import { IconX, IconCheck, IconLink, IconRefresh } from './icons';
+import '../i18n/messages/en/dialogs';
 
 const ANALYSIS_ENGINE_MODE_COPY: Record<AnalysisEngineMode, { ariaLabel: MessageKey; title: MessageKey }> = {
   stable: {

@@ -4,6 +4,8 @@
  */
 import type { Translate } from '../i18n/core';
 import { englishTranslate } from '../i18n/english';
+import '../i18n/messages/en/utilsText';
+import '../i18n/messages/en/utilsTextStartup';
 
 /** What the engine has told us about the search so far. Every field optional. */
 export type EngineTelemetryStats = {

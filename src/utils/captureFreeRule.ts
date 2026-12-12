@@ -5,6 +5,7 @@
  */
 import type { Translate } from '../i18n/core';
 import { englishTranslate } from '../i18n/english';
+import '../i18n/messages/en/utilsTextStartup';
 
 /** `position.cpp`: `if (st->rule60 >= 120)` is a draw, in plies. */
 export const CAPTURE_FREE_DRAW_PLIES = 120;

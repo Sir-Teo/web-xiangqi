@@ -6,6 +6,7 @@ import { packCollectionGames } from '../../utils/moveTreeTransfer';
 import { pgnDownloadFilename } from '../../utils/pgnFilename';
 import { savedGamePgnInput } from '../../utils/savedGamePgn';
 import { gameCountText } from './libraryText';
+import '../../i18n/messages/en/library';
 
 export function LibraryPgnExport({ games, preparing }: { games: SavedGame[]; preparing: boolean }) {
   const { t } = useI18n();

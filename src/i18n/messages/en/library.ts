@@ -1,3 +1,5 @@
+import { registerEnglish } from '../../englishRegistry';
+
 /** The library panel, collections and imports. */
 export const library = {
     'library.sentence': '{text}.',
@@ -10,12 +12,8 @@ export const library = {
     'library.pliesMany': '{count} plies',
     'library.resultRed': 'Red wins',
     'library.resultBlack': 'Black wins',
-    'library.resultDraw': 'Draw',
     'library.resultOngoing': 'Ongoing',
-    'library.resultNone': 'No result',
     'library.round': 'Round {round}',
-    'library.startPosition': 'Start position',
-    'library.untitledGame': 'Untitled game',
     'library.cancel': 'Cancel',
     'library.load': 'Load',
     'library.noMatches': 'No games match your search.',
@@ -172,15 +170,6 @@ export const library = {
     'library.hidePositions': 'Hide matching positions',
     'library.findPositions': 'Find matching positions',
 
-    'library.matchesSummary': 'Matching games ({total})',
-    'library.matchesIntro': 'Open a game at its first visit to this position. Its full line and notes stay available.',
-    'library.matchAfterOne': 'After {count} ply',
-    'library.matchAfterMany': 'After {count} plies',
-    'library.matchRedWon': 'Red won',
-    'library.matchBlackWon': 'Black won',
-    'library.matchesShowing': 'Showing the {count} most recently saved matching games.',
-    'library.matchOpenFailed': 'This saved game could not be opened. Its moves or variations may be invalid. Your current board is unchanged; open the library to download a backup.',
-    'library.openLibrary': 'Open library',
 
     'library.exportLabel': 'PGN collection export',
     'library.exportSummary': 'Export matching games',
@@ -304,3 +293,5 @@ export const library = {
     'library.loadingLibrary': 'Loading library…',
     'library.loadingSavedGames': 'Loading saved games…',
 } as const;
+
+registerEnglish(library);

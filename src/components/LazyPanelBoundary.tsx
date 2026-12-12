@@ -1,6 +1,7 @@
 import { Component, type ReactNode } from 'react';
 import { I18nContext } from '../i18n/react';
 import './LazyPanelBoundary.css';
+import '../i18n/messages/en/panelsStartup';
 
 type Props = { children: ReactNode; fallback?: ReactNode };
 type State = { failed: boolean };

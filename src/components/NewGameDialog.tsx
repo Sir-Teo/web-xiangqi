@@ -11,6 +11,8 @@ import { useStoreSelector } from '../hooks/useStoreSelector';
 import type { NewGameFormStore } from '../utils/newGameForm';
 import { readFenBoard } from '../utils/positionSetup';
 import { useI18n } from '../i18n/react';
+import '../i18n/messages/en/dialogs';
+import '../i18n/messages/en/dialogsStartup';
 
 
 export interface NewGameDialogProps {

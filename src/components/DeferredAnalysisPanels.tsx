@@ -9,6 +9,7 @@ import type { ImportedGlyphs } from './ImportedGlyphs';
 import { LazyPanelBoundary } from './LazyPanelBoundary';
 import { useI18n } from '../i18n/react';
 import './ImportedGlyphs.css';
+import '../i18n/messages/en/panelsStartup';
 
 const Graph = lazy(() => import('./Panels/EvalGraph').then(module => ({ default: module.EvalGraph })));
 const Candidates = lazy(() => import('./CandidatePanel').then(module => ({ default: module.CandidatePanel })));

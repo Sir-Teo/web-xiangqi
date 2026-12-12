@@ -1,12 +1,10 @@
+import { registerEnglish } from '../../englishRegistry';
+
 /** Dialogs, menus, the board editor and lessons. */
 export const dialogs = {
-    'dlg.close': 'Close',
     'dlg.load': 'Load',
 
-    'dlg.deferred.loading': 'Loading… You can close this window while you wait.',
-    'dlg.deferred.failed': 'This tool could not be loaded. Your board is unchanged. Close this window to continue, or reload the page to try again.',
 
-    'dlg.newGame.label': 'New game',
     'dlg.newGame.aiDifficulty': 'AI Difficulty',
     'dlg.newGame.loadFen': 'Load Position (FEN)',
     'dlg.newGame.fenLabel': 'FEN string',
@@ -96,40 +94,8 @@ export const dialogs = {
     'dlg.palette.help': 'Use ↑ and ↓ to choose, Enter to run, or Escape to close.',
     'dlg.palette.helpEmpty': 'Try fewer words or search for an action such as “Flip” or “Settings”.',
 
-    'dlg.gameOver.redWins': 'Red Wins',
-    'dlg.gameOver.blackWins': 'Black Wins',
-    'dlg.gameOver.draw': 'Draw',
-    'dlg.gameOver.drawn': 'Game drawn',
-    'dlg.gameOver.checkmate': 'Checkmate',
-    'dlg.gameOver.stalemate': 'No legal moves - Xiangqi counts this as a loss',
-    'dlg.gameOver.result': 'Game result',
 
-    'dlg.recovery.recently': 'recently',
-    'dlg.recovery.momentsAgo': 'moments ago',
-    'dlg.recovery.minuteAgo': '{n} minute ago',
-    'dlg.recovery.minutesAgo': '{n} minutes ago',
-    'dlg.recovery.hourAgo': '{n} hour ago',
-    'dlg.recovery.hoursAgo': '{n} hours ago',
-    'dlg.recovery.dayAgo': '{n} day ago',
-    'dlg.recovery.daysAgo': '{n} days ago',
-    'dlg.recovery.unfinishedStudy': 'Unfinished study',
-    'dlg.recovery.title': 'Unfinished game',
-    'dlg.recovery.oneMoveInProgress': '{count} move was in progress {when}.',
-    'dlg.recovery.movesInProgress': '{count} moves were in progress {when}.',
-    'dlg.recovery.positionInProgress': 'A position was in progress {when}.',
-    'dlg.recovery.replacesLinkGame': 'Restoring it replaces the {count}-move game this link opened.',
-    'dlg.recovery.replacesLinkPosition': 'Restoring it replaces the position this link opened.',
-    'dlg.recovery.pickUp': 'Pick it up where you left off?',
-    'dlg.recovery.download': 'Download original data',
-    'dlg.recovery.draft': 'Recovery draft',
-    'dlg.recovery.draftMove': '{count} move',
-    'dlg.recovery.draftMoves': '{count} moves',
-    'dlg.recovery.restore': 'Restore',
-    'dlg.recovery.keepLink': "Keep the link's game",
-    'dlg.recovery.startFresh': 'Start fresh',
-    'dlg.recovery.later': 'Decide later',
 
-    'dlg.lessons.title': 'Learn the rules',
     'dlg.lessons.progress': '{done} of {total} completed',
     'dlg.lessons.close': 'Close rule lessons',
     'dlg.lessons.choose': 'Choose a lesson',
@@ -147,14 +113,8 @@ export const dialogs = {
     'dlg.lessons.allDone': 'You have completed all nine exercises. Revisit any lesson to practice again.',
     'dlg.lessons.back': 'Back to your board',
 
-    'dlg.boardMenu.label': 'More board actions',
-    'dlg.boardContext.return': 'Return to board',
 
-    'dlg.error.title': 'Something interrupted the board',
-    'dlg.error.message': 'Reload the app to recover the analysis board.',
-    'dlg.error.reload': 'Reload App',
 
-    'dlg.editor.title': 'Set up a position',
     'dlg.editor.redGeneral': 'Red general',
     'dlg.editor.redAdvisor': 'Red advisor',
     'dlg.editor.redElephant': 'Red elephant',
@@ -199,3 +159,5 @@ export const dialogs = {
     'dlg.editor.loadTitle': 'Load this position',
     'dlg.editor.done': 'Done',
 } as const;
+
+registerEnglish(dialogs);

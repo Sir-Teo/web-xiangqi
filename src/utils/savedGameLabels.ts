@@ -2,6 +2,7 @@ import type { Translate } from '../i18n/core';
 import { englishTranslate } from '../i18n/english';
 import type { SavedGame } from './gameLibrary';
 import type { HistoricalGame } from './historicalGames';
+import '../i18n/messages/en/utilsText';
 
 /** A saved game's `result` may be missing, so there is an explicit "No result". */
 export function resultLabel(result: HistoricalGame['result'] | SavedGame['result'], t: Translate = englishTranslate): string {

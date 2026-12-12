@@ -4,6 +4,7 @@ import { formatLineTokensInStyle, type XiangqiNotationStyle } from '../../utils/
 import type { BoardState } from '../../utils/xiangqi';
 import { MoveLineStrip } from '../Controls/MoveLineStrip';
 import { useI18n } from '../../i18n/react';
+import '../../i18n/messages/en/panels';
 
 /** Moves shown before the "+n" tail; about one line on a 390px phone. */
 export const PHONE_STRIP_MOVES = 6;

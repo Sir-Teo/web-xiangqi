@@ -1,5 +1,6 @@
 import type { Translate } from '../i18n/core';
 import { englishTranslate } from '../i18n/english';
+import '../i18n/messages/en/utilsTextStartup';
 
 export type AiStrength = 1 | 2 | 3 | 4 | 5 | 6;
 

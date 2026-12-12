@@ -2,6 +2,7 @@ import type { BoardState } from '../utils/xiangqi';
 import { pieceLabel, type PieceStyle } from '../utils/pieceStyle';
 import type { BoardOrientation } from './Board/Board';
 import { useI18n } from '../i18n/react';
+import '../i18n/messages/en/dialogsStartup';
 
 /** A single return control keeps position context without duplicating board interactions. */
 export function AnalysisBoardContext({ board, orientation, pieceStyle, positionLabel, onReturn }: {

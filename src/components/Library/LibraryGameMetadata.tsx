@@ -3,6 +3,7 @@ import { useI18n } from '../../i18n/react';
 import { formatRatedPlayer, type GameMetadata } from '../../utils/gameMetadata';
 import { toSearchText } from '../../utils/searchTerms';
 import { SearchText } from '../SearchText';
+import '../../i18n/messages/en/library';
 
 export function LibraryGameMetadata({ metadata, gameId, label, tabIndex, terms }: {
   metadata: GameMetadata; gameId: string; label: string; tabIndex: number; terms: string[];

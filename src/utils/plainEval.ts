@@ -2,6 +2,7 @@ import type { Translate } from '../i18n/core';
 import { englishTranslate } from '../i18n/english';
 import { mateDistanceFromScore, type EvaluationScoreKind } from './engineEvalReading';
 import { localizePvStanding } from './pvStanding';
+import '../i18n/messages/en/utilsText';
 
 /** Band thresholds in centipawns (Red's view) for Coach-mode wording, following usual GUI conventions. */
 export const PLAIN_EVAL_LEVEL_CP = 35;

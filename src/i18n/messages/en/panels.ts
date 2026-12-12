@@ -1,3 +1,5 @@
+import { registerEnglish } from '../../englishRegistry';
+
 /** Engine, graph and analysis side panels. */
 export const panels = {
     'panels.common.redPov': 'Red POV',
@@ -172,30 +174,11 @@ export const panels = {
     'panels.piece.blackCannon': 'Black cannon',
     'panels.piece.blackSoldier': 'Black soldier',
 
-    'panels.loading.graph': 'Loading graph…',
-    'panels.loading.engine': 'Loading engine panel…',
-    'panels.loading.annotations': 'Move annotations',
-    'panels.loading.annotationsCount': 'Move annotations ({count})',
-    'panels.loading.candidatesFailed': 'Candidate comparison could not be loaded. Reload to try again.',
-    'panels.loading.candidates': 'Loading candidate comparison…',
-    'panels.loading.closeComparison': 'Close comparison',
-    'panels.loading.panelFailed': 'This panel could not be loaded. Reload the page to get it back — the game on the board is unaffected.',
-    'panels.loading.reviewFailed': 'Review could not be loaded. Reload the page to try again. Your study is still available.',
-    'panels.loading.review': 'Loading review…',
-    'panels.loading.cancelReview': 'Cancel review',
 
-    'panels.evalBar.sourceReading': '{description}, {source} reading while the engine loads',
-    'panels.evalBar.title': 'Normalized engine advantage, not a calibrated win probability. Actual engine win/draw/loss estimates appear separately when available.',
-    'panels.evalBar.bound': 'Bound',
 
     'panels.strip.playUpToTitle': 'Play the best line up to {move}',
     'panels.strip.playUpToLabel': 'Play the engine\'s best line up to move {index}, {move}',
 
-    'panels.wdl.unavailable': 'Win/draw/loss estimate unavailable',
-    'panels.wdl.red': 'Red {percent}',
-    'panels.wdl.draw': 'Draw {percent}',
-    'panels.wdl.black': 'Black {percent}',
-    'panels.wdl.summary': 'Win/draw/loss estimate: Red {red}, Draw {draw}, Black {black}',
 
     'panels.graph.state': 'State',
     'panels.graph.tabInBackground': 'Tab in background',
@@ -233,3 +216,5 @@ export const panels = {
     'panels.graph.engineSuggests': 'engine suggests {move}',
     'panels.graph.valueSeparator': ', ',
 } as const;
+
+registerEnglish(panels);

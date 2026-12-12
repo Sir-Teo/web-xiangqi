@@ -5,6 +5,7 @@ import { MAX_SEARCH_QUERY_LENGTH } from '../utils/searchTerms';
 import { keepTabWithin } from '../utils/focusTrap';
 import { useI18n } from '../i18n/react';
 import './CommandPaletteModal.css';
+import '../i18n/messages/en/dialogs';
 
 interface CommandPaletteModalProps {
     open: boolean;

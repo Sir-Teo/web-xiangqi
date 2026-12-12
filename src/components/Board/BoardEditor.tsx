@@ -11,6 +11,8 @@ import { IconX } from '../icons';
 import { keepTabWithin } from '../../utils/focusTrap';
 import type { MessageKey } from '../../i18n/core';
 import { useI18n } from '../../i18n/react';
+import '../../i18n/messages/en/dialogs';
+import '../../i18n/messages/en/dialogsStartup';
 
 export type EditorBrush = string | 'erase';
 

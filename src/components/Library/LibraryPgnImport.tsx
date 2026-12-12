@@ -9,6 +9,7 @@ import { isComposingKey } from '../../utils/keyboard';
 import { SearchText } from '../SearchText';
 import { useI18n } from '../../i18n/react';
 import { gameCountText, resultText } from './libraryText';
+import '../../i18n/messages/en/library';
 
 const PREVIEW_PAGE_SIZE = 20;
 /** 象棋桥 (CCBridge) files are binary; every one of them starts with this. */

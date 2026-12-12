@@ -2,6 +2,7 @@ import { lazy, Suspense, type ComponentProps } from 'react';
 import type { ReviewPanel } from './ReviewPanel';
 import { LazyPanelBoundary } from '../LazyPanelBoundary';
 import { useI18n } from '../../i18n/react';
+import '../../i18n/messages/en/panelsStartup';
 
 const Panel = lazy(() => import('./ReviewPanel').then(module => ({ default: module.ReviewPanel })));
 type Props = ComponentProps<typeof ReviewPanel>;

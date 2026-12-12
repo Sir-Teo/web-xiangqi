@@ -24,6 +24,8 @@ import { evaluationSearchText, savedTreeSearchText } from '../../utils/savedStud
 import { useI18n } from '../../i18n/react';
 import type { MessageKey, Translate } from '../../i18n/core';
 import { countText, dateLocaleFor, englishTranslate, resultText, reviewCountText, reviewEngineDetail, reviewEngineText } from './libraryText';
+import '../../i18n/messages/en/library';
+import '../../i18n/messages/en/libraryStartup';
 
 const SAVED_PAGE_SIZE = 100;
 type LibraryPrimaryLine = ReturnType<typeof savedGameLine> & { savedPath: 'complete' | 'prefix' | 'variation' };

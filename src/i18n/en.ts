@@ -1,17 +1,24 @@
 /**
  * English source strings. Keys are what the code asks for; `{name}` is filled at the call.
  * Other catalogues are typed against this one; `i18n.test.ts` checks the `{names}`.
+ * The core messages below always load; each area in `messages/en` loads with the code
+ * that imports it (see `englishRegistry.ts`).
  */
-import { library } from './messages/en/library';
-import { panels } from './messages/en/panels';
-import { study } from './messages/en/study';
-import { dialogs } from './messages/en/dialogs';
-import { utilsText } from './messages/en/utilsText';
-import { review } from './messages/en/review';
-import { train } from './messages/en/train';
-import { shell } from './messages/en/shell';
+import type { library } from './messages/en/library';
+import type { panels } from './messages/en/panels';
+import type { study } from './messages/en/study';
+import type { dialogs } from './messages/en/dialogs';
+import type { utilsText } from './messages/en/utilsText';
+import type { review } from './messages/en/review';
+import type { train } from './messages/en/train';
+import type { shell } from './messages/en/shell';
+import type { dialogsStartup } from './messages/en/dialogsStartup';
+import type { libraryStartup } from './messages/en/libraryStartup';
+import type { panelsStartup } from './messages/en/panelsStartup';
+import type { utilsTextStartup } from './messages/en/utilsTextStartup';
+import { englishMessages, registerEnglish } from './englishRegistry';
 
-export const en = {
+const core = {
     'side.red': 'Red',
     'side.black': 'Black',
     'sideShort.red': 'Red',
@@ -251,16 +258,18 @@ export const en = {
     'settings.notation': 'Move Notation',
     'settings.pieces': 'Pieces',
     'settings.gameMode': 'Game Mode',
-
-    ...library,
-    ...panels,
-    ...study,
-    ...dialogs,
-    ...utilsText,
-    ...review,
-    ...train,
-    ...shell,
 } as const;
 
-export type MessageKey = keyof typeof en;
+registerEnglish(core);
+
+type English = typeof core & typeof library & typeof panels & typeof study & typeof dialogs
+    & typeof utilsText & typeof review & typeof train & typeof shell
+    & typeof dialogsStartup & typeof libraryStartup & typeof panelsStartup & typeof utilsTextStartup;
+export type MessageKey = keyof English;
 export type Messages = Record<MessageKey, string>;
+
+/** The core messages, which every page has. */
+export const coreMessages: Readonly<Record<string, string>> = core;
+
+/** English for every key whose module has loaded: the core always, each area once imported. */
+export const en = englishMessages as Readonly<Partial<Messages>>;

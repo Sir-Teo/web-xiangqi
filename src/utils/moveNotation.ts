@@ -1,6 +1,7 @@
 import type { Translate } from '../i18n/core';
 import { englishTranslate } from '../i18n/english';
 import { isPieceCode, pieceName } from './material';
+import '../i18n/messages/en/utilsTextStartup';
 
 const PIECE_LABELS: Record<string, string> = {
     K: '帥',

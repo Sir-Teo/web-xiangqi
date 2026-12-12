@@ -8,6 +8,8 @@ import './RuleLessons.css';
 import { IconCheck, IconX } from './icons';
 import type { PieceStyle } from '../utils/pieceStyle';
 import { useI18n } from '../i18n/react';
+import '../i18n/messages/en/dialogs';
+import '../i18n/messages/en/dialogsStartup';
 
 export function RuleLessons({ onClose, pieceStyle = 'traditional' }: { onClose: () => void; pieceStyle?: PieceStyle }) {
     const { t } = useI18n();

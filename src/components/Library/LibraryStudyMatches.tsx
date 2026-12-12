@@ -5,6 +5,7 @@ import { matchesSearchTerms } from '../../utils/searchTerms';
 import { savedStudyMatchMoves, savedStudyMatchPath, savedStudySearchEntries, type SavedStudySearchEntry } from '../../utils/savedStudySearch';
 import { studyAnalysisScore } from '../../utils/studyAnalysis';
 import { SearchText } from '../SearchText';
+import '../../i18n/messages/en/library';
 
 const PAGE_SIZE = 10;
 

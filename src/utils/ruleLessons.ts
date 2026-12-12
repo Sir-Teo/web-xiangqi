@@ -4,6 +4,7 @@ import { boardToFen, parseFenBoard, uciToSquare, validateMoveStr } from './xiang
 import { formatMoveRuleHint } from './moveRuleHints';
 import { getLocalStorage, readStorage, writeStorage, type KeyValueStorage } from './storage';
 import { RULE_LESSONS_STORAGE_KEY } from './storageKeys';
+import '../i18n/messages/en/utilsText';
 
 function position(pieces: Record<string, string>, blackGeneral = 'd9') {
     const board = Array.from({ length: 10 }, () => Array<string>(9).fill(''));

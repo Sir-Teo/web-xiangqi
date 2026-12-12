@@ -1,6 +1,7 @@
 import type { WdlStats } from '../../hooks/useEngine';
 import { useI18n } from '../../i18n/react';
 import './WdlBar.css';
+import '../../i18n/messages/en/panelsStartup';
 
 interface WdlBarProps {
     wdl: WdlStats | null;

@@ -1,5 +1,6 @@
 import type { MessageKey, Translate } from '../i18n/core';
 import { englishTranslate } from '../i18n/english';
+import '../i18n/messages/en/utilsTextStartup';
 
 /**
  * What the analysis engine is doing right now, shared by the graph State card, the

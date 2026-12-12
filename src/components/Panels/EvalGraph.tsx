@@ -22,6 +22,7 @@ import {
     isAnalysisActivityStalled,
     type AnalysisActivity,
 } from '../../utils/analysisActivity';
+import '../../i18n/messages/en/panels';
 
 interface EvalGraphProps {
     history: MoveRecord[];

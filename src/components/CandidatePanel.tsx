@@ -10,6 +10,7 @@ import { MoveLineStrip } from './Controls/MoveLineStrip';
 import { useI18n } from '../i18n/react';
 import type { MessageKey } from '../i18n/core';
 import './CandidatePanel.css';
+import '../i18n/messages/en/panels';
 
 const PIECE_NAME_KEYS: Record<PieceCode, MessageKey> = {
   K: 'panels.piece.redGeneral',

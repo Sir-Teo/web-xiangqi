@@ -2,6 +2,7 @@ import { memo, useEffect, useRef, useSyncExternalStore } from 'react';
 import type { EngineTelemetryStore } from '../utils/engineTelemetryStore';
 import { formatEngineDepthLabel, formatEngineTelemetry, formatEngineTelemetryDetail } from '../utils/engineTelemetry';
 import { useI18n } from '../i18n/react';
+import '../i18n/messages/en/panels';
 
 export const EngineSearchTelemetry = memo(function EngineSearchTelemetry({ store, ready, queued, searching, stalled, detail, label, secondary }: {
     store: EngineTelemetryStore; ready: boolean; queued: boolean; searching: boolean; stalled: boolean;

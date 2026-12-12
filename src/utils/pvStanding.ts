@@ -2,6 +2,7 @@ import type { Translate } from '../i18n/core';
 import { englishTranslate } from '../i18n/english';
 import type { PvLine } from '../hooks/useEngine';
 import { parseMateScoreText } from './engineScore';
+import '../i18n/messages/en/utilsText';
 
 type Reading = Pick<PvLine, 'score' | 'scoreStr' | 'bounded'>;
 

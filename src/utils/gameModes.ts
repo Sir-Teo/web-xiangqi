@@ -1,5 +1,6 @@
 import type { Translate } from '../i18n/core';
 import { englishTranslate } from '../i18n/english';
+import '../i18n/messages/en/utilsText';
 
 export type GameMode = 'PvP' | 'PvAI-Black' | 'PvAI-Red' | 'AIvAI';
 

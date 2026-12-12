@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { isComposingKey } from '../utils/keyboard';
 import { useI18n } from '../i18n/react';
+import '../i18n/messages/en/dialogsStartup';
 
 type Props = {
   children: ReactNode;

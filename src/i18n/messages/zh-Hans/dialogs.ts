@@ -2,13 +2,9 @@ import type { AreaTranslation } from '../../core';
 import type { dialogs as source } from '../en/dialogs';
 
 export const dialogs: AreaTranslation<typeof source> = {
-    'dlg.close': '关闭',
     'dlg.load': '载入',
 
-    'dlg.deferred.loading': '加载中…等待期间可以关闭此窗口。',
-    'dlg.deferred.failed': '此工具未能加载。棋盘没有变化。关闭此窗口即可继续，或刷新页面重试。',
 
-    'dlg.newGame.label': '新对局',
     'dlg.newGame.aiDifficulty': '电脑难度',
     'dlg.newGame.loadFen': '载入局面（FEN）',
     'dlg.newGame.fenLabel': 'FEN 字符串',
@@ -98,40 +94,8 @@ export const dialogs: AreaTranslation<typeof source> = {
     'dlg.palette.help': '用 ↑ 和 ↓ 选择，Enter 执行，Escape 关闭。',
     'dlg.palette.helpEmpty': '试试少用几个词，或搜索“翻转”“设置”等操作。',
 
-    'dlg.gameOver.redWins': '红方胜',
-    'dlg.gameOver.blackWins': '黑方胜',
-    'dlg.gameOver.draw': '和棋',
-    'dlg.gameOver.drawn': '双方和棋',
-    'dlg.gameOver.checkmate': '将死',
-    'dlg.gameOver.stalemate': '困毙：无着可走，按象棋规则判负',
-    'dlg.gameOver.result': '对局结果',
 
-    'dlg.recovery.recently': '不久前',
-    'dlg.recovery.momentsAgo': '刚刚',
-    'dlg.recovery.minuteAgo': '{n} 分钟前',
-    'dlg.recovery.minutesAgo': '{n} 分钟前',
-    'dlg.recovery.hourAgo': '{n} 小时前',
-    'dlg.recovery.hoursAgo': '{n} 小时前',
-    'dlg.recovery.dayAgo': '{n} 天前',
-    'dlg.recovery.daysAgo': '{n} 天前',
-    'dlg.recovery.unfinishedStudy': '未完成的研究',
-    'dlg.recovery.title': '未完成的对局',
-    'dlg.recovery.oneMoveInProgress': '{when}有一盘已走 {count} 步的对局尚未完成。',
-    'dlg.recovery.movesInProgress': '{when}有一盘已走 {count} 步的对局尚未完成。',
-    'dlg.recovery.positionInProgress': '{when}有一个局面尚未完成。',
-    'dlg.recovery.replacesLinkGame': '恢复后会替换此链接打开的 {count} 步对局。',
-    'dlg.recovery.replacesLinkPosition': '恢复后会替换此链接打开的局面。',
-    'dlg.recovery.pickUp': '要从上次停下的地方继续吗？',
-    'dlg.recovery.download': '下载原始数据',
-    'dlg.recovery.draft': '恢复草稿',
-    'dlg.recovery.draftMove': '{count} 步',
-    'dlg.recovery.draftMoves': '{count} 步',
-    'dlg.recovery.restore': '恢复',
-    'dlg.recovery.keepLink': '保留链接中的对局',
-    'dlg.recovery.startFresh': '重新开始',
-    'dlg.recovery.later': '稍后决定',
 
-    'dlg.lessons.title': '学习规则',
     'dlg.lessons.progress': '已完成 {done} / {total}',
     'dlg.lessons.close': '关闭规则课程',
     'dlg.lessons.choose': '选择课程',
@@ -149,14 +113,8 @@ export const dialogs: AreaTranslation<typeof source> = {
     'dlg.lessons.allDone': '你已完成全部九个练习。可以随时回到任何一课再练。',
     'dlg.lessons.back': '返回棋盘',
 
-    'dlg.boardMenu.label': '更多棋盘操作',
-    'dlg.boardContext.return': '返回棋盘',
 
-    'dlg.error.title': '棋盘意外中断了',
-    'dlg.error.message': '重新加载应用即可恢复分析棋盘。',
-    'dlg.error.reload': '重新加载',
 
-    'dlg.editor.title': '摆放局面',
     'dlg.editor.redGeneral': '红帅',
     'dlg.editor.redAdvisor': '红仕',
     'dlg.editor.redElephant': '红相',

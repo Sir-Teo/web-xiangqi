@@ -2,6 +2,7 @@ import type { Translate } from '../i18n/core';
 import { englishTranslate } from '../i18n/english';
 import { MAX_CLOUD_RESPONSE_BYTES } from './cloudResponse';
 import { BoundedLruCache } from './boundedCache';
+import '../i18n/messages/en/utilsTextStartup';
 /**
  * Reads the chessdb.cn xiangqi cloud book (象棋云库) for a position. Only the FEN is
  * sent, and only when the reader has turned the lookup on (`App.tsx` owns that switch).

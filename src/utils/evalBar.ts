@@ -1,6 +1,7 @@
 import type { Translate } from '../i18n/core';
 import { englishTranslate } from '../i18n/english';
 import { getWinningChancePercent } from './review';
+import '../i18n/messages/en/utilsTextStartup';
 
 /** Red's share of a normalized advantage indicator, using the review's sigmoid.
  * This centipawn transform is a heuristic, not calibrated Xiangqi win probability.

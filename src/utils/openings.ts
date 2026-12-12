@@ -2,6 +2,7 @@
 import type { MessageKey, Translate } from '../i18n/core';
 import { utilsEnglishTranslate } from '../i18n/utilsEnglish';
 import { START_FEN } from './xiangqi';
+import '../i18n/messages/en/utilsTextStartup';
 
 export interface OpeningEntry {
     name: string;

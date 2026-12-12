@@ -6,6 +6,7 @@
 import type { Translate } from '../i18n/core';
 import { englishTranslate } from '../i18n/english';
 import { getWinningChancePercent } from './review';
+import '../i18n/messages/en/utilsTextStartup';
 
 export type NarrativeTagTone = 'good' | 'bad' | 'neutral';
 

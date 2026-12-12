@@ -1,6 +1,7 @@
 /**
- * The app's languages and pure translation helpers. English ships in the main bundle and
- * is the fallback; the others load on demand (see `react.tsx`).
+ * The app's languages and pure translation helpers. English is the fallback: its core
+ * messages ship in the main bundle and each area's with the code that uses it
+ * (`englishRegistry.ts`); the other languages load whole, on demand (see `react.tsx`).
  */
 import { en, type MessageKey, type Messages } from './en';
 
@@ -68,7 +69,8 @@ export function placeholdersOf(template: string): string[] {
     return [...new Set([...template.matchAll(/\{(\w+)\}/g)].map((match) => match[1]))].sort();
 }
 
-export const ENGLISH: Catalogue = { messages: en, endgames: {} };
+/** English reads the registry, which fills as areas load, so it is complete for any key in use. */
+export const ENGLISH: Catalogue = { messages: en as Messages, endgames: {} };
 
 export function loadCatalogue(locale: Locale): Promise<Catalogue> {
     switch (locale) {

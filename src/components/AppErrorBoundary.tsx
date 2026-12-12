@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { createTranslator, isLocale, loadCatalogue, type Translate } from '../i18n/core';
+import '../i18n/messages/en/dialogsStartup';
 
 interface AppErrorBoundaryProps {
   children: ReactNode;

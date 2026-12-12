@@ -7,6 +7,10 @@ import { utilsText } from './messages/zh-Hans/utilsText';
 import { review } from './messages/zh-Hans/review';
 import { train } from './messages/zh-Hans/train';
 import { shell } from './messages/zh-Hans/shell';
+import { dialogsStartup } from './messages/zh-Hans/dialogsStartup';
+import { libraryStartup } from './messages/zh-Hans/libraryStartup';
+import { panelsStartup } from './messages/zh-Hans/panelsStartup';
+import { utilsTextStartup } from './messages/zh-Hans/utilsTextStartup';
 
 export const catalogue: Catalogue = {
     messages: {
@@ -258,6 +262,10 @@ export const catalogue: Catalogue = {
         ...review,
         ...train,
         ...shell,
+        ...dialogsStartup,
+        ...libraryStartup,
+        ...panelsStartup,
+        ...utilsTextStartup,
     },
     endgames: {
         'pawn-vs-general': { name: '单兵胜单将', lesson: '帅占中路，兵来完成其余。' },

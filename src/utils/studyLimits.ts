@@ -1,5 +1,6 @@
 import type { Translate } from '../i18n/core';
 import { utilsEnglishTranslate } from '../i18n/utilsEnglish';
+import '../i18n/messages/en/utilsTextStartup';
 
 /** Bound history depth separately from the number of alternatives in a study. */
 export const MAX_STUDY_LINE_MOVES = 1024;

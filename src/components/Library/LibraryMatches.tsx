@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useI18n } from '../../i18n/react';
 import type { LibraryPositionHit } from '../../utils/positionExplorer';
 import './LibraryMatches.css';
+import '../../i18n/messages/en/libraryStartup';
 
 export function LibraryMatches({ hits, total, onOpen, onOpenLibrary }: {
   hits: LibraryPositionHit[];

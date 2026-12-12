@@ -1,6 +1,7 @@
 import type { Translate } from '../i18n/core';
 import { utilsEnglishTranslate } from '../i18n/utilsEnglish';
 import { boardToFen, type BoardState, type Side } from './xiangqi';
+import '../i18n/messages/en/utilsTextStartup';
 
 /**
  * Repetition detection. Classifies perpetual check from the move records (the checker must vary

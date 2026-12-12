@@ -1,5 +1,6 @@
 import type { MessageKey, Translate } from '../i18n/core';
 import { englishTranslate } from '../i18n/english';
+import '../i18n/messages/en/utilsTextStartup';
 
 /**
  * Player-facing sentences for `validatePieceMove` reasons. A record, not a switch, so the test can

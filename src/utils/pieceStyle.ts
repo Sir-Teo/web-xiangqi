@@ -1,5 +1,6 @@
 import type { Translate } from '../i18n/core';
 import { englishTranslate } from '../i18n/english';
+import '../i18n/messages/en/utilsTextStartup';
 
 /** Pieces drawn as traditional characters or as WXF letters (matching the move list). */
 export type PieceStyle = 'traditional' | 'letters';
