@@ -138,7 +138,10 @@ async function closedDisclosureKeyboard(browser, viewport) {
     await page.keyboard.press('ControlOrMeta+k');
     await page.getByRole('combobox').fill('Settings');
     await page.keyboard.press('Enter');
-    const dialog = page.getByRole('dialog', { name: 'Settings', exact: true });
+    // Settings loads on demand, and its loading notice is also a dialog named Settings. Wait for
+    // the dialog itself, or the disclosure below lands in the notice and goes when it is replaced.
+    const dialog = page.getByRole('dialog', { name: 'Settings', exact: true })
+      .and(page.getByTestId('settings-dialog'));
     await dialog.waitFor();
     // End the dialog in a collapsed disclosure whose hidden descendants Chromium may still report boxes for.
     await dialog.evaluate(body => {
