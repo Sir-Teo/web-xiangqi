@@ -29,6 +29,7 @@ import type { RepetitionReport } from '../../utils/repetition';
 import type { CloudRuleState } from '../../utils/cloudRule';
 import type { CaptureFreeReport } from '../../utils/captureFreeRule';
 import { useI18n } from '../../i18n/react';
+import '../../i18n/messages/en/shell';
 
 export interface BoardStageProps {
   isMobile: boolean;
@@ -432,7 +433,7 @@ export function BoardStage({
               onClose={() => setShowMobileBoardActionMenu(false)}>
               <button className="mobile-action-menu-btn" type="button" role="menuitem" tabIndex={-1}
                 onClick={openMoveCommentEditor} disabled={!moveCommentTarget}
-                title={isAiTurn && !paused ? 'Pause AI and write a note at this position' : `Write a note on ${moveCommentTarget ?? 'the selected position'}`}
+                title={!moveCommentTarget ? t('shell.notes.hiddenInPlay') : isAiTurn && !paused ? 'Pause AI and write a note at this position' : `Write a note on ${moveCommentTarget}`}
                 data-testid="mobile-write-note-btn">
                 <IconNote /><span>Write note</span>
               </button>
