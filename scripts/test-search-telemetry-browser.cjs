@@ -27,6 +27,10 @@ async function command(page, label) {
         await page.goto(base); await page.locator('.xiangqi-board').waitFor(); await command(page, 'Engine panel');
         const status = page.getByTestId('engine-search-status');
         await page.waitForFunction(() => document.querySelector('[data-testid="engine-search-status"]')?.textContent === 'D8');
+        // Coach mode folds the search card into "Engine details"; open it once the lines above have settled.
+        const details = page.getByTestId('engine-diagnostics-disclosure');
+        if (await details.count() && !(await details.evaluate(node => node.open))) await details.locator('summary').click();
+        assert.equal(await status.innerText(), 'D8');
         const card = status.locator('..');
         await page.getByTestId('deep-infinite-toggle').click();
         await page.evaluate(() => { window.__hold = true; });

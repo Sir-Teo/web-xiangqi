@@ -40,6 +40,10 @@ const wrapper = fs.readFileSync(process.env.XIANGQI_QA_WRAPPER_PATH || path.join
         await page.locator('.top-engine-state .status-dot.healthy').waitFor({ state: 'attached', timeout: readyTimeout })
           .catch(error => { throw new Error(`Scalar build did not become ready; SIMD requests: ${JSON.stringify(simdRequests)}; page errors: ${JSON.stringify(errors)}`, { cause: error }); });
         assert.deepEqual(simdRequests, [], 'A scalar-only build requested an unavailable SIMD core');
+        // Coach mode folds the core and profile cards into "Engine details". Opened directly: the
+        // real engine's first lines can still be moving the summary when a click would land.
+        const details = page.getByTestId('engine-diagnostics-disclosure');
+        if (await details.count()) await details.evaluate(node => { node.open = true; });
         const dashboard = page.locator('.engine-dashboard');
         await dashboard.waitFor();
         const text = await dashboard.innerText();
