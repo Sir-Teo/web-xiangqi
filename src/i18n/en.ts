@@ -266,9 +266,8 @@ registerEnglish(core);
 
 type English = typeof core & typeof library & typeof panels & typeof study & typeof dialogs
     & typeof utilsText & typeof review & typeof train & typeof shell
-    & typeof dialogsStartup & typeof libraryStartup & typeof panelsStartup & typeof utilsTextStartup & typeof studyStartup
-    & typeof shellStartup;
-export type MessageKey = keyof English;
+    & typeof dialogsStartup & typeof libraryStartup & typeof panelsStartup & typeof utilsTextStartup & typeof studyStartup;
+export type MessageKey = keyof English | keyof typeof shellStartup;
 export type Messages = Record<MessageKey, string>;
 
 /** The core messages, which every page has. */
