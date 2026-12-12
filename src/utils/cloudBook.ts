@@ -1,6 +1,5 @@
 import type { Translate } from '../i18n/core';
 import { englishTranslate } from '../i18n/english';
-import { MAX_CLOUD_RESPONSE_BYTES } from './cloudResponse';
 import { BoundedLruCache } from './boundedCache';
 import '../i18n/messages/en/utilsTextStartup';
 /**
@@ -34,65 +33,6 @@ export type CloudBookReading =
     | { status: 'terminal' }
     /** Something the parser did not recognise; treated as no reading. */
     | { status: 'unreadable' };
-
-export function buildCloudBookUrl(fen: string): string {
-    const url = new URL(CLOUD_BOOK_ENDPOINT);
-    url.searchParams.set('action', 'queryall');
-    url.searchParams.set('board', fen.trim());
-    return url.toString();
-}
-
-const UCI_MOVE = /^[a-i][0-9][a-i][0-9]$/;
-
-/**
- * `move:c3c4,score:1,rank:2,note:! (44-02),winrate:50.08|move:...`
- *
- * Fields split only on commas that start a known key, so free-text notes survive.
- * Non-move-list replies ("unknown", "invalid board", "checkmate", ...) map to a status.
- */
-export function parseCloudBookResponse(text: string): CloudBookReading {
-    const raw = String(text ?? '');
-    // Bound direct parser calls too, before allocating.
-    if (raw.length > MAX_CLOUD_RESPONSE_BYTES) return { status: 'unreadable' };
-    const body = raw.trim();
-    if (!body) return { status: 'unreadable' };
-    const lowered = body.toLowerCase();
-    if (lowered === 'unknown' || lowered === 'nobestmove') return { status: 'unknown' };
-    if (lowered.startsWith('invalid')) return { status: 'invalid' };
-    if (lowered === 'checkmate' || lowered === 'stalemate') return { status: 'terminal' };
-    if (!lowered.startsWith('move:')) return { status: 'unreadable' };
-
-    const moves: CloudBookMove[] = [];
-    for (const entry of body.split('|')) {
-        const fields = new Map<string, string>();
-        for (const part of entry.split(/,(?=(?:move|score|rank|note|winrate):)/)) {
-            const colon = part.indexOf(':');
-            if (colon < 0) continue;
-            fields.set(part.slice(0, colon).trim(), part.slice(colon + 1).trim());
-        }
-        const uci = (fields.get('move') ?? '').toLowerCase();
-        if (!UCI_MOVE.test(uci)) continue;
-        const scoreRaw = fields.get('score') ?? '';
-        const rankRaw = fields.get('rank') ?? '';
-        const score = Number(scoreRaw);
-        const rank = Number(rankRaw);
-        if (!/^-?\d+$/.test(scoreRaw) || !Number.isSafeInteger(score)
-            || !/^[012]$/.test(rankRaw)) continue;
-        const winrateRaw = fields.get('winrate');
-        const winrate = winrateRaw === undefined || winrateRaw === '' ? Number.NaN : Number(winrateRaw);
-        moves.push({
-            uci,
-            score,
-            rank,
-            note: fields.get('note') ?? '',
-            winrate: Number.isFinite(winrate) && winrate >= 0 && winrate <= 100 ? winrate : null,
-        });
-    }
-    if (moves.length === 0) return { status: 'unreadable' };
-    // The service orders by score already; sort anyway so a worse move is never first.
-    moves.sort((a, b) => b.score - a.score);
-    return { status: 'ok', moves };
-}
 
 /**
  * A proved result. chessdb scores forced mate as 30000 minus plies, and marks tablebase

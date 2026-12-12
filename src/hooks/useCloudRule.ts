@@ -1,13 +1,6 @@
-import { readCloudResponse } from '../utils/cloudResponse';
 import { useCallback, useEffect, useState } from 'react';
-import {
-    CLOUD_RULE_MIN_MOVES,
-    currentCloudRuleState,
-    type CloudRuleState,
-    buildCloudRuleUrl,
-    parseCloudRuleResponse,
-    summarizeCloudRule,
-} from '../utils/cloudRule';
+import { CLOUD_RULE_MIN_MOVES, currentCloudRuleState, type CloudRuleState } from '../utils/cloudRule';
+import { cloudReadsModule } from '../utils/lazyModules';
 import { BoundedLruCache } from '../utils/boundedCache';
 
 const CLOUD_RULE_DEBOUNCE_MS = 350;
@@ -49,9 +42,8 @@ export function useCloudRule(rootFen: string, moves: string[], wanted: boolean, 
                 setState({ status: 'error', banned: [], drawing: [], key });
             }, CLOUD_RULE_TIMEOUT_MS);
             try {
-                const response = await fetch(buildCloudRuleUrl(rootFen, moves), { signal: controller.signal, cache: 'no-store' });
-                if (!response.ok) throw new Error(`HTTP ${response.status}`);
-                const reading = parseCloudRuleResponse(await readCloudResponse(response));
+                const { readCloudRule, summarizeCloudRule } = cloudReadsModule.get() ?? await cloudReadsModule.load();
+                const reading = await readCloudRule(rootFen, moves, controller.signal);
                 if (controller.signal.aborted) return;
                 if (reading.status === 'unreadable' || reading.status === 'invalid') throw new Error('unavailable ruling');
                 // `unknown` is cached too: asking again would only resend the moves.

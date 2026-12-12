@@ -1,11 +1,6 @@
-import { readCloudResponse } from '../utils/cloudResponse';
 import { useCallback, useEffect, useState } from 'react';
-import {
-    CloudBookCache,
-    buildCloudBookUrl,
-    parseCloudBookResponse,
-    type CloudBookMove,
-} from '../utils/cloudBook';
+import { CloudBookCache, type CloudBookMove } from '../utils/cloudBook';
+import { cloudReadsModule } from '../utils/lazyModules';
 
 export type CloudBookStatus = 'off' | 'loading' | 'ok' | 'unknown' | 'error';
 
@@ -55,9 +50,8 @@ export function useCloudBook(fen: string, enabled: boolean): CloudBookState & { 
                 setState({ status: 'error', moves: [], fen });
             }, CLOUD_BOOK_TIMEOUT_MS);
             try {
-                const response = await fetch(buildCloudBookUrl(fen), { signal: controller.signal, cache: 'no-store' });
-                if (!response.ok) throw new Error(`HTTP ${response.status}`);
-                const reading = parseCloudBookResponse(await readCloudResponse(response));
+                const { readCloudBook } = cloudReadsModule.get() ?? await cloudReadsModule.load();
+                const reading = await readCloudBook(fen, controller.signal);
                 if (controller.signal.aborted) return;
                 if (reading.status === 'unreadable') throw new Error('unreadable reply');
                 cache.set(fen, reading);

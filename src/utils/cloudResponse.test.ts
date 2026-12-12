@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MAX_CLOUD_RESPONSE_BYTES, readCloudResponse } from './cloudResponse';
-import { parseCloudBookResponse } from './cloudBook';
+import { parseCloudBookResponse, parseCloudRuleResponse } from './cloudReads';
 import { parseCloudPvResponse } from './cloudPv';
-import { parseCloudRuleResponse } from './cloudRule';
 
 describe('bounded cloud responses', () => {
     it('preserves UTF-8 split across chunks and accepts the exact byte budget', async () => {

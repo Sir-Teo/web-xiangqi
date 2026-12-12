@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseCloudBookResponse } from './cloudBook';
-import { currentCloudRuleState, buildCloudRuleUrl, parseCloudRuleResponse, summarizeCloudRule } from './cloudRule';
+import { currentCloudRuleState } from './cloudRule';
+import { buildCloudRuleUrl, parseCloudBookResponse, parseCloudRuleResponse, summarizeCloudRule } from './cloudReads';
 
 // A recorded reply for a chariot checking a bare general from a0: after the fourth check the next is forbidden.
 const LIVE_REPLY = 'move:f0f1,rule:none|move:e0d0,rule:ban|move:e0c0,rule:none|move:e0b0,rule:none|move:e0e1,rule:draw ';

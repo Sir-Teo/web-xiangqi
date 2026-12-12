@@ -1,5 +1,3 @@
-import { MAX_CLOUD_RESPONSE_BYTES } from './cloudResponse';
-import { CLOUD_BOOK_ENDPOINT } from './cloudBook';
 
 /**
  * chessdb.cn's `queryrule` ruling on each move from a line's final position: `ban` repeats
@@ -26,50 +24,6 @@ export type CloudRuleReading =
 
 /** The service wants the history it adjudicates from to be at least this long. */
 export const CLOUD_RULE_MIN_MOVES = 4;
-
-export function buildCloudRuleUrl(rootFen: string, moves: string[]): string {
-    const url = new URL(CLOUD_BOOK_ENDPOINT);
-    url.searchParams.set('action', 'queryrule');
-    url.searchParams.set('board', rootFen.trim());
-    url.searchParams.set('movelist', moves.join('|'));
-    return url.toString();
-}
-
-const UCI_MOVE = /^[a-i][0-9][a-i][0-9]$/;
-
-/** `move:f0f1,rule:none|move:e0d0,rule:ban|...` */
-export function parseCloudRuleResponse(text: string): CloudRuleReading {
-    const raw = String(text ?? '');
-    // Bound direct parser calls too, before allocating.
-    if (raw.length > MAX_CLOUD_RESPONSE_BYTES) return { status: 'unreadable' };
-    const body = raw.trim();
-    if (!body) return { status: 'unreadable' };
-    const lowered = body.toLowerCase();
-    // "unknown" is an answer, not a broken reply that should be retried.
-    if (lowered === 'unknown' || lowered === 'nobestmove') return { status: 'unknown' };
-    if (lowered.startsWith('invalid')) return { status: 'invalid' };
-    if (lowered === 'checkmate' || lowered === 'stalemate') return { status: 'terminal' };
-    if (!lowered.startsWith('move:')) return { status: 'unreadable' };
-
-    const moves: CloudRuleMove[] = [];
-    for (const entry of body.split('|')) {
-        const match = entry.trim().match(/^move:([a-i][0-9][a-i][0-9]),rule:(none|draw|ban)$/i);
-        if (!match) continue;
-        const uci = match[1].toLowerCase();
-        if (!UCI_MOVE.test(uci)) continue;
-        moves.push({ uci, rule: match[2].toLowerCase() as CloudRuleVerdict });
-    }
-    if (moves.length === 0) return { status: 'unreadable' };
-    return { status: 'ok', moves };
-}
-
-/** The moves the reader needs to know about, in the order the service gave them. */
-export function summarizeCloudRule(moves: CloudRuleMove[]): { banned: string[]; drawing: string[] } {
-    return {
-        banned: moves.filter((move) => move.rule === 'ban').map((move) => move.uci),
-        drawing: moves.filter((move) => move.rule === 'draw').map((move) => move.uci),
-    };
-}
 
 export interface CloudRuleState {
     /** `unknown` is "asked, and chessdb has no ruling"; `error` is "never got an answer". */

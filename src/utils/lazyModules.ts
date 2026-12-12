@@ -39,4 +39,7 @@ export const recoveryActionsModule = deferredModule(() => import('../hooks/recov
 /** Preparing a large auto-save in a worker; loaded on idle, before the first debounced write is due. */
 export const autoSaveWorkerModule = deferredModule(() => import('./autoSaveWorker'));
 
-export const deferredUtilityModules = [gameImportActionsModule, recoveryActionsModule, autoSaveWorkerModule, trainingActionsModule, exportActionsModule, engineToolsActionsModule, gameExportModule, libraryActionsModule, reviewArtifactsModule, reviewRunModule, directImportModule, engineSessionModule];
+/** chessdb.cn's book, line and ruling reads; loaded on idle, and a read waits out its debounce first. */
+export const cloudReadsModule = deferredModule(() => import('./cloudReads'));
+
+export const deferredUtilityModules = [gameImportActionsModule, cloudReadsModule, recoveryActionsModule, autoSaveWorkerModule, trainingActionsModule, exportActionsModule, engineToolsActionsModule, gameExportModule, libraryActionsModule, reviewArtifactsModule, reviewRunModule, directImportModule, engineSessionModule];

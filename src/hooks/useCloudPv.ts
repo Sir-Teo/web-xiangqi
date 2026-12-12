@@ -1,6 +1,6 @@
-import { readCloudResponse } from '../utils/cloudResponse';
 import { useCallback, useEffect, useState } from 'react';
-import { buildCloudPvUrl, parseCloudPvResponse, type CloudPvReading } from '../utils/cloudPv';
+import type { CloudPvReading } from '../utils/cloudPv';
+import { cloudReadsModule } from '../utils/lazyModules';
 import { BoundedLruCache } from '../utils/boundedCache';
 
 export type CloudPvStatus = 'off' | 'loading' | 'ok' | 'unknown' | 'error';
@@ -45,9 +45,8 @@ export function useCloudPv(fen: string, enabled: boolean): CloudPvState & { retr
                 setState({ status: 'error', line: null, fen });
             }, CLOUD_PV_TIMEOUT_MS);
             try {
-                const response = await fetch(buildCloudPvUrl(fen), { signal: controller.signal, cache: 'no-store' });
-                if (!response.ok) throw new Error(`HTTP ${response.status}`);
-                const result = parseCloudPvResponse(await readCloudResponse(response));
+                const { readCloudPv } = cloudReadsModule.get() ?? await cloudReadsModule.load();
+                const result = await readCloudPv(fen, controller.signal);
                 if (controller.signal.aborted) return;
                 if (result.status === 'unreadable' || result.status === 'invalid') throw new Error('unavailable line');
                 const line = result.status === 'ok' ? result.line : null;
