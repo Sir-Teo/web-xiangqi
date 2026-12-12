@@ -7,6 +7,11 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { test } = require('node:test');
 const wrapper = fs.readFileSync(path.join(__dirname, '../templates/pikafish.js'), 'utf8');
+const SIMD_SUFFIX = { no: '', yes: '-simd', relaxed: '-relaxed-simd' };
+const flavorBase = (single, simd) => 'pikafish-core' + (single === 'yes' ? '-single' : '') + SIMD_SUFFIX[simd];
+const SIMD_MODES = [['no', 'no'], ['no', 'yes'], ['no', 'relaxed'], ['yes', 'no'], ['yes', 'yes'], ['yes', 'relaxed']];
+const SCALAR_MODES = [['no', 'no'], ['yes', 'no']];
+const ALL_FLAVORS = SIMD_MODES.map(([single, simd]) => flavorBase(single, simd));
 
 // Run the real build script in a disposable repository. Compiler/git stubs
 // exercise publication and failure handling, not WebAssembly correctness.
@@ -24,7 +29,7 @@ function fixture() {
     'public/THIRD_PARTY_NOTICES.md': 'notices', 'public/Pikafish-Copying.txt': 'license',
   })) fs.writeFileSync(path.join(root, name), content);
   for (const dir of ['public', 'dist']) {
-    for (const base of ['pikafish-core', 'pikafish-core-simd', 'pikafish-core-single', 'pikafish-core-single-simd']) {
+    for (const base of ALL_FLAVORS) {
       for (const ext of ['js', 'wasm']) fs.writeFileSync(path.join(root, dir, `${base}.${ext}`), 'old ' + base);
     }
     fs.writeFileSync(path.join(root, dir, 'pikafish.js'), 'old wrapper');
@@ -41,7 +46,7 @@ const value = name => args.filter(arg => arg.startsWith(name + '=')).at(-1)?.sli
 const single = value('WASM_SINGLE_THREADED'), simd = value('WASM_SIMD');
 fs.appendFileSync(process.env.TEST_MAKE_LOG, JSON.stringify({ single, simd, clean: args.includes('objclean') }) + '\\n');
 if (args.includes('objclean')) process.exit(0);
-const base = 'pikafish-core' + (single === 'yes' ? '-single' : '') + (simd === 'yes' ? '-simd' : '');
+const base = 'pikafish-core' + (single === 'yes' ? '-single' : '') + ({ yes: '-simd', relaxed: '-relaxed-simd' }[simd] || '');
 if (process.env.TEST_FAIL_FLAVOR === base) { console.error('Controlled compiler failure: ' + base); process.exit(2); }
 const dir = args[args.indexOf('-C') + 1];
 if (process.env.TEST_EXPECT_NETWORK) {
@@ -85,13 +90,13 @@ function inspectBuildFlags(options = {}, inherited = {}) {
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 }
 
-for (const buildSimd of ['yes', 'no']) test(`${buildSimd === 'yes' ? 'four-flavor' : 'scalar-only'} builds ignore inherited per-flavor modes`, () => {
-  for (const [single, simd] of [['yes', 'no'], ['no', 'yes'], ['yes', 'yes']]) {
+for (const buildSimd of ['yes', 'no']) test(`${buildSimd === 'yes' ? 'six-flavor' : 'scalar-only'} builds ignore inherited per-flavor modes`, () => {
+  for (const [single, simd] of [['yes', 'no'], ['no', 'yes'], ['yes', 'yes'], ['no', 'relaxed']]) {
     const f = fixture();
     try {
       const result = f.run({ WASM_BUILD_SIMD: buildSimd, WASM_SINGLE_THREADED: single, WASM_SIMD: simd });
       assert.equal(result.status, 0, `Inherited single=${single}, simd=${simd}: ${result.stderr}`);
-      const modes = buildSimd === 'yes' ? [['no', 'no'], ['no', 'yes'], ['yes', 'no'], ['yes', 'yes']] : [['no', 'no'], ['yes', 'no']];
+      const modes = buildSimd === 'yes' ? SIMD_MODES : SCALAR_MODES;
       const calls = fs.readFileSync(path.join(f.root, 'make-calls.log'), 'utf8').trim().split('\n').map(JSON.parse);
       assert.deepEqual(calls, modes.flatMap(([single, simd]) => [{ single, simd, clean: true }, { single, simd, clean: false }]), 'Clean and build must agree on each requested mode');
       const files = f.readPublished();
@@ -103,7 +108,7 @@ for (const buildSimd of ['yes', 'no']) test(`${buildSimd === 'yes' ? 'four-flavo
         assert.equal(asset.sha256, require('node:crypto').createHash('sha256').update(files['public/' + name]).digest('hex'));
       }
       for (const [single, simd] of modes) {
-        const base = 'pikafish-core' + (single === 'yes' ? '-single' : '') + (simd === 'yes' ? '-simd' : '');
+        const base = flavorBase(single, simd);
         for (const dir of ['public', 'dist']) for (const ext of ['js', 'wasm']) assert.equal(files[`${dir}/${base}.${ext}`], 'new ' + base);
       }
       if (buildSimd === 'no') assert.deepEqual(Object.keys(files).filter(file => file.includes('-simd.')), []);
@@ -113,20 +118,26 @@ for (const buildSimd of ['yes', 'no']) test(`${buildSimd === 'yes' ? 'four-flavo
 });
 
 test('real Make uses explicit variant settings over conflicting environment values', () => {
-  for (const single of ['yes', 'no']) for (const simd of ['yes', 'no']) {
+  for (const [single, simd] of SIMD_MODES) {
     const result = inspectBuildFlags({ WASM_SINGLE_THREADED: single, WASM_SIMD: simd },
-      { WASM_SINGLE_THREADED: single === 'yes' ? 'no' : 'yes', WASM_SIMD: simd === 'yes' ? 'no' : 'yes' });
+      { WASM_SINGLE_THREADED: single === 'yes' ? 'no' : 'yes', WASM_SIMD: simd === 'no' ? 'yes' : 'no' });
     assert.equal(result.status, 0, result.stderr);
     const [compile, link] = result.stdout.trim().split('\n');
     assert.equal(compile.includes('-D__EMSCRIPTEN_SINGLE_THREADED__'), single === 'yes');
     for (const flags of [compile, link]) {
       assert.equal(flags.includes('-pthread'), single === 'no');
-      assert.equal(flags.includes('-msimd128'), simd === 'yes');
+      assert.equal(flags.includes('-msimd128'), simd !== 'no');
+      assert.equal(flags.includes('-mrelaxed-simd'), simd === 'relaxed');
     }
-    assert.ok(link.includes(`USE_PTHREADS=${single === 'yes' ? 0 : 1}`));
-    const factory = 'PikafishCore' + (single === 'yes' ? 'Single' : '') + (simd === 'yes' ? 'Simd' : '');
+    // Relaxed SIMD may not fuse float multiply-adds, or scores would depend on the CPU.
+    assert.equal(compile.includes('-ffp-contract=off'), simd === 'relaxed');
+    // Every flavor has popcnt; mainScriptUrlOrBlob and wasmBinary must stay accepted.
+    assert.match(compile, /-DUSE_POPCNT\b/);
+    assert.match(link, /INCOMING_MODULE_JS_API=\[[^\]]*'mainScriptUrlOrBlob'[^\]]*'wasmBinary'/);
+    const factory = 'PikafishCore' + (single === 'yes' ? 'Single' : '') + ({ yes: 'Simd', relaxed: 'RelaxedSimd' }[simd] || '');
     assert.match(link, new RegExp(`\\b${factory}\\b`));
   }
+  assert.notEqual(inspectBuildFlags({ WASM_SIMD: 'maybe' }).status, 0);
 });
 
 test('invalid optimization settings fail before checkout or publication', () => {
@@ -183,7 +194,7 @@ test('release/debug profiles and documented boolean aliases produce the intended
   } finally { f.clean(); }
 });
 
-for (const flavor of ['pikafish-core', 'pikafish-core-simd', 'pikafish-core-single', 'pikafish-core-single-simd']) {
+for (const flavor of ALL_FLAVORS) {
   test(`a failed ${flavor} compilation preserves published files`, () => {
     const f = fixture();
     try {
@@ -215,7 +226,7 @@ test('a successful build publishes every variant, wrapper and pinned network', (
     assert.equal(result.status, 0, result.stderr);
     const files = f.readPublished();
     for (const dir of ['public', 'dist']) {
-      for (const base of ['pikafish-core', 'pikafish-core-simd', 'pikafish-core-single', 'pikafish-core-single-simd']) {
+      for (const base of ALL_FLAVORS) {
         for (const ext of ['js', 'wasm']) assert.equal(files[`${dir}/${base}.${ext}`], 'new ' + base);
       }
       assert.equal(files[dir + '/pikafish-core.worker.js'], 'new worker pikafish-core');
@@ -255,7 +266,7 @@ test('an upstream network is published to both destinations when no pinned netwo
   } finally { f.clean(); }
 });
 
-for (const simd of ['yes', 'no']) test(`all ${simd === 'yes' ? 'four' : 'two scalar'} flavors reuse pinned weights in a clean upstream checkout`, () => {
+for (const simd of ['yes', 'no']) test(`all ${simd === 'yes' ? 'six' : 'two scalar'} flavors reuse pinned weights in a clean upstream checkout`, () => {
   const f = fixture();
   try {
     // A real git clean removes the ignored upstream network. The public copy
@@ -264,9 +275,7 @@ for (const simd of ['yes', 'no']) test(`all ${simd === 'yes' ? 'four' : 'two sca
     const result = f.run({ WASM_BUILD_SIMD: simd, TEST_EXPECT_NETWORK: 'pinned network' });
     assert.equal(result.status, 0, result.stderr);
     const compiled = fs.readFileSync(path.join(f.root, '.deps/pikafish/src/network-builds.log'), 'utf8').trim().split('\n');
-    assert.deepEqual(compiled, simd === 'yes'
-      ? ['pikafish-core', 'pikafish-core-simd', 'pikafish-core-single', 'pikafish-core-single-simd']
-      : ['pikafish-core', 'pikafish-core-single']);
+    assert.deepEqual(compiled, simd === 'yes' ? ALL_FLAVORS : ['pikafish-core', 'pikafish-core-single']);
     const files = f.readPublished();
     for (const dir of ['dist', 'public']) assert.equal(files[dir + '/pikafish.nnue'], 'pinned network');
     f.assertClean();

@@ -31,7 +31,7 @@ const core = {
     'mode.play': 'Play',
     'mode.analysis': 'Analysis',
     'engine.start': 'Start engine analysis',
-    'engine.startTitle': 'Downloads about 53 MB on first use. Board editing and the library work without the engine.',
+    'engine.startTitle': 'Downloads about 51 MB on first use. Board editing and the library work without the engine.',
     'top.flip': 'Flip',
     'top.flipTitle': 'Flip board (F)',
     'top.flipLabel': 'Flip board orientation',

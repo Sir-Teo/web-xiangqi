@@ -51,7 +51,8 @@ async function initEngine(variant) {
     nnuePath: path.join(distDir, "pikafish.nnue"),
     variant: pikafish.variant,
     coreFactory: pikafish.coreFactory,
-    allowSIMD: pikafish.variant.includes("simd"),
+    allowSIMD: pikafish.allowSIMD,
+    allowRelaxedSIMD: pikafish.allowRelaxedSIMD,
     autoTune: false,
   });
   await engine.uci({ timeoutMs: 20000 });

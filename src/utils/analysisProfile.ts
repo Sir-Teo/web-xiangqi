@@ -1,6 +1,17 @@
 export type DeviceTier = 'low' | 'mid' | 'high';
 export type AnalysisMode = 'stable' | 'optimized';
-export type EngineRuntimeVariant = 'auto' | 'threaded' | 'single' | 'threaded-simd' | 'single-simd';
+/**
+ * The relaxed-SIMD variants are never requested by the profile: the engine wrapper upgrades a
+ * `-simd` request to them when `WebAssembly.validate` accepts relaxed SIMD, and reports them back.
+ */
+export type EngineRuntimeVariant =
+    | 'auto'
+    | 'threaded'
+    | 'single'
+    | 'threaded-simd'
+    | 'single-simd'
+    | 'threaded-relaxed-simd'
+    | 'single-relaxed-simd';
 
 export interface DeviceProfileInput {
     viewportWidth?: number;
@@ -8,6 +19,7 @@ export interface DeviceProfileInput {
     hardwareConcurrency?: number;
     deviceMemoryGB?: number;
     coarsePointer?: boolean;
+    appleWebKit?: boolean;
 }
 
 export interface DeviceProfile {
@@ -18,6 +30,8 @@ export interface DeviceProfile {
     viewportWidth: number;
     viewportHeight: number;
     coarsePointer: boolean;
+    /** Safari, or any browser on iPhone and iPad: see {@link APPLE_WEBKIT_USER_AGENT}. */
+    appleWebKit: boolean;
     signature: string;
 }
 
@@ -111,6 +125,29 @@ export function threadsForCores(hardwareConcurrency: number, min: number, max: n
     return Math.max(1, Math.min(MAX_ENGINE_THREADS, wanted));
 }
 
+/**
+ * Safari's engine, which every browser on iPhone and iPad uses too. By user agent: Safari
+ * and every iOS browser say AppleWebKit and never Chrome/ or Chromium/; Chromium browsers
+ * and Android WebViews say Chrome/; Firefox says neither. An iPad reports itself as a Mac,
+ * so this is a test for the engine, not for "mobile".
+ */
+export const APPLE_WEBKIT_USER_AGENT = /^(?!.*Chrom(?:e|ium)\/).*AppleWebKit\//;
+
+/** Threads for a phone that gets the threaded core: two, or three with eight cores. */
+export const HANDHELD_MAX_THREADS = 3;
+
+/**
+ * Which tier a phone is. The desktop rule reads core count and memory, and phones report
+ * neither usefully: Safari clamps `hardwareConcurrency` and has no `deviceMemory`, and
+ * Chrome buckets `deviceMemory` so that most phones read 4 or less. So a phone is `mid`
+ * unless it says it is weak (four cores or fewer, or 2GB or less), and never `high`:
+ * sustained load on a phone is a battery and heat cost the desktop budgets ignore.
+ */
+function handheldTier(hardwareConcurrency: number, deviceMemoryGB: number, appleWebKit: boolean): DeviceTier {
+    if (appleWebKit) return 'mid';
+    return hardwareConcurrency <= 4 || hasLowMemory(deviceMemoryGB, 2) ? 'low' : 'mid';
+}
+
 export function detectDeviceTier(input: DeviceProfileInput = {}): DeviceProfile {
     const viewportWidth = Math.max(0, Math.trunc(finiteNumber(input.viewportWidth, 1280)));
     const viewportHeight = Math.max(0, Math.trunc(finiteNumber(input.viewportHeight, 800)));
@@ -118,11 +155,14 @@ export function detectDeviceTier(input: DeviceProfileInput = {}): DeviceProfile 
     const hardwareConcurrency = Math.max(1, Math.trunc(finiteNumber(input.hardwareConcurrency, 4)));
     const deviceMemoryGB = Math.max(0, finiteNumber(input.deviceMemoryGB, 0));
     const coarsePointer = Boolean(input.coarsePointer);
+    const appleWebKit = Boolean(input.appleWebKit);
     // Touch and screen size describe interaction, not CPU; require both for the handheld policy.
     const mobileLike = coarsePointer && minViewport < 700;
 
     let tier: DeviceTier;
-    if (hardwareConcurrency <= 4 || hasLowMemory(deviceMemoryGB, 4)) {
+    if (mobileLike) {
+        tier = handheldTier(hardwareConcurrency, deviceMemoryGB, appleWebKit);
+    } else if (hardwareConcurrency <= 4 || hasLowMemory(deviceMemoryGB, 4)) {
         tier = 'low';
     } else if (hardwareConcurrency <= 8) {
         // No memory clause: browsers disagree on navigator.deviceMemory's upper clamp,
@@ -140,13 +180,14 @@ export function detectDeviceTier(input: DeviceProfileInput = {}): DeviceProfile 
         viewportWidth,
         viewportHeight,
         coarsePointer,
-        signature: `${tier}:${mobileLike ? 'mobile' : 'desktop'}:${hardwareConcurrency}:${deviceMemoryGB || 'na'}`,
+        appleWebKit,
+        signature: `${tier}:${mobileLike ? 'mobile' : 'desktop'}:${hardwareConcurrency}:${deviceMemoryGB || 'na'}${appleWebKit ? ':webkit' : ''}`,
     };
 }
 
 /**
  * The hash sizes a tier may be asked for, smallest first. Ceilings leave room under the
- * core's 2GB `MAXIMUM_MEMORY` for the engine and NNUE.
+ * core's 1GB `MAXIMUM_MEMORY` for the engine, its threads and NNUE.
  */
 const HASH_CHOICES_BY_TIER: Record<DeviceTier, readonly number[]> = {
     low: [16, 24, 48],
@@ -158,13 +199,33 @@ export function hashChoicesForTier(tier: DeviceTier): readonly number[] {
     return HASH_CHOICES_BY_TIER[tier];
 }
 
+const HANDHELD_HASH_CHOICES: readonly number[] = [16, 32, 64];
+
 /**
- * An asked-for hash size, held inside what the tier allows. Off-ladder values (e.g. a
- * preference stored on another machine) fall back to the tier default, not the nearest rung.
+ * The most hash a touch device may hold, or null for no limit beyond its tier. Lichess's
+ * numbers: budget Android phones crash at 128MB, and iOS reclaims a tab's memory sooner
+ * than Android does, iPads (which report themselves as Macs) a little later than iPhones.
  */
-export function resolveHashMB(tier: DeviceTier, requested: unknown, fallback: number): number {
+function handheldHashCeilingMB(profile: DeviceProfile): number | null {
+    if (profile.appleWebKit && profile.coarsePointer) return profile.mobileLike ? 32 : 64;
+    return profile.mobileLike ? 64 : null;
+}
+
+/** The hash sizes this device may be asked for, smallest first: its tier's, under its ceiling. */
+export function hashChoicesForProfile(profile: DeviceProfile): readonly number[] {
+    const ceiling = handheldHashCeilingMB(profile);
+    if (ceiling === null) return HASH_CHOICES_BY_TIER[profile.tier];
+    const ladder = profile.tier === 'low' ? HASH_CHOICES_BY_TIER.low : HANDHELD_HASH_CHOICES;
+    return ladder.filter((size) => size <= ceiling);
+}
+
+/**
+ * An asked-for hash size, held inside what the device allows. Off-ladder values (e.g. a
+ * preference stored on another machine) fall back to the default, not the nearest rung.
+ */
+export function resolveHashMB(profile: DeviceProfile, requested: unknown, fallback: number): number {
     const wanted = Math.trunc(finiteNumber(requested, Number.NaN));
-    return HASH_CHOICES_BY_TIER[tier].includes(wanted) ? wanted : fallback;
+    return hashChoicesForProfile(profile).includes(wanted) ? wanted : fallback;
 }
 
 /**
@@ -180,8 +241,17 @@ export function threadChoicesForProfile(profile: DeviceProfile, allowThreads = t
 
 /** Whether a resolved variant is one that can hold more than one thread. */
 export function isThreadedVariant(variant: EngineRuntimeVariant): boolean {
-    return variant === 'threaded' || variant === 'threaded-simd';
+    return variant.startsWith('threaded');
 }
+
+/**
+ * Apple WebKit gets the single-threaded core, threaded or not. The threaded build has
+ * crashed in it (stockfish.js #93 on iOS, Safari 26.2 in lichess #18894), iOS shared memory
+ * has failed with a 2GB maximum (WebKit bug 255103), and the core prewarms 12 workers, which
+ * iOS counts against the tab. None of that can be checked without a WebKit browser, so
+ * this stays until the threaded core has been seen to run there.
+ */
+export const APPLE_WEBKIT_RUNS_THREADS = false;
 
 /** Threads for a three- or four-core machine that is not a phone. */
 export const QUAD_CORE_DESKTOP_THREADS = 2;
@@ -225,14 +295,16 @@ export function resolveEngineBootConfig(
         hashMB = 256;
     }
 
-    // Keep sustained phone load modest.
-    if (profile.mobileLike) {
-        threads = Math.min(threads, 2);
-        hashMB = Math.min(hashMB, 64);
+    // Keep sustained phone load modest: a capable phone gets two or three threads, like Lichess.
+    if (profile.mobileLike && profile.tier !== 'low') {
+        variant = resolveThreadedVariant(allowSIMD);
+        threads = profile.hardwareConcurrency >= 8 ? HANDHELD_MAX_THREADS : 2;
     }
+    const hashCeiling = handheldHashCeilingMB(profile);
+    if (hashCeiling !== null && profile.tier !== 'low') hashMB = hashCeiling;
 
     // Applied before the safer boot halves it, so a crash retry backs off from what was in use.
-    hashMB = resolveHashMB(profile.tier, options.hashMB, hashMB);
+    hashMB = resolveHashMB(profile, options.hashMB, hashMB);
     // Checked against the tier's own number: threadChoicesForProfile derives from it and would recurse.
     const wantedThreads = Math.trunc(finiteNumber(options.threads, Number.NaN));
     if (Number.isFinite(wantedThreads) && wantedThreads >= 1 && wantedThreads <= threads) {
@@ -241,7 +313,7 @@ export function resolveEngineBootConfig(
 
     // Without cross-origin isolation the threaded core cannot load; resolve it here so the
     // dashboard and thread picker, which read this config, agree with the wrapper.
-    if (!allowThreads) {
+    if (!allowThreads || (profile.appleWebKit && !APPLE_WEBKIT_RUNS_THREADS)) {
         variant = resolveSingleVariant(allowSIMD);
         threads = 1;
     }
@@ -426,6 +498,7 @@ export function detectDeviceProfile(): DeviceProfile {
         hardwareConcurrency: nav ? Number(nav.hardwareConcurrency) : undefined,
         deviceMemoryGB: nav ? Number((nav as Navigator & { deviceMemory?: number }).deviceMemory ?? 0) : undefined,
         coarsePointer: detectCoarsePointer(),
+        appleWebKit: nav ? APPLE_WEBKIT_USER_AGENT.test(String(nav.userAgent ?? '')) : false,
     });
 }
 

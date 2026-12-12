@@ -28,10 +28,13 @@ export function shouldPrefetchEngine(connection: PrefetchConnection | null | und
     return true;
 }
 
-/** The wrapper's cache name for one build of the engine under one app path. */
-export function engineAssetCacheName(baseUrl: string, buildId: string): string {
+/**
+ * The wrapper's cache for the network under one app path. Keyed by the network's hash, not
+ * the build, so a core-only rebuild keeps it.
+ */
+export function engineWeightsCacheName(baseUrl: string): string {
     const scope = new URL(baseUrl).pathname;
-    return `pikafish-assets-v1-${encodeURIComponent(scope)}-${buildId}`;
+    return `pikafish-weights-sha256-v1-${encodeURIComponent(scope)}`;
 }
 
 /** The wrapper's cache key for one asset: its URL, pinned to its hash. */
@@ -72,7 +75,7 @@ export async function prefetchEngineWeights(baseUrl: string, deps: PrefetchDeps,
         const manifest = readManifest(await response.json());
         if (!manifest) return 'unavailable';
         const entry = manifest.assets[ENGINE_WEIGHTS_FILE];
-        const cache = await deps.caches.open(engineAssetCacheName(baseUrl, manifest.buildId));
+        const cache = await deps.caches.open(engineWeightsCacheName(baseUrl));
         const key = engineAssetCacheUrl(baseUrl, ENGINE_WEIGHTS_FILE, entry.sha256);
         if (await cache.match(key)) return 'cached';
         const download = await deps.fetch(key, { cache: 'no-cache', signal, priority: 'low' } as RequestInit);
@@ -81,6 +84,8 @@ export async function prefetchEngineWeights(baseUrl: string, deps: PrefetchDeps,
         const hash = Array.from(new Uint8Array(await deps.digest(bytes)), (byte) => byte.toString(16).padStart(2, '0')).join('');
         if (bytes.byteLength !== entry.size || hash !== entry.sha256) return 'mismatch';
         await cache.put(key, new Response(bytes, { headers: { 'Content-Length': String(bytes.byteLength) } }));
+        // One network per app path, as the wrapper keeps it.
+        for (const request of await cache.keys()) if (request.url !== key) await cache.delete(request);
         return 'fetched';
     } catch (error) {
         if (signal?.aborted) throw error;

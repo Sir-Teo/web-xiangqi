@@ -8,7 +8,7 @@ export const palette: AreaTranslation<typeof source> = {
     'palette.vsEngineOnly': '仅在与引擎对弈时可用',
 
     'palette.startEngine': '启动引擎分析',
-    'palette.startEngineHint': '首次使用需下载约 53 MB',
+    'palette.startEngineHint': '首次使用需下载约 51 MB',
     'palette.newGame': '新对局',
     'palette.library': '棋谱库',
     'palette.libraryHint': '已保存的对局',
@@ -108,7 +108,7 @@ export const palette: AreaTranslation<typeof source> = {
     'palette.tabTree': '着法树',
     'palette.tabReview': '复盘面板',
     'palette.tabEngine': '引擎面板',
-    'palette.tabEngineHint': '开始分析；首次使用约 53 MB',
+    'palette.tabEngineHint': '开始分析；首次使用约 51 MB',
     'palette.graph': '走势图',
     'palette.goFirst': '回到开局',
     'palette.goLast': '到最新一步',

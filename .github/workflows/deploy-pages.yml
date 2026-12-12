@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      EMSDK_VERSION: 6.0.1
+      EMSDK_VERSION: 7.0.5
     steps:
       - uses: actions/checkout@v6
       - uses: ./.github/actions/setup-node

@@ -53,10 +53,21 @@ them. See [engine-build.md](engine-build.md).
 core and the NNUE, so the board paints before the engine arrives. Output is
 batched to React on an interval, not per line.
 
-- **Variants.** Threaded or single-threaded, each with and without SIMD.
+- **Variants.** Threaded or single-threaded, each scalar, SIMD or relaxed SIMD.
   `utils/analysisProfile.ts` grades the device `low`/`mid`/`high` and picks the
-  core, threads and hash. Phones are always `low` and get the single-threaded
-  core; four-core desktops get the threaded core with two threads.
+  core, threads and hash; the wrapper upgrades a SIMD request to relaxed SIMD
+  where `WebAssembly.validate` accepts it. Four-core desktops get the threaded
+  core with two threads.
+- **Phones.** Phones under-report (Safari clamps the core count, Chrome buckets
+  memory), so a phone is `mid` unless it says it is weak (four cores or fewer,
+  or 2GB or less), and never `high`. A `mid` phone gets the threaded core with
+  two or three threads and a 64MB hash; a `low` one the single-threaded core.
+  On touch devices a search stops while the page is hidden and runs again on
+  return.
+- **Apple WebKit.** Safari, and every browser on iPhone and iPad, gets the
+  single-threaded core (`APPLE_WEBKIT_RUNS_THREADS`): the threaded core has not
+  been run in WebKit, and threaded WASM engines have crashed there. iPhones
+  keep a 32MB hash, iPads 64MB.
 - **Thread ceiling.** The build prewarms 12 pthreads and the app asks for at
   most 8. Asking past the pool hangs the engine, so
   `scripts/test-engine-contract.cjs` fails if the two drift apart.
@@ -65,7 +76,9 @@ batched to React on an interval, not per line.
   which adds the headers, and reloads once. Every failure path leaves the
   single-threaded engine working.
 - **Caching and offline.** `engine-assets.json` lists hashes for the JS, WASM
-  and NNUE; the wrapper verifies them and reuses Cache Storage copies.
+  and NNUE; the wrapper verifies them and reuses Cache Storage copies. Cores
+  are cached per build, the NNUE by its SHA-256, so a core-only rebuild does
+  not download the 50MB network again.
   The build writes `build-files.json` (every file but the engine, which loads
   only on request, plus a hash of their contents) and fills the same list into
   `dist/coi-sw.js`, so each deploy changes the worker. It stays network-first,
@@ -147,7 +160,8 @@ scores (30000 − plies) are shown as forced results, not centipawns.
 
 - Ranks are bottom-up and evaluations are Red-positive.
 - Storage readers never throw on bad data.
-- Phones are the `low` tier and never boot the threaded core.
+- Phones are never the `high` tier, never take more than three threads or a
+  64MB hash, and Apple WebKit never boots the threaded core.
 - A missing CSS custom property silently drops the whole declaration;
   `src/__cssTokens.test.ts` checks every `var(--…)` is defined.
 - Check a browser API's documented range before choosing a threshold against

@@ -4,6 +4,9 @@ import {
     ENGINE_PTHREAD_POOL_SIZE,
     ENGINE_THREAD_HEADROOM,
     HIGH_TIER_MAX_THREADS,
+    APPLE_WEBKIT_USER_AGENT,
+    HANDHELD_MAX_THREADS,
+    hashChoicesForProfile,
     hashChoicesForTier,
     resolveDeepDiveBudget,
     threadChoicesForProfile,
@@ -20,13 +23,36 @@ import {
 // so fixtures use 8 and a test below pins that 8 and 32 agree.
 const DESKTOP = { viewportWidth: 1680, viewportHeight: 1050, hardwareConcurrency: 16, deviceMemoryGB: 8 };
 const LAPTOP = { viewportWidth: 1440, viewportHeight: 900, hardwareConcurrency: 8, deviceMemoryGB: 8 };
+// Chrome buckets a phone's memory to 4 or less, so a capable phone reads 4.
 const PHONE = { viewportWidth: 390, viewportHeight: 844, hardwareConcurrency: 6, deviceMemoryGB: 4, coarsePointer: true };
+const BUDGET_PHONE = { ...PHONE, hardwareConcurrency: 4, deviceMemoryGB: 2 };
+// Safari reports a clamped core count and no memory at all.
+const IPHONE = { viewportWidth: 390, viewportHeight: 844, hardwareConcurrency: 4, coarsePointer: true, appleWebKit: true };
+const IPAD = { viewportWidth: 1024, viewportHeight: 1366, hardwareConcurrency: 8, coarsePointer: true, appleWebKit: true };
+const MAC_SAFARI = { ...LAPTOP, deviceMemoryGB: 0, appleWebKit: true };
 
 describe('device tiering', () => {
     it('separates a workstation, a laptop, and a phone', () => {
         expect(detectDeviceTier(DESKTOP).tier).toBe('high');
         expect(detectDeviceTier(LAPTOP).tier).toBe('mid');
-        expect(detectDeviceTier(PHONE).tier).toBe('low');
+        expect(detectDeviceTier(PHONE).tier).toBe('mid');
+        expect(detectDeviceTier(BUDGET_PHONE).tier).toBe('low');
+    });
+
+    it('does not read every phone as low because phones under-report', () => {
+        // Bucketed memory and a clamped core count are what a capable phone reports.
+        expect(detectDeviceTier({ ...PHONE, hardwareConcurrency: 8, deviceMemoryGB: 4 }).tier).toBe('mid');
+        expect(detectDeviceTier({ ...PHONE, deviceMemoryGB: 0 }).tier).toBe('mid');
+        expect(detectDeviceTier(IPHONE).tier).toBe('mid');
+        // A phone that says it is weak still is.
+        expect(detectDeviceTier({ ...PHONE, deviceMemoryGB: 2 }).tier).toBe('low');
+        expect(detectDeviceTier({ ...PHONE, deviceMemoryGB: 1 }).tier).toBe('low');
+        expect(detectDeviceTier({ ...PHONE, hardwareConcurrency: 4 }).tier).toBe('low');
+    });
+
+    it('never puts a phone in the high tier', () => {
+        expect(detectDeviceTier({ ...DESKTOP, viewportWidth: 390, coarsePointer: true }).tier).toBe('mid');
+        expect(detectDeviceTier({ ...IPHONE, hardwareConcurrency: 8 }).tier).toBe('mid');
     });
 
     it('requires both a small screen and touch for handheld defaults', () => {
@@ -76,10 +102,11 @@ describe('device tiering', () => {
 });
 
 describe('engine boot configuration', () => {
-    it('only asks for threads on a roomy desktop', () => {
+    it('asks for many threads on a roomy desktop and few on a phone', () => {
         expect(resolveEngineBootConfig(detectDeviceTier(DESKTOP)).threads).toBe(8);
         expect(resolveEngineBootConfig(detectDeviceTier(LAPTOP)).threads).toBe(6);
-        expect(resolveEngineBootConfig(detectDeviceTier(PHONE)).threads).toBe(1);
+        expect(resolveEngineBootConfig(detectDeviceTier(PHONE)).threads).toBe(2);
+        expect(resolveEngineBootConfig(detectDeviceTier(BUDGET_PHONE)).threads).toBe(1);
     });
 
     it('scales with the cores instead of handing every desktop the same number', () => {
@@ -124,18 +151,20 @@ describe('engine boot configuration', () => {
     it('limits sustained handheld load separately from CPU tier', () => {
         const strongPhone = detectDeviceTier({ ...DESKTOP, viewportWidth: 390, coarsePointer: true });
         expect(strongPhone.mobileLike).toBe(true);
-        expect(strongPhone.tier).toBe('high');
         const config = resolveEngineBootConfig(strongPhone);
-        expect(config.threads).toBe(2);
+        expect(isThreadedVariant(config.variant)).toBe(true);
+        expect(config.threads).toBe(HANDHELD_MAX_THREADS);
         expect(config.hashMB).toBe(64);
-        expect(threadChoicesForProfile(strongPhone)).toEqual([1, 2]);
+        expect(threadChoicesForProfile(strongPhone)).toEqual([1, 2, 3]);
+        expect(resolveEngineBootConfig(detectDeviceTier(PHONE)).threads).toBe(2);
         expect(resolveEngineBootConfig(strongPhone, { allowThreads: false }).threads).toBe(1);
         expect(detectDeviceTier({ ...DESKTOP, deviceMemoryGB: 3 }).mobileLike).toBe(false);
     });
 
     it('picks the plain core when SIMD is unavailable', () => {
         expect(resolveEngineBootConfig(detectDeviceTier(DESKTOP), { allowSIMD: false }).variant).toBe('threaded');
-        expect(resolveEngineBootConfig(detectDeviceTier(PHONE), { allowSIMD: false }).variant).toBe('single');
+        expect(resolveEngineBootConfig(detectDeviceTier(PHONE), { allowSIMD: false }).variant).toBe('threaded');
+        expect(resolveEngineBootConfig(detectDeviceTier(BUDGET_PHONE), { allowSIMD: false }).variant).toBe('single');
     });
 
     it('defaults the desktop tiers to a table a deep search does not fill', () => {
@@ -160,7 +189,7 @@ describe('engine boot configuration', () => {
     });
 
     it('never hands the engine less than 16MB of hash', () => {
-        for (const input of [DESKTOP, LAPTOP, PHONE, { ...DESKTOP, deviceMemoryGB: 2 }]) {
+        for (const input of [DESKTOP, LAPTOP, PHONE, BUDGET_PHONE, IPHONE, IPAD, { ...DESKTOP, deviceMemoryGB: 2 }]) {
             for (const saferBoot of [false, true]) {
                 const config = resolveEngineBootConfig(detectDeviceTier(input), { saferBoot });
                 expect(config.hashMB).toBeGreaterThanOrEqual(16);
@@ -255,6 +284,27 @@ describe('the engine hash a device may be asked for', () => {
 
     it('never offers a phone a size a phone should not take', () => {
         for (const size of hashChoicesForTier('low')) expect(size).toBeLessThanOrEqual(48);
+        // Lichess's ceilings: 64MB on Android and iPad, 32MB on iPhone.
+        expect(hashChoicesForProfile(detectDeviceTier(PHONE))).toEqual([16, 32, 64]);
+        expect(hashChoicesForProfile(detectDeviceTier(BUDGET_PHONE))).toEqual([16, 24, 48]);
+        expect(hashChoicesForProfile(detectDeviceTier(IPHONE))).toEqual([16, 32]);
+        expect(hashChoicesForProfile(detectDeviceTier(IPAD))).toEqual([16, 32, 64]);
+        expect(resolveEngineBootConfig(detectDeviceTier(PHONE)).hashMB).toBe(64);
+        expect(resolveEngineBootConfig(detectDeviceTier(IPHONE)).hashMB).toBe(32);
+        expect(resolveEngineBootConfig(detectDeviceTier(IPAD)).hashMB).toBe(64);
+    });
+
+    it('ignores a desktop-sized hash asked of a phone', () => {
+        // The thread and hash pickers may still offer the tier's ladder.
+        const phone = detectDeviceTier(PHONE);
+        expect(resolveEngineBootConfig(phone, { hashMB: 256 }).hashMB).toBe(64);
+        expect(resolveEngineBootConfig(phone, { hashMB: 32 }).hashMB).toBe(32);
+        expect(resolveEngineBootConfig(detectDeviceTier(IPHONE), { hashMB: 64 }).hashMB).toBe(32);
+    });
+
+    it('leaves a desktop its tier ladder', () => {
+        expect(hashChoicesForProfile(detectDeviceTier(DESKTOP))).toEqual(hashChoicesForTier('high'));
+        expect(hashChoicesForProfile(detectDeviceTier(MAC_SAFARI))).toEqual(hashChoicesForTier('mid'));
     });
 });
 
@@ -352,9 +402,10 @@ describe('the engine threads a machine may be asked for', () => {
         expect(resolveEngineBootConfig(desktop, { threads: Number.NaN }).threads).toBe(untouched);
     });
 
-    it('offers a phone nothing to choose between', () => {
+    it('offers a budget phone nothing to choose between', () => {
         // The low tier is single-threaded, so there is no ladder to show.
-        expect(threadChoicesForProfile(detectDeviceTier(PHONE))).toEqual([1]);
+        expect(threadChoicesForProfile(detectDeviceTier(BUDGET_PHONE))).toEqual([1]);
+        expect(threadChoicesForProfile(detectDeviceTier(PHONE))).toEqual([1, 2]);
     });
 
     it('gives a four-core desktop two threads, and a four-core phone one', () => {
@@ -446,5 +497,45 @@ describe('detectDeviceScreen', () => {
 
     it('assumes a desktop when there is no window at all', () => {
         expect(detectDeviceScreen()).toEqual({ width: 1280, height: 800 });
+    });
+});
+
+describe('Apple WebKit', () => {
+    const userAgents = {
+        iPhoneSafari: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1',
+        iPhoneChrome: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/138.0.7204.156 Mobile/15E148 Safari/604.1',
+        iPhoneFirefox: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/141.0 Mobile/15E148 Safari/605.1.15',
+        iPadAsMac: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Safari/605.1.15',
+        macChrome: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36',
+        androidChrome: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36',
+        samsungInternet: 'Mozilla/5.0 (Linux; Android 14; SM-S921B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/28.0 Chrome/130.0.0.0 Mobile Safari/537.36',
+        desktopFirefox: 'Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0',
+        headlessChromium: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/140.0.0.0 Safari/537.36',
+    };
+
+    it('is every iOS browser and Safari, and nothing built on Chromium or Gecko', () => {
+        for (const name of ['iPhoneSafari', 'iPhoneChrome', 'iPhoneFirefox', 'iPadAsMac'] as const) {
+            expect(APPLE_WEBKIT_USER_AGENT.test(userAgents[name]), name).toBe(true);
+        }
+        for (const name of ['macChrome', 'androidChrome', 'samsungInternet', 'desktopFirefox', 'headlessChromium'] as const) {
+            expect(APPLE_WEBKIT_USER_AGENT.test(userAgents[name]), name).toBe(false);
+        }
+    });
+
+    it('runs the single-threaded core even when the page could hold threads', () => {
+        for (const device of [IPHONE, IPAD, MAC_SAFARI]) {
+            const config = resolveEngineBootConfig(detectDeviceTier(device), { allowThreads: true });
+            expect(isThreadedVariant(config.variant), JSON.stringify(device)).toBe(false);
+            expect(config.threads, JSON.stringify(device)).toBe(1);
+            expect(config.variant).toBe('single-simd');
+            expect(threadChoicesForProfile(detectDeviceTier(device))).toEqual([1]);
+        }
+    });
+
+    it('changes nothing for the same hardware in another browser', () => {
+        const chromeOnMac = detectDeviceTier({ ...MAC_SAFARI, appleWebKit: false });
+        expect(isThreadedVariant(resolveEngineBootConfig(chromeOnMac).variant)).toBe(true);
+        expect(detectDeviceTier(MAC_SAFARI).tier).toBe(chromeOnMac.tier);
+        expect(detectDeviceTier(MAC_SAFARI).signature).not.toBe(chromeOnMac.signature);
     });
 });

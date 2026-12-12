@@ -61,7 +61,8 @@ const openSettings = async page => {
         await page.goto(base); await page.locator('.xiangqi-board').waitFor();
         await page.getByTestId('start-engine-analysis').click();
         await page.waitForFunction(() => window.__resourceBoots?.length === 1);
-        const expected = width === 1440 ? { threads: 8, hashMB: 256 } : { threads: 2, hashMB: 64 };
+        // An 18-core phone gets three threads and the 64MB phone ceiling.
+        const expected = width === 1440 ? { threads: 8, hashMB: 256 } : { threads: 3, hashMB: 64 };
         assert.deepEqual(await page.evaluate(() => window.__resourceBoots[0]), expected);
         await openSettings(page);
         const reset = page.getByRole('button', { name: 'Use device defaults', exact: true });
@@ -69,7 +70,7 @@ const openSettings = async page => {
         for (const size of (realEngine ? [16] : [16, 32])) {
           await page.evaluate(size => { document.documentElement.style.fontSize = size + 'px'; }, size); await settle(page);
           const hash = page.getByRole('group', { name: 'Engine Hash', exact: true });
-          const manualHash = width === 1440 ? 512 : 128;
+          const manualHash = width === 1440 ? 512 : 32;
           await hash.getByRole('button', { name: `Engine hash ${manualHash} megabytes`, exact: true }).click();
           await page.waitForFunction(value => window.__resourceBoots.at(-1).hashMB === value, manualHash);
           if (width === 1440) {

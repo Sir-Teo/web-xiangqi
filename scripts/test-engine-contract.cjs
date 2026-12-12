@@ -19,8 +19,10 @@ const ROOT = path.resolve(__dirname, "..");
 const CORES = [
   { jsFile: "pikafish-core.js", globalName: "PikafishCore", threaded: true },
   { jsFile: "pikafish-core-simd.js", globalName: "PikafishCoreSimd", threaded: true },
+  { jsFile: "pikafish-core-relaxed-simd.js", globalName: "PikafishCoreRelaxedSimd", threaded: true },
   { jsFile: "pikafish-core-single.js", globalName: "PikafishCoreSingle", threaded: false },
   { jsFile: "pikafish-core-single-simd.js", globalName: "PikafishCoreSingleSimd", threaded: false },
+  { jsFile: "pikafish-core-single-relaxed-simd.js", globalName: "PikafishCoreSingleRelaxedSimd", threaded: false },
 ];
 
 const SHIPPED_DIRS = ["public", "dist"];
@@ -73,6 +75,11 @@ function checkCore(dir, core, expectedPool) {
     }
   }
 
+  // The wrapper hands every core its hash-verified bytes; ignoring them downloads the WASM twice.
+  if (!/Module\[["']wasmBinary["']\]/.test(source)) {
+    fail(`${where}: does not honour Module["wasmBinary"]; check INCOMING_MODULE_JS_API in templates/emscripten/wasm-makefile.mk`);
+  }
+
   const poolMatch = source.match(/pthreadPoolSize\s*=\s*(\d+)/);
 
   if (!core.threaded) {
@@ -88,8 +95,8 @@ function checkCore(dir, core, expectedPool) {
     fail(
       `${where}: does not honour Module["mainScriptUrlOrBlob"]. ` +
       `templates/pikafish.js passes it so pthread workers boot from the core rather than from ` +
-      `an undefined _scriptName. Emscripten 6.0.2 removed it -- check EMSDK_VERSION in ` +
-      `scripts/install-emsdk.sh, and see docs/architecture.md.`
+      `an undefined _scriptName. Emscripten 6.0.2 dropped it from the default ` +
+      `INCOMING_MODULE_JS_API -- see templates/emscripten/wasm-makefile.mk.`
     );
   }
 
@@ -114,7 +121,7 @@ function checkAssetManifest(dir) {
     const directory = path.join(ROOT, dir);
     const manifest = JSON.parse(fs.readFileSync(path.join(directory, 'engine-assets.json'), 'utf8'));
     const assets = {};
-    for (const name of fs.readdirSync(directory).filter(name => /^pikafish-core(?:-single)?(?:-simd)?\.(?:js|wasm)$/.test(name) || name === 'pikafish.nnue').sort()) {
+    for (const name of fs.readdirSync(directory).filter(name => /^pikafish-core(?:-single)?(?:-simd|-relaxed-simd)?\.(?:js|wasm)$/.test(name) || name === 'pikafish.nnue').sort()) {
       const bytes = fs.readFileSync(path.join(directory, name));
       assets[name] = { sha256: createHash('sha256').update(bytes).digest('hex'), size: bytes.length };
     }

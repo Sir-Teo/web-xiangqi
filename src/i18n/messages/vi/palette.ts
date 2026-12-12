@@ -8,7 +8,7 @@ export const palette: AreaTranslation<typeof source> = {
     'palette.vsEngineOnly': 'Chỉ khi đang đấu với engine',
 
     'palette.startEngine': 'Bắt đầu phân tích bằng engine',
-    'palette.startEngineHint': 'Lần đầu tải khoảng 53 MB',
+    'palette.startEngineHint': 'Lần đầu tải khoảng 51 MB',
     'palette.newGame': 'Ván mới',
     'palette.library': 'Thư viện',
     'palette.libraryHint': 'Các ván đã lưu',
@@ -108,7 +108,7 @@ export const palette: AreaTranslation<typeof source> = {
     'palette.tabTree': 'Cây nước đi',
     'palette.tabReview': 'Bảng phân tích lại',
     'palette.tabEngine': 'Bảng engine',
-    'palette.tabEngineHint': 'Bắt đầu phân tích; lần đầu khoảng 53 MB',
+    'palette.tabEngineHint': 'Bắt đầu phân tích; lần đầu khoảng 51 MB',
     'palette.graph': 'Biểu đồ đánh giá',
     'palette.goFirst': 'Về đầu ván',
     'palette.goLast': 'Tới nước mới nhất',

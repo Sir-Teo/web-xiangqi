@@ -23,7 +23,7 @@ async function engineFens() {
   const dist = path.resolve(__dirname, '../dist');
   const pikafish = loadPikafishNode(dist, 'single-simd', 'rule60-parity');
   const engine = await pikafish.createPikafish({ basePath: dist, nnuePath: path.join(dist, 'pikafish.nnue'),
-    variant: pikafish.variant, coreFactory: pikafish.coreFactory, allowSIMD: true, autoTune: false });
+    variant: pikafish.variant, coreFactory: pikafish.coreFactory, allowSIMD: true, allowRelaxedSIMD: false, autoTune: false });
   const results = new Map();
   try {
     await engine.uci({ timeoutMs: 20000 }); await engine.isReady({ timeoutMs: 20000 });

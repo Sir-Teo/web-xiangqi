@@ -8,7 +8,7 @@ export const palette = {
     'palette.vsEngineOnly': 'Only while playing against the engine',
 
     'palette.startEngine': 'Start engine analysis',
-    'palette.startEngineHint': 'Downloads about 53 MB on first use',
+    'palette.startEngineHint': 'Downloads about 51 MB on first use',
     'palette.newGame': 'New game',
     'palette.library': 'Library',
     'palette.libraryHint': 'Saved games',
@@ -108,7 +108,7 @@ export const palette = {
     'palette.tabTree': 'Move tree',
     'palette.tabReview': 'Review panel',
     'palette.tabEngine': 'Engine panel',
-    'palette.tabEngineHint': 'Start analysis; about 53 MB on first use',
+    'palette.tabEngineHint': 'Start analysis; about 51 MB on first use',
     'palette.graph': 'Evaluation graph',
     'palette.goFirst': 'Go to start',
     'palette.goLast': 'Go to latest move',

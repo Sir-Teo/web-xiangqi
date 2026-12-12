@@ -48,7 +48,8 @@ async function main() {
     nnuePath: path.join(distDir, "pikafish.nnue"),
     variant: pikafish.variant,
     coreFactory: pikafish.coreFactory,
-    allowSIMD: pikafish.variant.includes("simd"),
+    allowSIMD: pikafish.allowSIMD,
+    allowRelaxedSIMD: pikafish.allowRelaxedSIMD,
     autoTune: false,
   });
 
@@ -82,6 +83,25 @@ async function main() {
   engine.postMessage("position startpos");
   engine.postMessage("rulejudge");
   await waitFor(engine, lines, (l) => /^rulejudge (none|claim\b)/i.test(l), 10000, "rulejudge output");
+
+  // `rulejudge` names why the game is over; see src/utils/engineRuleJudge.ts.
+  const twice = (moves) => `${moves} ${moves}`;
+  const ruleCases = [
+    ["startpos moves f0e1 f9e8 e1f0 e8f9", "none"],
+    [`startpos moves ${twice("f0e1 f9e8 e1f0 e8f9")}`, "claim outcome draw value 0 reason repetition"],
+    [`fen 4k4/R8/9/9/9/9/9/9/9/3K5 w - - 0 1 moves ${twice("a8a9 e9e8 a9a8 e8e9")}`, "claim outcome loss value -32000 reason perpetual-check"],
+    [`fen 4k4/9/R8/9/1c7/9/9/9/9/3K5 w - - 0 1 moves ${twice("a7a5 b5b7 a5a7 b7b5")}`, "claim outcome loss value -32000 reason perpetual-chase"],
+    ["fen 4k4/9/R8/9/1c7/9/9/9/9/3K5 w - - 119 1 moves a7a6", "claim outcome draw value 0 reason rule60"],
+    ["fen 4k4/9/9/9/9/9/9/9/9/3K5 w - - 0 1", "claim outcome draw value 0 reason material"],
+  ];
+  for (const [position, expected] of ruleCases) {
+    const reply = waitFor(engine, [], (l) => /^rulejudge\b/.test(l), 10000, `rulejudge for ${position}`);
+    engine.postMessage(`position ${position}`);
+    engine.postMessage("rulejudge");
+    const line = (await reply).trim();
+    if (line !== `rulejudge ${expected}`) throw new Error(`rulejudge for ${position}: expected "${expected}", got "${line}"`);
+  }
+  engine.postMessage("position startpos");
 
   engine.postMessage("d");
   await waitFor(engine, lines, (l) => /^Fen: rnbakabnr\/9\/1c5c1\/p1p1p1p1p\/9\/9\/P1P1P1P1P\/1C5C1\/9\/RNBAKABNR w /i.test(l), 10000, "d output (startpos fen)");

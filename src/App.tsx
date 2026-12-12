@@ -160,7 +160,7 @@ import {
   detectDeviceScreen,
   detectSimdSupport,
   detectThreadSupport,
-  hashChoicesForTier,
+  hashChoicesForProfile,
   resolveDeepDiveBudget,
   resolveEngineBootConfig,
   resolveLiveAnalysisPolicy,
@@ -2142,7 +2142,7 @@ function App() {
     : cloudStandIn && evalBarText ? `${CLOUD_BOOK_SITE_NAME} evaluation while the engine loads, Red POV ${evalBarText}`
     : evalBarText ? `Engine evaluation, Red POV ${evalBarText}` : undefined;
   // Only where the board leaves a gutter; phones show the eval elsewhere.
-  const engineHashChoices = useMemo(() => hashChoicesForTier(deviceProfile.tier), [deviceProfile.tier]);
+  const engineHashChoices = useMemo(() => hashChoicesForProfile(deviceProfile), [deviceProfile]);
   const deepDiveBudget = useMemo(() => resolveDeepDiveBudget(deviceProfile.tier), [deviceProfile.tier]);
   const engineThreadChoices = useMemo(
     () => threadChoicesForProfile(deviceProfile, engineCapabilities.allowThreads),

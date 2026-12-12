@@ -108,7 +108,7 @@ function startPlainServer(port) {
 }
 
 /**
- * The 53MB weights are fetched once, not every visit. The small manifest is refreshed each
+ * The 50MB weights are fetched once, not every visit. The small manifest is refreshed each
  * visit; unchanged hash-verified assets need no body request.
  */
 async function checkWeightsAreCachedAcrossVisits(browser, server) {
@@ -148,7 +148,7 @@ async function checkWeightsAreCachedAcrossVisits(browser, server) {
     if (bytes(second) !== 0 || second.some((entry) => entry.status !== 304)) {
       throw new Error(
         `weights: the second visit transferred ${bytes(second)} bytes (${JSON.stringify(second)}). ` +
-        "Over 53MB is being re-sent on every visit -- see the hash-verified asset cache in templates/pikafish.js."
+        "Over 50MB is being re-sent on every visit -- see the hash-verified asset cache in templates/pikafish.js."
       );
     }
   } finally {

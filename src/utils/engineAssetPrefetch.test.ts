@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import {
-    engineAssetCacheName,
     engineAssetCacheUrl,
+    engineWeightsCacheName,
     prefetchEngineWeights,
     shouldPrefetchEngine,
     type PrefetchDeps,
@@ -20,6 +20,8 @@ function fakeDeps(options: { cached?: boolean; body?: Uint8Array<ArrayBuffer>; m
     const cache = {
         match: vi.fn(async (key: string) => store.get(key)),
         put: vi.fn(async (key: string, response: Response) => { store.set(key, response); }),
+        keys: vi.fn(async () => Array.from(store.keys(), (url) => new Request(url))),
+        delete: vi.fn(async (request: Request) => store.delete(request.url)),
     };
     const caches = { open: vi.fn(async () => cache) } as unknown as CacheStorage;
     const fetchMock = vi.fn(async (url: string) => {
@@ -63,16 +65,32 @@ describe('shouldPrefetchEngine', () => {
 
 describe('prefetchEngineWeights', () => {
     it('uses the engine wrapper\'s cache name and key', () => {
-        expect(engineAssetCacheName(BASE, BUILD)).toBe(`pikafish-assets-v1-${encodeURIComponent('/web-xiangqi/')}-${BUILD}`);
+        expect(engineWeightsCacheName(BASE)).toBe(`pikafish-weights-sha256-v1-${encodeURIComponent('/web-xiangqi/')}`);
         expect(engineAssetCacheUrl(BASE, 'pikafish.nnue', SHA)).toBe(`https://example.test/web-xiangqi/pikafish.nnue?pikafish-sha256=${SHA}`);
     });
 
     it('downloads, verifies and stores the network', async () => {
         const { deps, cache, caches } = fakeDeps();
         await expect(prefetchEngineWeights(BASE, deps)).resolves.toBe('fetched');
-        expect(caches.open).toHaveBeenCalledWith(engineAssetCacheName(BASE, BUILD));
+        expect(caches.open).toHaveBeenCalledWith(engineWeightsCacheName(BASE));
         expect(cache.put).toHaveBeenCalledTimes(1);
         expect(cache.put.mock.calls[0][0]).toBe(engineAssetCacheUrl(BASE, 'pikafish.nnue', SHA));
+    });
+
+    it('keeps the network across a rebuild that changed only the cores', async () => {
+        // The cache is named for the app path and keyed by the network's hash, not the build.
+        const { deps, cache, fetchMock } = fakeDeps({ cached: true, manifestBody: { ...manifest, buildId: 'b'.repeat(64) } });
+        await expect(prefetchEngineWeights(BASE, deps)).resolves.toBe('cached');
+        expect(cache.put).not.toHaveBeenCalled();
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('replaces a superseded network instead of keeping both', async () => {
+        const { deps, store } = fakeDeps();
+        const old = engineAssetCacheUrl(BASE, 'pikafish.nnue', 'c'.repeat(64));
+        store.set(old, new Response(WEIGHTS));
+        await expect(prefetchEngineWeights(BASE, deps)).resolves.toBe('fetched');
+        expect(Array.from(store.keys())).toEqual([engineAssetCacheUrl(BASE, 'pikafish.nnue', SHA)]);
     });
 
     it('does nothing when the network is already cached', async () => {

@@ -26,7 +26,7 @@ export const catalogue: Catalogue = {
         'mode.play': '對弈',
         'mode.analysis': '分析',
         'engine.start': '啟動引擎分析',
-        'engine.startTitle': '首次使用需下載約 53 MB。不用引擎也可以擺棋和使用棋譜庫。',
+        'engine.startTitle': '首次使用需下載約 51 MB。不用引擎也可以擺棋和使用棋譜庫。',
         'top.flip': '翻轉',
         'top.flipTitle': '翻轉棋盤 (F)',
         'top.flipLabel': '翻轉棋盤方向',

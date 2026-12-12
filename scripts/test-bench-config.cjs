@@ -42,7 +42,7 @@ function expectedArtifact(file) {
   return digests.get(file);
 }
 
-for (const variant of ["single", "single-simd", "threaded", "threaded-simd"]) {
+for (const variant of ["single", "single-simd", "single-relaxed-simd", "threaded", "threaded-simd", "threaded-relaxed-simd"]) {
   test(`${variant} records a supported default thread count`, () => {
     const result = run(variant);
     assert.equal(result.status, 0, result.stderr);
@@ -50,7 +50,7 @@ for (const variant of ["single", "single-simd", "threaded", "threaded-simd"]) {
     assert.equal(snapshot.resolvedVariant, variant);
     assert.match(snapshot.engineName, /^Pikafish /);
     assert.match(snapshot.fen, / w - - 0 1$/);
-    const core = { single: 'pikafish-core-single', 'single-simd': 'pikafish-core-single-simd', threaded: 'pikafish-core', 'threaded-simd': 'pikafish-core-simd' }[variant];
+    const core = 'pikafish-core' + variant.replace(/^threaded/, '').replace(/^single/, '-single');
     assert.deepEqual(snapshot.artifacts, {
       wrapper: expectedArtifact('pikafish.js'), coreJs: expectedArtifact(core + '.js'),
       coreWasm: expectedArtifact(core + '.wasm'), network: expectedArtifact('pikafish.nnue'),

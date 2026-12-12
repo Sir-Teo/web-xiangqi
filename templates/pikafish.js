@@ -5,6 +5,7 @@
   const BUILD_HAS_SIMD = true;
   let wasmThreadsSupportCache;
   let wasmSIMDSupportCache;
+  let wasmRelaxedSIMDSupportCache;
   let hardwareThreadsCache;
   let memoryHintMBCache;
 
@@ -38,6 +39,22 @@
       )));
     } catch (_) {
       return (wasmSIMDSupportCache = false);
+    }
+  }
+
+  function wasmRelaxedSIMDSupported() {
+    if (typeof wasmRelaxedSIMDSupportCache === "boolean") return wasmRelaxedSIMDSupportCache;
+    try {
+      if (!wasmSIMDSupported()) return (wasmRelaxedSIMDSupportCache = false);
+      // i32x4.relaxed_dot_i8x16_i7x16_add_s, the instruction the relaxed cores are built around.
+      return (wasmRelaxedSIMDSupportCache = WebAssembly.validate(Uint8Array.of(
+        0x00,0x61,0x73,0x6d, 0x01,0x00,0x00,0x00,
+        0x01,0x08, 0x01,0x60,0x03,0x7b,0x7b,0x7b,0x01,0x7b,
+        0x03,0x02, 0x01,0x00,
+        0x0a,0x0d, 0x01,0x0b,0x00, 0x20,0x00,0x20,0x01,0x20,0x02, 0xfd,0x93,0x02, 0x0b
+      )));
+    } catch (_) {
+      return (wasmRelaxedSIMDSupportCache = false);
     }
   }
 
@@ -92,7 +109,7 @@
     }
 
     const reader = res.body.getReader();
-    // Preallocate rather than join chunks, which would hold two 53MB copies at once.
+    // Preallocate rather than join chunks, which would hold two 50MB copies at once.
     let bytes = new Uint8Array(total || 1 << 20);
     let loaded = 0;
     reportProgress(onProgress, 0, total, false);
@@ -114,7 +131,9 @@
   }
 
   // The manifest names the matching core/network pair; only hash-verified bodies are reused.
-  // Keeps two builds per app path. Quota/private-mode failures just disable caching.
+  // Cores are kept per build (two builds per app path); the network is kept by its SHA-256
+  // alone, so a core-only rebuild never downloads it again. Quota/private-mode failures just
+  // disable caching.
   async function loadPublishedAssets(basePath, variant, onProgress, signal, loadWeights, timing) {
     if (typeof crypto === "undefined" || !crypto.subtle) return null;
     const response = await fetch(joinPath(basePath, "engine-assets.json"), { cache: "no-cache", signal });
@@ -129,31 +148,56 @@
       if (!entry || !/^[a-f0-9]{64}$/.test(entry.sha256) || !Number.isSafeInteger(entry.size) || entry.size <= 0) throw new Error("Missing engine asset: " + name);
     }
     timing("manifest-ready");
-    const scope = new URL(basePath, self.location.href).pathname;
-    const cachePrefix = "pikafish-assets-v1-" + encodeURIComponent(scope) + "-";
+    const names = engineCacheNames(basePath);
     let cache = null;
+    let weightsCache = null;
+    let legacy = [];
     try {
-      cache = await caches.open(cachePrefix + manifest.buildId);
-      const names = (await caches.keys()).filter(name => name.startsWith(cachePrefix));
-      const previous = names.filter(name => name !== cachePrefix + manifest.buildId);
+      cache = await caches.open(names.buildPrefix + manifest.buildId);
+      weightsCache = await caches.open(names.weights);
+      const keys = await caches.keys();
+      const previous = keys.filter(name => name.startsWith(names.buildPrefix) && name !== names.buildPrefix + manifest.buildId);
       await Promise.all(previous.slice(0, Math.max(0, previous.length - 1)).map(name => caches.delete(name)));
+      legacy = keys.filter(name => name.startsWith(names.legacyPrefix));
     } catch (_) {}
+    async function find(store, href, searchLegacy) {
+      if (store) {
+        const hit = await store.match(href);
+        if (hit) return { response: hit, store, owned: true };
+      }
+      // Caches from before the network had its own still hold it under the same URL.
+      for (const name of searchLegacy ? legacy : []) {
+        const old = await caches.open(name);
+        const hit = await old.match(href);
+        if (hit) return { response: hit, store: old, owned: false };
+      }
+      return null;
+    }
     async function get(name, progress) {
       const entry = manifest.assets[name];
       const url = new URL(joinPath(basePath, name), self.location.href);
       url.searchParams.set("pikafish-sha256", entry.sha256);
+      const isWeights = name === "pikafish.nnue";
+      const store = isWeights ? weightsCache : cache;
       let cached = null;
-      try { if (cache) cached = await cache.match(url.href); } catch (_) {}
-      const result = cached || await fetch(url.href, { cache: "no-cache", signal });
+      try { cached = await find(store, url.href, isWeights); } catch (_) {}
+      const result = cached ? cached.response : await fetch(url.href, { cache: "no-cache", signal });
       if (!result.ok) throw new Error("Failed to fetch engine asset: " + name);
       const bytes = await readResponseBytes(result, progress);
       const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), byte => byte.toString(16).padStart(2, "0")).join("");
       if (bytes.length !== entry.size || hash !== entry.sha256) {
-        try { if (cache) await cache.delete(url.href); } catch (_) {}
+        try { if (cached) await cached.store.delete(url.href); } catch (_) {}
         throw new Error("Engine asset integrity mismatch: " + name + ". Reload to fetch the current build.");
       }
-      if (!cached && cache) {
-        try { await cache.put(url.href, new Response(bytes, { headers: { "Content-Length": String(bytes.length) } })); } catch (_) {}
+      if (!(cached && cached.owned) && store) {
+        try { await store.put(url.href, new Response(bytes, { headers: { "Content-Length": String(bytes.length) } })); } catch (_) {}
+      }
+      if (isWeights && store) {
+        // One network per app path: drop superseded ones and the pre-split caches.
+        try {
+          for (const request of await store.keys()) if (request.url !== url.href) await store.delete(request);
+          await Promise.all(legacy.map(old => caches.delete(old)));
+        } catch (_) {}
       }
       return bytes;
     }
@@ -163,6 +207,16 @@
     timing("core-download-ready");
     const coreUrl = URL.createObjectURL(new Blob([all[0]], { type: "application/javascript" }));
     return { coreUrl, wasmBinary: all[1], nnuePromise: weights };
+  }
+
+  // Mirrored by src/utils/engineAssetPrefetch.ts, which fills the weights cache while idle.
+  function engineCacheNames(basePath) {
+    const scope = encodeURIComponent(new URL(basePath, self.location.href).pathname);
+    return {
+      buildPrefix: "pikafish-assets-v2-" + scope + "-",
+      weights: "pikafish-weights-sha256-v1-" + scope,
+      legacyPrefix: "pikafish-assets-v1-" + scope + "-"
+    };
   }
 
   function toUint8Array(input) {
@@ -197,24 +251,20 @@
     return String(base).replace(/\/+$/, "") + "/" + file;
   }
 
+  // A request names the threading; SIMD is the best the browser and build allow, so
+  // "threaded-simd" becomes "threaded-relaxed-simd" unless `allowRelaxedSIMD` is false.
+  // A caller's own core was built for the variant it named, so it moves to relaxed SIMD
+  // only when `allowRelaxedSIMD` is true.
   function resolveVariant(opts) {
     const requested = String((opts && opts.variant) || "auto").trim();
     const simdOK = BUILD_HAS_SIMD && !(opts && opts.allowSIMD === false) && wasmSIMDSupported();
+    const ownCore = !!(opts && (opts.coreFactory || opts.coreJsPath || opts.coreScript || opts.coreScripts));
+    const relaxedAllowed = ownCore ? opts.allowRelaxedSIMD === true : !(opts && opts.allowRelaxedSIMD === false);
+    const relaxedOK = simdOK && relaxedAllowed && wasmRelaxedSIMDSupported();
     const threadOK = isNode() ? true : wasmThreadsSupported();
-
-    if (requested === "threaded-simd") {
-      if (!threadOK) return simdOK ? "single-simd" : "single";
-      return simdOK ? "threaded-simd" : "threaded";
-    }
-    if (requested === "single-simd") return simdOK ? "single-simd" : "single";
-    if (requested === "threaded") {
-      if (!threadOK) return simdOK ? "single-simd" : "single";
-      return simdOK ? "threaded-simd" : "threaded";
-    }
-    if (requested === "single") return simdOK ? "single-simd" : "single";
-
-    if (threadOK) return simdOK ? "threaded-simd" : "threaded";
-    return simdOK ? "single-simd" : "single";
+    const threaded = requested.indexOf("single") !== 0 && threadOK;
+    const base = threaded ? "threaded" : "single";
+    return relaxedOK ? base + "-relaxed-simd" : simdOK ? base + "-simd" : base;
   }
 
   function coreMeta(variant) {
@@ -223,8 +273,12 @@
         return { jsFile: "pikafish-core-single.js", globalName: "PikafishCoreSingle" };
       case "single-simd":
         return { jsFile: "pikafish-core-single-simd.js", globalName: "PikafishCoreSingleSimd" };
+      case "single-relaxed-simd":
+        return { jsFile: "pikafish-core-single-relaxed-simd.js", globalName: "PikafishCoreSingleRelaxedSimd" };
       case "threaded-simd":
         return { jsFile: "pikafish-core-simd.js", globalName: "PikafishCoreSimd" };
+      case "threaded-relaxed-simd":
+        return { jsFile: "pikafish-core-relaxed-simd.js", globalName: "PikafishCoreRelaxedSimd" };
       case "threaded":
       default:
         return { jsFile: "pikafish-core.js", globalName: "PikafishCore" };
@@ -624,7 +678,8 @@
     const basePath = opts.basePath || defaultBasePath();
     const wrapperScript = opts.workerScript || joinPath(basePath, "pikafish.js");
     const requestedVariant = opts.variant || "auto";
-    const bootstrapVariant = resolveVariant({ variant: requestedVariant, allowSIMD: opts.allowSIMD });
+    const bootstrapVariant = resolveVariant({ variant: requestedVariant, allowSIMD: opts.allowSIMD, allowRelaxedSIMD: opts.allowRelaxedSIMD,
+      coreScript: opts.coreScript, coreScripts: opts.coreScripts });
     const coreScript = opts.coreScript || joinPath(basePath, coreMeta(bootstrapVariant).jsFile);
     const coreScripts = opts.coreScripts || null;
 
@@ -817,6 +872,8 @@
         variant: requestedVariant,
         bootstrapVariant,
         allowSIMD: opts.allowSIMD,
+        // The page chose the core (and named its script); the worker must not choose again.
+        allowRelaxedSIMD: bootstrapVariant.indexOf("relaxed-simd") !== -1,
         autoLoadNNUE: opts.autoLoadNNUE !== false,
         autoTune: opts.autoTune !== false,
         maxAutoThreads: opts.maxAutoThreads,
@@ -959,6 +1016,7 @@
   createEngine.wasmThreadsSupported = wasmThreadsSupported;
   createEngine.wasmSIMDSupported = wasmSIMDSupported;
   createEngine.wasmSimdSupported = wasmSIMDSupported;
+  createEngine.wasmRelaxedSIMDSupported = wasmRelaxedSIMDSupported;
   createEngine.createWorkerEngine = createWorkerEngine;
 
   if (isNode()) {
@@ -967,6 +1025,7 @@
     module.exports.wasmThreadsSupported = wasmThreadsSupported;
     module.exports.wasmSIMDSupported = wasmSIMDSupported;
     module.exports.wasmSimdSupported = wasmSIMDSupported;
+    module.exports.wasmRelaxedSIMDSupported = wasmRelaxedSIMDSupported;
     return;
   }
 
@@ -976,6 +1035,7 @@
       let nnuePathOverride = null;
       let variantOverride = "auto";
       let allowSIMDOverride = undefined;
+      let allowRelaxedSIMDOverride = undefined;
       let autoLoadNNUEOverride = true;
       let autoTuneOverride = true;
       let maxAutoThreadsOverride = undefined;
@@ -1018,6 +1078,7 @@
             nnuePath: nnuePathOverride || null,
             variant: variantOverride,
             allowSIMD: allowSIMDOverride,
+            allowRelaxedSIMD: allowRelaxedSIMDOverride,
             autoLoadNNUE: autoLoadNNUEOverride,
             autoTune: autoTuneOverride,
             maxAutoThreads: maxAutoThreadsOverride,
@@ -1139,6 +1200,7 @@
           nnuePathOverride = data.nnuePath || nnuePathOverride;
           variantOverride = data.bootstrapVariant || data.variant || variantOverride;
           allowSIMDOverride = data.allowSIMD;
+          allowRelaxedSIMDOverride = data.allowRelaxedSIMD;
           autoLoadNNUEOverride = data.autoLoadNNUE !== false;
           autoTuneOverride = data.autoTune !== false;
           maxAutoThreadsOverride = data.maxAutoThreads;

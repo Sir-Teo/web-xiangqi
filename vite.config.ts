@@ -40,7 +40,7 @@ function installIsolationHeaders(server: Pick<ViteDevServer, 'middlewares'>) {
 /**
  * Left out of the service worker's precache: the engine (wrapper, cores, weights and their
  * manifest), which downloads only when analysis is first asked for and is cached then, the cores
- * and weights by hash (the 53 MB weights must never download on install); and the worker itself.
+ * and weights by hash (the 50 MB weights must never download on install); and the worker itself.
  */
 const NOT_PRECACHED = /^(?:pikafish[^/]*|engine-assets\.json|coi-sw\.js)$/
 /** The line in public/coi-sw.js that the build fills in. */

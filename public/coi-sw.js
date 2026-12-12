@@ -10,7 +10,7 @@
 /**
  * This build's files, filled in by vite.config.ts: `{ build, files }`, where `build` hashes their
  * contents, so every deploy changes this script and the browser installs it again. The engine is
- * not listed: it downloads only when analysis is asked for (the 53MB weights must never download
+ * not listed: it downloads only when analysis is asked for (the 50MB weights must never download
  * on install), and is cached then. null when served unbuilt (dev server, tests): nothing is precached.
  */
 const BUILD = null;
@@ -39,7 +39,7 @@ self.addEventListener('activate', (event) => {
 });
 
 /**
- * The 53MB weights exceed the browser HTTP cache's per-entry limit, so they live in Cache
+ * The 50MB weights exceed the browser HTTP cache's per-entry limit, so they live in Cache
  * Storage. Always revalidated: the cached body is used only on a 304; a response without
  * ETag/Last-Modified is not cached.
  */

@@ -28,6 +28,7 @@ async function main() {
     variant: pikafish.variant,
     coreFactory: pikafish.coreFactory,
     allowSIMD: true,
+    allowRelaxedSIMD: false,
   });
   let listener = null;
   engine.addMessageListener((line) => listener && listener(line));

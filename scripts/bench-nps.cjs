@@ -102,10 +102,14 @@ function coreJsFileForVariant(variant) {
       return "pikafish-core-single.js";
     case "single-simd":
       return "pikafish-core-single-simd.js";
+    case "single-relaxed-simd":
+      return "pikafish-core-single-relaxed-simd.js";
     case "threaded":
       return "pikafish-core.js";
     case "threaded-simd":
       return "pikafish-core-simd.js";
+    case "threaded-relaxed-simd":
+      return "pikafish-core-relaxed-simd.js";
     default:
       throw new Error("Unknown benchmark variant: " + variant);
   }
@@ -341,6 +345,7 @@ async function main() {
       nnuePath: path.join(distDir, "pikafish.nnue"),
       variant: cfg.variant,
       allowSIMD: cfg.variant.endsWith("-simd"),
+      allowRelaxedSIMD: cfg.variant.includes("relaxed"),
       coreFactory,
       autoTune: false,
       lineHistoryMax: 200

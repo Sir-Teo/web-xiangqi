@@ -26,7 +26,7 @@ export const catalogue: Catalogue = {
         'mode.play': 'Chơi',
         'mode.analysis': 'Phân tích',
         'engine.start': 'Bắt đầu phân tích',
-        'engine.startTitle': 'Lần đầu dùng sẽ tải khoảng 53 MB. Xếp cờ và thư viện vẫn dùng được khi chưa có engine.',
+        'engine.startTitle': 'Lần đầu dùng sẽ tải khoảng 51 MB. Xếp cờ và thư viện vẫn dùng được khi chưa có engine.',
         'top.flip': 'Lật',
         'top.flipTitle': 'Lật bàn cờ (F)',
         'top.flipLabel': 'Lật hướng bàn cờ',
