@@ -13,6 +13,8 @@ function runtimeRelativeImports(source) {
   const found = new Set();
   const pattern = /(?:^|\n)\s*(?:import|export)\s+(?!type\s)[^;]*?from\s*["'](\.[^"']+)["']/g;
   for (const match of source.matchAll(pattern)) found.add(match[1]);
+  // Side-effect imports such as `import './en';`, which register message areas.
+  for (const match of source.matchAll(/(?:^|\n)\s*import\s*["'](\.[^"']+)["']/g)) found.add(match[1]);
   return [...found];
 }
 
