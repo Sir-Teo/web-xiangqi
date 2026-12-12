@@ -93,6 +93,9 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
         const notice = page.getByTestId('engine-recovery-notice');
         await notice.waitFor({ state: 'visible' });
         assert.match(await notice.innerText(), /Engine paused after crashes\s+Select Restart to try again/);
+        // Coach mode folds the search card into "Engine details"; the notice above stays visible.
+        const details = page.getByTestId('engine-diagnostics-disclosure');
+        if (await details.count() && !(await details.evaluate(node => node.open))) await details.locator('summary').click();
         assert.equal(await page.getByTestId('engine-search-status').innerText(), 'Engine paused after crashes');
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
         if (await page.evaluate(() => matchMedia('(pointer: coarse)').matches)) {

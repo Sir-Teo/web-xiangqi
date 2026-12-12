@@ -43,7 +43,9 @@ async function check(browser, width) {
                 emit('info depth 20 multipv 1 score cp 100 wdl 600 300 100 pv b9c7 a0a1');
               } else {
                 const move = position === 'position startpos moves h2e2' ? 'h9g7' : 'a0a1';
-                emit('info depth 8 multipv 1 score cp 30 pv ' + move); emit('bestmove ' + move);
+                emit('info depth 8 multipv 1 score cp 30 pv ' + move);
+                if (window.__holdOrdinary) window.__finishOrdinary = () => emit('bestmove ' + move);
+                else emit('bestmove ' + move);
               }
             });
             if (command === 'stop') queueMicrotask(() => { deep = false; emit('bestmove b9c7'); });
@@ -131,7 +133,10 @@ async function check(browser, width) {
     assert.equal(await goCount(), stoppedSearches);
     await waitDepth(20);
 
-    // Navigation invalidates the retained result; normal live analysis still resumes.
+    // Navigation invalidates the retained result; normal live analysis still resumes. Its search
+    // is held so that hiding interrupts it: a finished one comes back from the navigation cache
+    // without searching again.
+    await page.evaluate(() => { window.__holdOrdinary = true; });
     await page.getByTestId('engine-pv-0-move-0').click();
     await waitDepth(8);
     assert.match(await page.locator('.hitbox[data-file="2"][data-rank="7"]').getAttribute('aria-label'), /black horse/);
@@ -139,6 +144,7 @@ async function check(browser, width) {
     await setHidden(page, true);
     await setHidden(page, false);
     await page.waitForFunction(previous => window.__commands.filter(command => command.startsWith('go ')).length > previous, ordinarySearches);
+    await page.evaluate(() => { window.__holdOrdinary = false; window.__finishOrdinary(); });
     await waitDepth(8);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     assert.deepEqual(errors, []);

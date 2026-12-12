@@ -120,6 +120,13 @@ cards in `utils/mistakeQueue.ts` (five-box Leitner schedule);
 `utils/classicEndgames.ts` holds eleven positions whose results
 `npm run check:endgames` reproduces with the shipped engine.
 
+Review in the game-over dialog opens the Review panel at once and starts the
+review when the engine is ready; a panel the reader opens while it gets ready
+is left showing. Reaching a finished position stops the engine, except for a running review's
+search: stepping onto the final position while a review runs would otherwise
+cut that search short and end the review with "no evaluation"
+(`scripts/test-review-final-position-browser.cjs`).
+
 Puzzles live in `src/data/puzzles.json`, a lazy chunk loaded when the Train
 tab's puzzle section opens. They come from self-play by the shipped engine
 (`scripts/mine-puzzles.cjs`, collected by `scripts/build-puzzle-set.cjs`):
