@@ -1,6 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { IconRefresh, IconX, IconCheck, IconSave, IconDownload, IconLink, IconPlay, IconSpark, IconSkipBack, IconBot, IconCopy } from '../icons';
-import { formatReviewProgressDetail, formatAverageCentipawnLoss, formatReviewCount } from '../../utils/review';
+import { formatReviewProgressDetail, formatAverageCentipawnLoss } from '../../utils/review';
 import { WatchControls } from '../Controls/WatchControls';
 import type { ReviewStatus } from '../../hooks/useGameReview';
 import type { ReviewSummary } from '../../utils/review';
@@ -12,6 +12,7 @@ import type { GameMode } from '../../utils/gameModes';
 import type { AiSpeed } from '../Controls/WatchControls';
 import type { WorkspaceMode } from '../../utils/appUiTypes';
 import { useI18n } from '../../i18n/react';
+import '../../i18n/messages/en/controlsStartup';
 
 export interface BottomBarProps {
   bottomPanelOpen: boolean;
@@ -166,7 +167,7 @@ export function BottomBar({
   handleCopyFen,
   copiedFenToast,
 }: BottomBarProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   return (
     <>
       {/* Bottom bar */}
@@ -175,8 +176,8 @@ export function BottomBar({
           type="button"
           className="resize-handle resize-handle-top"
           onClick={() => setBottomPanelOpen(o => !o)}
-          title={bottomPanelOpen ? 'Collapse bottom command bar' : 'Expand bottom command bar'}
-          aria-label={bottomPanelOpen ? 'Collapse bottom command bar' : 'Expand bottom command bar'}
+          title={bottomPanelOpen ? t('bar.collapse') : t('bar.expand')}
+          aria-label={bottomPanelOpen ? t('bar.collapse') : t('bar.expand')}
           aria-expanded={bottomPanelOpen}
           data-testid="bottom-bar-toggle-handle"
         >
@@ -201,10 +202,10 @@ export function BottomBar({
                 onClick={handleSaveGame}
                 disabled={!canSaveCurrentPosition}
                 title={saveFailedToast
-                  ? 'Could not save to local storage'
+                  ? t('bar.saveFailedTitle')
                   : savingWouldDropTheReview
-                    ? 'Save current game or custom position to library. The review covers a different line, so the moves are saved without it.'
-                    : 'Save current game or custom position to library'}
+                    ? t('bar.saveWithoutReviewTitle')
+                    : t('bar.saveTitle')}
                 data-testid="save-game-btn"
               >
                 {saveFailedToast ? <><IconX /> {t('game.saveFailed')}</> : savedToast ? <><IconCheck /> {t('game.saved')}</> : <><IconSave /> {t('game.save')}</>}
@@ -213,7 +214,7 @@ export function BottomBar({
                 className={`gc-btn ${exportFailureKey === 'copy-pgn' ? 'gc-btn-warning' : ''}`}
                 onClick={handleCopyPgn}
                 disabled={!canExportCurrentLine}
-                title={exportFailureKey === 'copy-pgn' ? 'Could not copy PGN to clipboard' : t('game.copyPgnLabel')}
+                title={exportFailureKey === 'copy-pgn' ? t('bar.copyPgnFailedTitle') : t('game.copyPgnLabel')}
                 aria-label={exportFailureKey === 'copy-pgn' ? t('game.pgnCopyFailed') : copiedToast ? t('game.pgnCopied') : t('game.copyPgnLabel')}
                 data-testid="copy-pgn-btn"
               >
@@ -223,7 +224,7 @@ export function BottomBar({
                 className={`gc-btn ${exportFailureKey === 'download-pgn' ? 'gc-btn-warning' : ''}`}
                 onClick={handleDownloadPgn}
                 disabled={!canExportCurrentLine}
-                title={exportFailureKey === 'download-pgn' ? 'Could not export PGN file' : 'Download current line as a PGN file'}
+                title={exportFailureKey === 'download-pgn' ? t('bar.exportPgnFailedTitle') : t('bar.exportPgnTitle')}
                 aria-label={exportFailureKey === 'download-pgn' ? t('game.pgnExportFailed') : downloadedPgnToast ? t('game.pgnExported') : t('game.exportPgn')}
                 data-testid="download-pgn-btn"
               >
@@ -233,7 +234,7 @@ export function BottomBar({
                 className={`gc-btn ${exportFailureKey === 'copy-share' ? 'gc-btn-warning' : ''}`}
                 onClick={handleCopyShareLink}
                 disabled={!canShareCurrentPosition}
-                title={exportFailureKey === 'copy-share' ? 'Could not copy share link' : 'Copy a link to this position'}
+                title={exportFailureKey === 'copy-share' ? t('bar.copyLinkFailedTitle') : t('bar.copyLinkTitle')}
                 aria-label={exportFailureKey === 'copy-share' ? t('game.linkCopyFailed') : copiedShareToast ? t('game.linkCopied') : t('game.copyLinkLabel')}
                 data-testid="copy-share-link-btn"
               >
@@ -246,8 +247,8 @@ export function BottomBar({
                   type="button"
                   className="gc-btn"
                   onClick={playFromHere}
-                  title={`Keep this position and play on against the engine as ${sideToMove === 'w' ? 'Red' : 'Black'}`}
-                  aria-label={`Play from here against the engine as ${sideToMove === 'w' ? 'Red' : 'Black'}`}
+                  title={t('bar.playFromHereTitle', { side: t(sideToMove === 'w' ? 'side.red' : 'side.black') })}
+                  aria-label={t('bar.playFromHereLabel', { side: t(sideToMove === 'w' ? 'side.red' : 'side.black') })}
                   data-testid="play-from-here-btn"
                 >
                   <IconPlay aria-hidden="true" focusable="false" /> {t('game.playFromHere')}
@@ -259,7 +260,7 @@ export function BottomBar({
                   className={`gc-btn ${hintMove ? 'gc-btn-active' : ''}`}
                   onClick={runHint}
                   disabled={!canHint}
-                  title={canHint ? 'Ask the engine what it would play for you (H)' : isAiTurn ? 'Wait for your turn' : hintPending ? 'Thinking of a hint' : 'No hint right now'}
+                  title={canHint ? t('bar.hintTitle') : isAiTurn ? t('bar.hintWait') : hintPending ? t('bar.hintThinking') : t('bar.hintNone')}
                   aria-keyshortcuts="H"
                   data-testid="hint-btn"
                 >
@@ -273,8 +274,8 @@ export function BottomBar({
                   onClick={handleTakeBack}
                   disabled={!canTakeBack}
                   title={canTakeBack
-                    ? (takeBackPlies === 1 ? 'Take back your last move before the engine answers it' : 'Take back your last move and the engine\'s reply')
-                    : 'Nothing to take back'}
+                    ? (takeBackPlies === 1 ? t('bar.takeBackOne') : t('bar.takeBackTwo'))
+                    : t('bar.takeBackNone')}
                   data-testid="take-back-btn"
                 >
                   <IconSkipBack aria-hidden="true" focusable="false" /> {t('game.takeBack')}
@@ -287,7 +288,7 @@ export function BottomBar({
                   onClick={startGameReview}
                   title={reviewStartTitle}
                   // When enabled the visible text is the name (keeps voice control matching).
-                  aria-label={canStartReview ? undefined : `Game review unavailable: ${reviewStartTitle}`}
+                  aria-label={canStartReview ? undefined : t('bar.reviewUnavailable', { reason: reviewStartTitle })}
                   disabled={!canStartReview}
                   data-testid="start-review-bottom-btn"
                 >
@@ -300,16 +301,16 @@ export function BottomBar({
                   className="review-progress"
                   title={formatReviewProgressDetail(reviewCompletedSteps, reviewTotalSteps) ?? undefined}
                 >
-                  Reviewing… {Math.round(reviewProgress * 100)}%
+                  {t('bar.reviewing', { percent: Math.round(reviewProgress * 100) })}
                   <button
                     type="button"
                     className="chip-btn"
                     onClick={handleCancelReview}
-                    title="Cancel running game review"
-                    aria-label="Cancel running game review"
+                    title={t('bar.cancelReview')}
+                    aria-label={t('bar.cancelReview')}
                     data-testid="cancel-review-bottom-btn"
                   >
-                    Cancel
+                    {t('bar.cancel')}
                   </button>
                 </span>
               )}
@@ -320,45 +321,45 @@ export function BottomBar({
                   title={completedReviewSummaryLabel}
                   data-testid="bottom-review-summary"
                 >
-                  <strong>{reviewSummary.accuracy}%</strong> accuracy
+                  <strong>{reviewSummary.accuracy}%</strong> {t('bar.accuracy')}
                   {typeof reviewSummary.averageCentipawnLoss === 'number' ? (
                     <span
                       className="review-summary-loss"
-                      aria-label={`Average centipawn loss ${formatAverageCentipawnLoss(reviewSummary.averageCentipawnLoss)}`}
-                      title={`Average centipawn loss ${formatAverageCentipawnLoss(reviewSummary.averageCentipawnLoss)}`}
+                      aria-label={t('bar.averageLossLabel', { loss: formatAverageCentipawnLoss(reviewSummary.averageCentipawnLoss) })}
+                      title={t('bar.averageLossLabel', { loss: formatAverageCentipawnLoss(reviewSummary.averageCentipawnLoss) })}
                       data-testid="bottom-review-average-loss"
                     >
-                      Avg loss {formatAverageCentipawnLoss(reviewSummary.averageCentipawnLoss)}
+                      {t('bar.averageLoss', { loss: formatAverageCentipawnLoss(reviewSummary.averageCentipawnLoss) })}
                     </span>
                   ) : null}
                   {typeof reviewSummary.redAccuracy === 'number' ? (
                     <span
                       className="review-summary-side review-summary-side-red"
-                      aria-label={`Red accuracy ${reviewSummary.redAccuracy}%`}
-                      title={`Red accuracy ${reviewSummary.redAccuracy}%`}
+                      aria-label={t('bar.redAccuracyLabel', { percent: reviewSummary.redAccuracy })}
+                      title={t('bar.redAccuracyLabel', { percent: reviewSummary.redAccuracy })}
                       data-testid="bottom-review-red-accuracy"
                     >
-                      Red {reviewSummary.redAccuracy}%
+                      {t('bar.redAccuracy', { percent: reviewSummary.redAccuracy })}
                     </span>
                   ) : null}
                   {typeof reviewSummary.blackAccuracy === 'number' ? (
                     <span
                       className="review-summary-side review-summary-side-black"
-                      aria-label={`Black accuracy ${reviewSummary.blackAccuracy}%`}
-                      title={`Black accuracy ${reviewSummary.blackAccuracy}%`}
+                      aria-label={t('bar.blackAccuracyLabel', { percent: reviewSummary.blackAccuracy })}
+                      title={t('bar.blackAccuracyLabel', { percent: reviewSummary.blackAccuracy })}
                       data-testid="bottom-review-black-accuracy"
                     >
-                      Black {reviewSummary.blackAccuracy}%
+                      {t('bar.blackAccuracy', { percent: reviewSummary.blackAccuracy })}
                     </span>
                   ) : null}
                   <span className="review-summary-issue quality-blunder">
-                    {formatReviewCount(reviewSummary.blunderCount, 'blunder')}
+                    {t(reviewSummary.blunderCount === 1 ? 'bar.blundersOne' : 'bar.blundersMany', { count: reviewSummary.blunderCount })}
                   </span>
                   <span className="review-summary-issue quality-mistake">
-                    {formatReviewCount(reviewSummary.mistakeCount, 'mistake')}
+                    {t(reviewSummary.mistakeCount === 1 ? 'bar.mistakesOne' : 'bar.mistakesMany', { count: reviewSummary.mistakeCount })}
                   </span>
                   <span className="review-summary-issue quality-inaccuracy">
-                    {formatReviewCount(reviewSummary.inaccuracyCount, 'inaccuracy', 'inaccuracies')}
+                    {t(reviewSummary.inaccuracyCount === 1 ? 'bar.inaccuraciesOne' : 'bar.inaccuraciesMany', { count: reviewSummary.inaccuracyCount })}
                   </span>
                   <button
                     type="button"
@@ -367,18 +368,18 @@ export function BottomBar({
                       setAnalysisTab('review');
                       setMobileAnalysisTab('review');
                     }}
-                    title="Open completed game review"
-                    aria-label="View completed game review"
+                    title={t('bar.openReviewTitle')}
+                    aria-label={t('bar.viewReviewLabel')}
                     data-testid="view-completed-review-btn"
                   >
-                    View
+                    {t('bar.view')}
                   </button>
                   <button
                     type="button"
                     className="chip-btn"
                     onClick={clearCompletedReview}
-                    title="Clear completed game review"
-                    aria-label="Clear completed game review"
+                    title={t('bar.clearReview')}
+                    aria-label={t('bar.clearReview')}
                     data-testid="clear-review-bottom-btn"
                   >
                     <IconX />
@@ -390,10 +391,11 @@ export function BottomBar({
                 {t(`gameModeLong.${gameMode}`)}
               </span>
               {detectedOpening && (
-                <span className="opening-badge" title={detectedOpening.name}>
+                // A Chinese reader gets the opening's Chinese name alone; the English one is a translation of it.
+                <span className="opening-badge" title={locale.startsWith('zh') ? detectedOpening.chinese : detectedOpening.name}>
                   {/* Wrapped so it can have its own flex-shrink. */}
                   <span className="opening-badge-chinese">{detectedOpening.chinese}</span>
-                  <span className="opening-badge-name">{detectedOpening.name}</span>
+                  {!locale.startsWith('zh') && <span className="opening-badge-name">{detectedOpening.name}</span>}
                 </span>
               )}
             </div>
@@ -423,12 +425,12 @@ export function BottomBar({
             {engineEnabled ? (
               <div className="bottom-engine-info">
                 {bottomEngineStatus}
-                {inCheck ? <span className="check-badge">CHECK</span> : null}
+                {inCheck ? <span className="check-badge">{t('bar.check')}</span> : null}
               </div>
             ) : (
               <div className="bottom-engine-info" data-testid="play-status">
-                {hintText ?? (workspaceMode === 'analysis' ? 'Engine not started' : 'Play mode')}
-                {inCheck ? <span className="check-badge">CHECK</span> : null}
+                {hintText ?? (workspaceMode === 'analysis' ? t('bar.engineNotStarted') : t('bar.playMode'))}
+                {inCheck ? <span className="check-badge">{t('bar.check')}</span> : null}
               </div>
             )}
             <div className="bottombar-fen-group">
@@ -437,11 +439,11 @@ export function BottomBar({
                 type="button"
                 className={`bottombar-fen-copy ${exportFailureKey === 'copy-fen' ? 'bottombar-fen-copy-warning' : ''}`}
                 onClick={handleCopyFen}
-                aria-label={exportFailureKey === 'copy-fen' ? 'FEN copy failed' : copiedFenToast ? 'FEN copied' : 'Copy current FEN'}
-                title={exportFailureKey === 'copy-fen' ? 'Could not copy FEN' : 'Copy current FEN'}
+                aria-label={exportFailureKey === 'copy-fen' ? t('bar.fenCopyFailed') : copiedFenToast ? t('bar.fenCopied') : t('bar.copyFen')}
+                title={exportFailureKey === 'copy-fen' ? t('bar.fenCopyFailedTitle') : t('bar.copyFen')}
                 data-testid="copy-fen-btn"
               >
-                {exportFailureKey === 'copy-fen' ? <><IconX /> Failed</> : copiedFenToast ? <><IconCheck /> Copied</> : <><IconCopy /> Copy</>}
+                {exportFailureKey === 'copy-fen' ? <><IconX /> {t('bar.failed')}</> : copiedFenToast ? <><IconCheck /> {t('game.copied')}</> : <><IconCopy /> {t('bar.copy')}</>}
               </button>
             </div>
           </div>

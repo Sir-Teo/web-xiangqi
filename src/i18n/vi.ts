@@ -8,6 +8,7 @@ import { review } from './messages/vi/review';
 import { train } from './messages/vi/train';
 import { shell } from './messages/vi/shell';
 import { palette } from './messages/vi/palette';
+import { controlsStartup } from './messages/vi/controlsStartup';
 import { dialogsStartup } from './messages/vi/dialogsStartup';
 import { libraryStartup } from './messages/vi/libraryStartup';
 import { panelsStartup } from './messages/vi/panelsStartup';
@@ -265,6 +266,7 @@ export const catalogue: Catalogue = {
         ...train,
         ...shell,
         ...palette,
+        ...controlsStartup,
         ...dialogsStartup,
         ...libraryStartup,
         ...panelsStartup,

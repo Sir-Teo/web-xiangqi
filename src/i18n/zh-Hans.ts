@@ -8,6 +8,7 @@ import { review } from './messages/zh-Hans/review';
 import { train } from './messages/zh-Hans/train';
 import { shell } from './messages/zh-Hans/shell';
 import { palette } from './messages/zh-Hans/palette';
+import { controlsStartup } from './messages/zh-Hans/controlsStartup';
 import { dialogsStartup } from './messages/zh-Hans/dialogsStartup';
 import { libraryStartup } from './messages/zh-Hans/libraryStartup';
 import { panelsStartup } from './messages/zh-Hans/panelsStartup';
@@ -265,6 +266,7 @@ export const catalogue: Catalogue = {
         ...train,
         ...shell,
         ...palette,
+        ...controlsStartup,
         ...dialogsStartup,
         ...libraryStartup,
         ...panelsStartup,
