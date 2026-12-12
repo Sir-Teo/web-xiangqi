@@ -5,6 +5,7 @@ import type { EnginePanelProps } from './EnginePanel';
 import type { TrainPanelProps } from './TrainPanel';
 import type { PlayOpponentCardProps } from './PlayOpponentCard';
 import type { PhoneEngineStripProps } from './Board/PhoneEngineStrip';
+import type { PuzzleRunnerProps } from './Puzzles/PuzzleRunner';
 import type { ImportedGlyphs } from './ImportedGlyphs';
 import { LazyPanelBoundary } from './LazyPanelBoundary';
 import './ImportedGlyphs.css';
@@ -15,6 +16,7 @@ const Engine = lazy(() => import('./EnginePanel').then(module => ({ default: mod
 const Train = lazy(() => import('./TrainPanel').then(module => ({ default: module.TrainPanel })));
 const PlayCard = lazy(() => import('./PlayOpponentCard').then(module => ({ default: module.PlayOpponentCard })));
 const Glyphs = lazy(() => import('./ImportedGlyphs').then(module => ({ default: module.ImportedGlyphs })));
+const Puzzle = lazy(() => import('./Puzzles/PuzzleRunner').then(module => ({ default: module.PuzzleRunner })));
 const PhoneStrip = lazy(() => import('./Board/PhoneEngineStrip').then(module => ({ default: module.PhoneEngineStrip })));
 
 export const DeferredEvalGraph = memo(function DeferredEvalGraph(props: ComponentProps<typeof EvalGraph>) {
@@ -27,6 +29,9 @@ export function DeferredEnginePanel(props: EnginePanelProps) {
 // Not needed at startup.
 export function DeferredTrainPanel(props: TrainPanelProps) {
   return <LazyPanelBoundary><Suspense fallback={<p role="status">…</p>}><Train {...props} /></Suspense></LazyPanelBoundary>;
+}
+export function DeferredPuzzleRunner(props: PuzzleRunnerProps) {
+  return <LazyPanelBoundary><Suspense fallback={null}><Puzzle {...props} /></Suspense></LazyPanelBoundary>;
 }
 export function DeferredPlayOpponentCard(props: PlayOpponentCardProps) {
   return <LazyPanelBoundary><Suspense fallback={<p role="status">…</p>}><PlayCard {...props} /></Suspense></LazyPanelBoundary>;

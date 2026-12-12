@@ -1,5 +1,6 @@
 import { prepareAutoSaveInWorker, shouldPrepareAutoSaveInWorker } from './utils/autoSaveWorker';
-import { DeferredEnginePanel as EnginePanel, DeferredImportedGlyphs as ImportedGlyphs, DeferredPhoneEngineStrip, DeferredPlayOpponentCard, DeferredTrainPanel } from './components/DeferredAnalysisPanels';
+import { DeferredEnginePanel as EnginePanel, DeferredImportedGlyphs as ImportedGlyphs, DeferredPhoneEngineStrip, DeferredPlayOpponentCard, DeferredTrainPanel, DeferredPuzzleRunner } from './components/DeferredAnalysisPanels';
+import type { PuzzleStart } from './components/Puzzles/puzzleStore';
 import type { EngineNotice, EngineHashFeedback, ExportFailureKey } from './utils/appUiTypes';
 import { createNewGameForm } from './utils/newGameForm';
 import type { GameMode } from './utils/gameModes';
@@ -3744,6 +3745,18 @@ function App() {
     }
   }, [drill, mistakeCards, puzzleSession, rootFen]);
 
+  // --- Puzzles (components/Puzzles): the Train tab opens one; PuzzleRunner drives the board. ---
+  const [puzzle, setPuzzle] = useState<PuzzleStart | null>(null);
+  const startPuzzle = useCallback((next: PuzzleStart) => {
+    if (!handleLoadFen(next.fen, 'PvP', undefined, { skipCheckpoint: puzzle !== null })) return;
+    // Loading the position ends any drill; the engine would give the answer away.
+    setEngineRequested(false);
+    setOrientation(next.side);
+    setPuzzle(next);
+    setMobileView('board');
+  }, [handleLoadFen, puzzle, setEngineRequested]);
+  // --- end puzzles ---
+
   const playClassicEndgame = useCallback((endgame: ClassicEndgame) => {
     if (!handleLoadFen(endgame.fen, 'PvAI-Black', `${endgame.chinese} ${endgame.name}: ${endgame.lesson}`)) return;
     setLeftPanelTab('graph');
@@ -5092,7 +5105,7 @@ function App() {
     lastMove: lastMoveFrom && lastMoveTo ? { from: lastMoveFrom, to: lastMoveTo, color: lastMoveArrowColor } : null,
     threatMove,
     hintMove,
-    drillAsking,
+    drillAsking: drillAsking || puzzle !== null,
     engineEnabled,
     analysisPvLines: candidateActive ? candidatePvLines : currentAnalysisPvLines,
     spotlightPvIndex,
@@ -5101,7 +5114,7 @@ function App() {
     openingCandidates: aiPlayActive ? NO_OPENING_CANDIDATES : openingCandidates,
     assistMode,
     userArrows,
-  }), [selectBoardArrows, candidateActive, candidatePvLines, assistMode, drillAsking, hintMove, lastMoveFrom, lastMoveTo, lastMoveArrowColor, currentAnalysisPvLines, engineEnabled, openingCandidates, aiPlayActive, showArrows, spotlightPvIndex, spotlightPvLine, threatMove, userArrows]);
+  }), [selectBoardArrows, candidateActive, candidatePvLines, assistMode, drillAsking, puzzle, hintMove, lastMoveFrom, lastMoveTo, lastMoveArrowColor, currentAnalysisPvLines, engineEnabled, openingCandidates, aiPlayActive, showArrows, spotlightPvIndex, spotlightPvLine, threatMove, userArrows]);
   const boardArrows = useMemo(() => selected
     ? allBoardArrows?.filter((arrow) => arrow.kind === 'last' || arrow.kind === 'user')
     : allBoardArrows, [allBoardArrows, selected]);
@@ -5488,6 +5501,7 @@ function App() {
                   now={queueClock}
                   onPractise={startPuzzleSession}
                   onPlayEndgame={playClassicEndgame}
+                  onStartPuzzle={startPuzzle}
                 />
               ) : leftPanelTab === 'graph' && focusedPlay ? (
                 <DeferredPlayOpponentCard
@@ -6089,7 +6103,7 @@ function App() {
           ) : null}
           {isMobile && beginnerGuide}
           <div className="mobile-board-center">
-            <div className={`board-workspace${drill ? ' board-workspace-drill' : ''}${isMobile && aiPlayActive && hintText ? ' board-workspace-hint' : ''}`}>
+            <div className={`board-workspace${drill || puzzle ? ' board-workspace-drill' : ''}${isMobile && aiPlayActive && hintText ? ' board-workspace-hint' : ''}`}>
               <div className="board-wrap">
                 {/* Positioned against .board-wrap, which stays board-shaped, so the bar is board-height. */}
                 {showEvalBar ? (
@@ -6186,6 +6200,8 @@ function App() {
                   </div>
                 </div>
               ) : null}
+
+              {puzzle ? <DeferredPuzzleRunner puzzle={puzzle} rootFen={rootFen} currentNodeId={currentNodeId} treeNodes={treeNodes} onPlay={applyUciMoveAtNode} onJump={jumpToNode} onStart={startPuzzle} onClose={() => { setPuzzle(null); setDismissedGameOverKey(gameOverKey); }} /> : null}
 
               {/* The best line is the answer while a mistake is being asked. */}
               {showPhoneEngineStrip && !drillAsking ? (
@@ -7154,7 +7170,7 @@ function App() {
         onClose={() => setShowCommandPalette(false)}
       />
 
-      {visibleGameResult && (
+      {visibleGameResult && !puzzle && (
         <GameOverModal
           result={visibleGameResult}
           reason={visibleGameOverReason}

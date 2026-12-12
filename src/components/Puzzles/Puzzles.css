@@ -1,0 +1,37 @@
+/* ── Puzzles: the Train tab's section and the runner beside the board ── */
+.train-puzzle-practice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.5rem;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.train-puzzle-practice select {
+  min-width: 9rem;
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 0.3rem 0.55rem;
+  font: inherit;
+  font-size: 0.78rem;
+  color: var(--text-primary);
+}
+
+.train-puzzle-practice select:focus {
+  border-color: var(--accent);
+}
+
+.train-puzzle-daily {
+  width: 100%;
+  border-left: 3px solid var(--accent);
+}
+
+.train-puzzle-daily[data-state="solved"] {
+  border-left-color: var(--border-accent);
+}
+
+.puzzle-banner .chip-btn:disabled {
+  opacity: 0.55;
+}
