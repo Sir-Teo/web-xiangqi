@@ -32,5 +32,5 @@ console.log(JSON.stringify({
 if (process.argv.includes('--check')) {
   const bytes = initial.reduce((sum, chunk) => sum + chunk.bytes, 0);
   const gzipBytes = initial.reduce((sum, chunk) => sum + chunk.gzipBytes, 0);
-  if (bytes > 560_000 || gzipBytes > 175_000) throw new Error(`Startup JavaScript budget exceeded: ${bytes} bytes / ${gzipBytes} gzip bytes`);
+  if (bytes > 545_000 || gzipBytes > 168_000) throw new Error(`Startup JavaScript budget exceeded: ${bytes} bytes / ${gzipBytes} gzip bytes`);
 }

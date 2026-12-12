@@ -80,6 +80,11 @@ rulejudge claim outcome <draw|win|loss> value <score> reason <reason>
 `perpetual-chase`, `rule60` or `material`. `src/utils/engineRuleJudge.ts`
 parses it, and `npm run test:parity` checks one position for each reason.
 
+Send it only while the engine is idle. During a search the threaded core
+answers `none` whatever the moves, and the single-threaded core reads nothing
+until the search ends; after `stop` and `bestmove` both rule correctly. The app
+queues rulings for that reason (`docs/architecture.md`, Repetition rulings).
+
 ## Benchmarks
 
 ```bash

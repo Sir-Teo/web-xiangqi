@@ -162,6 +162,9 @@ export interface BoardStageProps {
   visibleRepetition: RepetitionReport | null;
   repetitionNoticeRef: RefObject<HTMLDivElement>;
   cloudRuleText: string | null;
+  /** The engine's ruling at a third occurrence, and what it is (hooks/useEngineRuling.ts). */
+  engineRuleText: string | null;
+  engineRuleTitle: string | null;
   canAskCloudAboutChase: boolean;
   setCloudBookEnabled: Dispatch<SetStateAction<boolean>>;
   cloudRule: CloudRuleState & { retry: () => void; };
@@ -291,6 +294,8 @@ export function BoardStage({
   visibleRepetition,
   repetitionNoticeRef,
   cloudRuleText,
+  engineRuleText,
+  engineRuleTitle,
   canAskCloudAboutChase,
   setCloudBookEnabled,
   cloudRule,
@@ -622,6 +627,11 @@ export function BoardStage({
                     >
                       {t('shell.askCloudChase', { site: CLOUD_BOOK_SITE_NAME })}
                     </button>
+                  ) : null}
+                  {engineRuleText ? (
+                    <em className="position-stat-cloud-rule" title={engineRuleTitle ?? engineRuleText} data-testid="repetition-engine-rule">
+                      {engineRuleText}
+                    </em>
                   ) : null}
                   {cloudRule.status === 'error' && <button type="button" className="position-stat-cloud-ask"
                     data-testid="repetition-cloud-retry" onClick={event => {

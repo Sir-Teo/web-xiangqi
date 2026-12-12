@@ -34,6 +34,8 @@ export interface EngineSearchesDeps {
   currentPositionCommand: string;
   engineEnabled: boolean;
   isAiTurn: boolean;
+  /** The computer waits: the engine is ruling on a repetition that may end the game. */
+  aiMoveHeld: boolean;
   engineRequired: boolean;
   fitClockAiDelay: (delayMs: number) => number;
   fitClockAiSearch: (config: AiSearchConfig) => AiSearchConfig;
@@ -77,7 +79,7 @@ export interface EngineSearchesDeps {
 export function useEngineSearches(deps: EngineSearchesDeps) {
   const { aiStrength, aiSpeedRef, aiSpeed, isPageVisible, deepDiveActiveRef, setDeepDiveActive, threatActive,
     candidateSearch, paused, pausedRef, stepPendingRef, gameResult, currentPositionCommand, engineEnabled, isAiTurn,
-    engineRequired, fitClockAiDelay, fitClockAiSearch, reviewStatus, applyBestMoveRef, analysisStageRef,
+    aiMoveHeld, engineRequired, fitClockAiDelay, fitClockAiSearch, reviewStatus, applyBestMoveRef, analysisStageRef,
     analysisDeepenTimerRef, activeAnalysisRequestRef, currentAnalysisRequestKeyRef, hasCurrentDeepResult,
     currentMultiPvRef, currentShowWdlRef, reviewControllerRef, engineDetailEnabled, analysisMultiPv,
     analysisWdlEnabled, liveAnalysisPolicy, analysisRequestKey, candidateActive, retainCandidateInBackground,
@@ -264,6 +266,10 @@ export function useEngineSearches(deps: EngineSearchesDeps) {
       return undefined;
     }
 
+    if (aiMoveHeld) {
+      return undefined;
+    }
+
     if (isSearching || isSearchQueued) {
       return undefined;
     }
@@ -296,5 +302,5 @@ export function useEngineSearches(deps: EngineSearchesDeps) {
     }, delayMs);
 
     return () => clearTimeout(timer);
-  }, [aiSearchConfig, aiSpeed, aiStrength, currentPositionCommand, fitClockAiDelay, fitClockAiSearch, gameResult, isAiTurn, isPageVisible, isReady, readySessionId, isSearchQueued, isSearching, paused, queueSearch, reviewStatus, aiSpeedRef, applyBestMoveRef, pausedRef, reviewControllerRef, stepPendingRef]);
+  }, [aiMoveHeld, aiSearchConfig, aiSpeed, aiStrength, currentPositionCommand, fitClockAiDelay, fitClockAiSearch, gameResult, isAiTurn, isPageVisible, isReady, readySessionId, isSearchQueued, isSearching, paused, queueSearch, reviewStatus, aiSpeedRef, applyBestMoveRef, pausedRef, reviewControllerRef, stepPendingRef]);
 }

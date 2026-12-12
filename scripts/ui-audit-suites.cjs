@@ -190,6 +190,7 @@ const scripts = [
   'test-theme-browser.cjs',
   'test-board-looks-browser.cjs',
   'test-game-clock-browser.cjs',
+  'test-engine-ruling-browser.cjs',
   'test-play-book-gating-browser.cjs',
   'test-cloud-tablebase-browser.cjs',
   'test-offline-browser.cjs',

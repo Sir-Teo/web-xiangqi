@@ -29,6 +29,7 @@ import { I18nContext } from './i18n/react';
 import { getStudyMainLine } from './utils/studyMainLine';
 import { IconRefresh} from './components/icons';
 import { useEngine } from './hooks/useEngine';
+import { preloadEngineRuling, useEngineRuling } from './hooks/useEngineRuling';
 import { useEngineErrorRecovery } from './hooks/useEngineErrorRecovery';
 import { type CandidateSearch } from './utils/candidateSearch';
 import { formatEngineDownload, formatEngineDownloadShort } from './utils/engineAssetProgress';
@@ -578,6 +579,7 @@ function App() {
     recommendations,
     getLatestPvLines,
     assetProgress,
+    requestRuleJudge,
   } = useEngine({
     enabled: engineRequired,
     restartToken: engineRestartToken,
@@ -910,6 +912,43 @@ function App() {
     }
   }, [currentMoveIndex, currentNodeId, treeNodes, soundEnabledRef]);
 
+  // Captures are counted from the start position, not the standard set, for FEN games.
+  const rootBoardSnapshot = useMemo(() => {
+    try {
+      return parseFenBoard(rootFen.split(/\s+/)[0]);
+    } catch {
+      return parseFenBoard(START_FEN);
+    }
+  }, [rootFen]);
+
+  /** Repetition status of this position, read off the played line (not explored variations). */
+  const analyzeRepetition = useMemo(createRepetitionAnalyzer, []);
+  const repetition = useMemo(() => {
+    const line = moveHistory.slice(0, currentMoveIndex + 1);
+    const sideChar = rootFen.trim().split(/\s+/)[1];
+    return analyzeRepetition(rootBoardSnapshot, sideChar === 'b' ? 'b' : 'w', line);
+  }, [analyzeRepetition, currentMoveIndex, moveHistory, rootBoardSnapshot, rootFen]);
+  /**
+   * The engine's ruling once this position stands a third time (hooks/useEngineRuling.ts). In
+   * Play it ends the game where the line ends, and the computer waits for it before moving.
+   */
+  const engineRuling = useEngineRuling(currentPositionCommand, sideToMove, repetition.occurrences >= 3,
+    isReady ? requestRuleJudge : null, t);
+  const atLineEnd = currentMoveIndex === activeLineNodeIds.length - 1;
+  const rulingDecidesPlay = workspaceMode === 'play' && atLineEnd && !gameResult;
+  // The second occurrence warns of the third: have the ruling's code ready.
+  useEffect(() => {
+    if (repetition.occurrences >= 2 && isReady) preloadEngineRuling();
+  }, [isReady, repetition.occurrences]);
+  useEffect(() => {
+    if (!rulingDecidesPlay || engineRuling.status !== 'ok' || !engineRuling.result) return;
+    const result = engineRuling.result;
+    setGameResult(result);
+    setNodeRecordedResult(currentNodeId, result);
+    // PGN's word for a game lost to the repetition rules; a ruled draw needs none.
+    if (result !== 'draw') setGameMetadata((metadata) => ({ ...metadata, termination: 'rules infraction' }));
+  }, [currentNodeId, engineRuling.result, engineRuling.status, rulingDecidesPlay, setGameMetadata, setGameResult, setNodeRecordedResult]);
+
   // Engine options for the view, live analysis and its deepening, and the computer's move.
   useEngineSearches({
     aiStrength, aiSpeedRef, aiSpeed, isPageVisible, deepDiveActiveRef, setDeepDiveActive, threatActive,
@@ -919,7 +958,8 @@ function App() {
     currentMultiPvRef, currentShowWdlRef, reviewControllerRef, engineDetailEnabled, analysisMultiPv,
     analysisWdlEnabled, liveAnalysisPolicy, analysisRequestKey, candidateActive, retainCandidateInBackground,
     clearAnalysisDeepenTimer, isReady, readySessionId, isSearching, isSearchQueued, stopSearch, getActiveSearchTag,
-    queueSearch, clearQueuedSearch, clearPvLines, trimPvLines, clearWdl, setOption, aiSearchConfig
+    queueSearch, clearQueuedSearch, clearPvLines, trimPvLines, clearWdl, setOption, aiSearchConfig,
+    aiMoveHeld: rulingDecidesPlay && engineRuling.status === 'checking',
   });
 
   // One thread and a fixed table while a review runs (docs/grading.md); must run before the queue below.
@@ -1209,14 +1249,6 @@ function App() {
     gameResult, board, sideToMove, t,
   ]);
 
-  // Captures are counted from the start position, not the standard set, for FEN games.
-  const rootBoardSnapshot = useMemo(() => {
-    try {
-      return parseFenBoard(rootFen.split(/\s+/)[0]);
-    } catch {
-      return parseFenBoard(START_FEN);
-    }
-  }, [rootFen]);
   const materialSummary = useMemo(
     () => summarizeMaterial(board, rootBoardSnapshot),
     [board, rootBoardSnapshot]
@@ -1258,11 +1290,14 @@ function App() {
     document.title = prefix ? t('app.documentTitlePrefixed', { prefix, title }) : title;
   }, [aiPlayActive, gameMode, gameResult, isAiTurn, t]);
   const visibleGameOverReason = useMemo(() => {
-    if (!visibleGameResult || visibleGameResult === 'draw') return undefined;
+    if (!visibleGameResult) return undefined;
     if (gameClock.flagged && visibleGameResult === (gameClock.flagged === 'w' ? 'black-wins' : 'red-wins')) return 'timeout';
+    // A repeated position cannot be mate, so a ruling that gives this result is why it ended.
+    if (engineRuling.status === 'ok' && engineRuling.result === visibleGameResult && engineRuling.reason) return engineRuling.reason;
+    if (visibleGameResult === 'draw') return undefined;
     if (hasAnyLegalMove(board, sideToMove)) return 'result';
     return inCheck ? 'checkmate' : 'stalemate';
-  }, [board, gameClock.flagged, inCheck, sideToMove, visibleGameResult]);
+  }, [board, engineRuling.reason, engineRuling.result, engineRuling.status, gameClock.flagged, inCheck, sideToMove, visibleGameResult]);
   const aiMoveSearchActive = isAiTurn && (isSearching || isSearchQueued);
   const boardAiStatusText = aiMoveError
     ?? (paused
@@ -1324,13 +1359,6 @@ function App() {
     return formatLineInStyle(before, moves, notationStyle, moves.length);
   }, [notationStyle, moveStructure]);
 
-  /** Repetition status of this position, read off the played line (not explored variations). */
-  const analyzeRepetition = useMemo(createRepetitionAnalyzer, []);
-  const repetition = useMemo(() => {
-    const line = moveHistory.slice(0, currentMoveIndex + 1);
-    const sideChar = rootFen.trim().split(/\s+/)[1];
-    return analyzeRepetition(rootBoardSnapshot, sideChar === 'b' ? 'b' : 'w', line);
-  }, [analyzeRepetition, currentMoveIndex, moveHistory, rootBoardSnapshot, rootFen]);
   /** chessdb.cn's repetition ruling, which covers chases that `describeRepetition` cannot. */
   const repetitionLineMoves = useMemo(
     () => moveHistory.slice(0, currentMoveIndex + 1).map((record) => record.uci),
@@ -2398,6 +2426,8 @@ function App() {
           visibleRepetition={visibleRepetition}
           repetitionNoticeRef={repetitionNoticeRef}
           cloudRuleText={cloudRuleText}
+          engineRuleText={engineRuling.text}
+          engineRuleTitle={engineRuling.about}
           canAskCloudAboutChase={canAskCloudAboutChase}
           setCloudBookEnabled={setCloudBookEnabled}
           cloudRule={cloudRule}

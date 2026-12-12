@@ -50,7 +50,17 @@ function rulingKey(judgement: EngineRuleJudgement, sideToMove: Side): MessageKey
     return redLoses ? 'ruling.redLoses' : 'ruling.blackLoses';
 }
 
+/** While the engine is asked, or when it could not answer. */
+export function rulingStatusText(status: 'checking' | 'unavailable', t: Translate): string {
+    return t(status === 'checking' ? 'ruling.checking' : 'ruling.unavailable');
+}
+
 /** The ruling in a sentence, for the repetition notice. `sideToMove` is the ruled position's. */
 export function rulingText(judgement: EngineRuleJudgement, sideToMove: Side, t: Translate): string {
     return t(rulingKey(judgement, sideToMove));
+}
+
+/** What the ruling is and how far to trust it: the notice's tooltip. */
+export function rulingAboutText(t: Translate): string {
+    return t('ruling.about');
 }

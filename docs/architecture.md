@@ -101,6 +101,20 @@ interval, not per line.
 - **Thread ceiling.** The build prewarms 12 pthreads and the app asks for at
   most 8. Asking past the pool hangs the engine, so
   `scripts/test-engine-contract.cjs` fails if the two drift apart.
+- **Repetition rulings.** When the position on the board stands a third time
+  and an engine is already running, `hooks/useEngineRuling.ts` asks it to rule
+  (`rulejudge`, `docs/engine-build.md`) and adds the answer to the repetition
+  notice, labelled "Asian rules (approximate)". In Play, at the end of the
+  line, a ruling that decides the game ends it (a loss is recorded with PGN
+  `Termination "rules infraction"`), and the computer waits for the ruling
+  before it moves. The session's `requestRuleJudge` sends a ruling only while
+  the engine is idle: during a search the threaded core answers `none`
+  whatever the moves, and the single-threaded core reads nothing until the
+  search ends. A ruling asked during a fixed search therefore waits for its
+  `bestmove`; endless analysis is paused for it and run again. The last search
+  position is set again after a ruling. Rulings are cached per line, and the
+  ruling's code and words load at the second occurrence
+  (`scripts/test-engine-ruling-browser.cjs`).
 - **Cross-origin isolation.** Threads need `SharedArrayBuffer`. Vite sends
   COOP/COEP; GitHub Pages cannot, so `index.html` registers `public/coi-sw.js`,
   which adds the headers, and reloads once. Every failure path leaves the
@@ -271,8 +285,9 @@ scores (30000 − plies) are shown as forced results, not centipawns.
   labels, highlights and arrows stay on the board's own grid, so every look
   flips and reads the same; forced colours fall back to the plain grid.
 - Startup budget: `node scripts/measure-startup-bundle.mjs --check` holds the
-  static JS closure under 175,000 gzip bytes. Code the first screen does not
-  need waits behind `utils/lazyModules.ts`: `deferredModule(loader)` answers
+  static JS closure under 168,000 gzip bytes (and 545,000 bytes before
+  compression). Code the first screen does not need waits behind
+  `utils/lazyModules.ts`: `deferredModule(loader)` answers
   `get()` at once after its first `load()`, and the export, library, review and
   import-reader modules are fetched when the browser is idle after first paint.
   A shared link's reader (`utils/sharedLinkPlan.ts`) loads before the first
