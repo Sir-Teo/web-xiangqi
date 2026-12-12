@@ -89,7 +89,8 @@ const command = async (page, label) => {
             await page.getByTestId('advanced-engine-settings').locator('summary').click();
             await page.getByRole('group', { name: 'Engine Hash', exact: true }).locator('[aria-pressed="true"]').click();
             assert.equal(await page.evaluate(() => window.__reviewBoots), boots, 'Re-selecting the same resources must not restart');
-            const button = action === 'hash' ? `Engine hash ${width === 1440 ? 512 : 128} megabytes`
+            // A phone's hash stops at 64MB.
+            const button = action === 'hash' ? `Engine hash ${width === 1440 ? 512 : 32} megabytes`
               : action === 'threads' ? 'Engine threads 1' : 'Use device defaults';
             await page.getByRole('button', { name: button, exact: true }).click();
             await page.getByRole('button', { name: 'Close settings', exact: true }).click();
