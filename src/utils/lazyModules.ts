@@ -3,4 +3,7 @@ import { deferredModule } from './deferredModule';
 
 export const gameExportModule = deferredModule(() => import('./gameExport'));
 
-export const deferredUtilityModules = [gameExportModule];
+/** The saved library's reading and writing; `useGameLibrary` loads it right after first paint. */
+export const libraryActionsModule = deferredModule(() => import('./libraryActions'));
+
+export const deferredUtilityModules = [gameExportModule, libraryActionsModule];

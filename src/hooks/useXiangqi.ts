@@ -34,7 +34,7 @@ import { removeSubtree } from '../utils/moveTreeEdit';
 import { getStudyMainLine, pinStudyMainLine, unpinStudyMainLine } from '../utils/studyMainLine';
 import { restoreRemovedSubtree } from '../utils/restoreRemovedSubtree';
 import { appendMoveTreeLine } from '../utils/appendMoveTreeLine';
-import { MAX_SAVED_MOVES, MAX_SAVED_TREE_NODES } from '../utils/gameLibrary';
+import { MAX_STUDY_LINE_MOVES as MAX_SAVED_MOVES, MAX_STUDY_TREE_NODES as MAX_SAVED_TREE_NODES } from '../utils/studyLimits';
 import { isSameMoveComment, normalizeMoveComment } from '../utils/moveComment';
 import { bestLineForMove } from '../utils/engineBestLine';
 

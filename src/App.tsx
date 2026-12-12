@@ -59,7 +59,9 @@ import { getOpeningCandidates, matchOpening } from './utils/openings';
 import { savedGameLine, savedGamePositionResult } from './utils/savedGameLine';
 import { useLibraryExplorer } from './hooks/useLibraryExplorer';
 import { useGameLibrary } from './hooks/useGameLibrary';
-import { loadLibraryState, createSavedGameId, MAX_SAVED_TREE_NODES, type SavedGame } from './utils/gameLibrary';
+import type { SavedGame } from './utils/gameLibrary';
+import { createSavedGameId } from './utils/savedGameId';
+import { MAX_STUDY_TREE_NODES } from './utils/studyLimits';
 import { narrativeTags } from './utils/narrativeTags';
 import {
   type AutoSavedGame,
@@ -2339,7 +2341,7 @@ function App() {
     [board, cloudPv.line, notationStyle]
   );
 
-  const { games: savedGames, loading: libraryLoading, save: saveGameToLibrary, update: updateGameInLibrary, saveError: librarySaveError, libraryState, refresh: refreshGameLibrary, remove: deleteGameFromLibrary, restore: restoreGameToLibrary, rename: renameGameInLibrary } = useGameLibrary();
+  const { games: savedGames, loading: libraryLoading, save: saveGameToLibrary, update: updateGameInLibrary, saveError: librarySaveError, libraryState, refresh: refreshGameLibrary, readGames: readLibraryGames, remove: deleteGameFromLibrary, restore: restoreGameToLibrary, rename: renameGameInLibrary } = useGameLibrary();
 
   const { report: libraryPositionReport, status: loadedLibraryExplorerStatus, skipped: libraryExplorerSkipped, retry: retryLibraryExplorer } =
     useLibraryExplorer(savedGames, board, sideToMove, !libraryLoading && graphVisible && leftPanelTab === 'graph');
@@ -3226,7 +3228,7 @@ function App() {
     showImportNotice(result === 'kept'
       ? 'Engine line kept in the move tree.'
       : result === 'full'
-        ? `Study limit reached (${MAX_SAVED_TREE_NODES.toLocaleString('en-US')} moves). Remove a variation before keeping another line.`
+        ? `Study limit reached (${MAX_STUDY_TREE_NODES.toLocaleString('en-US')} moves). Remove a variation before keeping another line.`
         : result === 'line-full'
           ? 'Line limit reached (1,024 moves). Step back before keeping another engine line.'
         : 'The complete engine line is not legal here. Nothing was added.');
@@ -4382,20 +4384,23 @@ function App() {
     }
     // Write back immediately rather than after the debounce, so closing the tab cannot lose
     // the game again; `persistAutoSave` reports storage failures as usual.
-    setLoadedSavedStudy(resolveLibrarySource(discardedAutoSave.snapshot.sourceLibrary, libraryLoading ? loadLibraryState().games : savedGames));
     persistAutoSave({ ...discardedAutoSave.snapshot.game, sourceLibrary: discardedAutoSave.snapshot.sourceLibrary });
     dismissDiscardedAutoSave();
-  }, [discardedAutoSave, discardedAutoSaveTimeout, dismissDiscardedAutoSave, handleLoadGame, libraryLoading, persistAutoSave, savedGames]);
+    const sourceLibrary = discardedAutoSave.snapshot.sourceLibrary;
+    void readLibraryGames().then(games => setLoadedSavedStudy(resolveLibrarySource(sourceLibrary, games)));
+  }, [discardedAutoSave, discardedAutoSaveTimeout, dismissDiscardedAutoSave, handleLoadGame, persistAutoSave, readLibraryGames]);
 
-  const restoreAutoSavedGame = useCallback(() => {
+  const restoreAutoSavedGame = useCallback(async () => {
     if (!autoSaveRecovery) return;
+    // Read before loading the game, so the source is resolved against the library as it is.
+    const games = await readLibraryGames();
     const restored = handleLoadGame(autoSaveRecovery.game);
     if (!restored) {
       setRecoveryError('This draft could not be loaded. Its original data is still kept; download it for repair or decide later.');
       return;
     }
     setRecoveryError(null);
-    const source = resolveLibrarySource(autoSaveRecovery.sourceLibrary, libraryLoading ? loadLibraryState().games : savedGames);
+    const source = resolveLibrarySource(autoSaveRecovery.sourceLibrary, games);
     setLoadedSavedStudy(source);
     if (autoSaveRecovery.sourceLibrary && !source) {
       setShareLinkNotice({ tone: 'warning', text: 'Recovered as a separate study', detail: 'The saved library entry changed or was removed. Use Save to keep this draft as another copy.' });
@@ -4405,7 +4410,7 @@ function App() {
       setRecoveryState(state => ({ ...state, drafts: state.drafts.filter(draft => draft.draftId !== autoSaveRecovery.draftId) }));
     }
     setAutoSaveRecovery(null);
-  }, [autoSaveRecovery, handleLoadGame, libraryLoading, savedGames]);
+  }, [autoSaveRecovery, handleLoadGame, readLibraryGames]);
 
   useEffect(() => {
     const onSaveShortcut = (event: KeyboardEvent) => {

@@ -27,6 +27,7 @@ import { isReviewMoveLabel, REVIEW_MOVE_LABELS, type ReviewMoveLabel, type Revie
 import { REVIEW_WHY_IDS, REVIEW_WHY_PIECES, type ReviewWhy, type ReviewWhyParams } from './reviewWhy';
 
 export { GAME_LIBRARY_STORAGE_KEY };
+import { createSavedGameId } from './savedGameId';
 /**
  * Allowlists for stored records. `satisfies Record<Union, true>` makes a value missing
  * from the union a build error instead of silently dropping games or review grades.
@@ -602,12 +603,7 @@ function writeAll(games: SavedGame[]): boolean {
     }
 }
 
-export function createSavedGameId() {
-    if (typeof globalThis.crypto?.randomUUID === 'function') {
-        return globalThis.crypto.randomUUID();
-    }
-    return `game-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-}
+export { createSavedGameId } from './savedGameId';
 
 /** Newest first, as a convenience; no caller depends on the order. */
 export function loadAllGames(): SavedGame[] {
