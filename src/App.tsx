@@ -45,18 +45,16 @@ import { savedGameLine, savedGamePositionResult } from './utils/savedGameLine';
 import { useLibraryExplorer } from './hooks/useLibraryExplorer';
 import { useGameLibrary } from './hooks/useGameLibrary';
 import type { SavedGame } from './utils/savedGameFormat';
-import { MAX_STUDY_TREE_NODES } from './utils/studyLimits';
 import { makeEnginePositionCommand, makeReviewTag } from './utils/engineTags';
 import { moveTreeContainsLine, readShareParams } from './utils/shareUrl';
 import { isSavedTreePath } from './utils/savedTreePath';
 
-import type { HistoricalGame } from './utils/historicalGames';
 import { useGameReview } from './hooks/useGameReview';
 import { AutoSaveRecoveryModal } from './components/AutoSaveRecoveryModal';
 import { LazyBeginnerGuide, LazyGameOverModal as GameOverModal, LazyNoticeStack as NoticeStack, LazyStudyPracticeDialog as StudyPracticeDialog } from './components/LazyComponents';
 import { preloadDeferredUi } from './components/deferredUi';
 import { downloadTextFile } from './utils/fileOutput';
-import { engineOutputActionsModule, gameExportModule, reviewArtifactsModule, reviewRunModule } from './utils/lazyModules';
+import { appActionsModule, engineOutputActionsModule, gameExportModule, reviewArtifactsModule, reviewRunModule } from './utils/lazyModules';
 import { formatMoveRecordTitle, formatUciMove } from './utils/moveNotation';
 import { normalizeMoveComment } from './utils/moveComment';
 import { BoardLookContext } from './components/Board/boardLookContext';
@@ -117,6 +115,7 @@ import { useStudyStorage } from './hooks/useStudyStorage';
 import { useAutoSaveRecovery } from './hooks/useAutoSaveRecovery';
 import { useLazyActions } from './hooks/useLazyActions';
 import type { EngineOutputContext } from './hooks/engineOutputActions';
+import type { AppActionsContext } from './hooks/appActions';
 import { useEngineSearches } from './hooks/useEngineSearches';
 import { useAppShortcuts } from './hooks/useAppShortcuts';
 
@@ -1011,33 +1010,22 @@ function App() {
     setUserArrows((prev) => prev.length ? [] : prev);
   }, []);
 
-  const handleToggleHighlight = useCallback((square: BoardSquare) => {
-    setUserHighlights((prev) => {
-      const exists = prev.some((item) => item.file === square.file && item.rank === square.rank);
-      if (exists) {
-        return prev.filter((item) => item.file !== square.file || item.rank !== square.rank);
-      }
-      return [...prev, square].slice(-12);
-    });
-  }, []);
+  const appActions = useLazyActions(appActionsModule, (): AppActionsContext => ({
+    setOrientation, t, locale, setGameMode, setWorkspaceMode, startEngineAnalysis, setMobileView,
+    setAnalysisTab, setMobileAnalysisTab, setLeftPanelTab, openAnalysisPanel, setUserHighlights, setUserArrows,
+    setLoadedSavedStudy, setGraphLoadSweepToken, setPaused, paused, setAiMoveError, stepPendingRef,
+    currentMoveIndex, currentNodeId, rootNodeId, gameMetadata, setGameMetadata, treeNodes, activeLineNodeIds,
+    rootFen, gameResult, setGameResult, loadMoves, sideToMove, applyUciMove, applyUciMoveAtNode,
+    keepUciLineAtNode, getNodeFen, getNodeMoves, currentLineMoves, isAiTurn, reviewStatus, resetReview,
+    applyBestMoveRef, isReady, stopSearch, clearQueuedSearch, stopAnalysis, pause, handleCancelReview,
+    checkpointBeforeReplaceRef, clearBoardMarkers, analysisForLine, gameOverKey, setDismissedGameOverKey,
+    showImportNotice, moveCommentTarget, handleDeleteNode, takeBackPlies, canTakeBack,
+    studyEditorFocusRequestRef, dialogLauncherRef, setReviewHandoffPending,
+  }));
+  const { handleToggleHighlight, handleAddUserArrow, playFromHere, handleKeepPvLine, handlePlayBookMove,
+    handlePlayReviewBestMove, handlePracticeReviewMoment, handleTakeBack, openMoveCommentEditor,
+    handleLoadHistoricalGame, dismissGameOverForReview } = appActions;
 
-  const handleAddUserArrow = useCallback((from: BoardSquare, to: BoardSquare) => {
-    setUserArrows((prev) => {
-      const isSameArrow = (arrow: BoardArrow) =>
-        arrow.from.file === from.file &&
-        arrow.from.rank === from.rank &&
-        arrow.to.file === to.file &&
-        arrow.to.rank === to.rank;
-      const exists = prev.some(isSameArrow);
-      const withoutExisting = prev.filter((arrow) => !isSameArrow(arrow));
-      if (exists) return withoutExisting;
-      const nextArrow: BoardArrow = { from, to, color: '#60a5fa', kind: 'user', opacity: 0.72, strokeWidth: 4 };
-      return [
-        ...withoutExisting,
-        nextArrow,
-      ].slice(-12);
-    });
-  }, []);
 
   useEffect(() => {
     clearBoardMarkers();
@@ -1123,26 +1111,6 @@ function App() {
     return resetGame();
   }, [gameMode, resetGame, setOrientation]);
 
-  /**
-   * Keep this position and play it against the engine. The reader takes the side to move
-   * (so the engine does not move first); only the line up to here is kept.
-   */
-  const playFromHere = useCallback(() => {
-    if (!checkpointBeforeReplaceRef.current()) return;
-    stopAnalysis();
-    handleCancelReview();
-    resetReview();
-    setAiMoveError(null);
-    setPaused(false);
-    setGameMode(sideToMove === 'w' ? 'PvAI-Black' : 'PvAI-Red');
-    setOrientation(sideToMove === 'w' ? 'red' : 'black');
-    setWorkspaceMode('play');
-    setLoadedSavedStudy(null);
-    loadMoves(currentLineMoves, rootFen, undefined, treeNodes[rootNodeId]?.comment);
-    setGameMetadata(gameMetadata);
-    setGraphLoadSweepToken((token) => token + 1);
-    setMobileView('board');
-  }, [currentLineMoves, gameMetadata, setGameMetadata, handleCancelReview, loadMoves, resetReview, rootFen, rootNodeId, treeNodes, sideToMove, stopAnalysis, setOrientation, setMobileView]);
 
   const showBeginnerGuide = !guideDismissed && assistMode === 'coach' && gameMode === 'PvP'
     && moveHistory.length === 0 && rootFen === START_POSITION_FEN;
@@ -1681,61 +1649,9 @@ function App() {
   // The right panel renders analysisTab, so the phone tab alone would show the move tree.
   const openPhoneEngineLines = useCallback(() => openAnalysisPanel('engine'), [openAnalysisPanel]);
 
-  const handleKeepPvLine = useCallback((moves: string[]) => {
-    if (!isReady || gameResult || isAiTurn || reviewStatus === 'running') return;
-    const result = keepUciLineAtNode(currentNodeId, moves, analysisForLine(moves));
-    showImportNotice(result === 'kept'
-      ? t('app.line.kept')
-      : result === 'full'
-        ? t('app.line.studyFull', { count: MAX_STUDY_TREE_NODES.toLocaleString(locale) })
-        : result === 'line-full'
-          ? t('app.line.lineFull')
-        : t('app.line.illegal'));
-  }, [analysisForLine, currentNodeId, gameResult, isAiTurn, isReady, keepUciLineAtNode, locale, reviewStatus, showImportNotice, t]);
 
-  const handlePlayBookMove = useCallback((uci: string) => {
-    if (!uci || gameResult || isAiTurn) return;
-    clearBoardMarkers();
-    applyUciMove(uci);
-    setAnalysisTab('tree');
-    setMobileAnalysisTab('moves');
-  }, [applyUciMove, clearBoardMarkers, gameResult, isAiTurn, setAnalysisTab, setMobileAnalysisTab]);
 
-  const handlePlayReviewBestMove = useCallback((nodeId: string, bestMove: string) => {
-    const parentNodeId = treeNodes[nodeId]?.parentId;
-    if (!parentNodeId || !bestMove || gameResult) return;
-    clearBoardMarkers();
-    const moved = applyUciMoveAtNode(parentNodeId, bestMove);
-    if (moved) {
-      setAnalysisTab('tree');
-      setMobileAnalysisTab('moves');
-    }
-  }, [applyUciMoveAtNode, clearBoardMarkers, gameResult, treeNodes, setAnalysisTab, setMobileAnalysisTab]);
 
-  const handlePracticeReviewMoment = useCallback((nodeId: string) => {
-    const parentNodeId = treeNodes[nodeId]?.parentId;
-    if (!parentNodeId) return;
-    const practiceMoves = getNodeMoves(parentNodeId);
-    const practiceSide = getNodeFen(parentNodeId).trim().split(/\s+/)[1] === 'b' ? 'b' : 'w';
-
-    if (!checkpointBeforeReplaceRef.current()) return;
-    stopAnalysis();
-    handleCancelReview();
-    resetReview();
-    setGameResult(null);
-    setAiMoveError(null);
-    setPaused(false);
-    setGameMode(practiceSide === 'w' ? 'PvAI-Black' : 'PvAI-Red');
-    setOrientation(practiceSide === 'w' ? 'red' : 'black');
-    setWorkspaceMode('play');
-    setLoadedSavedStudy(null);
-    loadMoves(practiceMoves, rootFen, undefined, treeNodes[rootNodeId]?.comment);
-    setGameMetadata(gameMetadata);
-    setAnalysisTab('tree');
-    setMobileAnalysisTab('moves');
-    setGraphLoadSweepToken((token) => token + 1);
-    setMobileView('board');
-  }, [gameMetadata, setGameMetadata, getNodeFen, getNodeMoves, handleCancelReview, loadMoves, resetReview, rootFen, rootNodeId, setGameResult, stopAnalysis, treeNodes, setOrientation, setAnalysisTab, setMobileAnalysisTab, setMobileView]);
   const { setDrill, drill, drillMoments, canStartDrill, drillMoment, drillParentNodeId, setPuzzleSession,
     puzzleSession, drillAsking, askDrillMoment, startMistakeDrill, nextDrillMoment, canRetryDrillAnalysis,
     retryDrillAnalysis, drillCopy, drillVerdictKind, drillIsLast } = useMistakeDrill({
@@ -1825,37 +1741,9 @@ function App() {
    */
   const takeBackPlies = isAiTurn ? 1 : 2;
   const canTakeBack = aiPlayActive && !gameResult && currentMoveIndex - takeBackPlies >= -1;
-  const handleTakeBack = useCallback(() => {
-    if (!canTakeBack) return;
-    const cutNodeId = activeLineNodeIds[currentMoveIndex - takeBackPlies + 1];
-    if (!cutNodeId) return;
-    applyBestMoveRef.current = false;
-    clearQueuedSearch();
-    stopSearch();
-    stepPendingRef.current = false;
-    setAiMoveError(null);
-    handleDeleteNode(cutNodeId);
-  }, [activeLineNodeIds, canTakeBack, clearQueuedSearch, currentMoveIndex, handleDeleteNode, stopSearch, takeBackPlies]);
 
   const studyEditorFocusRequestRef = useRef(0);
   useLayoutEffect(() => { studyEditorFocusRequestRef.current++; }, [gameIdentity]);
-  const openMoveCommentEditor = useCallback(() => {
-    if (!moveCommentTarget) return;
-    const request = ++studyEditorFocusRequestRef.current;
-    const source = dialogLauncherRef.current ?? document.activeElement;
-    // Stop can still return a bestmove, so pause first.
-    if (isAiTurn && !paused) pause();
-    openAnalysisPanel('tree');
-    window.setTimeout(() => {
-      if (request !== studyEditorFocusRequestRef.current
-        || document.querySelector('[role="dialog"][aria-modal="true"]')) return;
-      const input = document.getElementById('move-comment-input');
-      const active = document.activeElement;
-      if (active !== document.body && active !== source && active !== input) return;
-      input?.focus();
-      if (input && input === document.activeElement) input.scrollIntoView({ block: 'center', inline: 'nearest' });
-    }, 0);
-  }, [isAiTurn, moveCommentTarget, openAnalysisPanel, pause, paused]);
   const handleLoadGame = useCallback((game: SavedGame, initialPly?: number, openPrimaryLine = false, selectedMoves?: string[], selectedPath?: number[]) => {
     initialPly ??= selectedMoves?.length === 0 ? 0 : selectedMoves || openPrimaryLine ? undefined : game.cursorPly;
     if (selectedMoves && !moveTreeContainsLine(game.moveTree, selectedMoves)) return false;
@@ -2096,35 +1984,9 @@ function App() {
     [reviewStatus, reviewedHistory, rootFen],
   );
 
-  const handleLoadHistoricalGame = useCallback((game: HistoricalGame) => {
-    if (!checkpointBeforeReplaceRef.current()) return;
-    stopAnalysis();
-    handleCancelReview();
-    resetReview();
-    setAiMoveError(null);
-    setGameMode('PvP');
-    setWorkspaceMode('analysis');
-    setLeftPanelTab('graph');
-    setAnalysisTab('tree');
-    setLoadedSavedStudy(null);
-    loadMoves(game.moves);
-    setMobileView('analysis');
-    setMobileAnalysisTab('moves');
-    setGraphLoadSweepToken((token) => token + 1);
-  }, [handleCancelReview, loadMoves, resetReview, stopAnalysis, setAnalysisTab, setLeftPanelTab, setMobileAnalysisTab, setMobileView]);
 
   // From the game-over dialog: start the review as soon as the engine can.
   const [reviewHandoffPending, setReviewHandoffPending] = useState(false);
-  const dismissGameOverForReview = useCallback(() => {
-    if (gameOverKey) {
-      setDismissedGameOverKey(gameOverKey);
-    }
-    startEngineAnalysis();
-    setAnalysisTab('review');
-    setMobileView('analysis');
-    setMobileAnalysisTab('review');
-    setReviewHandoffPending(true);
-  }, [gameOverKey, startEngineAnalysis, setAnalysisTab, setMobileAnalysisTab, setMobileView]);
   useEffect(() => {
     if (!reviewHandoffPending) return;
     if (workspaceMode !== 'analysis' || moveHistory.length === 0) {

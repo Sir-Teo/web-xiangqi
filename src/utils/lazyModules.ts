@@ -41,4 +41,7 @@ export const autoSaveWorkerModule = deferredModule(() => import('./autoSaveWorke
 /** chessdb.cn's book, line and ruling reads; loaded on idle, and a read waits out its debounce first. */
 export const cloudReadsModule = deferredModule(() => import('./cloudReads'));
 
-export const deferredUtilityModules = [engineOutputActionsModule, gameImportActionsModule, cloudReadsModule, autoSaveWorkerModule, trainingActionsModule, exportActionsModule, engineToolsActionsModule, gameExportModule, libraryActionsModule, reviewArtifactsModule, reviewRunModule, directImportModule, engineSessionModule];
+/** App's board, line and panel commands (`appActions`, fetched after first paint). */
+export const appActionsModule = deferredModule(() => import('../hooks/appActions'));
+
+export const deferredUtilityModules = [appActionsModule, engineOutputActionsModule, gameImportActionsModule, cloudReadsModule, autoSaveWorkerModule, trainingActionsModule, exportActionsModule, engineToolsActionsModule, gameExportModule, libraryActionsModule, reviewArtifactsModule, reviewRunModule, directImportModule, engineSessionModule];
