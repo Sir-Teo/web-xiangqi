@@ -9,10 +9,12 @@ const command = async (page, label) => {
 (async () => {
   const browser = await browserType.launch();
   try {
-    for (const width of [1440, 390, 320]) {
+    // Coach phones keep only what needs saying in the dock, so the regular row is checked in Pro.
+    for (const [width, assistMode] of [[1440, 'coach'], [390, 'pro'], [390, 'coach'], [320, 'pro'], [320, 'coach']]) {
       const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: 'reduce', hasTouch: width < 900 });
       const errors = []; page.on('pageerror', error => errors.push(error.message));
       try {
+        await page.addInitScript(assistMode => localStorage.setItem('xiangqi:preferences:v1', JSON.stringify({ assistMode })), assistMode);
         await page.addInitScript(() => {
           const cycle = ['a0a1', 'a9a8', 'a1a0', 'a8a9'];
           localStorage.setItem('xiangqi:library:v1', JSON.stringify([
@@ -54,18 +56,25 @@ const command = async (page, label) => {
           await atPly(ply);
         }
         const count = await page.evaluate(() => window.__boardSerializations);
-        console.log(`${browserType.name()} ${width}px: full-board serializations across ten backwards steps = ${count}`);
+        console.log(`${browserType.name()} ${width}px ${assistMode}: full-board serializations across ten backwards steps = ${count}`);
         assert.ok(count < 100, 'Navigating known snapshots must not reserialize the entire history');
-        if (width < 900) {
+        const coachPhone = width < 900 && assistMode === 'coach';
+        if (coachPhone) {
+          const hidden = await Promise.all(['turn', 'selection', 'material'].map(name => page.locator('.position-stat-' + name).evaluate(node => getComputedStyle(node).display === 'none')));
+          assert.deepEqual(hidden, [true, true, true], 'A Coach phone dock keeps only notices, not the regular cards');
+          assert.ok(await notice.isVisible(), 'A Coach phone dock must still show the repetition notice');
+        } else if (width < 900) {
           const cards = await Promise.all(['turn', 'selection', 'material'].map(name => page.locator('.position-stat-' + name).boundingBox()));
           assert.ok(cards.every(card => Math.abs(card.y - cards[0].y) < 1), 'Rule notices must not split the regular status row: ' + JSON.stringify(cards));
         }
         for (const size of [16, 32]) {
           await page.evaluate(size => { document.documentElement.style.fontSize = size + 'px'; }, size);
           await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-          const material = await page.locator('.position-stat-material').boundingBox();
-          const repetitionBox = await notice.boundingBox();
-          assert.ok(repetitionBox.y >= material.y + material.height, 'Rules follow the regular status cards');
+          if (!coachPhone) {
+            const material = await page.locator('.position-stat-material').boundingBox();
+            const repetitionBox = await notice.boundingBox();
+            assert.ok(repetitionBox.y >= material.y + material.height, 'Rules follow the regular status cards');
+          }
           for (const rule of [notice, page.getByTestId('capture-free-notice')]) {
             await rule.scrollIntoViewIfNeeded();
             assert.equal(await rule.evaluate(node => node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1), false, 'Rule text must fit');
@@ -77,7 +86,7 @@ const command = async (page, label) => {
           }
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
           await notice.scrollIntoViewIfNeeded();
-          await page.screenshot({ path: `/tmp/xiangqi-repetition-cache-${browserType.name()}-${width}-${size}.png` });
+          await page.screenshot({ path: `/tmp/xiangqi-repetition-cache-${browserType.name()}-${width}-${assistMode}-${size}.png` });
         }
         await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
         await load('different-root');
@@ -86,7 +95,7 @@ const command = async (page, label) => {
         await notice.waitFor({ state: 'hidden' });
         await load('long-repetition'); await atPly(1024);
         assert.deepEqual(errors, []);
-        console.log(`${browserType.name()} ${width}px: repetition count, perpetual-check root, navigation and study reload passed`);
+        console.log(`${browserType.name()} ${width}px ${assistMode}: repetition count, perpetual-check root, navigation and study reload passed`);
       } finally { await page.close(); }
     }
   } finally { await browser.close(); }
