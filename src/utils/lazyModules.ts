@@ -21,4 +21,10 @@ export const directImportModule = deferredModule(() => import('./directImport'))
 /** The engine's protocol (`useEngine` keeps the React state); loaded on idle or when the engine is first enabled. */
 export const engineSessionModule = deferredModule(() => import('./engineSession'));
 
-export const deferredUtilityModules = [gameExportModule, libraryActionsModule, reviewArtifactsModule, reviewRunModule, directImportModule, engineSessionModule];
+/** Loading an imported game (`useGameImports`); loaded on idle so an import runs in the click's task. */
+export const gameImportActionsModule = deferredModule(() => import('../hooks/gameImportActions'));
+
+/** The engine panel's commands (`useEngineTools`); loaded on idle. */
+export const engineToolsActionsModule = deferredModule(() => import('../hooks/engineToolsActions'));
+
+export const deferredUtilityModules = [gameImportActionsModule, engineToolsActionsModule, gameExportModule, libraryActionsModule, reviewArtifactsModule, reviewRunModule, directImportModule, engineSessionModule];

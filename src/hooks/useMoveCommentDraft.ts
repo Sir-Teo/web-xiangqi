@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import '../i18n/messages/en/appStartup';
 import type { WorkspaceMode } from '../utils/appUiTypes';
 import { nodeLabel } from '../utils/moveBreadcrumb';
 import type { Translate } from '../i18n/core';

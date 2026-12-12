@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import '../i18n/messages/en/appStartup';
 import type React from 'react';
+import { engineToolsActionsModule } from '../utils/lazyModules';
+import { useLazyActions } from './useLazyActions';
 import type { EngineNoticeState, EngineHashFeedback } from '../utils/appUiTypes';
-import { candidateGoCommand, makeCandidateTag, parseCandidateTag, type CandidateSearch } from '../utils/candidateSearch';
+import { parseCandidateTag, type CandidateSearch } from '../utils/candidateSearch';
 import type { BoardState, Side } from '../utils/xiangqi';
-import { makeAnalysisTag, makeHintTag, makeThreatTag } from '../utils/engineTags';
 import { passMoveFen } from '../utils/threatPosition';
 import { formatLineInStyle } from '../utils/xiangqiNotation';
 import type { ReviewController } from '../utils/reviewController';
@@ -13,8 +15,6 @@ import type { DeepSearchMode } from '../utils/preferences';
 import type { GameResult } from './useXiangqi';
 import type { ReviewStatus } from './useGameReview';
 import type { LiveAnalysisPolicy, SearchBudget } from '../utils/analysisProfile';
-
-const HINT_GO_CMD = 'go depth 14 movetime 900';
 
 export interface EngineToolsDeps {
   t: Translate;
@@ -84,22 +84,31 @@ export interface EngineToolsDeps {
   deepDiveBudget: SearchBudget;
 }
 
+/** What the handlers in `engineToolsActions.ts` read: the deps plus this hook's own values. */
+export interface EngineToolsContext extends EngineToolsDeps {
+  canShowThreat: boolean;
+  threatFen: string | null;
+  canCompareCandidates: boolean;
+  candidateBudgetLabel: string;
+  canHint: boolean;
+  clearedHashTimerRef: React.MutableRefObject<number | null>;
+  setEngineHashFeedback: React.Dispatch<React.SetStateAction<EngineHashFeedback>>;
+  leaveCandidateSearch: () => void;
+}
+
 /**
  * The engine's on-demand tools: deep dive, the opponent's threat, candidate comparison,
  * the play-mode hint, clearing the hash and restarting the engine.
  */
 export function useEngineTools(deps: EngineToolsDeps) {
-  const { t, notationStyle, deepSearchMode, setAnalysisTab, setMobileView, setMobileAnalysisTab, isPageVisible,
-    engineRestartToken, deepDiveActive, setDeepDiveActive, threatActive, setThreatActive, candidatePickerOpen,
-    setCandidatePickerOpen, setCandidateSearch, candidateSearch, candidateRunRef, candidateActiveKeyRef,
-    candidateRequestKeyRef, candidateButtonRef, setHintMove, hintMove, hintPending, setHintPending,
-    setHintUnavailable, hintUnavailable, setEngineSafetyBootLevel, setEngineNotice, paused, board, currentNodeId,
-    currentFen, gameResult, sideToMove, currentPositionCommand, engineEnabled, aiPlayActive, isAiTurn, reviewStatus,
-    applyBestMoveRef, analysisStageRef, activeAnalysisRequestRef, currentMultiPvRef, currentShowWdlRef,
-    reviewControllerRef, engineRecoveryTimestampsRef, restartEngine, liveAnalysisPolicy, analysisRequestKey,
+  const { t, notationStyle, deepSearchMode, isPageVisible, engineRestartToken, deepDiveActive, setDeepDiveActive,
+    threatActive, setThreatActive, candidatePickerOpen, setCandidatePickerOpen, setCandidateSearch,
+    candidateActiveKeyRef, setHintMove, hintMove, hintPending, setHintPending, setHintUnavailable, hintUnavailable,
+    paused, board, currentNodeId, currentFen, gameResult, currentPositionCommand, engineEnabled, aiPlayActive,
+    isAiTurn, reviewStatus, analysisStageRef, activeAnalysisRequestRef, liveAnalysisPolicy, analysisRequestKey,
     candidateActive, retainCandidateInBackground, clearAnalysisDeepenTimer, engineBootKey, isReady, readySessionId,
-    isSearching, isSearchQueued, stopSearch, getActiveSearchTag, queueSearch, clearQueuedSearch, clearPvLines,
-    clearWdl, setOption, deepDiveBudget } = deps;
+    isSearching, isSearchQueued, stopSearch, getActiveSearchTag, clearQueuedSearch, clearPvLines, setOption,
+    deepDiveBudget } = deps;
   const [engineHashFeedback, setEngineHashFeedback] = useState<EngineHashFeedback>(null);
   const clearedHashTimerRef = useRef<number | null>(null);
   useEffect(() => () => {
@@ -129,17 +138,6 @@ export function useEngineTools(deps: EngineToolsDeps) {
     analysisStageRef.current = 'idle';
     setThreatActive(false);
   }, [analysisStageRef, setThreatActive]);
-  const runThreatSearch = useCallback(() => {
-    if (!canShowThreat || !threatFen) return;
-    analysisStageRef.current = 'settled';
-    setThreatActive(true);
-    queueSearch(
-      `position fen ${threatFen}`,
-      liveAnalysisPolicy.primary.goCmd,
-      0,
-      makeThreatTag(analysisRequestKey),
-    );
-  }, [analysisRequestKey, canShowThreat, liveAnalysisPolicy.primary.goCmd, queueSearch, threatFen, analysisStageRef, setThreatActive]);
   // Session identity too: a fast restart can skip the isReady=false render.
   useEffect(() => {
     setThreatActive(false);
@@ -164,45 +162,6 @@ export function useEngineTools(deps: EngineToolsDeps) {
     clearPvLines();
     if (parseCandidateTag(getActiveSearchTag())) stopSearch();
   }, [clearAnalysisDeepenTimer, clearPvLines, clearQueuedSearch, getActiveSearchTag, setDeepDiveActive, stopSearch, activeAnalysisRequestRef, analysisStageRef, candidateActiveKeyRef, setCandidateSearch]);
-  const closeCandidatePicker = useCallback(() => {
-    leaveCandidateSearch();
-    setCandidatePickerOpen(false);
-    candidateButtonRef.current?.focus({ preventScroll: true });
-  }, [leaveCandidateSearch, candidateButtonRef, setCandidatePickerOpen]);
-  const openCandidatePicker = useCallback(() => {
-    if (!canCompareCandidates) return;
-    setAnalysisTab('engine');
-    setMobileAnalysisTab('engine');
-    setMobileView('analysis');
-    setCandidatePickerOpen(true);
-  }, [canCompareCandidates, setAnalysisTab, setMobileAnalysisTab, setMobileView, setCandidatePickerOpen]);
-  const compareCandidateMoves = useCallback((moves: string[], deep = false) => {
-    if (!canCompareCandidates) return;
-    const go = deep ? deepSearchMode === 'infinite' ? 'go infinite' : deepDiveBudget.goCmd : liveAnalysisPolicy.primary.goCmd;
-    const goCmd = candidateGoCommand(go, moves, board, sideToMove);
-    if (!goCmd) return;
-    const key = `${analysisRequestKey}::candidates:${moves.join(',')}::run:${++candidateRunRef.current}`;
-    candidateActiveKeyRef.current = key;
-    candidateRequestKeyRef.current = analysisRequestKey;
-    activeAnalysisRequestRef.current = '';
-    analysisStageRef.current = 'settled';
-    applyBestMoveRef.current = false;
-    clearAnalysisDeepenTimer();
-    clearPvLines();
-    clearWdl();
-    setDeepDiveActive(deep);
-    const budgetLabel = deep
-      ? deepSearchMode === 'infinite' ? t('app.budget.untilStopped') : t('app.budget.upTo', { seconds: deepDiveBudget.moveTimeMs / 1000, depth: deepDiveBudget.depth })
-      : candidateBudgetLabel;
-    setCandidateSearch({ requestKey: analysisRequestKey, key, moves: [...moves], completed: false, backgroundAllowed: deep, budgetLabel });
-    // Options before the search, so the predecessor stops before MultiPV changes.
-    currentMultiPvRef.current = moves.length;
-    currentShowWdlRef.current = false;
-    setOption('MultiPV', moves.length);
-    setOption('UCI_ShowWDL', false);
-    queueSearch(currentPositionCommand, goCmd, 0, makeCandidateTag(key));
-  }, [analysisRequestKey, board, canCompareCandidates, candidateBudgetLabel, clearAnalysisDeepenTimer, clearPvLines, clearWdl, t,
-    currentPositionCommand, deepDiveBudget, deepSearchMode, liveAnalysisPolicy.primary.goCmd, queueSearch, setDeepDiveActive, setOption, sideToMove, activeAnalysisRequestRef, analysisStageRef, applyBestMoveRef, candidateActiveKeyRef, candidateRequestKeyRef, candidateRunRef, currentMultiPvRef, currentShowWdlRef, setCandidateSearch]);
   useEffect(() => {
     candidateActiveKeyRef.current = '';
     setCandidateSearch(null);
@@ -213,29 +172,6 @@ export function useEngineTools(deps: EngineToolsDeps) {
       leaveCandidateSearch();
     }
   }, [engineEnabled, gameResult, isAiTurn, isPageVisible, isReady, leaveCandidateSearch, retainCandidateInBackground, reviewStatus]);
-  const stopDeepDive = useCallback(() => {
-    // Also cancel a search still waiting on its predecessor's bestmove.
-    clearQueuedSearch();
-    stopSearch();
-    setDeepDiveActive(false);
-    analysisStageRef.current = 'settled';
-    setCandidateSearch(previous => previous ? { ...previous, completed: true } : previous);
-  }, [clearQueuedSearch, setDeepDiveActive, stopSearch, analysisStageRef, setCandidateSearch]);
-  const runDeepDive = useCallback(() => {
-    if (!isReady || !engineEnabled || isAiTurn || reviewControllerRef.current.active) return;
-    if (candidateActive && candidateSearch) {
-      compareCandidateMoves(candidateSearch.moves, true);
-      return;
-    }
-    analysisStageRef.current = 'deep-pending';
-    setDeepDiveActive(true);
-    queueSearch(
-      currentPositionCommand,
-      deepSearchMode === 'infinite' ? 'go infinite' : deepDiveBudget.goCmd,
-      0,
-      makeAnalysisTag('deep', analysisRequestKey),
-    );
-  }, [analysisRequestKey, candidateActive, candidateSearch, compareCandidateMoves, currentPositionCommand, deepDiveBudget.goCmd, deepSearchMode, engineEnabled, isAiTurn, isReady, queueSearch, setDeepDiveActive, analysisStageRef, reviewControllerRef]);
   const deepSearchLimitText = deepSearchMode === 'infinite'
     ? 'until stopped'
     : `for up to ${Math.round(deepDiveBudget.moveTimeMs / 1000)}s`;
@@ -245,13 +181,6 @@ export function useEngineTools(deps: EngineToolsDeps) {
    */
   const canHint = aiPlayActive && !isAiTurn && !gameResult && isReady && !paused
     && !isSearching && !isSearchQueued && !hintPending;
-  const runHint = useCallback(() => {
-    if (!canHint) return;
-    setHintMove(null);
-    setHintUnavailable(false);
-    setHintPending(true);
-    queueSearch(currentPositionCommand, HINT_GO_CMD, 0, makeHintTag(currentPositionCommand));
-  }, [canHint, currentPositionCommand, queueSearch, setHintMove, setHintPending, setHintUnavailable]);
   useEffect(() => {
     // Hints belong to this position and engine session; a dead worker never clears
     // hintPending.
@@ -265,22 +194,6 @@ export function useEngineTools(deps: EngineToolsDeps) {
     if (!hintMove) return null;
     return t('app.hint.move', { move: formatLineInStyle(board, [hintMove], notationStyle, 1) });
   }, [board, hintMove, hintPending, hintUnavailable, notationStyle, t]);
-  const handleClearEngineHash = useCallback(() => {
-    if (clearedHashTimerRef.current !== null) {
-      window.clearTimeout(clearedHashTimerRef.current);
-      clearedHashTimerRef.current = null;
-    }
-    if (isSearching || isSearchQueued) {
-      setEngineHashFeedback('queued');
-      return;
-    }
-    setOption('Clear Hash');
-    setEngineHashFeedback('cleared');
-    clearedHashTimerRef.current = window.setTimeout(() => {
-      clearedHashTimerRef.current = null;
-      setEngineHashFeedback(null);
-    }, 1800);
-  }, [isSearchQueued, isSearching, setOption]);
   useEffect(() => {
     if (engineHashFeedback !== 'queued') return;
     if (!isReady) {
@@ -299,17 +212,10 @@ export function useEngineTools(deps: EngineToolsDeps) {
       setEngineHashFeedback(null);
     }, 1800);
   }, [engineHashFeedback, isReady, isSearchQueued, isSearching, setOption]);
-  const handleRestartEngine = useCallback(() => {
-    applyBestMoveRef.current = false;
-    activeAnalysisRequestRef.current = '';
-    analysisStageRef.current = 'idle';
-    engineRecoveryTimestampsRef.current = [];
-    clearAnalysisDeepenTimer();
-    clearQueuedSearch();
-    setEngineSafetyBootLevel(0);
-    setEngineNotice({ tone: 'warning', kind: 'restarting' });
-    restartEngine();
-  }, [clearAnalysisDeepenTimer, clearQueuedSearch, restartEngine, activeAnalysisRequestRef, analysisStageRef, applyBestMoveRef, engineRecoveryTimestampsRef, setEngineNotice, setEngineSafetyBootLevel]);
+  const { runThreatSearch, closeCandidatePicker, openCandidatePicker, compareCandidateMoves, stopDeepDive, runDeepDive,
+    runHint, handleClearEngineHash, handleRestartEngine } = useLazyActions(engineToolsActionsModule, () => ({ ...deps,
+    canShowThreat, threatFen, canCompareCandidates, candidateBudgetLabel, canHint, clearedHashTimerRef,
+    setEngineHashFeedback, leaveCandidateSearch }));
   return { canDeepDive, threatFen, canShowThreat, stopThreat, runThreatSearch, canCompareCandidates,
     candidateBudgetLabel, leaveCandidateSearch, closeCandidatePicker, openCandidatePicker, compareCandidateMoves,
     stopDeepDive, runDeepDive, deepSearchLimitText, canHint, runHint, hintText, handleClearEngineHash,

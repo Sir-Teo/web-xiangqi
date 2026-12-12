@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { normalizeStoredPreferencesValue, type StoredPreferences } from './preferences';
 
 const preferencesSource = readFileSync(new URL('./preferences.ts', import.meta.url), 'utf8');
-const appSource = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
+const appSource = readFileSync(new URL('../hooks/usePreferences.ts', import.meta.url), 'utf8');
 
 /** The body of the first `{ ... }` that follows `anchor`, brace-matched. */
 function blockAfter(source: string, anchor: string): string {
@@ -39,7 +39,7 @@ function keysIn(body: string): string[] {
 
 /**
  * Each preference is named in four places: the `StoredPreferences` type, the normalizer's
- * return, the object `App.tsx` writes, and the reads in `applyPreferences`. Missing any one
+ * return, the object `usePreferences` writes, and the reads in `applyPreferences`. Missing any one
  * quietly loses the setting, and none is a type error since every field is optional.
  */
 describe('every preference is written, normalized, stored and applied', () => {

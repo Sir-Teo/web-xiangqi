@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import '../i18n/messages/en/appStartup';
 import type React from 'react';
 import type { ExportFailureKey, ShareLinkNotice } from '../utils/appUiTypes';
 import type { GameMode } from '../utils/gameModes';

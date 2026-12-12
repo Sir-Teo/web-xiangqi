@@ -88,8 +88,8 @@ describe('releasing the audio device', () => {
 });
 
 /** Read from source: the cleanup that drops the unlock listeners must also suspend. */
-describe('the sound effect in App.tsx', () => {
-    const appSource = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
+describe('the sound effect in usePreferences', () => {
+    const appSource = readFileSync(new URL('../hooks/usePreferences.ts', import.meta.url), 'utf8');
 
     it('suspends the device in the same cleanup that drops the unlock listeners', () => {
         const start = appSource.indexOf("const unlock = () => unlockSoundEffects();");
