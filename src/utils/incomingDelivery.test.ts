@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { applyIncomingRoute, deliverIncoming, filesFromHandles, importBoxReady, openAppLink, type IncomingActions } from './incomingDelivery';
+import { applyIncomingRoute, deliverIncoming, filesFromHandles, importBoxReady, latestActions, openAppLink, type IncomingActions } from './incomingDelivery';
 import { offerCollectionFile, onCollectionFile, takeCollectionFile } from './pendingCollectionImport';
 import { SHARE_TARGET_CACHE, shareStashKey } from './shareStash';
 import { englishTranslate } from '../i18n/english';
@@ -65,6 +65,21 @@ describe('applyIncomingRoute', () => {
         stop();
         expect(offered).toEqual([file]);
         expect(calls).toEqual([['openLibrary']]);
+    });
+});
+
+describe('latestActions', () => {
+    it('calls the actions the ref holds at the time of each call', async () => {
+        const first = recorder();
+        const second = recorder();
+        const ref = { current: first.actions };
+        const actions = latestActions(ref);
+        actions.openImportBox();
+        ref.current = second.actions;
+        await actions.readFile(new File([ONE_GAME], 'game.pgn'));
+        expect(first.calls).toEqual([['openImportBox']]);
+        expect(second.calls.map(([name]) => name)).toEqual(['readFile']);
+        expect(actions.t('shell.incoming.empty')).toBe('Nothing to open');
     });
 });
 

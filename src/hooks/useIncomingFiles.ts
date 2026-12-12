@@ -38,19 +38,9 @@ export function useIncomingFiles(actions: IncomingActions, ready: boolean): void
     useEffect(() => {
         if (!ready || !waiting.current.length) return;
         const sources = waiting.current.splice(0);
-        // Each call goes to the latest render's action: the dialog opens between steps.
-        const latest: IncomingActions = {
-            t: (...args) => actionsRef.current.t(...args),
-            openImportBox: () => actionsRef.current.openImportBox(),
-            readFile: (file) => actionsRef.current.readFile(file),
-            setImportText: (text) => actionsRef.current.setImportText(text),
-            setImportError: (message) => actionsRef.current.setImportError(message),
-            loadFen: (fen) => actionsRef.current.loadFen(fen),
-            openLibrary: () => actionsRef.current.openLibrary(),
-            notice: (text, label) => actionsRef.current.notice(text, label),
-        };
-        void import('../utils/incomingDelivery').then(async ({ deliverIncoming }) => {
-            for (const source of sources) await deliverIncoming(source, latest);
+        void import('../utils/incomingDelivery').then(async ({ deliverIncoming, latestActions }) => {
+            // Each step reads the latest render's actions: the dialog opens between steps.
+            for (const source of sources) await deliverIncoming(source, latestActions(actionsRef));
         }).catch(() => {
             // The chunk failed to load (offline before it was stored): nothing opens.
         });

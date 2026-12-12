@@ -27,6 +27,20 @@ export interface IncomingActions {
     notice: (text: string, label: string) => void;
 }
 
+/** Actions that call whatever `ref` holds when each is called, not when they were handed over. */
+export function latestActions(ref: { readonly current: IncomingActions }): IncomingActions {
+    return {
+        t: (...args) => ref.current.t(...args),
+        openImportBox: () => ref.current.openImportBox(),
+        readFile: (file) => ref.current.readFile(file),
+        setImportText: (text) => ref.current.setImportText(text),
+        setImportError: (message) => ref.current.setImportError(message),
+        loadFen: (fen) => ref.current.loadFen(fen),
+        openLibrary: () => ref.current.openLibrary(),
+        notice: (text, label) => ref.current.notice(text, label),
+    };
+}
+
 /** Most of the wait for the dialog's chunk, on a slow first open. */
 const IMPORT_BOX_WAIT_MS = 10_000;
 
