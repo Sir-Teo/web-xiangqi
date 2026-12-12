@@ -84,6 +84,11 @@ export interface ReviewSummary {
     lineSignature: string;
     engine?: ReviewEngineSummary;
     keyMoments: ReviewKeyMoment[];
+    /**
+     * The reading before the first graded move (the root's, when every move was graded). It
+     * seeds the winning-chances series, so accuracy rebuilt from saved annotations matches.
+     */
+    rootEval?: number;
 }
 
 export interface ReviewAnnotation {
@@ -510,6 +515,7 @@ export function computeReviewArtifacts(
     kindOverrides?: ReadonlyMap<string, EvaluationScoreKind | undefined>,
 ): { summary: ReviewSummary; annotations: ReviewAnnotation[] } {
     const counts = { best: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 };
+    let rootEval: number | undefined;
     const annotations: ReviewAnnotation[] = [];
     const keyMoments: ReviewKeyMoment[] = [];
     let evaluated = 0;
@@ -552,7 +558,10 @@ export function computeReviewArtifacts(
         const quality = classifyMoveQualityForEval(swing, parentEval, currentEval, side);
         const moveAccuracy = getMoveAccuracyForWinPercentLoss(winPercentLoss);
         accuracySum += moveAccuracy;
-        if (winPercentSeries.length === 0) winPercentSeries.push(getWinningChancePercent(parentEval, 'red'));
+        if (winPercentSeries.length === 0) {
+            rootEval = parentEval;
+            winPercentSeries.push(getWinningChancePercent(parentEval, 'red'));
+        }
         winPercentSeries.push(getWinningChancePercent(currentEval, 'red'));
         sideWeightIndices[side].push(moveAccuracies.length);
         moveAccuracies.push(moveAccuracy);
@@ -652,6 +661,7 @@ export function computeReviewArtifacts(
             lineSignature: makeReviewLineSignature(activeLineNodeIds, treeNodes),
             engine,
             keyMoments,
+            ...(typeof rootEval === 'number' ? { rootEval } : {}),
         },
         annotations,
     };
@@ -697,6 +707,10 @@ export function rebuildSummaryFromAnnotations(
     const sideAccuracies: Record<ReviewSide, number[]> = { red: [], black: [] };
     const sideIndices: Record<ReviewSide, number[]> = { red: [], black: [] };
     const series: number[] = [];
+    // Older snapshots lack the root reading; a key moment on the first move still has it.
+    const seed = stored.rootEval
+        ?? stored.keyMoments.find((moment) => moment.moveIndex === annotations[0]?.moveIndex)?.evalBefore
+        ?? 0;
 
     for (const annotation of annotations) {
         if (typeof annotation.winPercentLoss !== 'number' || typeof annotation.evalScore !== 'number') {
@@ -707,7 +721,7 @@ export function rebuildSummaryFromAnnotations(
 
         const evenMove = annotation.moveIndex % 2 === 0;
         const who: ReviewSide = evenMove === (firstMover === 'red') ? 'red' : 'black';
-        if (series.length === 0) series.push(getWinningChancePercent(0, 'red'));
+        if (series.length === 0) series.push(getWinningChancePercent(seed, 'red'));
         series.push(getWinningChancePercent(annotation.evalScore, 'red'));
 
         sideIndices[who].push(accuracies.length);

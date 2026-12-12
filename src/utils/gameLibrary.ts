@@ -349,6 +349,7 @@ function normalizeReviewSummary(raw: unknown, moves: string[]): ReviewSummary | 
         lineSignature: asBoundedString(raw.lineSignature, MAX_REVIEW_LINE_SIGNATURE_LENGTH) || makeReviewLineSignatureFromMoves(moves),
         engine: normalizeReviewEngineSummary(raw.engine),
         keyMoments,
+        ...(typeof asFiniteNumber(raw.rootEval) === 'number' ? { rootEval: asFiniteNumber(raw.rootEval) } : {}),
     };
 }
 
