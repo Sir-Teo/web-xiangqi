@@ -101,6 +101,19 @@ function buildFakePikafishScript({ variant, setupSource = "", goSource = "" }) {
 `;
 }
 
+/**
+ * The graph loads on demand and can follow the board a render later. Wait up to 5s for its current
+ * point to show `expected`, then return what it shows, so a miss still fails on the caller's check.
+ */
+async function graphCurrentPoint(page, expected) {
+  await page.waitForFunction(
+    (text) => document.querySelector('[data-testid="graph-current-point"]')?.textContent?.includes(text),
+    expected,
+    { timeout: 5000 }
+  ).catch(() => {});
+  return String((await page.getByTestId("graph-current-point").textContent()) || "");
+}
+
 async function installFakePikafish(page, fakeConfig) {
   const source = buildFakePikafishScript(fakeConfig);
   await page.addInitScript((config) => {
@@ -6142,8 +6155,7 @@ async function assertBlackToMoveTreeNumbering(page) {
   await page.locator('.hitbox[data-file="0"][data-rank="6"]').click();
   await page.locator('.hitbox[data-file="0"][data-rank="5"]').click();
   await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
-  await page.getByTestId("graph-current-point").waitFor({ timeout: 5000 });
-  const blackGraphPoint = await page.getByTestId("graph-current-point").textContent();
+  const blackGraphPoint = await graphCurrentPoint(page, "Black P1+1");
   if (!String(blackGraphPoint || "").includes("Black P1+1")) {
     throw new Error(`Custom black-to-move graph label used the wrong side: ${String(blackGraphPoint || "").trim()}`);
   }
@@ -6181,13 +6193,7 @@ async function assertMoveLineImport(page) {
   await page.getByTestId("import-uci-line-btn").click();
   await page.getByTestId("move-tree-row-label-1").waitFor({ timeout: 5000 });
 
-  // The graph is drawn on demand and can follow the board a render later; give it that long.
-  await page.waitForFunction(
-    () => document.querySelector('[data-testid="graph-current-point"]')?.textContent?.includes("Red H8+7"),
-    null,
-    { timeout: 5000 }
-  ).catch(() => {});
-  const activePoint = await page.getByTestId("graph-current-point").textContent();
+  const activePoint = await graphCurrentPoint(page, "Red H8+7");
   if (!String(activePoint || "").includes("Red H8+7")) {
     throw new Error(`Imported line did not land on the final move: ${String(activePoint || "").trim()}`);
   }
@@ -6428,7 +6434,7 @@ async function assertMoveLineImportPreservesVariations(page) {
     throw new Error(`PGN variation branch was not visible after import: ${variationText.join(" ")}`);
   }
 
-  const activePoint = await page.getByTestId("graph-current-point").textContent();
+  const activePoint = await graphCurrentPoint(page, "Black H8+7");
   if (!String(activePoint || "").includes("Black H8+7")) {
     throw new Error(`Variation import did not land on the mainline final move: ${String(activePoint || "").trim()}`);
   }
@@ -6458,7 +6464,7 @@ async function assertMoveLineImportRecoversUnclosedVariation(page) {
     throw new Error(`Unclosed PGN variation was not visible after import: ${variationText.join(" ")}`);
   }
 
-  const activePoint = await page.getByTestId("graph-current-point").textContent();
+  const activePoint = await graphCurrentPoint(page, "Black H8+7");
   if (!String(activePoint || "").includes("Black H8+7")) {
     throw new Error(`Unclosed variation import did not recover the mainline final move: ${String(activePoint || "").trim()}`);
   }
@@ -8695,7 +8701,7 @@ async function assertShareLinkRoundTrip(page) {
 
   await page.goto(copiedUrl, { waitUntil: "domcontentloaded", timeout: 60000 });
   await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
-  const activePoint = await page.getByTestId("graph-current-point").textContent();
+  const activePoint = await graphCurrentPoint(page, "Black H8+7");
   if (!String(activePoint || "").includes("Black H8+7")) {
     throw new Error(`Share link did not restore the final move: ${String(activePoint || "").trim()}`);
   }
@@ -9227,7 +9233,7 @@ async function assertMoveLineFileImport(page) {
 
     await page.getByTestId("import-uci-line-btn").click();
     await page.getByTestId("move-tree-row-label-1").waitFor({ timeout: 5000 });
-    const activePoint = await page.getByTestId("graph-current-point").textContent();
+    const activePoint = await graphCurrentPoint(page, "Red H8+7");
     if (!String(activePoint || "").includes("Red H8+7")) {
       throw new Error(`File-imported line did not land on the final move: ${String(activePoint || "").trim()}`);
     }
@@ -10642,7 +10648,7 @@ async function assertPaletteImportsAGameRecord(page) {
   await page.keyboard.type("1. b2e2 h9g7 2. b0c2");
   await page.getByTestId("import-uci-line-btn").click();
   await page.getByTestId("move-tree-row-label-1").waitFor({ timeout: 5000 });
-  const landed = await page.getByTestId("graph-current-point").textContent();
+  const landed = await graphCurrentPoint(page, "Red H8+7");
   if (!String(landed || "").includes("Red H8+7")) {
     throw new Error(`Palette-imported line did not land on its final move: ${String(landed || "").trim()}`);
   }
@@ -10772,7 +10778,7 @@ async function assertDialogsBlockMoveShortcuts(page) {
   await page.getByTestId("uci-line-input").fill('[Variant "Xiangqi"]\n1. B2E2 h9g7 2. b0c2');
   await page.getByTestId("import-uci-line-btn").click();
   await page.getByTestId("move-tree-row-label-1").waitFor({ timeout: 5000 });
-  const beforePoint = String(await page.getByTestId("graph-current-point").textContent() || "").trim();
+  const beforePoint = (await graphCurrentPoint(page, "Ply 3")).trim();
   if (!beforePoint.includes("Ply 3")) {
     throw new Error(`Shortcut guard setup did not land on ply 3: ${beforePoint}`);
   }
@@ -10807,7 +10813,7 @@ async function assertAnOpenDialogHoldsTheMoveShortcuts(page) {
   const point = async () =>
     String((await page.getByTestId("graph-current-point").textContent()) || "").trim();
 
-  const atLatest = await point();
+  const atLatest = (await graphCurrentPoint(page, "Ply 4")).trim();
   if (!/Ply 4/.test(atLatest)) throw new Error(`Setup did not land on ply 4: ${atLatest}`);
 
   // With nothing open the shortcut must work, or the rest of this proves nothing.
