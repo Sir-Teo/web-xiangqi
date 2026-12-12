@@ -6,7 +6,7 @@
  * material each to a share of the set.
  *
  *   node scripts/build-puzzle-set.cjs mined-1.jsonl mined-2.jsonl \
- *     [--mate-in-one-share 0.3] [--one-move-win-share 0.5]
+ *     [--mate-in-one-share 0.3] [--one-move-win-share 0.5] [--drop id,id,...]
  *
  * The shipped set came from these mine-puzzles.cjs runs, each stopped by hand
  * (a puzzle's `origin` names its seed, game and ply):
@@ -14,6 +14,10 @@
  *   seed 3       --skip-mate-in-one yes
  *   seeds 4, 5, 7  --probe 0.3 --skip-mate-in-one yes
  *   seeds 8, 9   --probe 0.3 --slip-depth 3-6 --skip-mate-in-one yes
+ * built with the default shares and
+ *   --drop p01l9q97,p0seu7wd,p1dm089x,p15dx5g5,p0vezosv
+ * (the five that failed `check:puzzles --all`: a margin under 0.4 at depth 16,
+ * or no material left up after the best answer).
  *
  * Ids are a hash of the position, so rebuilding with more puzzles keeps every
  * existing id (progress in the browser refers to them).
@@ -35,6 +39,9 @@ const option = (name, fallback) => {
 };
 const mateInOneShare = option("mate-in-one-share", 0.3);
 const oneMoveWinShare = option("one-move-win-share", 0.5);
+// Ids that failed `check:puzzles --all`; dropped after the shares are applied,
+// so no puzzle the full check has not seen takes their place.
+const dropped = new Set(args.includes("--drop") ? args[args.indexOf("--drop") + 1].split(",") : []);
 const out = path.join(__dirname, "..", "src", "data", "puzzles.json");
 
 const SOURCE = {
@@ -147,7 +154,9 @@ const best = (group, share) => [...group]
   .slice(0, Math.floor(total * share));
 const keptMateInOne = best(mateInOne, mateInOneShare);
 const keptOneMoveWins = best(oneMoveWins, oneMoveWinShare);
-const chosen = [...rest, ...keptMateInOne, ...keptOneMoveWins].sort((a, b) => a.rating - b.rating || (a.id < b.id ? -1 : 1));
+const chosen = [...rest, ...keptMateInOne, ...keptOneMoveWins]
+  .filter((puzzle) => !dropped.has(puzzle.id))
+  .sort((a, b) => a.rating - b.rating || (a.id < b.id ? -1 : 1));
 if (new Set(chosen.map((puzzle) => puzzle.id)).size !== chosen.length) throw new Error("Puzzle id collision");
 
 const text = `{"version":1,"sources":${JSON.stringify([SOURCE])},"puzzles":[\n${chosen.map((puzzle) => JSON.stringify(puzzle)).join(",\n")}\n]}\n`;

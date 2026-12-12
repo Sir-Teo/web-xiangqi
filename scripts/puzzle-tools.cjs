@@ -347,12 +347,13 @@ async function verifyPuzzle(engine, puzzle, { depth = 16, gap = 0.4, replySlack 
         problems.push(`reply ${i + 1} ${move} is illegal`);
         break;
       }
-      const result = await engine.search(fen, { depth, lines: Math.min(legal.length, 4) });
+      // Two lines: wider MultiPV can take minutes at this depth in sharp positions.
+      const result = await engine.search(fen, { depth, lines: Math.min(legal.length, 2) });
       const best = result.lines[0];
       const own = result.lines.find((line) => line.move === move);
       if (best && best.move !== move) {
         if (!own) {
-          // Not among the top four: score it on its own.
+          // Not among the top two: score it on its own.
           const after = play(position, move);
           const answer = await engine.search(toFen(after), { depth: depth - 1, lines: 1 });
           const score = answer.lines[0] ? { kind: answer.lines[0].score.kind, value: -answer.lines[0].score.value } : null;
