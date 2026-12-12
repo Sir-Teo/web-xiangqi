@@ -26,6 +26,7 @@ import {
     hasAnyLegalMove,
 } from '../utils/xiangqi';
 import type { ReviewMoveQuality } from '../utils/review';
+import type { ReviewMoveLabel } from '../utils/reviewLabels';
 import { getMovesToNode } from '../utils/moveTreePath';
 import { findSavedTreePath } from '../utils/savedTreePath';
 import { halfmoveClockAtNode } from '../utils/moveHalfmoveClock';
@@ -54,6 +55,8 @@ export interface MoveRecord extends MoveEvaluation, MoveGlyphs {
     swing?: number;
     winPercentLoss?: number;
     reviewNote?: string;
+    /** Only move, missed win or slower mate; see `utils/reviewLabels`. */
+    reviewLabel?: ReviewMoveLabel;
     /** The reader's note; separate from `reviewNote`, which each review re-run overwrites. */
     comment?: string;
     analysis?: StudyAnalysis;
@@ -984,6 +987,7 @@ export function useXiangqi() {
         swing?: number;
         winPercentLoss?: number;
         reviewNote?: string;
+        reviewLabel?: ReviewMoveLabel;
         bestLine?: string[];
     }>, options?: { replaceRecommendations: boolean }) => {
         if (updates.length === 0) return;
@@ -1008,6 +1012,7 @@ export function useXiangqi() {
                     swing: typeof update.swing === 'number' ? update.swing : undefined,
                     winPercentLoss: typeof update.winPercentLoss === 'number' ? update.winPercentLoss : undefined,
                     reviewNote: update.reviewNote,
+                    reviewLabel: update.reviewLabel,
                 };
 
                 const changed =
@@ -1020,7 +1025,8 @@ export function useXiangqi() {
                     nextRecord.quality !== record.quality ||
                     nextRecord.swing !== record.swing ||
                     nextRecord.winPercentLoss !== record.winPercentLoss ||
-                    nextRecord.reviewNote !== record.reviewNote;
+                    nextRecord.reviewNote !== record.reviewNote ||
+                    nextRecord.reviewLabel !== record.reviewLabel;
                 if (!changed) continue;
 
                 if (nextTree === prevTree) {
@@ -1051,7 +1057,8 @@ export function useXiangqi() {
                     record.quality === undefined &&
                     record.swing === undefined &&
                     record.winPercentLoss === undefined &&
-                    record.reviewNote === undefined
+                    record.reviewNote === undefined &&
+                    record.reviewLabel === undefined
                 ) {
                     continue;
                 }
@@ -1070,6 +1077,7 @@ export function useXiangqi() {
                         swing: undefined,
                         winPercentLoss: undefined,
                         reviewNote: undefined,
+                        reviewLabel: undefined,
                     },
                 };
             }

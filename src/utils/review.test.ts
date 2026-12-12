@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+    describeReviewEngineSummary,
+    formatReviewEngineSummary,
     formatReviewProgressDetail,
     REVIEW_DECISIVE_ADVANTAGE_CP,
     REVIEW_THRESHOLDS,
@@ -243,5 +245,26 @@ describe('formatReviewProgressDetail', () => {
         expect(formatReviewProgressDetail(999, 241)).toBe('241 of 241 positions');
         expect(formatReviewProgressDetail(-5, 241)).toBe('0 of 241 positions');
         expect(formatReviewProgressDetail(Number.NaN, 8)).toBe('0 of 8 positions');
+    });
+});
+
+describe('how a review says its engine ran', () => {
+    const reproducible = { tier: 'low' as const, baseDepth: 14, baseMoveTimeMs: 20_000, reproducible: true, threads: 1, hashMB: 16 };
+
+    it('gives the depth and threads, which are the same on every device', () => {
+        expect(formatReviewEngineSummary(reproducible)).toBe('Depth 14 · 1 thread');
+        expect(describeReviewEngineSummary(reproducible)).toBe(
+            'Depth 14 on 1 thread and a 16 MB table cleared before each position, the same on every device');
+    });
+
+    it('owns up to positions the safety cap stopped', () => {
+        const capped = { ...reproducible, cappedPositions: 2 };
+        expect(formatReviewEngineSummary(capped)).toBe('Depth 14 · 1 thread · 2 capped');
+        expect(describeReviewEngineSummary(capped)).toMatch(/2 positions stopped at the 20s safety limit, so their readings depend on this device$/);
+    });
+
+    it('still describes a review saved before reviews were reproducible', () => {
+        const older = { tier: 'mid' as const, baseDepth: 14, baseMoveTimeMs: 1200, revisitDepth: 16, revisitMoveTimeMs: 2400 };
+        expect(formatReviewEngineSummary(older)).toBe('mid · D14/1.2s · revisit D16/2.4s');
     });
 });

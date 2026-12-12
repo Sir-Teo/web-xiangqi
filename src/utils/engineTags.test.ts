@@ -27,7 +27,7 @@ describe('a tag survives the round trip', () => {
     expect(parseAnalysisTag(makeAnalysisTag(phase, 'key-7'))).toEqual({ phase, requestKey: 'key-7' });
   });
 
-  it.each(['base', 'revisit'] as const)('review, %s phase', (phase) => {
+  it.each(['base', 'alternative'] as const)('review, %s phase', (phase) => {
     expect(parseReviewTag(makeReviewTag(phase, 'n42'))).toEqual({ phase, nodeId: 'n42' });
   });
 

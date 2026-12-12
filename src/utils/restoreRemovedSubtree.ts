@@ -20,6 +20,7 @@ function mergeRestoredRecord(removed: MoveRecord, current: MoveRecord): MoveReco
         swing: review.swing,
         winPercentLoss: review.winPercentLoss,
         reviewNote: review.reviewNote,
+        reviewLabel: review.reviewLabel,
     };
 }
 

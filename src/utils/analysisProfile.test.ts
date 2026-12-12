@@ -14,6 +14,11 @@ import {
     resolveLiveAnalysisPolicy,
     threadsForCores,
     QUAD_CORE_DESKTOP_THREADS,
+    REVIEW_HASH_MB,
+    REVIEW_SAFETY_CAP_MS,
+    REVIEW_SEARCH_DEPTH,
+    REVIEW_THREADS,
+    resolveReviewPolicy,
 } from './analysisProfile';
 
 // Browsers disagree on deviceMemory's top (the spec clamps to 8, Chromium reports 32),
@@ -446,5 +451,25 @@ describe('detectDeviceScreen', () => {
 
     it('assumes a desktop when there is no window at all', () => {
         expect(detectDeviceScreen()).toEqual({ width: 1280, height: 800 });
+    });
+});
+
+describe('the review budget', () => {
+    it('is the same on every device, so a game gets the same grades anywhere', () => {
+        const policies = [PHONE, LAPTOP, DESKTOP].map((input) => resolveReviewPolicy(detectDeviceTier(input)));
+        expect(new Set(policies.map((review) => review.tier)).size).toBe(3);
+        for (const review of policies) {
+            expect(review.base).toEqual(policies[0].base);
+            expect(review.signature).toBe(policies[0].signature);
+            expect(review.threads).toBe(REVIEW_THREADS);
+            expect(review.hashMB).toBe(REVIEW_HASH_MB);
+        }
+    });
+
+    it('searches to a fixed depth, with time only as a safety cap', () => {
+        const review = resolveReviewPolicy({ tier: 'low' });
+        expect(review.base.depth).toBe(REVIEW_SEARCH_DEPTH);
+        expect(review.base.goCmd).toBe(`go depth ${REVIEW_SEARCH_DEPTH} movetime ${REVIEW_SAFETY_CAP_MS}`);
+        expect(REVIEW_THREADS).toBe(1);
     });
 });
