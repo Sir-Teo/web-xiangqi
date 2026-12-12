@@ -11,4 +11,10 @@ export const shell: AreaTranslation<typeof source> = {
     'shell.incoming.moreFiles': '已打开 {count} 个文件中的 1 个',
     'shell.incoming.moreFilesLabel': '已打开 {name}。其余文件请逐个打开。',
     'shell.incoming.unreadable': '无法读取 {name}。请再试一次。',
+    'shell.image.copied': '图片已复制',
+    'shell.image.copiedLabel': '当前局面的图片已复制到剪贴板。',
+    'shell.image.copyFailed': '图片未复制',
+    'shell.image.copyFailedLabel': '无法复制图片。请改为下载 PNG。',
+    'shell.image.failed': 'PNG 未保存',
+    'shell.image.failedLabel': '无法生成当前局面的图片。',
 };

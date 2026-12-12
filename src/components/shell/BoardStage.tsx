@@ -28,6 +28,8 @@ import type { RepetitionReport } from '../../utils/repetition';
 import type { CloudRuleState } from '../../utils/cloudRule';
 import type { CaptureFreeReport } from '../../utils/captureFreeRule';
 import { useI18n } from '../../i18n/react';
+import { canCopyImages, type BoardImageAction } from '../../utils/boardImageCommand';
+import '../../i18n/messages/en/shellStartup';
 
 export interface BoardStageProps {
   isMobile: boolean;
@@ -90,6 +92,8 @@ export interface BoardStageProps {
   canShareCurrentPosition: boolean;
   copiedFenToast: boolean;
   handleCopyFen: () => Promise<void>;
+  /** A PNG of the board: saved, or copied where the browser can copy pictures. */
+  exportBoardImage: (action: BoardImageAction) => void;
   showArrows: boolean;
   setShowArrows: Dispatch<SetStateAction<boolean>>;
   setOrientation: Dispatch<SetStateAction<BoardOrientation>>;
@@ -219,6 +223,7 @@ export function BoardStage({
   canShareCurrentPosition,
   copiedFenToast,
   handleCopyFen,
+  exportBoardImage,
   showArrows,
   setShowArrows,
   setOrientation,
@@ -546,6 +551,30 @@ export function BoardStage({
                 {exportFailureKey === 'copy-fen' ? <IconX /> : copiedFenToast ? <IconCheck /> : <IconCopy />}
                 <span>{exportFailureKey === 'copy-fen' ? 'Copy failed' : copiedFenToast ? 'Copied FEN' : 'Copy FEN'}</span>
               </button>
+              <button
+                className="mobile-action-menu-btn"
+                type="button"
+                onClick={() => exportBoardImage('download')}
+                role="menuitem" tabIndex={-1}
+                title={t('shell.image.downloadHint')}
+                data-testid="mobile-download-image-btn"
+              >
+                <IconDownload />
+                <span>{t('shell.image.download')}</span>
+              </button>
+              {canCopyImages() ? (
+                <button
+                  className="mobile-action-menu-btn"
+                  type="button"
+                  onClick={() => exportBoardImage('copy')}
+                  role="menuitem" tabIndex={-1}
+                  title={t('shell.image.copyHint')}
+                  data-testid="mobile-copy-image-btn"
+                >
+                  <IconCopy />
+                  <span>{t('shell.image.copy')}</span>
+                </button>
+              ) : null}
               <button
                 className={`mobile-action-menu-btn ${showArrows ? 'mobile-action-menu-btn-active' : ''}`}
                 type="button"

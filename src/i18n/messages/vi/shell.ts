@@ -11,4 +11,10 @@ export const shell: AreaTranslation<typeof source> = {
     'shell.incoming.moreFiles': 'Đã mở 1 trong {count} tệp',
     'shell.incoming.moreFilesLabel': 'Đã mở {name}. Hãy mở từng tệp còn lại.',
     'shell.incoming.unreadable': 'Không đọc được {name}. Hãy thử mở lại.',
+    'shell.image.copied': 'Đã sao chép ảnh',
+    'shell.image.copiedLabel': 'Ảnh của thế cờ này đã ở trong bộ nhớ tạm.',
+    'shell.image.copyFailed': 'Chưa sao chép ảnh',
+    'shell.image.copyFailedLabel': 'Không sao chép được ảnh. Hãy tải PNG.',
+    'shell.image.failed': 'Chưa lưu PNG',
+    'shell.image.failedLabel': 'Không tạo được ảnh của thế cờ này.',
 };

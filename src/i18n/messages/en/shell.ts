@@ -12,6 +12,13 @@ export const shell = {
     'shell.incoming.moreFiles': 'Opened 1 of {count} files',
     'shell.incoming.moreFilesLabel': 'Opened {name}. Open the other files one at a time.',
     'shell.incoming.unreadable': 'Could not read {name}. Try opening it again.',
+    // What became of a picture of the position (`utils/boardImage.ts`).
+    'shell.image.copied': 'Image copied',
+    'shell.image.copiedLabel': 'A picture of this position is on the clipboard.',
+    'shell.image.copyFailed': 'Image not copied',
+    'shell.image.copyFailedLabel': 'The picture could not be copied. Download the PNG instead.',
+    'shell.image.failed': 'PNG not saved',
+    'shell.image.failedLabel': 'The picture of this position could not be made.',
 } as const;
 
 registerEnglish(shell);

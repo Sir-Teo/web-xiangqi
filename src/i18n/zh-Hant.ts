@@ -12,6 +12,7 @@ import { libraryStartup } from './messages/zh-Hant/libraryStartup';
 import { panelsStartup } from './messages/zh-Hant/panelsStartup';
 import { utilsTextStartup } from './messages/zh-Hant/utilsTextStartup';
 import { studyStartup } from './messages/zh-Hant/studyStartup';
+import { shellStartup } from './messages/zh-Hant/shellStartup';
 
 export const catalogue: Catalogue = {
     messages: {
@@ -268,6 +269,7 @@ export const catalogue: Catalogue = {
         ...panelsStartup,
         ...utilsTextStartup,
         ...studyStartup,
+        ...shellStartup,
     },
     endgames: {
         'pawn-vs-general': { name: '單兵勝單將', lesson: '帥佔中路，兵來完成其餘。' },
