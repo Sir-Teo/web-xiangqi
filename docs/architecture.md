@@ -76,6 +76,17 @@ batched to React on an interval, not per line.
   (`npm run test:offline:browser`). Storing never fails the install. The
   weights are prefetched when idle on fast, unmetered links, and
   `navigator.storage.persist()` is requested once ready.
+- **Opening files and shares.** The manifest's `file_handlers` (`.pgn`, `.fen`,
+  `.xqf`, `.cbr`, `.cbl`) arrive through `launchQueue`; its `share_target`
+  POSTs to the scope, where `coi-sw.js` keeps the files and text in the
+  `web-xiangqi-share-target` cache and redirects to `?share-target=<id>`.
+  `hooks/useIncomingFiles.ts` only watches for either; once the recovery
+  prompt is answered it loads `utils/incomingDelivery.ts`, which reads the
+  share once (`utils/shareStash.ts`, then the cache is deleted) and routes it
+  (`utils/incomingRoute.ts`): one game or an XQF/CBR file to the New Game
+  import box, a FEN onto the board, a link to this board as the link, and a
+  CBL file or several games to the library's collection import
+  (`scripts/test-share-target-browser.cjs`).
 
 ## Review and training
 

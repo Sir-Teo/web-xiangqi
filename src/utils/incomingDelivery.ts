@@ -1,0 +1,127 @@
+/**
+ * Opens what the installed app was handed (`hooks/useIncomingFiles.ts` detects it): reads the
+ * files or the share, decides where each goes (`incomingRoute.ts`) and hands it to the app's own
+ * import flows. Loaded only when something arrives.
+ */
+import type { Translate } from '../i18n/core';
+import { routeIncoming, type IncomingDelivery, type IncomingRoute } from './incomingRoute';
+import { takeSharedStash } from './shareStash';
+import { offerCollectionFile } from './pendingCollectionImport';
+import '../i18n/messages/en/shell';
+
+/** What the app does with each route; supplied by `App.tsx`. */
+export interface IncomingActions {
+    t: Translate;
+    /** Opens the New Game dialog on its import box. */
+    openImportBox: () => void;
+    /** The import box reads the file, as if it were picked there: XQF and CBR open on the board. */
+    readFile: (file: File) => Promise<void> | void;
+    setImportText: (text: string) => void;
+    /** A message under the import box. */
+    setImportError: (message: string) => void;
+    /** Loaded onto the board, or refused in the New Game dialog's FEN field. */
+    loadFen: (fen: string) => void;
+    /** The library panel, where the collection import takes the waiting file. */
+    openLibrary: () => void;
+    /** The short notice by the board: about 25 characters, and a full label. */
+    notice: (text: string, label: string) => void;
+}
+
+/** Most of the wait for the dialog's chunk, on a slow first open. */
+const IMPORT_BOX_WAIT_MS = 10_000;
+
+/**
+ * Resolves once the import box is on the page. The dialog loads on demand and cancels any read
+ * in progress as it mounts, so a file is handed over only after that.
+ */
+export function importBoxReady(find: () => unknown = () => document.getElementById('new-game-line-input')): Promise<void> {
+    const started = Date.now();
+    return new Promise((resolve) => {
+        const check = () => {
+            if (find() || Date.now() - started > IMPORT_BOX_WAIT_MS) resolve();
+            else setTimeout(check, 25);
+        };
+        check();
+    });
+}
+
+async function inImportBox(actions: IncomingActions, fill: () => Promise<void> | void, ready: () => Promise<void>): Promise<void> {
+    actions.openImportBox();
+    await ready();
+    await fill();
+}
+
+/** A file handle from `launchQueue`; only files are opened. */
+export type LaunchFileHandle = { kind?: string; name?: string; getFile?: () => Promise<File> };
+
+export type IncomingSource =
+    | { kind: 'share'; id: string }
+    | { kind: 'launch'; files: readonly LaunchFileHandle[] };
+
+export async function filesFromHandles(handles: readonly LaunchFileHandle[]): Promise<File[]> {
+    const files: File[] = [];
+    for (const handle of handles) {
+        if (handle.kind !== undefined && handle.kind !== 'file') continue;
+        try {
+            const file = await handle.getFile?.();
+            if (file) files.push(file);
+        } catch {
+            // A file moved or deleted since the launch: the others still open.
+        }
+    }
+    return files;
+}
+
+/**
+ * Opens a link to this board. A link that differs from the page only after `#` would not reload
+ * it, and the page reads a link only as it loads.
+ */
+export function openAppLink(href: string, location: Pick<Location, 'href' | 'replace' | 'reload'>): void {
+    const withoutHash = (value: string) => value.split('#')[0];
+    const sameDocument = href.includes('#') && withoutHash(href) === withoutHash(location.href);
+    location.replace(href);
+    if (sameDocument) location.reload();
+}
+
+export async function applyIncomingRoute(route: IncomingRoute, actions: IncomingActions,
+    location: Pick<Location, 'href' | 'replace' | 'reload'>, ready: () => Promise<void> = importBoxReady): Promise<void> {
+    const { t } = actions;
+    switch (route.kind) {
+        case 'file': return inImportBox(actions, () => actions.readFile(route.file), ready);
+        case 'text': return inImportBox(actions, () => actions.setImportText(route.text), ready);
+        case 'foreign-link': return inImportBox(actions, () => actions.setImportError(t('shell.incoming.foreignLink')), ready);
+        case 'unsupported': return inImportBox(actions, () => actions.setImportError(t('shell.incoming.unsupported', { name: route.name })), ready);
+        case 'collection': offerCollectionFile(route.file); actions.openLibrary(); return;
+        case 'fen': actions.loadFen(route.fen); return;
+        case 'link': openAppLink(route.href, location); return;
+        case 'empty': actions.notice(t('shell.incoming.empty'), t('shell.incoming.emptyLabel'));
+    }
+}
+
+/** Reads, routes and opens one arrival. Never throws: a failure is reported by the board. */
+export async function deliverIncoming(source: IncomingSource, actions: IncomingActions, location: Location = window.location,
+    ready: () => Promise<void> = importBoxReady): Promise<void> {
+    const { t } = actions;
+    const scope = new URL(import.meta.env.BASE_URL, location.href).href;
+    let delivery: IncomingDelivery | null;
+    if (source.kind === 'share') delivery = await takeSharedStash(source.id, scope);
+    else delivery = { files: await filesFromHandles(source.files) };
+    if (!delivery) {
+        actions.notice(t('shell.incoming.lost'), t('shell.incoming.lostLabel'));
+        return;
+    }
+    let routed: Awaited<ReturnType<typeof routeIncoming>>;
+    try {
+        routed = await routeIncoming(delivery, scope);
+    } catch {
+        const name = delivery.files[0]?.name ?? '';
+        await inImportBox(actions, () => actions.setImportError(t('shell.incoming.unreadable', { name })), ready);
+        return;
+    }
+    const { route, skipped } = routed;
+    await applyIncomingRoute(route, actions, location, ready);
+    // After the import, which clears the notice when it starts.
+    if (skipped > 0 && (route.kind === 'file' || route.kind === 'collection')) {
+        actions.notice(t('shell.incoming.moreFiles', { count: skipped + 1 }), t('shell.incoming.moreFilesLabel', { name: route.file.name }));
+    }
+}

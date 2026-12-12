@@ -9,6 +9,7 @@ import { isComposingKey } from '../../utils/keyboard';
 import { SearchText } from '../SearchText';
 import { useI18n } from '../../i18n/react';
 import { gameCountText, resultText } from './libraryText';
+import { onCollectionFile, takeCollectionFile } from '../../utils/pendingCollectionImport';
 import '../../i18n/messages/en/library';
 
 const PREVIEW_PAGE_SIZE = 20;
@@ -99,6 +100,25 @@ export function LibraryPgnImport({ state, onChange, onOpenGame }: {
   const generation = useRef(0);
   function stop() { worker.current?.terminate(); worker.current = null; clearTimeout(timeout.current); }
   useEffect(() => () => { generation.current++; stop(); }, []);
+  const details = useRef<HTMLDetailsElement>(null);
+  const readLatest = useRef(read);
+  useEffect(() => { readLatest.current = read; });
+  // A library or a several-game PGN opened with the installed app or shared to it.
+  useEffect(() => {
+    const take = () => {
+      const file = takeCollectionFile();
+      if (!file) return;
+      if (details.current) {
+        details.current.open = true;
+        details.current.scrollIntoView({ block: 'nearest' });
+      }
+      void readLatest.current(file);
+    };
+    // After mounting settles: a development remount would cancel a read started now.
+    const timer = setTimeout(take, 0);
+    const stopListening = onCollectionFile(take);
+    return () => { clearTimeout(timer); stopListening(); };
+  }, []);
 
   async function read(file: File | undefined) {
     const id = ++generation.current;
@@ -166,7 +186,7 @@ export function LibraryPgnImport({ state, onChange, onOpenGame }: {
   }
 
   return <section className="lib-transfer" aria-label={t('library.importLabel')}>
-    <details data-testid="pgn-collection-import">
+    <details ref={details} data-testid="pgn-collection-import">
       <summary>{t('library.importLabel')}</summary>
       <p>{t('library.importIntro')}</p>
       <label className="lib-backup-file">{t('library.importChoose')}

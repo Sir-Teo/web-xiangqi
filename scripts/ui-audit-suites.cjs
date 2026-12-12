@@ -134,6 +134,7 @@ const scripts = [
   'test-xqf-details-browser.cjs',
   'test-xqf-capacity-browser.cjs',
   'test-ccbridge-import-browser.cjs',
+  'test-share-target-browser.cjs',
   'test-library-annotations-browser.cjs',
   'test-dhtmlxq-browser.cjs',
   'test-root-notes-browser.cjs',

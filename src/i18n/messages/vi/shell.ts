@@ -2,4 +2,13 @@ import type { AreaTranslation } from '../../core';
 import type { shell as source } from '../en/shell';
 
 export const shell: AreaTranslation<typeof source> = {
+    'shell.incoming.unsupported': 'Web Xiangqi không mở được {name}. Ứng dụng mở được tệp PGN, FEN, XQF, CBR và CBL.',
+    'shell.incoming.foreignLink': 'Ở đây chỉ mở được liên kết tới bàn cờ này. Với ván cờ trên trang khác, hãy xuất ra PGN rồi chia sẻ tệp.',
+    'shell.incoming.empty': 'Không có gì để mở',
+    'shell.incoming.emptyLabel': 'Nội dung nhận được không chứa ván cờ hay thế cờ nào. Hãy chia sẻ lại, hoặc mở từ Ván mới.',
+    'shell.incoming.lost': 'Không thấy nội dung chia sẻ',
+    'shell.incoming.lostLabel': 'Không lấy được nội dung chia sẻ, có thể do trang đã tải lại. Hãy chia sẻ lại.',
+    'shell.incoming.moreFiles': 'Đã mở 1 trong {count} tệp',
+    'shell.incoming.moreFilesLabel': 'Đã mở {name}. Hãy mở từng tệp còn lại.',
+    'shell.incoming.unreadable': 'Không đọc được {name}. Hãy thử mở lại.',
 };

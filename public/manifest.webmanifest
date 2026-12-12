@@ -13,5 +13,32 @@
   "icons": [
     { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
     { "src": "./icon-maskable.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
-  ]
+  ],
+  "file_handlers": [
+    {
+      "action": "./",
+      "accept": {
+        "application/x-chess-pgn": [".pgn"],
+        "application/x-xiangqi-fen": [".fen"],
+        "application/x-xiangqi-xqf": [".xqf"],
+        "application/x-ccbridge": [".cbr", ".cbl"]
+      }
+    }
+  ],
+  "share_target": {
+    "action": "./?share-target",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url",
+      "files": [
+        {
+          "name": "files",
+          "accept": [".pgn", ".fen", ".xqf", ".cbr", ".cbl", "application/x-chess-pgn", "text/plain", "application/octet-stream"]
+        }
+      ]
+    }
+  }
 }

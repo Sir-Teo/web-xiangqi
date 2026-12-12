@@ -206,6 +206,7 @@ import { RightPanel } from './components/shell/RightPanel';
 import { MobileAnalysisNav } from './components/shell/MobileAnalysisNav';
 import { BoardStage } from './components/shell/BoardStage';
 import { LeftPanel } from './components/shell/LeftPanel';
+import { useIncomingFiles } from './hooks/useIncomingFiles';
 
 /**
  * The app's single mobile breakpoint, shared with the CSS mobile queries. Short
@@ -4701,6 +4702,18 @@ function App() {
     if (recoveryDrafts.length && !isolatedPreview) setAutoSaveRecovery(recoveryDrafts[0]);
     setAutoSaveChecked(true);
   }, [recoveryDrafts]);
+
+  // Files opened with the installed app and items shared to it, once the recovery prompt is answered.
+  useIncomingFiles({
+    t,
+    openImportBox: () => { openNewGameMenu(); newGameInitialFocus.current = 'import'; },
+    readFile: readMoveLineFile,
+    setImportText: setMoveLineInput,
+    setImportError: setMoveLineError,
+    loadFen: (fen) => { openNewGameMenu(); setFenInput(fen); handleLoadFen(fen); },
+    openLibrary: openLibraryPanel,
+    notice: showImportNotice,
+  }, autoSaveChecked && !autoSaveRecovery);
 
   const [autoSaveIssue, setAutoSaveIssue] = useState<'failed' | 'too-large' | null>(null);
   const autoSaveJobRef = useRef<AbortController | null>(null);
