@@ -6,7 +6,7 @@ import { stripDelimited } from './stripDelimited';
 import { parseEvalCommand, parsePgnMoveQuality } from './pgnEvaluation';
 import { appendPgnGlyph } from './moveGlyphs';
 import { readStudyAnalysisPgn } from './studyAnalysis';
-import type { SavedMoveTreeNode } from './gameLibrary';
+import type { SavedMoveTreeNode } from './savedGameFormat';
 import { MAX_MOVE_COMMENT_LENGTH, normalizeMoveComment } from './moveComment';
 
 export const MAX_MOVE_IMPORT_TEXT_LENGTH = 200_000;

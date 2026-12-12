@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '../../i18n/react';
-import type { SavedGame } from '../../utils/gameLibrary';
+import type { SavedGame } from '../../utils/savedGameFormat';
 import { downloadTextFile } from '../../utils/gameExport';
 import { packCollectionGames } from '../../utils/moveTreeTransfer';
 import { pgnDownloadFilename } from '../../utils/pgnFilename';

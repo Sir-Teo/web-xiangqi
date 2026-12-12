@@ -1,5 +1,5 @@
 import { formatEvaluationText, mateDistanceFromScore, type EvaluationScoreKind } from './engineEvalReading';
-import type { SavedGame, SavedMoveTreeNode } from './gameLibrary';
+import type { SavedGame, SavedMoveTreeNode } from './savedGameFormat';
 import { studyAnalysisEffort, type StudyAnalysis } from './studyAnalysis';
 import { describeMoveGlyphs } from './moveGlyphs';
 

@@ -1,4 +1,4 @@
-import type { SavedGame } from './gameLibrary';
+import type { SavedGame } from './savedGameFormat';
 import { downloadTextFile } from './fileOutput';
 
 /** Keep a retained record portable even when storage or legal replay refuses it. */

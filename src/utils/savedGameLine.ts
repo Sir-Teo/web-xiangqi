@@ -1,4 +1,4 @@
-import type { SavedGame, SavedMoveTreeNode } from './gameLibrary';
+import type { SavedGame, SavedMoveTreeNode } from './savedGameFormat';
 import { findSavedTreePath, savedNodeAtPath } from './savedTreePath';
 
 /** The declaration at the saved cursor, before any unplayed continuation or pinned line. */

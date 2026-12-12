@@ -1,4 +1,4 @@
-import { normalizeSavedMoveTree, type SavedMoveTreeNode } from './gameLibrary';
+import { normalizeSavedMoveTree, type SavedMoveTreeNode } from './savedGameFormat';
 
 const MAX_SHARE_TREE_JSON_LENGTH = 8000;
 const MAX_SHARE_TREE_PARAM_LENGTH = Math.ceil(MAX_SHARE_TREE_JSON_LENGTH * 4 / 3) + 4;

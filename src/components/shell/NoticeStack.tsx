@@ -5,7 +5,7 @@ import { downloadTextFile } from '../../utils/fileOutput';
 import type { RecoveryProblem } from '../../utils/autoSaveDrafts';
 import type { RecoveryState } from '../../utils/autoSaveDrafts';
 import type { AutoSavedGame } from '../../utils/autoSave';
-import type { SavedGame } from '../../utils/gameLibrary';
+import type { SavedGame } from '../../utils/savedGameFormat';
 import type { MoveTreeSnapshot } from '../../hooks/useXiangqi';
 import type { RecoveryDraft } from '../../utils/autoSaveDrafts';
 import type { ExportFailureKey } from '../../utils/appUiTypes';

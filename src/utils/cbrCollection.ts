@@ -1,5 +1,5 @@
 import { CcBridgePageError, cbrTitle, isCblFile, parseCbr, readCblLibrary, type CbrRecord } from './cbr';
-import { MAX_SAVED_GAMES, type SavedMoveTreeNode } from './gameLibrary';
+import { MAX_SAVED_GAMES, type SavedMoveTreeNode } from './savedGameFormat';
 import { normalizeGameMetadata } from './gameMetadata';
 import type { CollectionGame } from './pgnCollection';
 import { recordedResultFromSavedResult } from './recordedResult';

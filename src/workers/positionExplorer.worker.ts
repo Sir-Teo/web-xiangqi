@@ -1,5 +1,5 @@
 import { buildLibraryPositionIndex, lookupLibraryPosition, selectLibraryPositionGames, type LibraryPositionReport } from '../utils/positionExplorer';
-import type { SavedGame } from '../utils/gameLibrary';
+import type { SavedGame } from '../utils/savedGameFormat';
 import type { BoardState, Side } from '../utils/xiangqi';
 import { positionKey } from '../utils/repetition';
 

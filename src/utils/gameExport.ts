@@ -6,7 +6,7 @@ import { normalizeMoveGlyphs } from './moveGlyphs';
 import type { MoveRecord, MoveTreeNode } from '../hooks/useXiangqi';
 import type { GameResult } from '../hooks/useXiangqi';
 import type { GameMode } from './gameModes';
-import type { SavedMoveTreeNode } from './gameLibrary';
+import type { SavedMoveTreeNode } from './savedGameFormat';
 import { findSavedTreePath, isSavedTreePath } from './savedTreePath';
 import { START_FEN, parseFenBoard, validateMoveStr, hasAnyLegalMove, type Side } from './xiangqi';
 import { annotationTokensForMove, type MoveAnnotationInput } from './pgnAnnotations';

@@ -1,4 +1,4 @@
-import type { SavedGame } from './gameLibrary';
+import type { SavedGame } from './savedGameFormat';
 import { PRACTICE_PROGRESS_KEY, MAX_PRACTICE_PROGRESS_LENGTH, readPracticeEntries, practiceRevision, matchesPracticeRevision,
   type PracticeProgressEntry, type PracticeProgressStorage } from './practiceProgressStore';
 import { playPracticeReply, practiceLineIndices, startPracticeLine, type PracticeSession, type PracticeStudy } from './studyPractice';

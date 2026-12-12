@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../i18n/react';
-import type { SavedGame } from '../../utils/gameLibrary';
+import type { SavedGame } from '../../utils/savedGameFormat';
 import { matchesSearchTerms } from '../../utils/searchTerms';
 import { savedStudyMatchMoves, savedStudyMatchPath, savedStudySearchEntries, type SavedStudySearchEntry } from '../../utils/savedStudySearch';
 import { studyAnalysisScore } from '../../utils/studyAnalysis';

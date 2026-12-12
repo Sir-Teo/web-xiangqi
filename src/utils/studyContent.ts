@@ -1,4 +1,4 @@
-import type { SavedGame, SavedMoveTreeNode } from './gameLibrary';
+import type { SavedGame, SavedMoveTreeNode } from './savedGameFormat';
 import { START_POSITION_FEN } from './xiangqi';
 import { normalizeMoveComment } from './moveComment';
 import { normalizeGameMetadata } from './gameMetadata';

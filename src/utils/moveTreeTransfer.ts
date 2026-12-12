@@ -1,4 +1,4 @@
-import type { SavedMoveTreeNode } from './gameLibrary';
+import type { SavedMoveTreeNode } from './savedGameFormat';
 
 /**
  * Flat pre-order move tree for postMessage: structured clone recurses on nesting and overflows on

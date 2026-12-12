@@ -60,7 +60,7 @@ import { getOpeningCandidates, matchOpening } from './utils/openings';
 import { savedGameLine, savedGamePositionResult } from './utils/savedGameLine';
 import { useLibraryExplorer } from './hooks/useLibraryExplorer';
 import { useGameLibrary } from './hooks/useGameLibrary';
-import type { SavedGame } from './utils/gameLibrary';
+import type { SavedGame } from './utils/savedGameFormat';
 import { createSavedGameId } from './utils/savedGameId';
 import { MAX_STUDY_TREE_NODES } from './utils/studyLimits';
 import { narrativeTags } from './utils/narrativeTags';

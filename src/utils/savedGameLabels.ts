@@ -1,6 +1,6 @@
 import type { Translate } from '../i18n/core';
 import { englishTranslate } from '../i18n/english';
-import type { SavedGame } from './gameLibrary';
+import type { SavedGame } from './savedGameFormat';
 import type { HistoricalGame } from './historicalGames';
 import '../i18n/messages/en/utilsText';
 

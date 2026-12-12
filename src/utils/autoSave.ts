@@ -6,7 +6,7 @@ import { type KeyValueStorage, getLocalStorage, removeStorage, writeStorage } fr
  * from the library. Stored as a SavedGame so normalizeSavedGame validates it on read.
  */
 
-import { MAX_SAVED_MOVES, MAX_SAVED_TREE_NODES, type SavedGame, normalizeSavedGame } from './gameLibrary';
+import { MAX_SAVED_MOVES, MAX_SAVED_TREE_NODES, type SavedGame, normalizeSavedGame } from './savedGameFormat';
 import { AUTO_SAVED_GAME_KEY, readVersionedStorage } from './storageKeys';
 import { normalizeGameMetadata } from './gameMetadata';
 

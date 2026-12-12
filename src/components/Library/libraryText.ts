@@ -1,6 +1,6 @@
 /** Display text shared by the library components, in the reader's language. */
 import { createTranslator, type Locale, type MessageKey, type Translate } from '../../i18n/core';
-import type { SavedGame } from '../../utils/gameLibrary';
+import type { SavedGame } from '../../utils/savedGameFormat';
 import type { HistoricalGame } from '../../utils/historicalGames';
 import { formatReviewEngineMoveTime, type ReviewEngineSummary } from '../../utils/review';
 import '../../i18n/messages/en/library';

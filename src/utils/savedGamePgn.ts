@@ -1,4 +1,4 @@
-import type { SavedGame } from './gameLibrary';
+import type { SavedGame } from './savedGameFormat';
 import { exportPgnFromMoveTree, exportPgnFromUci } from './gameExport';
 
 /** Only the portable record; omit library identity and the full review report. */

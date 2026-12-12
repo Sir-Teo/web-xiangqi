@@ -1,4 +1,4 @@
-import { normalizeSavedGame, type SavedGame } from './gameLibrary';
+import { normalizeSavedGame, type SavedGame } from './savedGameFormat';
 export type LibrarySource = { id: string; revision: string };
 const cache = new WeakMap<SavedGame, LibrarySource>();
 /** Compact content identity for recovery; library writes still check the full source. */

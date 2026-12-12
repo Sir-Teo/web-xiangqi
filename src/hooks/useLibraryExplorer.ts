@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { SavedGame } from '../utils/gameLibrary';
+import type { SavedGame } from '../utils/savedGameFormat';
 import { savedGameLine } from '../utils/savedGameLine';
 import type { LibraryPositionReport } from '../utils/positionExplorer';
 import type { BoardState, Side } from '../utils/xiangqi';

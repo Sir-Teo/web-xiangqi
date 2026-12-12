@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { normalizeSavedGame } from './gameLibrary';
 import type { SavedGame } from './gameLibrary';
 
-const source = readFileSync(new URL('./gameLibrary.ts', import.meta.url), 'utf8');
+const source = readFileSync(new URL('./savedGameFormat.ts', import.meta.url), 'utf8');
 
 /** The body of the first brace-balanced block after `anchor`. */
 function blockAfter(anchor: string, from = 0): string {

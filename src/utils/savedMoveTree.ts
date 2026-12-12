@@ -3,7 +3,7 @@ import { normalizeStudyAnalysis } from './studyAnalysis';
 import { normalizeMoveEvaluation } from './moveEvaluation';
 import { normalizeMoveGlyphs } from './moveGlyphs';
 import type { MoveTreeNode } from '../hooks/useXiangqi';
-import type { SavedMoveTreeNode } from './gameLibrary';
+import type { SavedMoveTreeNode } from './savedGameFormat';
 import { normalizeMoveComment } from './moveComment';
 
 /** The stored projection excludes automatic scores and runtime board state. */

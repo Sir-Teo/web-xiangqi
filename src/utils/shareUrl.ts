@@ -2,7 +2,7 @@ import { normalizeRecordedResult, type RecordedResult } from './recordedResult';
 /** Share-link building and reading; parameters the app would assume anyway are omitted. */
 import { normalizeMoveComment } from './moveComment';
 import { encodeSavedMoveTreeParam } from './shareTree';
-import type { SavedMoveTreeNode } from './gameLibrary';
+import type { SavedMoveTreeNode } from './savedGameFormat';
 import { START_POSITION_FEN } from './xiangqi';
 import type { GameMode } from './gameModes';
 import { findSavedTreePath, normalizeSavedTreePath } from './savedTreePath';

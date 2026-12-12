@@ -1,4 +1,4 @@
-import { MAX_SAVED_MOVES, MAX_SAVED_TREE_NODES, type SavedGame } from './gameLibrary';
+import { MAX_SAVED_MOVES, MAX_SAVED_TREE_NODES, type SavedGame } from './savedGameFormat';
 import { librarySource } from './librarySource';
 import { normalizeMoveComment } from './moveComment';
 import { parseFenBoard, START_POSITION_FEN, type Side } from './xiangqi';

@@ -1,6 +1,6 @@
 import type { Translate } from '../i18n/core';
 import { englishTranslate } from '../i18n/english';
-import { MAX_SAVED_MOVES, MAX_SAVED_TREE_NODES, type SavedGame, type SavedMoveTreeNode } from './gameLibrary';
+import { MAX_SAVED_MOVES, MAX_SAVED_TREE_NODES, type SavedGame, type SavedMoveTreeNode } from './savedGameFormat';
 import { describeSetupProblem } from './positionSetup';
 import { formatMoveRuleHint } from './moveRuleHints';
 import { normalizeMoveComment } from './moveComment';

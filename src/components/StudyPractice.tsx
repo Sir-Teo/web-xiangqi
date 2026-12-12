@@ -1,6 +1,6 @@
 import { readPracticeProgress, writePracticeProgress } from '../utils/practiceProgress';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { SavedGame } from '../utils/gameLibrary';
+import type { SavedGame } from '../utils/savedGameFormat';
 import type { PieceStyle } from '../utils/pieceStyle';
 import { formatMoveInStyle, formatLineTokensInStyle, type XiangqiNotationStyle } from '../utils/xiangqiNotation';
 import { isInCheck, legalMovesFrom, pieceSide, squareToUci, uciToSquare, type Side } from '../utils/xiangqi';

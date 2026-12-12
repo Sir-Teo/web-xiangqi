@@ -1,7 +1,7 @@
 import type { HistoricalGame } from '../../utils/historicalGames';
 import type { LibrarySearchFocusRequest } from '../Library/LibraryPanel';
 import type { LibraryViewState } from '../Library/LibraryPanel';
-import type { SavedGame } from '../../utils/gameLibrary';
+import type { SavedGame } from '../../utils/savedGameFormat';
 import type { Side } from '../../utils/xiangqi';
 import type { BoardState } from '../../utils/xiangqi';
 import type { AssistMode } from '../../utils/preferences';

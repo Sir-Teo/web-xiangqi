@@ -5,7 +5,7 @@ import { atPgnLineStart, pgnLineEnd } from './pgnText';
 import { extractPgnEvalCommands, parsePgnMoveQuality } from './pgnEvaluation';
 import { appendPgnGlyph } from './moveGlyphs';
 import { readStudyAnalysisPgn } from './studyAnalysis';
-import { normalizeSavedGame, type SavedGame, type SavedMoveTreeNode, MAX_SAVED_GAMES } from './gameLibrary';
+import { normalizeSavedGame, type SavedGame, type SavedMoveTreeNode, MAX_SAVED_GAMES } from './savedGameFormat';
 import { extractPgnMetadata } from './gameMetadata';
 import { MAX_MOVE_COMMENT_LENGTH, normalizeMoveComment } from './moveComment';
 import { describeFenProblem } from './positionSetup';

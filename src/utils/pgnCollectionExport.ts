@@ -1,4 +1,4 @@
-import { MAX_SAVED_GAMES } from './gameLibrary';
+import { MAX_SAVED_GAMES } from './savedGameFormat';
 import { MAX_COLLECTION_TEXT_LENGTH } from './pgnCollection';
 import { buildSavedGamePgn, type SavedGamePgnInput } from './savedGamePgn';
 

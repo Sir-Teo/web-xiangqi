@@ -1,6 +1,6 @@
 import type { XiangqiNotationStyle } from '../utils/xiangqiNotation';
 import { lazy, Suspense, useEffect, useRef } from 'react';
-import type { SavedGame } from '../utils/gameLibrary';
+import type { SavedGame } from '../utils/savedGameFormat';
 import type { PieceStyle } from '../utils/pieceStyle';
 import { keepTabWithin } from '../utils/focusTrap';
 import { isComposingKey } from '../utils/keyboard';

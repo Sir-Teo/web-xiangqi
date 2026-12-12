@@ -14,7 +14,7 @@ import { START_POSITION_FEN } from './xiangqi';
 import { describeFenProblem } from './positionSetup';
 import { parseDhtmlXqRecord } from './dhtmlxq';
 import { parseNotationRecord } from './xiangqiNotation';
-import type { SavedMoveTreeNode } from './gameLibrary';
+import type { SavedMoveTreeNode } from './savedGameFormat';
 
 export type MoveLineImportPlan =
     /** A position and nothing played from it. */

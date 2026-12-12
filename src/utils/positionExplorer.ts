@@ -1,6 +1,6 @@
 import { START_FEN, parseFenBoard, validateMoveStr, type BoardState, type Side } from './xiangqi';
 import { positionKey } from './repetition';
-import type { SavedGame } from './gameLibrary';
+import type { SavedGame } from './savedGameFormat';
 import { savedGameLine } from './savedGameLine';
 
 /**

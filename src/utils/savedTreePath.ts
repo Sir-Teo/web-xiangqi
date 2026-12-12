@@ -1,4 +1,4 @@
-import type { SavedMoveTreeNode } from './gameLibrary';
+import type { SavedMoveTreeNode } from './savedGameFormat';
 import { MAX_STUDY_LINE_MOVES, MAX_STUDY_TREE_NODES } from './studyLimits';
 
 function prefixAtPath(nodes: SavedMoveTreeNode[] | undefined, moves: readonly string[], path: unknown): SavedMoveTreeNode[] | null {
