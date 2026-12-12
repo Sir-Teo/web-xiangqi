@@ -5,6 +5,7 @@
   const BUILD_HAS_SIMD = true;
   let wasmThreadsSupportCache;
   let wasmSIMDSupportCache;
+  let wasmRelaxedSIMDSupportCache;
   let hardwareThreadsCache;
   let memoryHintMBCache;
 
@@ -38,6 +39,22 @@
       )));
     } catch (_) {
       return (wasmSIMDSupportCache = false);
+    }
+  }
+
+  function wasmRelaxedSIMDSupported() {
+    if (typeof wasmRelaxedSIMDSupportCache === "boolean") return wasmRelaxedSIMDSupportCache;
+    try {
+      if (!wasmSIMDSupported()) return (wasmRelaxedSIMDSupportCache = false);
+      // i32x4.relaxed_dot_i8x16_i7x16_add_s, the instruction the relaxed cores are built around.
+      return (wasmRelaxedSIMDSupportCache = WebAssembly.validate(Uint8Array.of(
+        0x00,0x61,0x73,0x6d, 0x01,0x00,0x00,0x00,
+        0x01,0x08, 0x01,0x60,0x03,0x7b,0x7b,0x7b,0x01,0x7b,
+        0x03,0x02, 0x01,0x00,
+        0x0a,0x0d, 0x01,0x0b,0x00, 0x20,0x00,0x20,0x01,0x20,0x02, 0xfd,0x93,0x02, 0x0b
+      )));
+    } catch (_) {
+      return (wasmRelaxedSIMDSupportCache = false);
     }
   }
 
@@ -197,24 +214,16 @@
     return String(base).replace(/\/+$/, "") + "/" + file;
   }
 
+  // A request names the threading; SIMD is the best the browser and build allow, so
+  // "threaded-simd" becomes "threaded-relaxed-simd" unless `allowRelaxedSIMD` is false.
   function resolveVariant(opts) {
     const requested = String((opts && opts.variant) || "auto").trim();
     const simdOK = BUILD_HAS_SIMD && !(opts && opts.allowSIMD === false) && wasmSIMDSupported();
+    const relaxedOK = simdOK && !(opts && opts.allowRelaxedSIMD === false) && wasmRelaxedSIMDSupported();
     const threadOK = isNode() ? true : wasmThreadsSupported();
-
-    if (requested === "threaded-simd") {
-      if (!threadOK) return simdOK ? "single-simd" : "single";
-      return simdOK ? "threaded-simd" : "threaded";
-    }
-    if (requested === "single-simd") return simdOK ? "single-simd" : "single";
-    if (requested === "threaded") {
-      if (!threadOK) return simdOK ? "single-simd" : "single";
-      return simdOK ? "threaded-simd" : "threaded";
-    }
-    if (requested === "single") return simdOK ? "single-simd" : "single";
-
-    if (threadOK) return simdOK ? "threaded-simd" : "threaded";
-    return simdOK ? "single-simd" : "single";
+    const threaded = requested.indexOf("single") !== 0 && threadOK;
+    const base = threaded ? "threaded" : "single";
+    return relaxedOK ? base + "-relaxed-simd" : simdOK ? base + "-simd" : base;
   }
 
   function coreMeta(variant) {
@@ -223,8 +232,12 @@
         return { jsFile: "pikafish-core-single.js", globalName: "PikafishCoreSingle" };
       case "single-simd":
         return { jsFile: "pikafish-core-single-simd.js", globalName: "PikafishCoreSingleSimd" };
+      case "single-relaxed-simd":
+        return { jsFile: "pikafish-core-single-relaxed-simd.js", globalName: "PikafishCoreSingleRelaxedSimd" };
       case "threaded-simd":
         return { jsFile: "pikafish-core-simd.js", globalName: "PikafishCoreSimd" };
+      case "threaded-relaxed-simd":
+        return { jsFile: "pikafish-core-relaxed-simd.js", globalName: "PikafishCoreRelaxedSimd" };
       case "threaded":
       default:
         return { jsFile: "pikafish-core.js", globalName: "PikafishCore" };
@@ -624,7 +637,7 @@
     const basePath = opts.basePath || defaultBasePath();
     const wrapperScript = opts.workerScript || joinPath(basePath, "pikafish.js");
     const requestedVariant = opts.variant || "auto";
-    const bootstrapVariant = resolveVariant({ variant: requestedVariant, allowSIMD: opts.allowSIMD });
+    const bootstrapVariant = resolveVariant({ variant: requestedVariant, allowSIMD: opts.allowSIMD, allowRelaxedSIMD: opts.allowRelaxedSIMD });
     const coreScript = opts.coreScript || joinPath(basePath, coreMeta(bootstrapVariant).jsFile);
     const coreScripts = opts.coreScripts || null;
 
@@ -817,6 +830,8 @@
         variant: requestedVariant,
         bootstrapVariant,
         allowSIMD: opts.allowSIMD,
+        // The page chose the core (and named its script); the worker must not choose again.
+        allowRelaxedSIMD: bootstrapVariant.indexOf("relaxed-simd") !== -1,
         autoLoadNNUE: opts.autoLoadNNUE !== false,
         autoTune: opts.autoTune !== false,
         maxAutoThreads: opts.maxAutoThreads,
@@ -959,6 +974,7 @@
   createEngine.wasmThreadsSupported = wasmThreadsSupported;
   createEngine.wasmSIMDSupported = wasmSIMDSupported;
   createEngine.wasmSimdSupported = wasmSIMDSupported;
+  createEngine.wasmRelaxedSIMDSupported = wasmRelaxedSIMDSupported;
   createEngine.createWorkerEngine = createWorkerEngine;
 
   if (isNode()) {
@@ -967,6 +983,7 @@
     module.exports.wasmThreadsSupported = wasmThreadsSupported;
     module.exports.wasmSIMDSupported = wasmSIMDSupported;
     module.exports.wasmSimdSupported = wasmSIMDSupported;
+    module.exports.wasmRelaxedSIMDSupported = wasmRelaxedSIMDSupported;
     return;
   }
 
@@ -976,6 +993,7 @@
       let nnuePathOverride = null;
       let variantOverride = "auto";
       let allowSIMDOverride = undefined;
+      let allowRelaxedSIMDOverride = undefined;
       let autoLoadNNUEOverride = true;
       let autoTuneOverride = true;
       let maxAutoThreadsOverride = undefined;
@@ -1018,6 +1036,7 @@
             nnuePath: nnuePathOverride || null,
             variant: variantOverride,
             allowSIMD: allowSIMDOverride,
+            allowRelaxedSIMD: allowRelaxedSIMDOverride,
             autoLoadNNUE: autoLoadNNUEOverride,
             autoTune: autoTuneOverride,
             maxAutoThreads: maxAutoThreadsOverride,
@@ -1139,6 +1158,7 @@
           nnuePathOverride = data.nnuePath || nnuePathOverride;
           variantOverride = data.bootstrapVariant || data.variant || variantOverride;
           allowSIMDOverride = data.allowSIMD;
+          allowRelaxedSIMDOverride = data.allowRelaxedSIMD;
           autoLoadNNUEOverride = data.autoLoadNNUE !== false;
           autoTuneOverride = data.autoTune !== false;
           maxAutoThreadsOverride = data.maxAutoThreads;

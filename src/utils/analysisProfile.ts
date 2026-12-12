@@ -1,6 +1,17 @@
 export type DeviceTier = 'low' | 'mid' | 'high';
 export type AnalysisMode = 'stable' | 'optimized';
-export type EngineRuntimeVariant = 'auto' | 'threaded' | 'single' | 'threaded-simd' | 'single-simd';
+/**
+ * The relaxed-SIMD variants are never requested by the profile: the engine wrapper upgrades a
+ * `-simd` request to them when `WebAssembly.validate` accepts relaxed SIMD, and reports them back.
+ */
+export type EngineRuntimeVariant =
+    | 'auto'
+    | 'threaded'
+    | 'single'
+    | 'threaded-simd'
+    | 'single-simd'
+    | 'threaded-relaxed-simd'
+    | 'single-relaxed-simd';
 
 export interface DeviceProfileInput {
     viewportWidth?: number;
@@ -230,7 +241,7 @@ export function threadChoicesForProfile(profile: DeviceProfile, allowThreads = t
 
 /** Whether a resolved variant is one that can hold more than one thread. */
 export function isThreadedVariant(variant: EngineRuntimeVariant): boolean {
-    return variant === 'threaded' || variant === 'threaded-simd';
+    return variant.startsWith('threaded');
 }
 
 /**
