@@ -387,6 +387,16 @@
   /** Kept below the pool: Pikafish needs spare threads, and going over hangs silently. */
   const MAX_BROWSER_THREADS = WASM_PTHREAD_POOL_SIZE - 4;
 
+  /**
+   * Workers to prewarm for an engine that will run at most `threads` threads. A resize starts the
+   * new threads before the old ones are back in the pool, and a review that starts and stops at
+   * once goes N -> 1 -> N, so 2N + 1 can be out together. Phones run two or three threads, and
+   * each idle worker costs them memory.
+   */
+  function poolSizeFor(threads) {
+    return Math.min(WASM_PTHREAD_POOL_SIZE, 2 * threads + 2);
+  }
+
   function recommendedThreads(opts, variant) {
     if (!isThreadedVariant(variant)) return 1;
     // Clamp explicit requests too, or a too-high value gives a worker that never becomes ready.
@@ -414,7 +424,8 @@
   }
 
   async function createEngine(opts) {
-    opts = opts || {};
+    // A copy: what the engine no longer needs is dropped from it below.
+    opts = { ...opts };
     const variant = resolveVariant(opts);
     const basePath = opts.basePath || defaultBasePath();
     const coreFactory = getCoreFactory({ ...opts, basePath, variant });
@@ -480,6 +491,9 @@
       // Pthread workers must load the core script, not this wrapper.
       mainScriptUrlOrBlob: !isNode() ? opts.coreUrl || joinPath(basePath, meta.jsFile) : undefined,
       ...(opts.wasmBinary ? { wasmBinary: opts.wasmBinary } : {}),
+      // Only when the caller fixed the thread count: an engine may be resized up to its pool.
+      ...(!isNode() && isThreadedVariant(variant) && Number.isFinite(Number(opts.threads))
+        ? { pthreadPoolSize: poolSizeFor(recommendedThreads(opts, variant)) } : {}),
       locateFile: function(file) {
         if (file.endsWith(".wasm") || file.endsWith(".worker.js")) {
           return joinPath(basePath, file);
@@ -508,6 +522,8 @@
         && bytes.buffer.byteLength - bytes.byteLength <= 64 * 1024;
       mod.FS.writeFile(target, bytes, { canOwn });
       rawSend("setoption name EvalFile value " + target);
+      // The engine has unpacked it into its own memory; the file would hold 50MB for nothing.
+      try { mod.FS.unlink(target); } catch (_) {}
       return target;
     }
 
@@ -539,10 +555,13 @@
     }
 
     if (opts.autoLoadNNUE !== false) {
-      const downloaded = prefetched ? await prefetched : null;
+      let downloaded = prefetched ? await prefetched : null;
+      // Every reference to the 50MB download has to go for it to be freed.
       prefetched = null;
+      opts.nnuePromise = opts.nnueBytes = opts.wasmBinary = null;
       if (downloaded && downloaded.error) throw downloaded.error;
       await loadNNUE(opts.nnuePath, downloaded && downloaded.bytes);
+      downloaded = null;
       timing("network-installed");
     }
 
@@ -1217,6 +1236,7 @@
           hashMBOverride = data.hashMB;
           reportAssetProgressOverride = data.reportAssetProgress === true;
           const engine = await ensureEngine();
+          publishedAssets = null; // it holds the 50MB network, which the engine has unpacked
           attachForwarder(engine);
           postStartupTiming("engine-created");
           self.postMessage({ type: "inited", variant: engine.variant });

@@ -1,8 +1,8 @@
 diff --git a/src/Makefile b/src/Makefile
-index 9f2f241e..e9241e6d 100644
+index 11803b12..ca1b9879 100644
 --- a/src/Makefile
 +++ b/src/Makefile
-@@ -469,6 +469,10 @@ endif
+@@ -454,6 +454,10 @@ endif
  endif
  endif
  
@@ -13,31 +13,199 @@ index 9f2f241e..e9241e6d 100644
  
  ### ==========================================================================
  ### Section 3. Low-level Configuration
+diff --git a/src/attacks.cpp b/src/attacks.cpp
+index 897d5934..3c30d57b 100644
+--- a/src/attacks.cpp
++++ b/src/attacks.cpp
+@@ -30,8 +30,10 @@ namespace Stockfish::Attacks {
+ 
+ namespace {
+ 
++#ifndef __wasm__
+ std::array<MagicMask, 0x108000> RookTable;      // To store rook attacks
+ std::array<MagicMask, 0x108000> CannonTable;    // To store cannon attacks
++#endif
+ std::array<MagicMask, 0x228>    BishopTable;    // To store bishop attacks
+ std::array<MagicMask, 0x380>    KnightTable;    // To store knight attacks
+ std::array<MagicMask, 0x3E0>    KnightToTable;  // To store by knight attacks
+@@ -41,10 +43,12 @@ std::array<Magic, SQUARE_NB>
+ init_magics(MagicMask table[] IF_NOT_PEXT(, const Bitboard magicsInit[]));
+ 
+ // Initialized at startup in declaration order, the cannon magics reuse the rook masks
++#ifndef __wasm__
+ const std::array<Magic, SQUARE_NB> RookMagics =
+   init_magics<ROOK>(RookTable.data() IF_NOT_PEXT(, RookMagicsInit));
+ const std::array<Magic, SQUARE_NB> CannonMagics =
+   init_magics<CANNON>(CannonTable.data() IF_NOT_PEXT(, RookMagicsInit));
++#endif
+ const std::array<Magic, SQUARE_NB> BishopMagics =
+   init_magics<BISHOP>(BishopTable.data() IF_NOT_PEXT(, BishopMagicsInit));
+ const std::array<Magic, SQUARE_NB> KnightMagics =
+@@ -54,6 +58,36 @@ const std::array<Magic, SQUARE_NB> KnightToMagics =
+ 
+ }
+ 
++#ifdef __wasm__
++namespace {
++// Must come before the tables below, which are built from rook and cannon attacks.
++template<PieceType pt>
++SliderTables init_sliders() {
++    SliderTables t{};
++    for (Square s = SQ_A0; s <= SQ_I9; ++s)
++    {
++        for (unsigned i = 0; i < t.rank[s].size(); ++i)
++        {
++            const Bitboard occupied = Bitboard(i) << (int(rank_of(s)) * FILE_NB + 1);
++            t.rank[s][i]            = sliding_attack<pt>(s, occupied) & rank_bb(s);
++        }
++        for (unsigned i = 0; i < t.file[s].size(); ++i)
++        {
++            Bitboard occupied = 0;
++            for (int r = 0; r < 8; ++r)
++                if (i & (1U << r))
++                    occupied |= make_square(file_of(s), Rank(r + 1));
++            t.file[s][i] = sliding_attack<pt>(s, occupied) & file_bb(s);
++        }
++    }
++    return t;
++}
++}
++
++alignas(64) extern const SliderTables RookSliders   = init_sliders<ROOK>();
++alignas(64) extern const SliderTables CannonSliders = init_sliders<CANNON>();
++#endif
++
+ alignas(64) extern const SquarePairBB LineBB = []() {
+     SquarePairBB t{};
+     for (Square s1 = SQ_A0; s1 <= SQ_I9; ++s1)
+@@ -108,10 +142,12 @@ const Magic& magic(Square s, PieceType pt) {
+ 
+     switch (pt)
+     {
++#ifndef __wasm__
+     case ROOK :
+         return RookMagics[s];
+     case CANNON :
+         return CannonMagics[s];
++#endif
+     case BISHOP :
+         return BishopMagics[s];
+     case KNIGHT :
+@@ -144,9 +180,13 @@ init_magics(MagicMask table[] IF_NOT_PEXT(, const Bitboard magicsInit[])) {
+         // all the attacks for each possible subset of the mask and so is 2 power
+         // the number of 1s of the mask.
+         Magic& m = magics[s];
++#ifdef __wasm__
++        m.mask = lame_leaper_path<pt>(s);
++#else
+         m.mask   = pt == ROOK   ? sliding_attack<pt>(s, 0)
+                  : pt == CANNON ? RookMagics[s].mask
+                                 : lame_leaper_path<pt>(s);
++#endif
+         if (pt != KNIGHT_TO)
+             m.mask &= ~edges;
+ 
+diff --git a/src/attacks.h b/src/attacks.h
+index 61e9f639..18599873 100644
+--- a/src/attacks.h
++++ b/src/attacks.h
+@@ -54,6 +54,13 @@ struct Magic {
+ 
+ #ifdef USE_PEXT
+         return unsigned(pext(occupied, mask, shift));
++#elif defined(__wasm__)
++        // wasm has no 64x64->128 multiply, so a u128 product is a call to __multi3. Every shift
++        // is at least 64, so only the high half of the product is needed.
++        const Bitboard b  = occupied & mask;
++        const u64      lo = u64(b), mlo = u64(magic);
++        const u64      hi = mul_hi64(lo, mlo) + lo * u64(magic >> 64) + u64(b >> 64) * mlo;
++        return unsigned(hi >> (shift - 64));
+ #else
+         return unsigned(((occupied & mask) * magic) >> shift);
+ #endif
+@@ -70,6 +77,39 @@ struct Magic {
+ 
+ const Magic& magic(Square s, PieceType pt);
+ 
++#ifdef __wasm__
++// Rook and cannon attacks as the union of a rank and a file lookup. The magic tables take
++// 34MB and 2 million sliding_attack() calls at startup, and a 128-bit multiply per lookup,
++// which wasm does not have. These take 1MB. Edge squares never change an attack set, so the
++// index is the 7 inner squares of the rank and the 8 inner squares of the file.
++struct SliderTables {
++    std::array<std::array<Bitboard, 1 << 7>, SQUARE_NB> rank;
++    std::array<std::array<Bitboard, 1 << 8>, SQUARE_NB> file;
++};
++extern const SliderTables RookSliders;
++extern const SliderTables CannonSliders;
++
++inline unsigned rank_index(Square s, Bitboard occupied) {
++    // The inner squares of ranks 0-6 are all in the low word, those of ranks 7-9 in the high one
++    const int first = int(rank_of(s)) * FILE_NB + 1;
++    const u64 word  = first < 64 ? u64(occupied) : u64(occupied >> 64);
++    return unsigned(word >> (first & 63)) & 0x7F;
++}
++
++inline unsigned file_index(Square s, Bitboard occupied) {
++    // Ranks 1-8 of the file land on bits 0, 9, ..., 63, and the multiply gathers them in the
++    // top byte. No two partial products share a bit, so nothing carries.
++    const int f     = int(file_of(s));
++    const u64 inner = (u64(occupied) >> (f + 9)) | (u64(occupied >> 64) << (55 - f));
++    return unsigned(((inner & 0x8040201008040201ULL) * 0x0101010101010101ULL) >> 56);
++}
++
++sf_always_inline Bitboard
++slider_attack(const SliderTables& tables, Square s, Bitboard occupied) {
++    return tables.rank[s][rank_index(s, occupied)] | tables.file[s][file_index(s, occupied)];
++}
++#endif
++
+ using SquareBB     = std::array<Bitboard, SQUARE_NB>;
+ using SquarePairBB = std::array<SquareBB, SQUARE_NB>;
+ 
+@@ -288,8 +328,15 @@ sf_always_inline Bitboard attacks_bb(PieceType pt, Square s, Bitboard occupied)
+ 
+     switch (pt)
+     {
++#ifdef __wasm__
++    case ROOK :
++        return slider_attack(RookSliders, s, occupied);
++    case CANNON :
++        return slider_attack(CannonSliders, s, occupied);
++#else
+     case ROOK :
+     case CANNON :
++#endif
+     case BISHOP :
+     case KNIGHT :
+     case KNIGHT_TO :
 diff --git a/src/engine.cpp b/src/engine.cpp
-index d7a27372..c3a418d1 100644
+index e53cb966..cc998bc2 100644
 --- a/src/engine.cpp
 +++ b/src/engine.cpp
-@@ -77,10 +77,19 @@ Engine::Engine(std::optional<std::filesystem::path> path) :
+@@ -77,11 +77,21 @@ Engine::Engine(std::optional<std::filesystem::path> path) :
        }));
  
      options.add(  //
 +#ifdef __EMSCRIPTEN_SINGLE_THREADED__
 +      "Threads", Option(1, 1, 1, [](const Option&) { return std::nullopt; }));
 +#elif defined(__EMSCRIPTEN__)
-+      "Threads", Option(1, 1, 32, [this](const Option&) {
-+          resize_threads();
++      "Threads", Option(1, 1, 32, [this](const Option& o) {
++          if (dirty || threads.num_threads() != usize(o))
++              resize_threads();
 +          return std::nullopt;
 +      }));
 +#else
-       "Threads", Option(1, 1, MaxThreads, [this](const Option&) {
-           resize_threads();
+       "Threads", Option(1, 1, MaxThreads, [this](const Option& o) {
+           if (dirty || threads.num_threads() != usize(o))
+               resize_threads();
            return thread_allocation_information_as_string();
        }));
 +#endif
  
      options.add(  //
        "Hash", Option(16, 1, MaxHashMB, [this](const Option& o) {
-@@ -294,6 +303,52 @@ std::string Engine::visualize() const {
+@@ -297,6 +307,52 @@ std::string Engine::visualize() const {
      return ss.str();
  }
  
@@ -91,7 +259,7 @@ index d7a27372..c3a418d1 100644
  
  std::vector<std::pair<usize, usize>> Engine::get_bound_thread_count_by_numa_node() const {
 diff --git a/src/engine.h b/src/engine.h
-index d8a89f8f..65ffb47e 100644
+index 4811e772..3ac4af23 100644
 --- a/src/engine.h
 +++ b/src/engine.h
 @@ -110,6 +110,7 @@ class Engine {
@@ -140,11 +308,227 @@ index e3bcb3bd..f9ff7614 100644
  #ifdef UNIVERSAL_BINARY
  }  // namespace Stockfish
  
+diff --git a/src/misc.cpp b/src/misc.cpp
+index 9ac54ec4..7dafdad7 100644
+--- a/src/misc.cpp
++++ b/src/misc.cpp
+@@ -636,6 +636,57 @@ void set_console_utf8() {
+ #endif
+ }
+ 
++#ifdef __wasm__
++ZstdFileBuf::ZstdFileBuf(const std::filesystem::path& path) :
++    file(path, std::ios::binary),
++    in(ZSTD_DStreamInSize()),
++    out(ZSTD_DStreamOutSize()),
++    ctx(ZSTD_createDCtx()) {}
++
++ZstdFileBuf::~ZstdFileBuf() { ZSTD_freeDCtx(static_cast<ZSTD_DCtx*>(ctx)); }
++
++usize ZstdFileBuf::decompress(char* dst, usize size) {
++    ZSTD_outBuffer output = {dst, size, 0};
++
++    while (ctx && output.pos < output.size)
++    {
++        if (inPos == inSize)
++        {
++            file.read(in.data(), std::streamsize(in.size()));
++            inPos  = 0;
++            inSize = usize(file.gcount());
++        }
++
++        ZSTD_inBuffer input  = {in.data(), inSize, inPos};
++        const usize   before = output.pos;
++        const usize   ret = ZSTD_decompressStream(static_cast<ZSTD_DCtx*>(ctx), &output, &input);
++        inPos             = input.pos;
++
++        // With no input left, zstd may still hold output it has not flushed
++        if (ZSTD_isError(ret) || (inSize == 0 && output.pos == before))
++            break;
++    }
++
++    return output.pos;
++}
++
++ZstdFileBuf::int_type ZstdFileBuf::underflow() {
++    if (gptr() == egptr())
++        setg(out.data(), out.data(), out.data() + decompress(out.data(), out.size()));
++    return gptr() == egptr() ? traits_type::eof() : traits_type::to_int_type(*gptr());
++}
++
++std::streamsize ZstdFileBuf::xsgetn(char* dst, std::streamsize count) {
++    const std::streamsize buffered = std::min<std::streamsize>(count, egptr() - gptr());
++    std::copy_n(gptr(), buffered, dst);
++    gbump(int(buffered));
++
++    // Large reads skip the buffer: the network's weights go straight to where they stay
++    return buffered == count
++           ? count
++           : buffered + std::streamsize(decompress(dst + buffered, usize(count - buffered)));
++}
++#else
+ std::stringstream read_compressed_nnue(const std::filesystem::path& fpath) {
+     std::stringstream ss;
+ 
+@@ -669,5 +720,6 @@ std::stringstream read_compressed_nnue(const std::filesystem::path& fpath) {
+ 
+     return ss;
+ }
++#endif
+ 
+ }  // namespace Stockfish
+diff --git a/src/misc.h b/src/misc.h
+index 8844aabe..7a05f95f 100644
+--- a/src/misc.h
++++ b/src/misc.h
+@@ -37,6 +37,11 @@
+ #include <type_traits>
+ #include <vector>
+ 
++#ifdef __wasm__
++    #include <fstream>
++    #include <streambuf>
++#endif
++
+ #if !defined(NO_PREFETCH) && (defined(_MSC_VER) || defined(__INTEL_COMPILER))
+     #include <immintrin.h>
+ #endif
+@@ -454,7 +459,7 @@ class PRNG {
+     }
+ };
+ 
+-inline usize mul_hi64(u64 a, usize b) {
++inline u64 mul_hi64(u64 a, u64 b) {
+ #if defined(__GNUC__) && defined(IS_64BIT) && !defined(__wasm__)
+     return (u128(a) * u128(b)) >> 64;
+ #else
+@@ -588,7 +593,34 @@ void move_to_front(std::vector<T>& vec, Predicate pred) {
+ 
+ void set_console_utf8();
+ 
++#ifdef __wasm__
++// Decompresses a zstd file as it is read. The upstream reader below holds the whole network
++// twice more, and wasm memory never shrinks, so a page would keep that peak for good.
++class ZstdFileBuf: public std::streambuf {
++   public:
++    explicit ZstdFileBuf(const std::filesystem::path& path);
++    ~ZstdFileBuf() override;
++    ZstdFileBuf(const ZstdFileBuf&)            = delete;
++    ZstdFileBuf& operator=(const ZstdFileBuf&) = delete;
++
++    bool is_open() const { return file.is_open(); }
++
++   protected:
++    int_type        underflow() override;
++    std::streamsize xsgetn(char* out, std::streamsize count) override;
++
++   private:
++    // Fills up to size bytes; fewer (or none) at the end of the file or on a damaged one
++    usize decompress(char* out, usize size);
++
++    std::ifstream     file;
++    std::vector<char> in, out;
++    usize             inPos = 0, inSize = 0;
++    void*             ctx;
++};
++#else
+ std::stringstream read_compressed_nnue(const std::filesystem::path& fpath);
++#endif
+ }  // namespace Stockfish
+ 
+ #endif  // #ifndef MISC_H_INCLUDED
+diff --git a/src/nnue/network.cpp b/src/nnue/network.cpp
+index 31fe2a2d..eafadfc3 100644
+--- a/src/nnue/network.cpp
++++ b/src/nnue/network.cpp
+@@ -194,7 +194,17 @@ NnueEvalTrace Network::trace_evaluate(const Position&    pos,
+ 
+ 
+ void Network::load_external(const fs::path& dir, const fs::path& evalfilePath, EvalFile& evalFile) {
++#ifdef __wasm__
++    ZstdFileBuf buffer(dir / evalfilePath);
++    if (!buffer.is_open())
++        return;
++
++    // The weights are read over the current network, so if this fails there is none
++    evalFile.current.reset();
++    std::istream stream(&buffer);
++#else
+     std::stringstream stream(read_compressed_nnue(dir / evalfilePath));
++#endif
+ 
+     if (load(stream))
+         evalFile.current = evalfilePath;
+diff --git a/src/nnue/simd.h b/src/nnue/simd.h
+index 615630d8..be885f55 100644
+--- a/src/nnue/simd.h
++++ b/src/nnue/simd.h
+@@ -387,6 +387,14 @@ static_assert(MaxChunkSize == sizeof(vec_t), "MaxChunkSize must equal one vector
+ [[maybe_unused]] static void m128_add_dpbusd_epi32(__m128i& acc, __m128i a, __m128i b) {
+     #if defined(__wasm_relaxed_simd__)
+     acc = wasm_i32x4_relaxed_dot_i8x16_i7x16_add(b, a, acc);
++    #elif defined(__wasm__)
++    // Emscripten expands _mm_maddubs_epi16 into two multiplies and a saturating add, and the
++    // widening after it needs a third multiply. a <= 127, so a pair of products is at most
++    // 2 * 127 * 128 and fits i16 without saturating; pairwise addition then widens it.
++    const __m128i even = wasm_i16x8_mul(wasm_v128_and(a, wasm_i16x8_const_splat(0xFF)),
++                                        wasm_i16x8_shr(wasm_i16x8_shl(b, 8), 8));
++    const __m128i odd  = wasm_i16x8_mul(wasm_u16x8_shr(a, 8), wasm_i16x8_shr(b, 8));
++    acc = wasm_i32x4_add(acc, wasm_i32x4_extadd_pairwise_i16x8(wasm_i16x8_add(even, odd)));
+     #else
+     __m128i product0 = _mm_maddubs_epi16(a, b);
+     product0         = _mm_madd_epi16(product0, _mm_set1_epi16(1));
+diff --git a/src/numa.h b/src/numa.h
+index d725c32d..9adda34c 100644
+--- a/src/numa.h
++++ b/src/numa.h
+@@ -1478,6 +1478,33 @@ class LazyNumaReplicated: public NumaReplicatedBase {
+     }
+ };
+ 
++#ifdef __wasm__
++// A page has one NUMA node and no other process to share memory with, so the object is held
++// and changed in place. The upstream class below needs three copies of it to load a network.
++template<typename T>
++class LazyNumaReplicatedSystemWide {
++   public:
++    LazyNumaReplicatedSystemWide(NumaReplicationContext&, LargePagePtr<T>&& source) :
++        instance(std::move(source)) {}
++
++    const T& operator[](NumaReplicatedAccessToken) const { return *instance; }
++    const T& operator*() const { return *instance; }
++    const T* operator->() const { return instance.get(); }
++
++    std::vector<std::pair<SystemWideSharedConstantAllocationStatus, std::optional<std::string>>>
++    get_status_and_errors() const {
++        return {{SystemWideSharedConstantAllocationStatus::LocalMemory, std::nullopt}};
++    }
++
++    template<typename FuncT>
++    void modify_and_replicate(FuncT&& f) {
++        std::forward<FuncT>(f)(*instance);
++    }
++
++   private:
++    LargePagePtr<T> instance;
++};
++#else
+ // Utilizes shared memory.
+ template<typename T>
+ class LazyNumaReplicatedSystemWide: public NumaReplicatedBase {
+@@ -1607,6 +1634,7 @@ class LazyNumaReplicatedSystemWide: public NumaReplicatedBase {
+         }
+     }
+ };
++#endif
+ 
+ class NumaReplicationContext {
+    public:
 diff --git a/src/position.cpp b/src/position.cpp
-index 35e4290a..5ce45b12 100644
+index 161c27f3..075073cb 100644
 --- a/src/position.cpp
 +++ b/src/position.cpp
-@@ -1280,7 +1280,7 @@ Value Position::detect_chases(int d, int ply) {
+@@ -1716,7 +1716,7 @@ Value Position::detect_chases(int d, int ply) {
  
  // Tests whether the position may end the game by rule 60, insufficient material, draw repetition,
  // perpetual check repetition or perpetual chase repetition that allows a player to claim a game result.
@@ -153,7 +537,7 @@ index 35e4290a..5ce45b12 100644
  
      const auto previous = [this](int d) -> const StateInfo& {
          return stateInfos[(stateIdx - d) & (MAX_HIST - 1)];
-@@ -1313,11 +1313,20 @@ bool Position::rule_judge(Value& result, int ply) {
+@@ -1749,11 +1749,20 @@ bool Position::rule_judge(Value& result, int ply) {
  
                      std::memcpy((void*) this, saved, sizeof(saved));
                      st = &stateInfos[stateIdx];
@@ -174,7 +558,7 @@ index 35e4290a..5ce45b12 100644
                  // 3 folds and 2 fold draws can be judged immediately
                  if (result == VALUE_DRAW || cnt == 2)
                      return true;
-@@ -1350,6 +1359,8 @@ bool Position::rule_judge(Value& result, int ply) {
+@@ -1786,6 +1795,8 @@ bool Position::rule_judge(Value& result, int ply) {
      if (st->rule60 >= 120)
      {
          result = MoveList<ALL>(*this).size() ? VALUE_DRAW : mated_in(ply);
@@ -183,7 +567,7 @@ index 35e4290a..5ce45b12 100644
          return true;
      }
  
-@@ -1404,6 +1415,8 @@ bool Position::rule_judge(Value& result, int ply) {
+@@ -1840,6 +1851,8 @@ bool Position::rule_judge(Value& result, int ply) {
                  if (moves.size() == 0)
                  {
                      result = mated_in(ply);
@@ -192,7 +576,7 @@ index 35e4290a..5ce45b12 100644
                      return true;
                  }
                  for (const auto& move : moves)
-@@ -1416,6 +1429,8 @@ bool Position::rule_judge(Value& result, int ply) {
+@@ -1852,6 +1865,8 @@ bool Position::rule_judge(Value& result, int ply) {
                  }
              }
              result = VALUE_DRAW;
@@ -202,7 +586,7 @@ index 35e4290a..5ce45b12 100644
          }
      }
 diff --git a/src/position.h b/src/position.h
-index bec2f191..43e5267d 100644
+index 5864482a..023e97d2 100644
 --- a/src/position.h
 +++ b/src/position.h
 @@ -71,6 +71,15 @@ struct PositionSetError: std::runtime_error {
@@ -221,7 +605,7 @@ index bec2f191..43e5267d 100644
  // Position class stores information regarding the board representation as
  // pieces, side to move, hash keys, etc. Important methods are
  // do_move() and undo_move(), used by the search to update node info when
-@@ -148,7 +157,7 @@ class Position {
+@@ -154,7 +163,7 @@ class Position {
      // Other properties of the position
      Color side_to_move() const;
      int   game_ply() const;
@@ -231,10 +615,10 @@ index bec2f191..43e5267d 100644
      u16   chased(Color c);
      Value major_material(Color c) const;
 diff --git a/src/thread.cpp b/src/thread.cpp
-index 2acff09d..699ac530 100644
+index e9ecf5a0..b3453de4 100644
 --- a/src/thread.cpp
 +++ b/src/thread.cpp
-@@ -53,28 +53,38 @@ Thread::Thread(Search::SharedState&                   sharedState,
+@@ -52,28 +52,38 @@ Thread::Thread(Search::SharedState&                   sharedState,
                 OptionalThreadToNumaNodeBinder         binder) :
      idx(n),
      idxInNuma(numaN),
@@ -275,7 +659,7 @@ index 2acff09d..699ac530 100644
  }
  
  
-@@ -85,8 +95,10 @@ Thread::~Thread() {
+@@ -84,8 +94,10 @@ Thread::~Thread() {
      assert(!searching);
  
      exit = true;
@@ -286,7 +670,7 @@ index 2acff09d..699ac530 100644
  }
  
  // Wakes up the thread that will start the search
-@@ -98,18 +110,24 @@ void Thread::start_searching() {
+@@ -97,18 +109,24 @@ void Thread::start_searching() {
  // Clears the histories for the thread worker (usually before a new game)
  void Thread::clear_worker() {
      assert(worker != nullptr);
@@ -312,7 +696,7 @@ index 2acff09d..699ac530 100644
      {
          std::unique_lock<std::mutex> lk(mutex);
          cv.wait(lk, [&] { return !searching; });
-@@ -117,6 +135,9 @@ void Thread::run_custom_job(std::function<void()> f) {
+@@ -116,6 +134,9 @@ void Thread::run_custom_job(std::function<void()> f) {
          searching = true;
      }
      cv.notify_one();
@@ -322,7 +706,7 @@ index 2acff09d..699ac530 100644
  }
  
  void Thread::ensure_network_replicated() { worker->ensure_network_replicated(); }
-@@ -177,6 +198,7 @@ void ThreadPool::set(const NumaConfig&                           numaConfig,
+@@ -176,6 +197,7 @@ void ThreadPool::set(const NumaConfig&                           numaConfig,
          // This is undesirable, and so the default behaviour (i.e. when the user does not
          // change the NumaConfig UCI setting) is to not bind the threads to processors
          // unless we know for sure that we span NUMA nodes and replication is required.
@@ -330,7 +714,7 @@ index 2acff09d..699ac530 100644
          const std::string numaPolicy(sharedState.options["NumaPolicy"]);
          const bool        doBindThreads = [&]() {
              if (numaPolicy == "none")
-@@ -188,6 +210,9 @@ void ThreadPool::set(const NumaConfig&                           numaConfig,
+@@ -187,6 +209,9 @@ void ThreadPool::set(const NumaConfig&                           numaConfig,
              // numaPolicy == "system", or explicitly set by the user
              return true;
          }();
@@ -389,7 +773,7 @@ index f280ca22..cee80ccc 100644
          auto start_routine = [](void* ptr) -> void* {
              auto f = reinterpret_cast<ThreadCallableBase*>(ptr);
 diff --git a/src/uci.cpp b/src/uci.cpp
-index 91155c00..03f02b51 100644
+index 286bc7d4..b4d93fb2 100644
 --- a/src/uci.cpp
 +++ b/src/uci.cpp
 @@ -88,6 +88,12 @@ void UCIEngine::init_search_update_listeners() {
@@ -422,7 +806,7 @@ index 91155c00..03f02b51 100644
          else if (token == "eval")
              engine.trace_eval();
          else if (token == "compiler")
-@@ -180,7 +189,11 @@ void UCIEngine::loop() {
+@@ -170,7 +179,11 @@ void UCIEngine::loop() {
              sync_cout << "Unknown command: '" << cmd << "'. Type help for more information."
                        << sync_endl;
  

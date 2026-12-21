@@ -140,16 +140,10 @@ async function main() {
   if (!entries.includes("hello.txt")) throw new Error("FS readdir missing hello.txt");
   await engine.unlink("/tmp/hello.txt");
 
-  // Native utility command parity: export_net
-  const exportPath = "/tmp/exported.nnue";
-  try { await engine.unlink(exportPath); } catch (_) {}
-  engine.postMessage(`export_net ${exportPath}`);
-  const exported = await waitForFile(engine, exportPath, 120000);
-  if (!(exported instanceof Uint8Array) || exported.length < 1024) {
-    throw new Error(`export_net produced invalid file (${exported && exported.length})`);
+  // The engine unpacks the network into its own memory; the 50MB file must not stay behind.
+  if ((await engine.readdir("/")).includes("pikafish.nnue")) {
+    throw new Error("The network file was kept after the engine loaded it");
   }
-  console.log(`export_net ok (${exported.length} bytes)`);
-  await engine.unlink(exportPath);
 
   // Native utility command parity: bench
   // Use a very small depth for quick runtime.

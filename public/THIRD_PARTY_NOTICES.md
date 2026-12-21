@@ -5,12 +5,12 @@ Web Xiangqi bundles browser engine artifacts built from Pikafish, a UCI Xiangqi 
 ## Pikafish
 
 - Upstream source: https://github.com/official-pikafish/Pikafish
-- Source revision used by the default build script: `908ef41bfba45b56c3379cbf8e4d88058fcb02aa`
+- Source revision used by the default build script: `4164e49b3bbe2968d296e49233cb6e877829a39c`
 - Upstream license text included with this distribution: `Pikafish-Copying.txt`
 - Bundled engine artifacts: `pikafish.js`, `pikafish-core*.js`, `pikafish-core*.wasm`, and `pikafish.nnue`
 - Network (`pikafish.nnue`): the `master-net` release of https://github.com/official-pikafish/Networks, 50,308,806 bytes, SHA-256 `071aefc0730e124876a97609a4a75624d62fa5d3155858c9646a1a8272e9e458`
 
-The corresponding source for the bundled engine artifacts is the pinned Pikafish revision above, plus this repository's `patches/pikafish-wasm.patch`, `templates/emscripten/`, `templates/pikafish.js`, and `scripts/build-pikafish.sh`.
+The corresponding source for the bundled engine artifacts is the pinned Pikafish revision above, plus this repository's `patches/pikafish-wasm.patch`, `patches/pikafish.profdata`, `templates/emscripten/`, `templates/pikafish.js`, and `scripts/build-pikafish.sh`.
 
 To rebuild the distributed browser engine artifacts from source:
 

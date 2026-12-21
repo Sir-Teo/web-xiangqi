@@ -28,7 +28,7 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5199/web-xiangqi/';
         } }), { headers: url.searchParams.has('size') ? { 'content-length': url.searchParams.get('size') } : {} });
       };
       const writes = [];
-      let filesystem;
+      let filesystem, stored;
       const engine = await window.Pikafish({
         basePath, variant: 'single-simd', autoLoadNNUE: false, threads: 1, hashMB: 16,
         onAssetProgress() {},
@@ -39,7 +39,7 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5199/web-xiangqi/';
           filesystem.writeFile = (path, bytes, options) => {
             write(path, bytes, options);
             if (path !== '/pikafish.nnue') return;
-            const stored = filesystem.lookupPath(path).node.contents;
+            stored = filesystem.lookupPath(path).node.contents;
             writes.push({ shared: stored.buffer === bytes.buffer, inputCapacity: bytes.buffer.byteLength,
               storedCapacity: stored.buffer.byteLength, length: stored.length,
               intact: stored.every((byte, index) => byte === network[index]) });
@@ -53,12 +53,14 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5199/web-xiangqi/';
         }
         await engine.loadNNUE(network);
         network[0] ^= 255;
-        const callerIsolated = filesystem.lookupPath('/pikafish.nnue').node.contents[0] !== network[0];
+        const callerIsolated = stored[0] !== network[0];
         network[0] ^= 255;
+        // The engine keeps its own unpacked copy, so the file must not stay.
+        const fileRemoved = !filesystem.readdir('/').includes('pikafish.nnue');
         await engine.uci(); await engine.isReady();
         const bestmove = engine.waitForLine(/^bestmove /, { timeoutMs: 30000 });
         engine.postMessage('position startpos'); engine.postMessage('go depth 1');
-        return { writes, callerIsolated, bestmove: await bestmove };
+        return { writes, callerIsolated, fileRemoved, bestmove: await bestmove };
       } finally { await engine.terminate(); window.fetch = originalFetch; }
     }, base);
     const [exact, encoded, unknown, caller] = result.writes;
@@ -67,6 +69,7 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5199/web-xiangqi/';
     assert.equal(unknown.shared, false, 'An oversized growth buffer must not become permanent filesystem storage');
     assert.equal(unknown.storedCapacity, unknown.length);
     assert.equal(caller.shared, false); assert.equal(result.callerIsolated, true, 'Caller mutations must not change the loaded file');
+    assert.equal(result.fileRemoved, true, 'The network file stayed in memory after loading');
     assert.ok(result.writes.every(write => write.intact), 'Every loaded file must contain the complete network');
     assert.match(result.bestmove, /^bestmove [a-i][0-9][a-i][0-9]/);
     assert.deepEqual(errors, []);

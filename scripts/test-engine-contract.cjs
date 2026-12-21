@@ -80,7 +80,7 @@ function checkCore(dir, core, expectedPool) {
     fail(`${where}: does not honour Module["wasmBinary"]; check INCOMING_MODULE_JS_API in templates/emscripten/wasm-makefile.mk`);
   }
 
-  const poolMatch = source.match(/pthreadPoolSize\s*=\s*(\d+)/);
+  const poolMatch = source.match(/pthreadPoolSize\s*=\s*(?:Module\[["']pthreadPoolSize["']\]\s*\|\|\s*)?(\d+)/);
 
   if (!core.threaded) {
     // The non-isolated fallback (e.g. GitHub Pages) must be single-threaded.

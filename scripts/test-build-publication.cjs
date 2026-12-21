@@ -24,7 +24,7 @@ function fixture() {
   fs.copyFileSync(path.join(__dirname, 'write-engine-manifest.cjs'), path.join(root, 'scripts/write-engine-manifest.cjs'));
   for (const [name, content] of Object.entries({
     'templates/pikafish.js': wrapper, 'templates/emscripten/wasm-makefile.mk': '',
-    'templates/emscripten/pre.js': '', '.deps/pikafish/src/main.cpp': 'extern "C" void command',
+    'templates/emscripten/pre.js': '', 'patches/pikafish.profdata': 'profile', '.deps/pikafish/src/main.cpp': 'extern "C" void command',
     '.deps/pikafish/src/pikafish.nnue': 'upstream network', 'public/pikafish.nnue': 'pinned network',
     'public/THIRD_PARTY_NOTICES.md': 'notices', 'public/Pikafish-Copying.txt': 'license',
   })) fs.writeFileSync(path.join(root, name), content);

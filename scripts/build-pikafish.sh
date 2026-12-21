@@ -6,7 +6,7 @@ UPSTREAM_DIR="${PIKAFISH_UPSTREAM_DIR:-$ROOT/.deps/pikafish}"
 UPSTREAM_URL="${PIKAFISH_UPSTREAM_URL:-https://github.com/official-pikafish/Pikafish}"
 # Keep CI/CD reproducible. Update this only after refreshing
 # patches/pikafish-wasm.patch and public/pikafish.nnue together.
-UPSTREAM_REF="${PIKAFISH_UPSTREAM_REF:-908ef41bfba45b56c3379cbf8e4d88058fcb02aa}"
+UPSTREAM_REF="${PIKAFISH_UPSTREAM_REF:-4164e49b3bbe2968d296e49233cb6e877829a39c}"
 EMSDK_DIR="${EMSDK_DIR:-$ROOT/.deps/emsdk}"
 DIST_DIR="$ROOT/dist"
 PUBLIC_DIR="$ROOT/public"
@@ -53,6 +53,9 @@ git -C "$UPSTREAM_DIR" clean -fdx
 mkdir -p "$UPSTREAM_DIR/src/emscripten"
 cp "$ROOT/templates/emscripten/wasm-makefile.mk" "$UPSTREAM_DIR/src/emscripten/wasm-makefile.mk"
 cp "$ROOT/templates/emscripten/pre.js" "$UPSTREAM_DIR/src/emscripten/pre.js"
+# Which code is hot, recorded by scripts/train-engine-profile.cjs. Rerun it after changing the
+# upstream revision or the patch: a stale profile still builds, but functions that changed lose it.
+cp "$ROOT/patches/pikafish.profdata" "$UPSTREAM_DIR/src/emscripten/pikafish.profdata"
 
 has_text() {
   local needle="$1"

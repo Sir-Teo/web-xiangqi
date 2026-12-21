@@ -30,7 +30,7 @@ const MB = 1024 * 1024;
       self.PikafishCoreSingleSimd = async () => {
         const files = new Map();
         return { ccall() {}, FS: {
-          unlink: path => files.delete(path), writeFile: (path, bytes) => files.set(path, bytes),
+          unlink: path => files.delete(path), writeFile: (path, bytes) => { files.set(path, bytes); files.set('/last-written', bytes); },
           readFile: path => files.get(path),
         } };
       };
@@ -68,7 +68,8 @@ const MB = 1024 * 1024;
         url.searchParams.set('length', length);
         if (declared !== null) url.searchParams.set('declared', declared);
         await window.__engine.loadNNUE(url.href);
-        const bytes = await window.__engine.readFile('/pikafish.nnue');
+        // The wrapper removes the network's file after loading; the fake core keeps a copy.
+        const bytes = await window.__engine.readFile('/last-written');
         return { events: window.__progress, length: bytes.length, intact: bytes.every(byte => byte === 7) };
       }, { length, declared });
       assert.equal(result.length, length);

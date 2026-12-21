@@ -42,6 +42,11 @@ WASM_DEFAULT_PTHREAD_STACK_SIZE ?= $(WASM_STACK_SIZE)
 WASM_PTHREAD_POOL_SIZE ?= 12
 WASM_ENABLE_LTO ?= yes
 WASM_DISABLE_RTTI ?= yes
+# use: optimise with the checked-in profile. generate: instrument, to record a new one.
+WASM_PGO ?= use
+ifeq ($(filter $(WASM_PGO),use generate no),)
+$(error WASM_PGO must be use, generate or no)
+endif
 
 # Direct make invocations must not silently turn a typo into a debug build or
 # disable an optimization. Keep the accepted values aligned with the wrapper.
@@ -77,7 +82,11 @@ EM_LDFLAGS += -s NO_FILESYSTEM=0
 EM_LDFLAGS += -s MODULARIZE=1
 EM_LDFLAGS += -s EXPORT_NAME=\"$(WASM_EXPORT_NAME)\"
 EM_LDFLAGS += -sEXPORTED_RUNTIME_METHODS=['ccall','FS']
+ifeq ($(WASM_PGO),generate)
+EM_LDFLAGS += -sEXPORTED_FUNCTIONS=['_main','_command','___llvm_profile_write_file']
+else
 EM_LDFLAGS += -sEXPORTED_FUNCTIONS=['_main','_command']
+endif
 # Emscripten's default list (src/settings.js) plus the two templates/pikafish.js passes, which
 # 6.0.2 dropped from it. Without mainScriptUrlOrBlob pthread workers load `undefined` and the
 # threaded core never answers `readyok`.
@@ -100,7 +109,8 @@ else
 EM_CXXFLAGS += -pthread -Wno-pthreads-mem-growth
 EM_LDFLAGS += -pthread -Wno-pthreads-mem-growth
 EM_LDFLAGS += -s DEFAULT_PTHREAD_STACK_SIZE=$(WASM_DEFAULT_PTHREAD_STACK_SIZE)
-EM_LDFLAGS += -s PTHREAD_POOL_SIZE=$(WASM_PTHREAD_POOL_SIZE)
+# A JS expression: the wrapper asks for fewer workers when the engine will run few threads.
+EM_LDFLAGS += -s 'PTHREAD_POOL_SIZE=Module["pthreadPoolSize"]||$(WASM_PTHREAD_POOL_SIZE)'
 endif
 
 ifeq ($(WASM_PROFILE),release)
@@ -109,6 +119,14 @@ EM_LDFLAGS += -O3 -s ASSERTIONS=0
 ifneq ($(filter 1 yes true,$(WASM_ENABLE_LTO)),)
 EM_CXXFLAGS += -flto
 EM_LDFLAGS += -flto
+endif
+ifeq ($(WASM_PGO),use)
+EM_CXXFLAGS += -fprofile-use=emscripten/pikafish.profdata
+EM_LDFLAGS += -fprofile-use=emscripten/pikafish.profdata
+endif
+ifeq ($(WASM_PGO),generate)
+EM_CXXFLAGS += -fprofile-generate
+EM_LDFLAGS += -fprofile-generate
 endif
 else
 EM_CXXFLAGS += -g

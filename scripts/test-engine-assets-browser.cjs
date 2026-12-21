@@ -20,7 +20,7 @@ const hash = bytes => createHash('sha256').update(bytes).digest('hex');
         return { ccall(_name, _return, _types, [command]) {
           if (command === 'uci') options.listener('uciok');
           if (command === 'isready') options.listener('readyok');
-        }, FS: { unlink: name => files.delete(name), writeFile: (name, bytes) => files.set(name, bytes), readFile: name => files.get(name) } };
+        }, FS: { unlink: name => files.delete(name), writeFile: (name, bytes) => { files.set(name, bytes); files.set('/last-written', bytes); }, readFile: name => files.get(name) } };
       };`),
       'pikafish-core-single.wasm': Buffer.from([version, 2, 3]),
       'pikafish.nnue': Buffer.from([netVersion, 7, 9, 11]),
@@ -48,13 +48,16 @@ const hash = bytes => createHash('sha256').update(bytes).digest('hex');
     const boot = () => page.evaluate(async () => {
       const timings = [];
       window.engine = await window.Pikafish.createWorkerEngine({ variant: 'single', allowSIMD: false, threads: 1, hashMB: 16, onStartupTiming: event => timings.push(event) });
-      const bytes = Array.from(await window.engine.readFile('/pikafish.nnue'));
+      // The wrapper removes the network's file once the engine has it, so the fake core keeps a copy.
+      const bytes = Array.from(await window.engine.readFile('/last-written'));
+      const leftover = Array.from(await window.engine.readFile('/pikafish.nnue') || []);
       await window.engine.terminate();
-      return { bytes, timings };
+      return { bytes, leftover, timings };
     });
     await page.goto(url);
     const cold = await boot();
     assert.deepEqual(cold.bytes, [1, 7, 9, 11]);
+    assert.deepEqual(cold.leftover, [], 'The network file stayed in the engine\'s memory after loading');
     const phases = Object.fromEntries(cold.timings.map(event => [event.phase, event.elapsedMs]));
     for (const phase of ['manifest-ready', 'core-download-ready', 'core-start', 'core-ready', 'weights-ready', 'network-installed', 'engine-created']) assert.ok(Number.isFinite(phases[phase]), phase);
     assert.ok(phases['core-ready'] < phases['weights-ready'], 'Core initialization did not overlap weights download');

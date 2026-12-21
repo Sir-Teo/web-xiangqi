@@ -21,6 +21,7 @@ const scripts = [
   'test-navigation-analysis-cache-browser.cjs',
   'test-engine-assets-browser.cjs',
   'test-warm-engine-browser.cjs',
+  'test-engine-pool-browser.cjs',
   'test-virtual-moves-browser.cjs',
   'test-background-storage-browser.cjs',
   'test-deep-storage-worker-browser.cjs',
