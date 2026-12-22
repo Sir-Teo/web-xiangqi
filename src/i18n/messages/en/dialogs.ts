@@ -111,7 +111,7 @@ export const dialogs = {
     'dlg.lessons.hideHint': 'Hide hint',
     'dlg.lessons.showHint': 'Show hint',
     'dlg.lessons.next': 'Next lesson',
-    'dlg.lessons.allDone': 'You have completed all nine exercises. Revisit any lesson to practice again.',
+    'dlg.lessons.allDone': 'You have completed every exercise. Revisit any lesson to practice again.',
     'dlg.lessons.back': 'Back to your board',
 
 

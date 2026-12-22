@@ -111,7 +111,7 @@ export const dialogs: AreaTranslation<typeof source> = {
     'dlg.lessons.hideHint': 'Ẩn gợi ý',
     'dlg.lessons.showHint': 'Xem gợi ý',
     'dlg.lessons.next': 'Bài tiếp theo',
-    'dlg.lessons.allDone': 'Bạn đã hoàn thành cả chín bài tập. Hãy mở lại bài bất kỳ để luyện thêm.',
+    'dlg.lessons.allDone': 'Bạn đã hoàn thành tất cả bài tập. Hãy mở lại bài bất kỳ để luyện thêm.',
     'dlg.lessons.back': 'Quay lại bàn cờ',
 
 

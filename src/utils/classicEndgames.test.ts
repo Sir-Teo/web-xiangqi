@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLASSIC_ENDGAMES } from './classicEndgames';
+import { CLASSIC_ENDGAMES, ENDGAME_LEVELS } from './classicEndgames';
 import { describeFenProblem } from './positionSetup';
 import { hasAnyLegalMove, isInCheck, parseFenBoard } from './xiangqi';
 
@@ -16,6 +16,21 @@ describe('classic endgames', () => {
             const board = parseFenBoard(endgame.fen);
             expect(isInCheck(board, 'b'), `${endgame.id}: Black is not already in check`).toBe(false);
             expect(hasAnyLegalMove(board, 'w'), endgame.id).toBe(true);
+        }
+    });
+
+    it('lists the levels in order, each with wins and draws', () => {
+        const order = CLASSIC_ENDGAMES.map((endgame) => ENDGAME_LEVELS.indexOf(endgame.level));
+        expect(order).toEqual([...order].sort((a, b) => a - b));
+        for (const level of ENDGAME_LEVELS) {
+            const goals = CLASSIC_ENDGAMES.filter((endgame) => endgame.level === level).map((endgame) => endgame.goal);
+            expect(new Set(goals), level).toEqual(new Set(['win', 'draw']));
+        }
+    });
+
+    it('shows each position and each name once', () => {
+        for (const field of ['fen', 'name', 'chinese'] as const) {
+            expect(new Set(CLASSIC_ENDGAMES.map((endgame) => endgame[field])).size, field).toBe(CLASSIC_ENDGAMES.length);
         }
     });
 

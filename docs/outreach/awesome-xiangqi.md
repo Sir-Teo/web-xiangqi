@@ -42,7 +42,7 @@ Shorter, if the maintainer prefers one line like the `xiangqi-setup` entry:
 > WebAssembly, so nothing is computed on a server and no account is needed).
 > It covers what a player does after a game: several engine lines with
 > win/draw/loss odds, a review with each side's accuracy and the key moments,
-> puzzles built from your own reviewed mistakes, and eleven classic endgames to
+> puzzles built from your own reviewed mistakes, and 32 classic endgames to
 > play out against the engine. It imports PGN, XQF (XQStudio), DhtmlXQ, FEN and
 > CCBridge CBR/CBL files, and reads and writes WXF or Chinese notation. The
 > menus are in English, Simplified and Traditional Chinese and Vietnamese, and
