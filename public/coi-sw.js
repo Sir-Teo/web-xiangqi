@@ -1,7 +1,8 @@
 /**
  * Adds COOP/COEP headers for hosts (GitHub Pages) that cannot send them, so the page is
- * cross-origin isolated and can run the threaded engine. Network first; a cached copy is
- * served only when the network is unreachable. If this worker is absent, the app runs single-threaded.
+ * cross-origin isolated and can run the threaded engine. Content-hashed files come from the stored
+ * build; everything else is network first, with a cached copy only when the network is unreachable.
+ * If this worker is absent, the app runs single-threaded.
  *
  * Offline, it serves the whole build, stored when the worker installs, so a panel or dialog never
  * opened online still opens offline.
@@ -185,12 +186,28 @@ function isListed(key) {
 /** The build's copy first (complete, so the page and its chunks match), then what the page loaded, then an older build's. */
 async function cachedCopy(request) {
     const key = offlineKey(request);
-    const names = [BUILD_CACHE, OFFLINE_CACHE, ...(await buildCacheNames()).reverse()].filter(Boolean);
-    for (const cacheName of names) {
-        const hit = await caches.match(key, { ...MATCH, cacheName });
+    for (const cacheName of [BUILD_CACHE, OFFLINE_CACHE]) {
+        const hit = cacheName && await caches.match(key, { ...MATCH, cacheName });
         if (hit) return hit;
     }
-    return null;
+    return matchOtherBuilds(key);
+}
+
+/**
+ * A stored copy of a hashed file cannot be out of date, and hosts such as GitHub Pages let the
+ * browser's own cache expire after ten minutes, so asking first would cost a round trip per file.
+ */
+async function cacheFirst(event) {
+    let cached = null;
+    try {
+        cached = await cachedCopy(event.request);
+    } catch (_) { /* no Cache Storage: use the network */ }
+    return cached ? isolated(cached) : networkFirst(event);
+}
+
+function isHashedFile(request, url) {
+    const scope = self.registration.scope;
+    return url.href.startsWith(scope) && HASHED.test(url.href.slice(scope.length)) && !request.headers.has('range');
 }
 
 async function networkFirst(event) {
@@ -325,5 +342,5 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    event.respondWith(networkFirst(event));
+    event.respondWith(isHashedFile(request, url) ? cacheFirst(event) : networkFirst(event));
 });

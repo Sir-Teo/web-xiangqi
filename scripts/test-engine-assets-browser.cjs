@@ -45,15 +45,21 @@ const hash = bytes => createHash('sha256').update(bytes).digest('hex');
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     const expected = [];
     const expectRejection = pattern => { expected.push(pattern); return pattern; };
-    const boot = () => page.evaluate(async () => {
+    const boot = (manifestResponse = 'none') => page.evaluate(async manifestResponse => {
       const timings = [];
-      window.engine = await window.Pikafish.createWorkerEngine({ variant: 'single', allowSIMD: false, threads: 1, hashMB: 16, onStartupTiming: event => timings.push(event) });
+      const given = {
+        none: () => undefined,
+        page: () => fetch('/engine-assets.json'),
+        failed: () => Promise.reject(new Error('offline')),
+        refused: () => Promise.resolve(new Response('', { status: 503 })),
+      }[manifestResponse]();
+      window.engine = await window.Pikafish.createWorkerEngine({ manifestResponse: given, variant: 'single', allowSIMD: false, threads: 1, hashMB: 16, onStartupTiming: event => timings.push(event) });
       // The wrapper removes the network's file once the engine has it, so the fake core keeps a copy.
       const bytes = Array.from(await window.engine.readFile('/last-written'));
       const leftover = Array.from(await window.engine.readFile('/pikafish.nnue') || []);
       await window.engine.terminate();
       return { bytes, leftover, timings };
-    });
+    }, manifestResponse);
     await page.goto(url);
     const cold = await boot();
     assert.deepEqual(cold.bytes, [1, 7, 9, 11]);
@@ -68,6 +74,12 @@ const hash = bytes => createHash('sha256').update(bytes).digest('hex');
     assert.deepEqual((await boot()).bytes, cold.bytes);
     assert.equal(requests.filter(r => r.name === 'engine-assets.json').length, 1, 'Returning visits must refresh the manifest');
     assert.equal(requests.filter(r => r.search.includes('pikafish-sha256')).length, 0, 'Warm boot fetched cached engine bodies');
+    // The app asks for the manifest beside the wrapper; the worker asks only if that did not work.
+    for (const given of ['page', 'failed', 'refused']) {
+      requests.length = 0;
+      assert.deepEqual((await boot(given)).bytes, cold.bytes);
+      assert.equal(requests.filter(r => r.name === 'engine-assets.json').length, 1, `A manifest from the page (${given}) must be asked for once in all`);
+    }
     // Corrupt one persistent body: reject it, remove it, then repair on retry.
     await page.evaluate(async () => {
       const name = (await caches.keys()).find(key => key.startsWith('pikafish-weights-sha256-v1-'));

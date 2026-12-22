@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useLayoutEffect, useRef } from 'react';
 import type React from 'react';
 import { logDiagnosticWarning } from '../utils/diagnostics';
 import type { ShareLinkNotice, WorkspaceMode } from '../utils/appUiTypes';
@@ -116,8 +116,9 @@ export function useGameImports(deps: GameImportsDeps) {
     }
     void readMoveLineFile(file);
   }, [cancelDirectImport, readMoveLineFile, setMoveLineError, setMoveLineFileDragActive, t]);
-  // The reader's language for a link's notice, which may arrive after the catalogue loads.
-  useEffect(() => {
+  // A layout effect, so the shared position is the first one painted: a passive effect runs after
+  // the paint, and the board flashed the starting position first.
+  useLayoutEffect(() => {
     if (shareLinkLoadedRef.current || typeof window === 'undefined') return;
     shareLinkLoadedRef.current = true;
     // Most visits carry no shared game: the reader below loads only for one that does.

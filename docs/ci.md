@@ -107,7 +107,7 @@ hardware.
 
 ## Deployment
 
-The deploy builds all four engine variants only when the exact engine cache key
+The deploy builds all six engine variants only when the exact engine cache key
 (platform, emsdk, build scripts, templates, patches, weights) is missing — a
 cold build takes about five minutes. It then regenerates the asset manifest,
 builds the app and publishes `dist/`. Re-run it from the workflow's

@@ -1,5 +1,8 @@
 # Next milestone — December 11, 2026
 
+> A dated plan, with its status as of December 12. The engine has been rebuilt since; current figures
+> are in [engine-build.md](engine-build.md), and how the app works now in [architecture.md](architecture.md).
+
 **Recommendation: “Strong core, every language, a reason to come back.”**
 Make the engine fast and current, make the app fully Chinese and Vietnamese,
 make review trustworthy, and give players a daily practice habit. Clear the

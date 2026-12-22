@@ -41,8 +41,17 @@ async function command(page, label) {
         // A new page consumes only the URL; it has no in-memory study to fall back to.
         const recipient = await context.newPage();
         recipient.on('pageerror', error => errors.push(error.message));
+        // Every position the board shows, from the first: a link must not flash the starting one.
+        await recipient.addInitScript(() => {
+          window.__fens = [];
+          new MutationObserver(() => {
+            const fen = document.querySelector('.bottombar-fen')?.getAttribute('title');
+            if (fen && fen !== window.__fens.at(-1)) window.__fens.push(fen);
+          }).observe(document, { subtree: true, childList: true, attributes: true });
+        });
         await recipient.goto(copied);
         await recipient.getByRole('button', { name: "Keep the link's game", exact: true }).click();
+        assert.deepEqual(await recipient.evaluate(() => window.__fens), [fen], 'The board showed another position before the shared one');
         await recipient.keyboard.press('t');
         await recipient.waitForFunction(note => document.querySelector('[data-testid="move-comment-input"]')?.value === note, study[0].comment);
         assert.equal(await recipient.getByTestId('move-comment-input').inputValue(), study[0].comment);

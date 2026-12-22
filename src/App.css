@@ -60,8 +60,8 @@ body.resizing * {
   border: 1px solid var(--border-subtle);
   background: var(--bg-panel);
   box-shadow: var(--shadow-md);
-  -webkit-backdrop-filter: blur(24px);
-  backdrop-filter: blur(24px);
+  /* No backdrop-filter: only the plain page background is behind a panel, so a blur cannot be seen,
+     and it more than doubled the cost of drawing each move. */
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -4060,8 +4060,6 @@ summary:active {
     min-height: calc(56px + env(safe-area-inset-bottom));
     height: auto;
     background: rgba(13, 17, 23, 0.92);
-    -webkit-backdrop-filter: blur(24px);
-    backdrop-filter: blur(24px);
     border-top: 1px solid var(--border-subtle);
     z-index: 30;
     padding-bottom: env(safe-area-inset-bottom);
@@ -5442,8 +5440,6 @@ summary:active {
   top: 0;
   z-index: 4;
   background: linear-gradient(180deg, rgba(5, 5, 5, 0.95), rgba(5, 5, 5, 0.76));
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
 }
 
 .left .panel-content,

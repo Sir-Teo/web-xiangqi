@@ -124,15 +124,17 @@ interval, not per line.
 - **Caching and offline.** `engine-assets.json` lists hashes for the JS, WASM
   and NNUE; the wrapper verifies them and reuses Cache Storage copies. Cores
   are cached per build, the NNUE by its SHA-256, so a core-only rebuild does
-  not download the 50MB network again.
+  not download the 50MB network again. The page asks for the manifest while the
+  wrapper loads and hands it to the worker, which asks itself only if that failed.
   The build writes `build-files.json` (every file but the engine, which loads
   only on request, plus a hash of their contents) and fills the same list into
-  `dist/coi-sw.js`, so each deploy changes the worker. It stays network-first,
-  but stores the whole build in `web-xiangqi-build-<hash>` once active (an
-  update stores it before taking over), keeps the previous build for tabs
-  still running it, and serves from there when offline. So every lazy panel,
-  dialog and language opens offline after one visit
-  (`npm run test:offline:browser`). Storing never fails the install. The
+  `dist/coi-sw.js`, so each deploy changes the worker. It stores the whole build
+  in `web-xiangqi-build-<hash>` once active (an update stores it before taking
+  over) and keeps the previous build for tabs still running it. Files under
+  `assets/` have their hash in their name, so a stored one is served without
+  asking the network; pages and everything else are network-first, so a deploy
+  shows on the next visit. Every lazy panel, dialog and language opens offline
+  after one visit (`npm run test:offline:browser`). Storing never fails the install. The
   weights are prefetched when idle on fast, unmetered links, and
   `navigator.storage.persist()` is requested once ready.
 - **Opening files and shares.** The manifest's `file_handlers` (`.pgn`, `.fen`,
@@ -293,7 +295,9 @@ scores (30000 − plies) are shown as forced results, not centipawns.
   `get()` at once after its first `load()`, and the export, library, review and
   import-reader modules are fetched when the browser is idle after first paint.
   A shared link's reader (`utils/sharedLinkPlan.ts`) loads before the first
-  render only when the address holds a game (`mayHoldSharedGame`). The book and
+  render only when the address holds a game (`mayHoldSharedGame`), and
+  `useGameImports` applies the link in a layout effect, so the shared position
+  is the first one painted (`scripts/test-unicode-share-browser.cjs`). The book and
   explorer cards and the phone's board menu are lazy as well.
 - Action modules: `hooks/useLazyActions.ts` binds a `*Actions.ts` module's
   functions, each taking a context first, to stable handlers. The hook keeps
@@ -345,6 +349,8 @@ against the engine; never engine against engine) gets a clock per side.
 - Storage readers never throw on bad data.
 - Phones are never the `high` tier, never take more than three threads or a
   64MB hash, and Apple WebKit never boots the threaded core.
+- No `backdrop-filter` on anything that stays on screen (panels, tab bar): it is
+  redrawn with every move. Dialogs and menus may blur what is behind them.
 - A missing CSS custom property silently drops the whole declaration;
   `src/__cssTokens.test.ts` checks every `var(--…)` is defined.
 - Check a browser API's documented range before choosing a threshold against

@@ -134,9 +134,10 @@
   // Cores are kept per build (two builds per app path); the network is kept by its SHA-256
   // alone, so a core-only rebuild never downloads it again. Quota/private-mode failures just
   // disable caching.
-  async function loadPublishedAssets(basePath, variant, onProgress, signal, loadWeights, timing) {
+  // `requested` is the manifest if the page asked for it already, else null.
+  async function loadPublishedAssets(basePath, variant, onProgress, signal, loadWeights, timing, requested) {
     if (typeof crypto === "undefined" || !crypto.subtle) return null;
-    const response = await fetch(joinPath(basePath, "engine-assets.json"), { cache: "no-cache", signal });
+    const response = (await requested) || await fetch(joinPath(basePath, "engine-assets.json"), { cache: "no-cache", signal });
     if (response.status === 404 || (response.ok && !/json/i.test(response.headers.get("content-type") || ""))) return null;
     if (!response.ok) throw new Error("Failed to fetch engine asset manifest");
     const manifest = await response.json();
@@ -902,9 +903,19 @@
         reportAssetProgress: typeof opts.onAssetProgress === "function" || opts.extendInitTimeoutOnProgress === true,
         reportStartupTiming: typeof opts.onStartupTiming === "function",
         useAssetManifest: opts.assetManifest === true || (opts.assetManifest !== false && !opts.coreScript && !opts.coreScripts && !opts.nnuePath && !opts.workerScript),
+        manifestFromPage: Boolean(opts.manifestResponse),
         coreScript,
         coreScripts
       });
+      // A page that asked for the manifest while this script loaded saves the worker a round trip.
+      // Whatever goes wrong here, the worker asks for it itself.
+      if (opts.manifestResponse) {
+        const target = worker;
+        Promise.resolve(opts.manifestResponse)
+          .then(async response => response && (response.status === 200 || response.status === 404) && { status: response.status, type: response.headers.get("content-type") || "", body: await response.text() })
+          .catch(() => null)
+          .then(manifest => { target.postMessage({ type: "manifest", manifest }); });
+      }
     });
 
     await started.catch(function(error) {
@@ -1063,6 +1074,7 @@
       let hashMBOverride = undefined;
       let reportAssetProgressOverride = false;
       let publishedAssets = null;
+      let receiveManifest = null;
       let startupBegan = 0;
       let reportStartupTimings = false;
       let lastPostedAssetProgress = null;
@@ -1207,13 +1219,19 @@
     self.onmessage = async function(event) {
       try {
         const data = event.data;
+        if (data && typeof data === "object" && data.type === "manifest") {
+          const sent = data.manifest;
+          if (receiveManifest) receiveManifest(sent ? new Response(sent.body, { status: sent.status, headers: { "Content-Type": sent.type } }) : null);
+          return;
+        }
         if (data && typeof data === "object" && data.type === "init") {
           startupBegan = performance.now();
           reportStartupTimings = data.reportStartupTiming === true;
           reportAssetProgressOverride = data.reportAssetProgress === true;
           if (data.useAssetManifest) {
+            const requested = data.manifestFromPage ? new Promise(resolve => { receiveManifest = resolve; }) : null;
             publishedAssets = await loadPublishedAssets(data.basePath || defaultBasePath(), data.bootstrapVariant || data.variant,
-              reportAssetProgressOverride ? postAssetProgress : undefined, undefined, data.autoLoadNNUE !== false, postStartupTiming);
+              reportAssetProgressOverride ? postAssetProgress : undefined, undefined, data.autoLoadNNUE !== false, postStartupTiming, requested);
           }
           const coreScripts = Array.isArray(data.coreScripts) && data.coreScripts.length
             ? data.coreScripts

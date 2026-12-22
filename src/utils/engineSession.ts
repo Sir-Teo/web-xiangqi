@@ -564,7 +564,7 @@ export function createEngineSession(host: EngineSessionHost) {
         }
     };
 
-    const initializeEngine = ((initToken: number, options: EngineSessionConfig) => {
+    const initializeEngine = ((initToken: number, options: EngineSessionConfig, manifestResponse?: Promise<Response | null>) => {
         navigationCacheRef.current.clear();
         activeNavigationCacheKeyRef.current = null;
         if (typeof (window as any).Pikafish !== 'function' || typeof (window as any).Pikafish.createWorkerEngine !== 'function') {
@@ -654,6 +654,7 @@ export function createEngineSession(host: EngineSessionHost) {
                 workerScript: getEngineAssetUrl('pikafish.js'),
                 nnuePath: getEngineAssetUrl('pikafish.nnue'),
                 assetManifest: true,
+                manifestResponse,
                 variant: options.variant || 'auto',
                 allowSIMD: options.allowSIMD ?? detectSIMDSupport(),
                 threads,
@@ -768,6 +769,7 @@ export function createEngineSession(host: EngineSessionHost) {
         let script: HTMLScriptElement | null = null;
         let scriptLoadTimer: number | null = null;
         let didReportScriptFailure = false;
+        let manifestResponse: Promise<Response | null> | undefined;
         clearBufferedInfoState();
         isSearchingRef.current = false;
         stopRequestedRef.current = false;
@@ -803,7 +805,7 @@ export function createEngineSession(host: EngineSessionHost) {
 
         const begin = () => {
             if (initToken !== initTokenRef.current) return;
-            initializeEngine(initToken, options);
+            initializeEngine(initToken, options, manifestResponse);
         };
 
         const handleScriptLoad = () => {
@@ -840,6 +842,8 @@ export function createEngineSession(host: EngineSessionHost) {
             }, ENGINE_SCRIPT_LOAD_TIMEOUT_MS);
             if (!existingScript) {
                 document.body.appendChild(script);
+                // Alongside the script: the worker needs it first, and would otherwise ask only once it runs.
+                manifestResponse = fetch(getEngineAssetUrl('engine-assets.json'), { cache: 'no-cache' }).catch(() => null);
             }
         }
 

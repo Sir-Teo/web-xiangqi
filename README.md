@@ -58,10 +58,11 @@ Pages.
 ## Docs
 
 - [Architecture](docs/architecture.md) — how the app fits together and where new code goes.
-- [Engine build](docs/engine-build.md) — building Pikafish for WebAssembly.
+- [Engine build](docs/engine-build.md) — building Pikafish for WebAssembly, and how fast it is.
+- [How grading works](docs/grading.md) — how Game Review grades moves and measures accuracy.
 - [Checks and deployment](docs/ci.md) — what runs where, and the browser suites.
-- [Competitive review, December 2026](docs/audit-2026-12-05.md).
-- [Next milestone, December 11, 2026](docs/next-milestone-2026-12-11.md).
+- Planning notes, kept as written: [competitive review](docs/audit-2026-12-05.md) (December 5, 2026)
+  and [next milestone](docs/next-milestone-2026-12-11.md) (December 11, 2026).
 
 Sibling apps with the same shape: [web-katrain](https://github.com/Sir-Teo/web-katrain)
 (Go, KataGo) and [web-chess](https://github.com/Sir-Teo/web-chess) (chess, Stockfish).

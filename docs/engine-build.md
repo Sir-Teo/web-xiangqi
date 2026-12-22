@@ -60,8 +60,8 @@ None of this changes a result: `bench` counts the same nodes with and without
 it. The code is behind `__wasm__`, so native builds keep upstream's.
 
 - **Sliding attacks.** Upstream's rook and cannon magic tables take 34MB, far
-  more than a CPU cache. `SliderTables` (`attacks.cpp`) looks up the
-  rank and the file separately, in about 1MB.
+  more than a CPU cache. `SliderTables` (`attacks.cpp`) looks up the rank and
+  the file separately, in about 1MB.
 - **Magic indices** for bishops and knights take the high 64 bits of a product
   from `mul_hi64`; WASM has no 128-bit multiply, so upstream's went through a
   library call.
@@ -161,50 +161,22 @@ None of this has been measured on a phone or on Apple hardware.
 
 ### Earlier builds
 
-The first December 2026 rebuild (Pikafish `908ef41`, Emscripten 7.0.5, 50.3MB net)
-against the previous build (`beeca5cc`, Emscripten 6.0.1, 53.7MB net), run
-back to back in Node on the same shared machine. Medians of three searches
-from the opening; `single` cores search to depth 18 on one thread, threaded
-cores to depth 20 on three, with a 64MB hash. The machine was loaded, so the
-threaded figures are low in absolute terms; compare within a row.
+`908ef41` (Emscripten 7.0.5, 50.3MB net) against `beeca5cc` before it
+(Emscripten 6.0.1, 53.7MB net), one thread on an idle machine: `single-simd`
+200,991 to 304,636 nodes per second (+52%), `threaded-simd` 195,204 to 307,498
+(+58%). Nodes per second are not playing strength: another net or revision
+searches a different tree.
 
-| Variant | Before (nps) | After (nps) |
+### Sizes in bytes
+
+| Asset | `908ef41` | Now |
 | --- | ---: | ---: |
-| `single` | 78,277 | 57,693 |
-| `single-simd` | 160,682 | 253,844 |
-| `single-relaxed-simd` | | 310,168 |
-| `threaded` | 73,330 | 75,008 |
-| `threaded-simd` | 147,154 | 307,919 |
-| `threaded-relaxed-simd` | | 356,090 |
-
-The scalar core counts fewer nodes per second because the new net costs more
-to evaluate without SIMD, but it reaches depth 18 in 7.1s against 12.1s
-before. On a quiet machine the old cores measured 93,969 (`single`), 197,307
-(`single-simd`), 277,594 (`threaded`) and 586,347 (`threaded-simd`).
-
-A second comparison ran on an idle machine (Dec 12, 4 vCPUs, load average
-1.1-1.4). It alternated the two builds in four rounds of two searches, so any
-drift hits both alike: depth 16 from the opening, one thread, a 256MB hash,
-medians of eight searches.
-
-| Variant | Before (nps) | After (nps) | Gain |
-| --- | ---: | ---: | ---: |
-| `single-simd` | 200,991 | 304,636 | +52% |
-| `threaded-simd`, one thread | 195,204 | 307,498 | +58% |
-| `threaded-relaxed-simd`, one thread | | 341,080 | +75% on `threaded-simd` before |
-
-Nodes per second are not playing strength: the builds use different nets, so
-they search different trees.
-
-| Asset | `beeca5cc` | `908ef41` | Now |
-| --- | ---: | ---: | ---: |
-| `pikafish.nnue` | 53,719,310 | 50,308,806 | 50,308,806 |
-| `pikafish-core.wasm` | 705,329 | 766,345 | 704,766 |
-| `pikafish-core-simd.wasm` | 710,041 | 772,116 | 700,090 |
-| `pikafish-core-relaxed-simd.wasm` | | 771,168 | 699,608 |
-| `pikafish-core-single.wasm` | 653,536 | 689,502 | 630,582 |
-| `pikafish-core-single-simd.wasm` | 658,620 | 695,568 | 625,704 |
-| `pikafish-core-single-relaxed-simd.wasm` | | 694,620 | 625,222 |
-| `pikafish.js` | 47,365 | 50,424 | 52,356 |
+| `pikafish.nnue` | 50,308,806 | 50,308,806 |
+| `pikafish-core.wasm` | 766,345 | 704,766 |
+| `pikafish-core-simd.wasm` | 772,116 | 700,090 |
+| `pikafish-core-relaxed-simd.wasm` | 771,168 | 699,608 |
+| `pikafish-core-single.wasm` | 689,502 | 630,582 |
+| `pikafish-core-single-simd.wasm` | 695,568 | 625,704 |
+| `pikafish-core-single-relaxed-simd.wasm` | 694,620 | 625,222 |
 
 A browser downloads one core (about 0.7MB plus a 60-80KB loader) and the net.

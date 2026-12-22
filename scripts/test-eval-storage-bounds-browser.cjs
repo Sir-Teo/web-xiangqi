@@ -61,7 +61,7 @@ async function command(page, label) {
           await page.getByTestId('deep-dive-btn').click();
           await page.waitForFunction(() => document.querySelector('[data-testid="engine-pv-line-0"] .turnNum')?.textContent?.trim() === 'Depth ' + window.__searchDepth);
           const bounded = /bound/.test(wire);
-          assert.equal(await page.getByTestId('engine-pv-line-0').locator('.pv-line-standing').textContent(), bounded ? 'Not exact' : 'Best');
+          assert.equal(await page.getByTestId('engine-pv-line-0').locator('.pv-line-standing').textContent(), bounded ? 'Approximate' : 'Best');
           const normalized = expected === undefined ? undefined : black ? -expected : expected;
           const checkSaved = game => {
             const record = black ? game.moveTree[0] : game.moveTree[0].children[0];

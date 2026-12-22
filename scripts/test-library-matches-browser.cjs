@@ -62,9 +62,9 @@ const games = [
       await page.screenshot({ path: `/tmp/xiangqi-library-match-${width}.png` });
       // An independent load of a plain game must also retain its future moves.
       await page.goto(base + '?moves=h2e2');
-      // Visiting a new link can offer the prior in-progress game.
+      // Visiting a new link offers the game in progress.
       const keep = page.getByRole('button', { name: "Keep the link's game", exact: true });
-      if (await keep.count()) await keep.click();
+      await keep.click();
       await revealMatches();
       await page.getByTestId('library-match-plain').click();
       assert.equal(await fen(), original);
@@ -73,7 +73,7 @@ const games = [
       // A custom Black-to-move root must select ply zero, preserving counters.
       const customFen = games.find(game => game.id === 'black-root').startFen;
       await page.goto(base + '?fen=' + encodeURIComponent(customFen));
-      if (await keep.count()) await keep.click();
+      await keep.click();
       await revealMatches();
       await page.getByTestId('library-match-black-root').click();
       assert.equal(await fen(), customFen);
