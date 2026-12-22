@@ -31,6 +31,14 @@ npm run build
 
 Set `PIKAFISH_UPSTREAM_REF=<commit-or-ref>` only when intentionally testing a newer upstream revision, and update the WebAssembly patch and `pikafish.nnue` together.
 
+## Master games (MoonRiver Masters)
+
+The opening statistics in `masterOpenings.bin.gz` were counted from MoonRiver Masters, the game database published with the MoonRiver program. The file holds positions, moves and counts of games and results only: no player or event names and no complete games.
+
+- Upstream source: https://github.com/jacobleft/MoonRiver
+- Terms: the repository is under the MIT licence and says of the database, "The data is free to use". It does not say where the games were collected.
+- Built with `scripts/build-master-openings.mjs`
+
 ## Board and piece themes (xiangqi-setup)
 
 The optional boards in `themes/boards/` and piece sets in `themes/pieces/` come from the theme collection of xiangqi-setup by Sebastian Pipping. Each theme carries its own licence there; only themes dedicated to the public domain under CC0 1.0 were taken. They were optimised with SVGO; strokes on the boards were set to keep a constant width when scaled, and the files were renamed (`r`/`b` for the side plus the piece letter, for example `rk.svg` for the red general). Nothing else was changed.

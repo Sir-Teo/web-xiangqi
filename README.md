@@ -26,6 +26,8 @@ browser, and your games stay in your browser.
   review the game in one click.
 - **Study**: variations, notes, annotation symbols, tournament details, a saved
   library, an opening explorer over your own games, and practice of saved lines.
+- **See more on the board**: what 134,962 master games played from an opening
+  position and how they ended, and what each piece is worth to the engine.
 - **Import and export** PGN collections, XQF (XQStudio), DhtmlXQ (东萍), FEN,
   and share links; import 象棋桥 (CCBridge) CBR games and CBL libraries; read
   and write WXF or Chinese notation; save or copy a picture of the position as

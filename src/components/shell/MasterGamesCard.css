@@ -1,0 +1,23 @@
+.opening-candidate-main > .master-record {
+  display: flex;
+  height: 0.25rem;
+  margin-top: 0.12rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.master-record i {
+  flex-basis: 0;
+}
+
+.master-record-red {
+  background: #d9534f;
+}
+
+.master-record-draw {
+  background: #8a8f98;
+}
+
+.master-record-black {
+  background: #2f343c;
+}

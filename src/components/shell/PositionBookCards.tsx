@@ -15,6 +15,7 @@ import { formatLineInStyle } from '../../utils/xiangqiNotation';
 import { CLOUD_BOOK_SITE_NAME } from '../../utils/cloudBook';
 import { formatCloudBookScore, readCloudForcedResult, describeCloudForcedResult } from '../../utils/cloudBookText';
 import { formatExplorerRecord } from '../../utils/positionExplorer';
+import { MasterGamesCard } from './MasterGamesCard';
 import { MoveLineStrip } from '../Controls/MoveLineStrip';
 import { LibraryMatches } from '../Library/LibraryMatches';
 import { useI18n } from '../../i18n/react';
@@ -83,6 +84,15 @@ export function OpeningBookCards({
           </div>
         </div>
       ) : null}
+      <MasterGamesCard
+        board={board}
+        sideToMove={sideToMove}
+        notationStyle={notationStyle}
+        assistMode={assistMode}
+        playBlocked={playBlocked}
+        waitTitle={isAiTurn ? waitTitle : null}
+        onPlay={handlePlayBookMove}
+      />
       <div className="opening-candidates-card cloud-book-card" data-testid="cloud-book-card" data-status={cloudBook.status} data-fen={cloudBook.fen}>
         <div className="opening-candidates-head">
           <span>{t('book.cloudHeading')}</span>

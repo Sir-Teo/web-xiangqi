@@ -197,6 +197,13 @@ search: stepping onto the final position while a review runs would otherwise
 cut that search short and end the review with "no evaluation"
 (`scripts/test-review-final-position-browser.cjs`).
 
+**Master games** (graph tab) are counts from 134,962 games of the MoonRiver Masters database:
+`src/data/masterOpenings.bin.gz` (290 KB) holds the 32,802 positions that at least 8 games reached
+in their first 50 plies, with each move played at least twice and its results. A position and its
+mirror image are one entry, and any move order finds it. `scripts/build-master-openings.mjs`
+builds the file, `utils/masterOpenings.ts` reads it (about 30 ms, once, when the card first
+shows), and both share `utils/masterOpeningsFormat.ts`, whose hash the file depends on.
+
 Puzzles live in `src/data/puzzles.json`, a lazy chunk loaded when the Train
 tab's puzzle section opens. They come from self-play by the shipped engine
 (`scripts/mine-puzzles.cjs`, collected by `scripts/build-puzzle-set.cjs`):
