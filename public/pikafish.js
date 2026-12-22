@@ -19,6 +19,8 @@
       if (typeof Atomics !== "object") return (wasmThreadsSupportCache = false);
       const mem = new WebAssembly.Memory({ shared: true, initial: 8, maximum: 16 });
       if (!(mem.buffer instanceof SharedArrayBuffer)) return (wasmThreadsSupportCache = false);
+      // WebKit refuses this, though it does share memory with workers. Leave it so: its engine (2.52)
+      // crashes in most runs of the threaded SIMD core (docs/engine-build.md, WebKit).
       if (typeof window !== "undefined" && typeof window.postMessage === "function") {
         try { window.postMessage(mem, "*"); } catch (_) { return (wasmThreadsSupportCache = false); }
       }
@@ -193,8 +195,9 @@
       if (!(cached && cached.owned) && store) {
         try { await store.put(url.href, new Response(bytes, { headers: { "Content-Length": String(bytes.length) } })); } catch (_) {}
       }
-      if (isWeights && store) {
-        // One network per app path: drop superseded ones and the pre-split caches.
+      if (isWeights && store && (legacy.length || !(cached && cached.owned))) {
+        // One network per app path: drop superseded ones and the pre-split caches. Only after storing
+        // one: WebKit reads the whole 50MB entry to list a cache, 0.3s of every warm start.
         try {
           for (const request of await store.keys()) if (request.url !== url.href) await store.delete(request);
           await Promise.all(legacy.map(old => caches.delete(old)));

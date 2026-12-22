@@ -94,10 +94,9 @@ interval, not per line.
   On touch devices a search stops while the page is hidden and runs again on
   return.
 - **Apple WebKit.** Safari, and every browser on iPhone and iPad, gets the
-  single-threaded core (`APPLE_WEBKIT_RUNS_THREADS`). The threaded core does run
-  in Playwright's Linux WebKit (the same JavaScriptCore; `docs/ci.md`), but it
-  has not been run on Apple hardware, where threaded WASM engines have crashed
-  under iOS memory limits. iPhones keep a 32MB hash, iPads 64MB.
+  single-threaded core (`APPLE_WEBKIT_RUNS_THREADS`): the threaded SIMD core
+  crashes WebKit's own WebAssembly engine in most runs (`docs/engine-build.md`,
+  WebKit). iPhones keep a 32MB hash, iPads 64MB.
 - **Thread ceiling.** The app asks for at most 8 threads. The wrapper prewarms
   2N + 2 pthreads for N threads, up to 12, since each idle worker costs memory.
   Asking past the pool hangs the engine, so an engine may be resized down and

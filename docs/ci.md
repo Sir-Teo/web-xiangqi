@@ -98,12 +98,14 @@ app. A minimal page with nothing of ours shows the same failures:
 - `test-offline-browser.cjs`: `context.setOffline(true)` followed by a reload
   of a page that a service worker controls fails with "WebKit encountered an
   internal error". The same minimal page reloads offline in Chromium and Firefox.
-- `test-engine-assets-browser.cjs` (warm boot): CacheStorage does not survive
-  there. In an ephemeral context, entries are lost on reload; in a persistent
-  one, a worker cannot read back its own `put`.
+- `test-engine-assets-browser.cjs` (warm boot): an automated session is private,
+  and there a cache is dropped once nothing holds it open, such as the engine's
+  when its worker ends.
 
-So engine caching and offline use in Safari still need a check on Apple
-hardware.
+Both work in WebKitGTK 2.52.6 with an ordinary on-disk profile (a WebKit2 window
+from Python, `python3-gi` and `gir1.2-webkit2-4.1`, December 22, 2026): the
+engine files survive closing the browser, and with the server stopped the app
+opens and the engine starts. Not yet checked on Apple hardware.
 
 ## Deployment
 

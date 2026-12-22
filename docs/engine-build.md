@@ -159,6 +159,27 @@ after a short search:
 
 None of this has been measured on a phone or on Apple hardware.
 
+### WebKit
+
+WebKitGTK 2.52.6 on the same machine, December 22, 2026, a 32MB hash. It hides
+`SharedArrayBuffer` and refuses the wrapper's thread check, so the threaded rows
+needed `JSC_useSharedArrayBuffer=1` and that check changed; a user gets neither.
+
+| Core | nps | Starts that crashed the page |
+| --- | ---: | ---: |
+| `single` | 95,000 | 0 of 7 |
+| `single-simd` | 270,000 | 0 of 14 |
+| `threaded`, two threads | 190,000 | 0 of 7 |
+| `threaded-simd`, two threads | 540,000 | 8 of 10 |
+
+The crash is a segmentation fault inside JavaScriptCore, and it stayed with each
+of its options turned off in turn that still let the core load. So Safari keeps
+`single-simd`. Try this again when WebKit changes, counting repeated starts: one
+good run proves little.
+
+Listing a cache there reads every entry in it, so a warm start no longer lists the
+one holding the network: about 1,000 ms before, 694 ms after.
+
 ### Earlier builds
 
 `908ef41` (Emscripten 7.0.5, 50.3MB net) against `beeca5cc` before it

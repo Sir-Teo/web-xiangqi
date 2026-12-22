@@ -251,8 +251,9 @@ export function isThreadedVariant(variant: EngineRuntimeVariant): boolean {
  * Apple WebKit gets the single-threaded core, threaded or not. The threaded build has
  * crashed in it (stockfish.js #93 on iOS, Safari 26.2 in lichess #18894), iOS shared memory
  * has failed with a 2GB maximum (WebKit bug 255103), and the core prewarms 12 workers, which
- * iOS counts against the tab. None of that can be checked without a WebKit browser, so
- * this stays until the threaded core has been seen to run there.
+ * iOS counts against the tab. In WebKitGTK 2.52.6 the threaded SIMD core crashed the page in
+ * most runs, and the threaded scalar one is slower than one SIMD thread (docs/engine-build.md,
+ * WebKit). So this stays until repeated runs on Apple hardware say otherwise.
  */
 export const APPLE_WEBKIT_RUNS_THREADS = false;
 
