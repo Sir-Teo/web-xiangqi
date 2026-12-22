@@ -10,13 +10,14 @@ import type { ReviewEngineSummary } from '../utils/review';
 import type { CandidateSearch } from '../utils/candidateSearch';
 import type { EvaluationScoreKind } from '../utils/engineEvalReading';
 import { parseCandidateTag } from '../utils/candidateSearch';
-import { makeEnginePositionCommand, parseAnalysisTag } from '../utils/engineTags';
+import { makeEnginePositionCommand, makeReviewTag, parseAnalysisTag } from '../utils/engineTags';
 import { parseAiTag, parseHintTag, parseReviewTag } from '../utils/engineTagParsers';
 import { validateMoveStr } from '../utils/xiangqi';
+import { startReviewController } from '../utils/reviewController';
 import { chooseAiMoveFromPv } from '../utils/aiMoveChoice';
 import { normalizeEvalForSide } from '../utils/engineScore';
 import { logDiagnosticError } from '../utils/diagnostics';
-import { reviewHelpersModule, reviewRunModule } from '../utils/lazyModules';
+import { reviewArtifactsModule, reviewHelpersModule, reviewRunModule } from '../utils/lazyModules';
 import type { PvLine } from './useEngine';
 import type { useXiangqi } from './useXiangqi';
 import type { useGameReview } from './useGameReview';
@@ -60,6 +61,20 @@ export interface EngineOutputContext {
   /** The reader's thread setting; unset for automatic. */
   engineThreads: number | undefined;
   rootFen: string;
+  rootNodeId: string;
+  isReady: boolean;
+  isAiMode: boolean;
+  stopAnalysis: () => void;
+  clearPvLines: () => void;
+  clearWdl: () => void;
+  currentMultiPvRef: React.MutableRefObject<number>;
+  currentShowWdlRef: React.MutableRefObject<boolean>;
+  queueSearch: (positionCmd: string, goCmd: string, debounceMs?: number, tag?: string) => void;
+  setOption: (name: string, value?: string | number | boolean) => void;
+  setMobileView: Layout['setMobileView'];
+  reviewLineSignatureRef: React.MutableRefObject<string>;
+  currentLineSignature: string;
+  startReview: Review['startReview'];
   getNodeMoves: Xiangqi['getNodeMoves'];
   reviewEngineSummary: ReviewEngineSummary;
   setReviewedLineNodeIds: React.Dispatch<React.SetStateAction<string[]>>;
@@ -239,8 +254,54 @@ function reviewedChild({ treeNodes, activeLineNodeIds }: Pick<EngineOutputContex
   return childId && uci ? { nodeId: childId, uci } : undefined;
 }
 
+/**
+ * `showReview`: open the Review panel. The game-over hand-off opened it already, and a reader
+ * who moved to another panel while the engine got ready stays there.
+ */
+export function beginGameReview(ctx: EngineOutputContext, showReview: boolean): void {
+  const { activeLineNodeIds, applyBestMoveRef, clearPvLines, clearWdl, completeReview, currentLineSignature,
+    currentMultiPvRef, currentShowWdlRef, engineEnabled, isAiMode, isReady, pausedRef, resetReviewController,
+    reviewControllerRef, reviewEngineSummary, reviewLineSignatureRef, rootNodeId, setAnalysisTab,
+    setMobileAnalysisTab, setMobileView, setOption, setPaused, startReview, stepPendingRef, stopAnalysis,
+    treeNodes } = ctx;
+  if (applyBestMoveRef.current) return;
+  if (!engineEnabled || !isReady || reviewControllerRef.current.active) return;
+  if (isAiMode) {
+    stepPendingRef.current = false;
+    pausedRef.current = true;
+    setPaused(true);
+  }
+  stopAnalysis();
+  resetReviewController();
+  clearPvLines();
+  clearWdl();
+  currentMultiPvRef.current = 1;
+  currentShowWdlRef.current = false;
+  setOption('MultiPV', 1);
+  setOption('UCI_ShowWDL', false);
+  if (showReview) {
+    setAnalysisTab('review');
+    setMobileAnalysisTab('review');
+    setMobileView('analysis');
+  }
+  reviewLineSignatureRef.current = currentLineSignature;
+
+  const totalSteps = activeLineNodeIds.length + 1;
+  const artifacts = reviewArtifactsModule.load();
+  void reviewRunModule.load().catch(() => undefined);
+  if (!startReview(totalSteps)) {
+    void artifacts.then(({ computeReviewArtifacts }) => {
+      completeReview(computeReviewArtifacts(activeLineNodeIds, treeNodes, undefined, Date.now(), reviewEngineSummary).summary);
+    }, () => undefined);
+    return;
+  }
+
+  reviewControllerRef.current = startReviewController([rootNodeId, ...activeLineNodeIds]);
+  void startReviewHelpers(ctx);
+}
+
 /** Puts a desktop's spare cores on the review that just started (`utils/reviewHelpers.ts`). */
-export async function startReviewHelpers(ctx: EngineOutputContext): Promise<void> {
+async function startReviewHelpers(ctx: EngineOutputContext): Promise<void> {
   const { reviewControllerRef, reviewPolicy, deviceProfile, engineBootConfig, engineThreads, rootFen, getNodeMoves,
     getNodeFen, updateReviewProgress, wakeReviewQueue } = ctx;
   const controller = reviewControllerRef.current;
@@ -261,7 +322,37 @@ export async function startReviewHelpers(ctx: EngineOutputContext): Promise<void
   });
 }
 
-export function finalizeReview(ctx: EngineOutputContext, { computeReviewArtifacts }: typeof ReviewArtifacts): void {
+/** The main engine's next review search, or the finished review; App calls it whenever that engine is free. */
+export function searchNextInReview(ctx: EngineOutputContext): void {
+  const { t, reviewControllerRef, reviewPolicy, wakeReviewQueue, resetReviewController, cancelReview, setOption,
+    queueSearch, rootFen, getNodeMoves } = ctx;
+  const controller = reviewControllerRef.current;
+  // Loaded when the review started; carry on once it arrives (App's effect runs again).
+  const waitFor = (loading: Promise<unknown>) => {
+    void loading.then(wakeReviewQueue, () => {
+      resetReviewController();
+      cancelReview(t('app.review.stoppedLoad'));
+    });
+  };
+  const run = reviewRunModule.get();
+  if (!run) { waitFor(reviewRunModule.load()); return; }
+  const next = run.takeNextReviewSearch(controller, reviewPolicy);
+  if (!next) {
+    // A helper engine is still searching; its result runs App's effect again.
+    if (controller.helping > 0) return;
+    const artifacts = reviewArtifactsModule.get();
+    if (artifacts) finalizeReview(ctx, artifacts);
+    else waitFor(reviewArtifactsModule.load());
+    return;
+  }
+  // A cleared table makes each reading depend on the position alone, not on the one before.
+  setOption('Clear Hash');
+  // Same command shape as live analysis: the move list lets the engine see repetitions
+  // (perpetual check/chase lose in xiangqi), which a bare FEN hides.
+  queueSearch(makeEnginePositionCommand(rootFen, getNodeMoves(next.nodeId)), next.goCmd, 0, makeReviewTag(next.phase, next.nodeId));
+}
+
+function finalizeReview(ctx: EngineOutputContext, { computeReviewArtifacts }: typeof ReviewArtifacts): void {
   const { treeNodes, activeLineNodeIds, setNodeReviewDataBulk, completeReview, reviewControllerRef,
     resetReviewController, reviewEngineSummary, setReviewedLineNodeIds, setAnalysisTab, setMobileAnalysisTab } = ctx;
   const controller = reviewControllerRef.current;

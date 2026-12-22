@@ -7425,6 +7425,7 @@ summary:active {
 .engine-advanced { width: 100%; font-size: 0.8125rem; }
 .engine-advanced > summary { cursor: pointer; padding: 0.625rem 0; color: var(--text-secondary); }
 .engine-advanced > p { margin: 0 0 0.5rem; color: var(--text-secondary); line-height: 1.5; }
+.engine-values-note { width: 100%; margin: 0; font-size: 0.8125rem; color: var(--text-secondary); line-height: 1.5; }
 .engine-advanced-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .settings-engine-advanced { border-block: 1px solid var(--border-subtle); margin-bottom: 1rem; }
 

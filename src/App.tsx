@@ -46,7 +46,7 @@ import { savedGameLine, savedGamePositionResult } from './utils/savedGameLine';
 import { useLibraryExplorer } from './hooks/useLibraryExplorer';
 import { useGameLibrary } from './hooks/useGameLibrary';
 import type { SavedGame } from './utils/savedGameFormat';
-import { makeEnginePositionCommand, makeReviewTag } from './utils/engineTags';
+import { makeEnginePositionCommand } from './utils/engineTags';
 import { moveTreeContainsLine, readShareParams } from './utils/shareUrl';
 import { isSavedTreePath } from './utils/savedTreePath';
 
@@ -55,7 +55,7 @@ import { AutoSaveRecoveryModal } from './components/AutoSaveRecoveryModal';
 import { LazyBeginnerGuide, LazyGameOverModal as GameOverModal, LazyNoticeStack as NoticeStack, LazyStudyPracticeDialog as StudyPracticeDialog } from './components/LazyComponents';
 import { preloadDeferredUi } from './components/deferredUi';
 import { downloadTextFile } from './utils/fileOutput';
-import { appActionsModule, engineOutputActionsModule, gameExportModule, reviewArtifactsModule, reviewRunModule } from './utils/lazyModules';
+import { appActionsModule, engineOutputActionsModule, gameExportModule } from './utils/lazyModules';
 import { formatMoveRecordTitle, formatUciMove } from './utils/moveNotation';
 import { normalizeMoveComment } from './utils/moveComment';
 import { BoardLookContext } from './components/Board/boardLookContext';
@@ -90,7 +90,7 @@ import { SAVE_STUDY_ARIA_KEYSHORTCUTS, saveStudyShortcutLabel } from './utils/co
 import { extractUciMoveLine } from './utils/uciMoveLine';
 import { detectDeviceProfile, detectSimdSupport, detectThreadSupport, hashChoicesForProfile, resolveDeepDiveBudget, resolveEngineBootConfig, resolveLiveAnalysisPolicy, resolveReviewPolicy, threadChoicesForProfile } from './utils/analysisProfile';
 import { classifyMoveQualityForEval, summarizeAccuracyByPhase, formatAverageCentipawnLoss, getEvalLossForMove, getReviewSideForRecord, makeReviewLineSignature, makeReviewLineSignatureFromMoves, remapReviewSummaryToLine, type ReviewMoveQuality, rebuildSummaryFromAnnotations, reviewSideFromStartFen } from './utils/review';
-import { createReviewController, reviewEngineSummaryForPolicy, startReviewController, type ReviewController } from './utils/reviewController';
+import { createReviewController, reviewEngineSummaryForPolicy, type ReviewController } from './utils/reviewController';
 import { useReviewEngineRegime } from './hooks/useReviewEngineRegime';
 import { WORKER_SAFE_MAX_DEPTH, getAiSearchConfig } from './utils/aiOpponent';
 import { TopBar } from './components/shell/TopBar';
@@ -100,6 +100,7 @@ import { RightPanel } from './components/shell/RightPanel';
 import { MobileAnalysisNav } from './components/shell/MobileAnalysisNav';
 import { BoardStage } from './components/shell/BoardStage';
 import { LeftPanel } from './components/shell/LeftPanel';
+import { DeferredPieceValues } from './components/DeferredAnalysisPanels';
 import { useIncomingFiles } from './hooks/useIncomingFiles';
 import type { BoardImageRequest } from './utils/boardImageCommand';
 import { useSideColumnReveal } from './hooks/useSideColumnReveal';
@@ -257,6 +258,7 @@ function App() {
    * State, since it drives the button, the panel and the live analysis gate.
    */
   const [threatActive, setThreatActive] = useState(false);
+  const [pieceValuesOn, setPieceValuesOn] = useState(false);
   const [candidatePickerOpen, setCandidatePickerOpen] = useState(false);
   const [candidateSearch, setCandidateSearch] = useState<CandidateSearch | null>(null);
   const candidateRunRef = useRef(0);
@@ -547,7 +549,9 @@ function App() {
     stepPendingRef, aiSpeedRef, setPaused, setAiMoveError, pauseAiWithMoveError, candidateActiveKeyRef,
     candidateRequestKeyRef, setCandidateSearch, setDeepDiveActive, currentAnalysisRequestKeyRef,
     activeAnalysisRequestRef, analysisStageRef, drillJudgeRef, liveAnalysisPolicy, engineRecoveryTimestampsRef,
-    clearAnalysisDeepenTimer, setEngineNotice, setAnalysisEngineMode, setEngineSafetyBootLevel, restartEngine, wakeReviewQueue, deviceProfile, engineBootConfig, engineThreads, rootFen, getNodeMoves,
+    clearAnalysisDeepenTimer, setEngineNotice, setAnalysisEngineMode, setEngineSafetyBootLevel, restartEngine, wakeReviewQueue, queueSearch, isReady, isAiMode, stopAnalysis,
+    clearPvLines, clearWdl, currentMultiPvRef, currentShowWdlRef, setOption, setMobileView, reviewLineSignatureRef,
+    currentLineSignature, startReview, rootNodeId, deviceProfile, engineBootConfig, engineThreads, rootFen, getNodeMoves,
   }));
 
   const engineBootKey = `${engineRestartToken}:${engineBootConfig.variant}:${engineBootConfig.allowSIMD}:${engineBootConfig.threads}:${engineBootConfig.hashMB}`;
@@ -586,6 +590,7 @@ function App() {
     getLatestPvLines,
     assetProgress,
     requestRuleJudge,
+    requestStaticEval,
   } = useEngine({
     enabled: engineRequired,
     restartToken: engineRestartToken,
@@ -978,77 +983,11 @@ function App() {
     if (!isReady) return;
     if (controller.currentNodeId) return;
 
-    const run = reviewRunModule.get();
-    if (!run) {
-      // Loaded when the review started; carry on once it arrives (this effect runs again).
-      void reviewRunModule.load().then(wakeReviewQueue, () => {
-        resetReviewController();
-        cancelReview(translateRef.current('app.review.stoppedLoad'));
-      });
-      return;
-    }
-    const next = run.takeNextReviewSearch(controller, reviewPolicy);
-    if (!next) {
-      // A helper engine is still searching; its result runs this effect again.
-      if (controller.helping > 0) return;
-      const artifacts = reviewArtifactsModule.get();
-      if (artifacts) engineOutput.finalizeReview(artifacts);
-      // Loaded when the review started; finish once it arrives (this effect runs again).
-      else void reviewArtifactsModule.load().then(wakeReviewQueue, () => {
-        resetReviewController();
-        cancelReview(translateRef.current('app.review.stoppedLoad'));
-      });
-      return;
-    }
-    // A cleared table makes each reading depend on the position alone, not on the one before.
-    setOption('Clear Hash');
-    // Same command shape as live analysis: the move list lets the engine see repetitions
-    // (perpetual check/chase lose in xiangqi), which a bare FEN hides.
-    const positionCommand = makeEnginePositionCommand(rootFen, getNodeMoves(next.nodeId));
-    queueSearch(positionCommand, next.goCmd, 0, makeReviewTag(next.phase, next.nodeId));
-  }, [engineOutput, activeLineNodeIds, completeReview, reviewEngineSummary, setNodeReviewDataBulk, treeNodes, setAnalysisTab,
-    setMobileAnalysisTab, getNodeMoves, isReady, readySessionId, isSearchQueued, isSearching, queueSearch, reviewPolicy, reviewCompletedSteps, reviewStatus, rootFen, setOption, reviewCodeLoads, wakeReviewQueue, resetReviewController, cancelReview, translateRef]);
+    engineOutput.searchNextInReview();
+  }, [engineOutput, isReady, readySessionId, isSearchQueued, isSearching, reviewPolicy, reviewCompletedSteps, reviewStatus,
+    rootFen, reviewCodeLoads]);
 
-  /** `showReview`: open the Review panel. The game-over hand-off opened it already, and a reader
-   * who moved to another panel while the engine got ready stays there. */
-  const beginGameReview = useCallback((showReview: boolean) => {
-    if (applyBestMoveRef.current) return;
-    if (!engineEnabled || !isReady || reviewControllerRef.current.active) return;
-    if (isAiMode) {
-      stepPendingRef.current = false;
-      pausedRef.current = true;
-      setPaused(true);
-    }
-    stopAnalysis();
-    resetReviewController();
-    clearPvLines();
-    clearWdl();
-    currentMultiPvRef.current = 1;
-    currentShowWdlRef.current = false;
-    setOption('MultiPV', 1);
-    setOption('UCI_ShowWDL', false);
-    if (showReview) {
-      setAnalysisTab('review');
-      setMobileAnalysisTab('review');
-      setMobileView('analysis');
-    }
-    reviewLineSignatureRef.current = currentLineSignature;
-
-    const totalSteps = activeLineNodeIds.length + 1;
-    const artifacts = reviewArtifactsModule.load();
-    void reviewRunModule.load().catch(() => undefined);
-    if (!startReview(totalSteps)) {
-      const lineNodeIds = activeLineNodeIds;
-      const nodes = treeNodes;
-      void artifacts.then(({ computeReviewArtifacts }) => {
-        completeReview(computeReviewArtifacts(lineNodeIds, nodes, undefined, Date.now(), reviewEngineSummary).summary);
-      }, () => undefined);
-      return;
-    }
-
-    reviewControllerRef.current = startReviewController([rootNodeId, ...activeLineNodeIds]);
-    engineOutput.startReviewHelpers();
-  }, [engineOutput, activeLineNodeIds, applyBestMoveRef, clearPvLines, clearWdl, completeReview, currentLineSignature, engineEnabled, isAiMode, isReady, resetReviewController, reviewEngineSummary, rootNodeId, setOption, startReview, stopAnalysis, treeNodes, setAnalysisTab, setMobileAnalysisTab, setMobileView]);
+  const { beginGameReview } = engineOutput;
   const startGameReview = useCallback(() => beginGameReview(true), [beginGameReview]);
 
   const clearBoardMarkers = useCallback(() => {
@@ -1059,7 +998,7 @@ function App() {
   const { playedSide, rememberPlayedSide } = usePlayedSide({ gameMetadata, setGameMetadata, gameMode, movesPlayed: moveHistory.length });
 
   const appActions = useLazyActions(appActionsModule, (): AppActionsContext => ({
-    setOrientation, t, locale, setGameMode, setWorkspaceMode, startEngineAnalysis, setMobileView,
+    applyUciLineAtNode,     setOrientation, t, locale, setGameMode, setWorkspaceMode, startEngineAnalysis, setMobileView,
     setAnalysisTab, setMobileAnalysisTab, setLeftPanelTab, openAnalysisPanel, setUserHighlights, setUserArrows,
     setLoadedSavedStudy, setGraphLoadSweepToken, setPaused, paused, setAiMoveError, stepPendingRef,
     currentMoveIndex, currentNodeId, rootNodeId, gameMetadata, setGameMetadata, treeNodes, activeLineNodeIds,
@@ -1072,7 +1011,7 @@ function App() {
   }));
   const { handleToggleHighlight, handleAddUserArrow, playFromHere, handleKeepPvLine, handlePlayBookMove,
     handlePlayReviewBestMove, handlePracticeReviewMoment, handleTakeBack, openMoveCommentEditor,
-    handleLoadHistoricalGame, dismissGameOverForReview } = appActions;
+    handleLoadHistoricalGame, dismissGameOverForReview, handlePlayPvMove, handlePlayPvLine } = appActions;
 
 
   useEffect(() => {
@@ -1664,24 +1603,6 @@ function App() {
     clearWdl, setOption, deepDiveBudget
   });
 
-  const handlePlayPvMove = useCallback((uci: string | undefined) => {
-    if (!uci || gameResult) return;
-    clearBoardMarkers();
-    applyUciMove(uci);
-    setAnalysisTab('tree');
-    setMobileAnalysisTab('moves');
-  }, [applyUciMove, clearBoardMarkers, gameResult, setAnalysisTab, setMobileAnalysisTab]);
-
-  /**
-   * Play an engine line up to the chosen move. The panel stays, since the next line to
-   * click is the one reported for the new position.
-   */
-  const handlePlayPvLine = useCallback((moves: string[], count: number) => {
-    if (gameResult || isAiTurn || count <= 0) return;
-    clearBoardMarkers();
-    applyUciLineAtNode(currentNodeId, moves.slice(0, count));
-  }, [applyUciLineAtNode, clearBoardMarkers, currentNodeId, gameResult, isAiTurn]);
-
   // The right panel renders analysisTab, so the phone tab alone would show the move tree.
   const openPhoneEngineLines = useCallback(() => openAnalysisPanel('engine'), [openAnalysisPanel]);
 
@@ -2086,7 +2007,7 @@ function App() {
     canStartReview, reviewStartTitle, reviewStatus, moveCommentTarget, studyNoteCount: studyNotes.length,
     liveAnalysis, isAnalysisLineKept, canPinStudyMainLine, mainLinePinned: !!mainLinePinned,
     studyControlsDisabled, viewingStudyMainLine, deepDiveActive, canDeepDive, deepSearchInfinite: deepSearchMode === 'infinite',
-    deepDiveMoveTimeMs: deepDiveBudget.moveTimeMs, canCompareCandidates, threatActive, canShowThreat, hasThreatFen: !!threatFen,
+    deepDiveMoveTimeMs: deepDiveBudget.moveTimeMs, canCompareCandidates, pieceValuesOn, setPieceValuesOn, threatActive, canShowThreat, hasThreatFen: !!threatFen,
     canHint, canPlayEngineMove, canStartDrill, drillMomentCount: drillMoments.length, canTakeBack, takeBackPlies,
     canPlayFromHere, hasUserMarkers: userArrows.length > 0 || userHighlights.length > 0, canDeleteCurrentMove,
     dialogLauncherRef, newGameInitialFocus, studyEditorFocusRequestRef,
@@ -2341,6 +2262,8 @@ function App() {
         />
 
         <BoardStage
+          boardOverlay={pieceValuesOn && isReady && engineEnabled && reviewStatus !== 'running'
+            ? <DeferredPieceValues fen={currentFen} orientation={orientation} evaluate={requestStaticEval} /> : undefined}
           isMobile={isMobile}
           mobileView={mobileView}
           sideToMove={sideToMove}
@@ -2599,6 +2522,8 @@ function App() {
           closeCandidatePicker={closeCandidatePicker}
           openCandidatePicker={openCandidatePicker}
           canCompareCandidates={canCompareCandidates}
+          pieceValuesOn={pieceValuesOn}
+          setPieceValuesOn={setPieceValuesOn}
           handleRestartEngine={handleRestartEngine}
           engineRequired={engineRequired}
           engineHashFeedback={engineHashFeedback}

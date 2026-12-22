@@ -1,5 +1,5 @@
 import type React from 'react';
-import { IconPause, IconSearch, IconTarget, IconBarChart, IconRefresh, IconCheck, IconPlay, IconX, IconCopy, IconSave } from './icons';
+import { IconPieceValues, IconPause, IconSearch, IconTarget, IconBarChart, IconRefresh, IconCheck, IconPlay, IconX, IconCopy, IconSave } from './icons';
 import { DeferredCandidatePanel as CandidatePanel } from './DeferredAnalysisPanels';
 import { hasMoveTreeLine } from '../utils/appendMoveTreeLine';
 import { formatRedPovEngineScore, normalizeEvalForSide, normalizeWdlForSide } from '../utils/engineScore';
@@ -18,6 +18,7 @@ import type { SelectorStore } from '../utils/selectorStore';
 import type { PvLine } from '../hooks/useEngine';
 import { useStoreSelector } from '../hooks/useStoreSelector';
 import { parseAnalysisTag, parseThreatTag } from '../utils/engineTags';
+import { pieceValueCommands } from '../utils/pieceValues';
 import { parseCandidateTag } from '../utils/candidateSearch';
 import { useI18n } from '../i18n/react';
 import type { MessageKey, Translate } from '../i18n/core';
@@ -66,6 +67,8 @@ export interface EnginePanelProps {
   closeCandidatePicker: () => void;
   openCandidatePicker: () => void;
   canCompareCandidates: boolean;
+  pieceValuesOn: boolean;
+  setPieceValuesOn: React.Dispatch<React.SetStateAction<boolean>>;
   handleRestartEngine: () => void;
   engineRequired: boolean;
   engineHashFeedback: EngineHashFeedback;
@@ -136,6 +139,8 @@ export function EnginePanel({
   closeCandidatePicker,
   openCandidatePicker,
   canCompareCandidates,
+  pieceValuesOn,
+  setPieceValuesOn,
   handleRestartEngine,
   engineRequired,
   engineHashFeedback,
@@ -289,6 +294,24 @@ export function EnginePanel({
                       >
                         <IconBarChart aria-hidden="true" /> {t('panels.engine.compare')}
                       </button>
+                      <button
+                        type="button"
+                        className={`engine-cache-btn ${pieceValuesOn ? 'engine-pv-btn-active' : ''}`}
+                        onClick={() => setPieceValuesOn((on) => !on)}
+                        disabled={!engineEnabled && !pieceValuesOn}
+                        aria-pressed={pieceValuesOn}
+                        title={t('panels.engine.valuesTitle')}
+                        data-testid="piece-values-btn"
+                      >
+                        <IconPieceValues aria-hidden="true" /> {t('panels.engine.values')}
+                      </button>
+                      {pieceValuesOn && engineEnabled ? (
+                        <p className="engine-values-note" data-testid="piece-values-note">
+                          {pieceValueCommands(currentFen)
+                            ? t('panels.engine.valuesNote')
+                            : t('panels.engine.valuesInCheck', { side: sideName(sideToMove, t) })}
+                        </p>
+                      ) : null}
                       <details className="engine-advanced" data-testid="advanced-engine-maintenance">
                         <summary>{t('panels.engine.maintenance')}</summary>
                         <p>{t('panels.engine.maintenanceHint')}</p>

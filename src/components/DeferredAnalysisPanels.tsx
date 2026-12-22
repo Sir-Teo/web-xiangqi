@@ -10,6 +10,7 @@ import type { ExerciseStart } from '../hooks/useTrainingQueue';
 import type { EngineLinesStripProps } from './Panels/EngineLinesStrip';
 import type { PhoneMoveStripProps } from './Board/PhoneMoveStrip';
 import type { BoardClockProps } from './BoardClock';
+import type { PieceValuesLayerProps } from './Board/PieceValuesLayer';
 import type { ImportedGlyphs } from './ImportedGlyphs';
 import type { LibraryExplorerCardsProps, OpeningBookCardsProps } from './shell/PositionBookCards';
 import { LazyPanelBoundary } from './LazyPanelBoundary';
@@ -27,6 +28,7 @@ const Puzzle = lazy(() => import('./Puzzles/PuzzleRunner').then(module => ({ def
 const ReturnBar = lazy(() => import('./ReturnToGame').then(module => ({ default: module.ReturnToGame })));
 const Opening = lazy(() => import('./Openings/OpeningRunner').then(module => ({ default: module.OpeningRunner })));
 const Clock = lazy(() => import('./BoardClock').then(module => ({ default: module.BoardClock })));
+const PieceValues = lazy(() => import('./Board/PieceValuesLayer').then(module => ({ default: module.PieceValuesLayer })));
 const PhoneStrip = lazy(() => import('./Board/PhoneEngineStrip').then(module => ({ default: module.PhoneEngineStrip })));
 const LinesStrip = lazy(() => import('./Panels/EngineLinesStrip').then(module => ({ default: module.EngineLinesStrip })));
 const BookCards = lazy(() => import('./shell/PositionBookCards').then(module => ({ default: module.OpeningBookCards })));
@@ -69,6 +71,10 @@ export function DeferredPhoneEngineStrip(props: PhoneEngineStripProps) {
 // Lines arrive after load anyway; the placeholder holds one line's height so the move list does not jump.
 export function DeferredEngineLinesStrip(props: EngineLinesStripProps) {
   return <LazyPanelBoundary><Suspense fallback={<div className="engine-lines-strip engine-lines-strip-loading" aria-hidden="true" />}><LinesStrip {...props} /></Suspense></LazyPanelBoundary>;
+}
+// Shown only on request, over a board that is already there.
+export function DeferredPieceValues(props: PieceValuesLayerProps) {
+  return <LazyPanelBoundary><Suspense fallback={null}><PieceValues {...props} /></Suspense></LazyPanelBoundary>;
 }
 // Phones only, so desktop never loads it; the placeholder holds the row's height.
 export function DeferredPhoneMoveStrip(props: PhoneMoveStripProps) {

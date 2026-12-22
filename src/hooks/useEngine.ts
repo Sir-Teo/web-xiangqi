@@ -181,6 +181,8 @@ export function useEngine(options: EngineInitOptions = {}) {
     /** The engine's ruling on a position (`EngineSession.requestRuleJudge`); null with no engine. */
     const requestRuleJudge = useCallback(
         (positionCmd: string) => sessionRef.current?.requestRuleJudge(positionCmd) ?? Promise.resolve(null), []);
+    const requestStaticEval = useCallback(
+        (positionCmd: string) => sessionRef.current?.requestStaticEval(positionCmd) ?? Promise.resolve(null), []);
 
     return {
         isReady,
@@ -201,6 +203,7 @@ export function useEngine(options: EngineInitOptions = {}) {
         recommendations,
         getLatestPvLines,
         requestRuleJudge,
+        requestStaticEval,
         assetProgress,
     };
 }

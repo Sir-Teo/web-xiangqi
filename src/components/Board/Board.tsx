@@ -151,6 +151,8 @@ interface BoardProps {
         to: { file: number; rank: number }
     ) => void;
     arrows?: BoardArrow[];
+    /** Drawn over the board, in board coordinates (`PieceValuesLayer`). */
+    overlay?: React.ReactNode;
 }
 
 export const Board = React.memo(function Board({
@@ -168,6 +170,7 @@ export const Board = React.memo(function Board({
     onToggleHighlight,
     onAddArrow,
     arrows = [],
+    overlay,
 }: BoardProps) {
     const ranks = orientation === 'black' ? RANKS_BLACK : RANKS_RED;
     const files = orientation === 'black' ? FILES_BLACK : FILES_RED;
@@ -622,6 +625,8 @@ export const Board = React.memo(function Board({
                 {arrows.length > 0 && (
                     <BoardArrows arrows={arrows} orientation={orientation} />
                 )}
+
+                {overlay}
 
                 {/* The piece layer */}
                 <div className="pieces-layer" aria-hidden="true">

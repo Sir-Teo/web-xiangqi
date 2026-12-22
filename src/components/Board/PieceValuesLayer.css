@@ -1,0 +1,30 @@
+/* Same box as `.pieces-layer`, above the pieces; the numbers never take a click. */
+.piece-values-layer {
+    position: absolute;
+    inset: var(--board-pad);
+    z-index: 20;
+    pointer-events: none;
+}
+
+.piece-value {
+    position: absolute;
+    transform: translate(-50%, 45%);
+    min-width: 2.1em;
+    padding: 0.1em 0.3em;
+    border-radius: 0.6em;
+    font-size: clamp(9px, 2.3cqi, 13px);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    text-align: center;
+    color: #fff;
+    background: rgba(28, 25, 23, 0.86);
+}
+
+.piece-value-strong {
+    background: #166534;
+}
+
+.piece-value-weak {
+    background: #9f1239;
+}

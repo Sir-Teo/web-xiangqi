@@ -78,6 +78,8 @@ export interface PaletteContext {
   deepSearchInfinite: boolean;
   deepDiveMoveTimeMs: number;
   canCompareCandidates: boolean;
+  pieceValuesOn: boolean;
+  setPieceValuesOn: (next: boolean) => void;
   threatActive: boolean;
   canShowThreat: boolean;
   hasThreatFen: boolean;
@@ -322,6 +324,14 @@ export function buildPaletteCommands(c: PaletteContext, t: Translate): Command[]
       keywords: ['candidate', 'compare', 'searchmoves', 'what if', 'analysis'],
       disabled: !c.canCompareCandidates,
       run: c.openCandidatePicker,
+    },
+    {
+      id: 'piece-values',
+      label: t(c.pieceValuesOn ? 'palette.valuesHide' : 'palette.valuesShow'),
+      hint: c.engineEnabled ? t('palette.valuesHint') : analysisOnly,
+      keywords: ['value', 'worth', 'piece', 'why', 'evaluation', 'explain', 'material'],
+      disabled: !c.pieceValuesOn && !c.engineEnabled,
+      run: () => c.setPieceValuesOn(!c.pieceValuesOn),
     },
     {
       id: 'show-threat',

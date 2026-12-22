@@ -27,6 +27,11 @@ const ENGINE_READY_TIMEOUT_MS = 90000;
  * the reader keeps the local verdict alone.
  */
 const RULE_JUDGE_TIMEOUT_MS = 8000;
+/** The same for a static evaluation, which waits out a running search instead of stopping it. */
+const STATIC_EVAL_TIMEOUT_MS = 60_000;
+/** The engine's `eval` command, and the line of its report that carries the result. */
+const ENGINE_EVAL_COMMAND = 'eval';
+const isEngineEvalLine = (line: string) => line.startsWith('Final evaluation');
 
 export type EngineSearchEffort = Pick<EngineSearchStats, 'nodes' | 'timeMs' | 'seldepth'>;
 
@@ -225,9 +230,10 @@ export function createEngineSession(host: EngineSessionHost) {
     const navigationCacheRef = { current: createNavigationAnalysisCache() };
     const activeNavigationCacheKeyRef = { current: null as string | null };
     const handleUciOutRef = { current: ((_rawMsg: string) => {}) as (rawMsg: string) => void };
-    type RuleWaiter = { instance: object; settle: ((line: string | null) => void) | null; timer: number };
+    type RuleWaiter = { instance: object; command: string; settle: ((line: string | null) => void) | null; timer: number };
     /**
-     * Rulings sent to each instance (`rulejudge`, utils/engineRuleJudge.ts), in the order the
+     * Rulings (`rulejudge`, utils/engineRuleJudge.ts) and static evaluations (`eval`,
+     * utils/pieceValues.ts) sent to each instance, in the order the
      * engine answers them. One that timed out keeps its place with no one to tell, so a late
      * reply is never taken for the next ruling's.
      */
@@ -883,8 +889,10 @@ export function createEngineSession(host: EngineSessionHost) {
     const handleUciOut = (rawMsg: string) => {
         const msg = rawMsg.trim();
         if (!msg) return;
-        if (isEngineRuleJudgeLine(msg)) {
-            const waiter = ruleWaitersRef.current.findIndex((candidate) => candidate.instance === engineRef.current);
+        const isEvalLine = isEngineEvalLine(msg);
+        if (isEvalLine || isEngineRuleJudgeLine(msg)) {
+            const command = isEvalLine ? ENGINE_EVAL_COMMAND : ENGINE_RULE_JUDGE_COMMAND;
+            const waiter = ruleWaitersRef.current.findIndex((candidate) => candidate.instance === engineRef.current && candidate.command === command);
             if (waiter >= 0) {
                 const [answered] = ruleWaitersRef.current.splice(waiter, 1);
                 window.clearTimeout(answered.timer);
@@ -961,7 +969,8 @@ export function createEngineSession(host: EngineSessionHost) {
             } else {
                 flushPendingOptions();
             }
-        } else if (!msg.startsWith('info')) {
+        } else if (!msg.startsWith('info') && !ruleWaitersRef.current.some(({ command }) => command === ENGINE_EVAL_COMMAND)) {
+            // Not the tables `eval` prints on the way to its result.
             appendOutputLine(msg);
         }
 
@@ -1136,7 +1145,7 @@ export function createEngineSession(host: EngineSessionHost) {
         if (!waiter.settle || waiter.instance !== engineRef.current) return;
         ruleWaitersRef.current.push(waiter);
         engineRef.current.postMessage(positionCmd);
-        engineRef.current.postMessage(ENGINE_RULE_JUDGE_COMMAND);
+        engineRef.current.postMessage(waiter.command);
         if (lastPositionRef.current) engineRef.current.postMessage(lastPositionRef.current);
     };
     /** Sends the rulings asked during a search; call once the engine is idle. */
@@ -1147,13 +1156,13 @@ export function createEngineSession(host: EngineSessionHost) {
      * The engine's ruling on a position (`position ... moves ...`): its `rulejudge` line, or
      * null when no engine is ready or it does not answer in time.
      */
-    const requestRuleJudge = (positionCmd: string, timeoutMs = RULE_JUDGE_TIMEOUT_MS) => new Promise<string | null>((resolve) => {
+    const requestRuleJudge = (positionCmd: string, timeoutMs = RULE_JUDGE_TIMEOUT_MS, command = ENGINE_RULE_JUDGE_COMMAND) => new Promise<string | null>((resolve) => {
         const instance = engineRef.current;
         if (!instance || !healthyInstances.current.has(instance) || !positionCmd.startsWith('position ')) {
             resolve(null);
             return;
         }
-        const waiter: RuleWaiter = { instance, settle: resolve, timer: 0 };
+        const waiter: RuleWaiter = { instance, command, settle: resolve, timer: 0 };
         waiter.timer = window.setTimeout(() => {
             waiter.settle = null;
             resolve(null);
@@ -1175,11 +1184,14 @@ export function createEngineSession(host: EngineSessionHost) {
         discardBestMoveRef.current = true;
         stopSearch();
     });
+    /** The network's own reading of a position without a search: `eval`'s "Final evaluation" line, or null. */
+    const requestStaticEval = (positionCmd: string) => requestRuleJudge(positionCmd, STATIC_EVAL_TIMEOUT_MS, ENGINE_EVAL_COMMAND);
 
     return {
         start,
         disable,
         requestRuleJudge,
+        requestStaticEval,
         dispose,
         stopSearch,
         getActiveSearchTag,

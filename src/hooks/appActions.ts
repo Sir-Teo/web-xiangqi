@@ -10,7 +10,7 @@ import type { GameMode } from '../utils/gameModes';
 import type { WorkspaceMode } from '../utils/appUiTypes';
 import type { SavedGame } from '../utils/savedGameFormat';
 import type { GameMetadata } from '../utils/gameMetadata';
-import type { GameResult, MoveTreeNode } from './useXiangqi';
+import type { GameResult, MoveTreeNode, useXiangqi } from './useXiangqi';
 import type { Side } from '../utils/xiangqi';
 import type { StudyAnalysis } from '../utils/studyAnalysis';
 import type { ReviewStatus } from './useGameReview';
@@ -48,6 +48,7 @@ export interface AppActionsContext {
   loadMoves: (moves: string[], startFen?: string, initialPly?: number, rootComment?: string, mainLinePinned?: boolean) => string[];
   sideToMove: Side;
   applyUciMove: (uci: string, evalScore?: number) => boolean;
+  applyUciLineAtNode: ReturnType<typeof useXiangqi>['applyUciLineAtNode'];
   applyUciMoveAtNode: (parentNodeId: string, uci: string, evalScore?: number) => boolean;
   keepUciLineAtNode: (parentNodeId: string, moves: string[], analysis?: StudyAnalysis) => "kept" | "invalid" | "full" | "line-full";
   getNodeFen: (nodeId: string) => string;
@@ -262,4 +263,24 @@ export function dismissGameOverForReview(ctx: AppActionsContext) {
   setMobileView('analysis');
   setMobileAnalysisTab('review');
   setReviewHandoffPending(true);
+}
+
+export function handlePlayPvMove(ctx: AppActionsContext, uci: string | undefined): void {
+  const { gameResult, clearBoardMarkers, applyUciMove, setAnalysisTab, setMobileAnalysisTab } = ctx;
+  if (!uci || gameResult) return;
+  clearBoardMarkers();
+  applyUciMove(uci);
+  setAnalysisTab('tree');
+  setMobileAnalysisTab('moves');
+}
+
+/**
+ * Play an engine line up to the chosen move. The panel stays, since the next line to
+ * click is the one reported for the new position.
+ */
+export function handlePlayPvLine(ctx: AppActionsContext, moves: string[], count: number): void {
+  const { gameResult, isAiTurn, clearBoardMarkers, applyUciLineAtNode, currentNodeId } = ctx;
+  if (gameResult || isAiTurn || count <= 0) return;
+  clearBoardMarkers();
+  applyUciLineAtNode(currentNodeId, moves.slice(0, count));
 }

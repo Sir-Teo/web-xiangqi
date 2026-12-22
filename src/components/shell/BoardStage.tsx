@@ -43,6 +43,7 @@ import '../../i18n/messages/en/utilsTextStartup';
 import '../../i18n/messages/en/dialogsStartup';
 
 export interface BoardStageProps {
+  boardOverlay?: ReactNode;
   isMobile: boolean;
   mobileView: "board" | "analysis";
   sideToMove: Side;
@@ -184,6 +185,7 @@ export interface BoardStageProps {
 }
 
 export function BoardStage({
+  boardOverlay,
   isMobile,
   mobileView,
   sideToMove,
@@ -504,6 +506,7 @@ export function BoardStage({
                 onToggleHighlight={showArrows ? handleToggleHighlight : undefined}
                 onAddArrow={showArrows ? handleAddUserArrow : undefined}
                 inCheck={inCheck}
+                overlay={boardOverlay}
               />
               {gameClock ? (
                 <DeferredBoardClock

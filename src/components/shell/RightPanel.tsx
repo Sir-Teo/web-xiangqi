@@ -155,6 +155,8 @@ export interface RightPanelProps {
   closeCandidatePicker: () => void;
   openCandidatePicker: () => void;
   canCompareCandidates: boolean;
+  pieceValuesOn: boolean;
+  setPieceValuesOn: React.Dispatch<React.SetStateAction<boolean>>;
   handleRestartEngine: () => void;
   engineRequired: boolean;
   engineHashFeedback: EngineHashFeedback;
@@ -300,6 +302,8 @@ export function RightPanel({
   closeCandidatePicker,
   openCandidatePicker,
   canCompareCandidates,
+  pieceValuesOn,
+  setPieceValuesOn,
   handleRestartEngine,
   engineRequired,
   engineHashFeedback,
@@ -599,6 +603,8 @@ export function RightPanel({
                 closeCandidatePicker={closeCandidatePicker}
                 openCandidatePicker={openCandidatePicker}
                 canCompareCandidates={canCompareCandidates}
+                pieceValuesOn={pieceValuesOn}
+                setPieceValuesOn={setPieceValuesOn}
                 handleRestartEngine={handleRestartEngine}
                 engineRequired={engineRequired}
                 engineHashFeedback={engineHashFeedback}

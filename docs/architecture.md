@@ -168,6 +168,14 @@ cards in `utils/mistakeQueue.ts` (five-box Leitner schedule).
 otherwise the one matching a name they have played under, else the review asks
 once and keeps the answer with the game (`metadata.yourSide`).
 
+**Piece values** (Engine panel, or the command) put a number on every piece: the network's
+evaluation of the position less its evaluation with that piece gone, from the owner's side
+(`utils/pieceValues.ts`, drawn by the lazy `Board/PieceValuesLayer.tsx`). It uses the engine's
+`eval` command, about 10 ms for a whole board, sent only between searches like `rulejudge`
+(`requestStaticEval` in `engineSession.ts`). The engine exits on a position whose king can be
+captured, so a piece that shields a king gets no number, and in check nothing does. Green and
+red mark a piece outside the middle 80% of its kind over 474 positions from master games.
+
 A mistake, puzzle, opening line or endgame borrows the board: `loadExercise`
 in `hooks/trainingActions.ts` parks the reader's game, review and engine
 state, `leaveExercise` puts them back, and the recovery copy stays the parked
