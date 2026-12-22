@@ -66,9 +66,10 @@ export interface LeftPanelProps {
   mistakeSaveFailed: boolean;
   nextMistakeDueAt: number | null;
   queueClock: number;
-  startPuzzleSession: () => void;
+  startPuzzleSession: (cardIds?: readonly string[]) => void;
   playClassicEndgame: (endgame: ClassicEndgame) => void;
   startPuzzle: (exercise: ExerciseStart) => void;
+  runToday: () => void;
   playerSide: "red" | "black";
   aiStrength: AiStrength;
   isAiTurn: boolean;
@@ -188,6 +189,7 @@ export function LeftPanel({
   nextMistakeDueAt,
   queueClock,
   startPuzzleSession,
+  runToday,
   playClassicEndgame,
   startPuzzle,
   playerSide,
@@ -352,13 +354,14 @@ export function LeftPanel({
             {leftPanelTab === 'train' ? (
               <DeferredTrainPanel
                 dueCount={dueMistakeCount}
-                totalCount={mistakeCards.length}
+                mistakeCards={mistakeCards}
                 saveFailed={mistakeSaveFailed}
                 nextDueAt={nextMistakeDueAt}
                 now={queueClock}
                 onPractise={startPuzzleSession}
                 onPlayEndgame={playClassicEndgame}
                 onStartPuzzle={startPuzzle}
+                onStartToday={runToday}
                 openings={{ savedGames, boardMoves: rootFen === START_POSITION_FEN ? currentLineMoves : null, playedSide, onStart: startPuzzle }}
               />
             ) : leftPanelTab === 'graph' && focusedPlay ? (

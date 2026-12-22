@@ -4,7 +4,7 @@
  * other tabs and with a restored backup (which announces itself with a `storage` event).
  */
 import { useSyncExternalStore } from 'react';
-import { parsePuzzleSet, type Puzzle, type PuzzleFilter, type PuzzleSet } from '../../utils/puzzles';
+import { nextPuzzle, parsePuzzleSet, type Puzzle, type PuzzleFilter, type PuzzleSet } from '../../utils/puzzles';
 import {
     EMPTY_PUZZLE_PROGRESS, parsePuzzleProgress, PUZZLE_PROGRESS_STORAGE_KEY, recordPuzzleOutcome,
     serializePuzzleProgress, type PuzzleOutcome, type PuzzleProgress,
@@ -93,4 +93,21 @@ export function setPuzzleFilter(next: PuzzleFilter) {
 
 export function usePuzzleFilter(): PuzzleFilter {
     return useSyncExternalStore(subscribe, getPuzzleFilter, getPuzzleFilter);
+}
+
+/** The mean rating of the last ten solves, where practice starts from; 1200 for a newcomer. */
+function practiceLevel(progress: PuzzleProgress): number {
+    const recent = progress.results.filter((result) => result.solved).slice(-10);
+    return recent.length ? recent.reduce((sum, result) => sum + result.rating, 0) / recent.length : 1200;
+}
+
+/** The next puzzle to practise: of the theme if it has one, else of any. */
+export async function choosePuzzle(theme: PuzzleFilter, exclude?: string): Promise<Puzzle | null> {
+    const { puzzles } = await loadPuzzleSet();
+    const progress = getPuzzleProgress();
+    const options = {
+        solved: new Set(progress.results.filter((result) => result.solved).map((result) => result.id)),
+        level: practiceLevel(progress), exclude, seed: Date.now() % 1_000_003,
+    };
+    return nextPuzzle(puzzles, { ...options, filter: theme }) ?? nextPuzzle(puzzles, { ...options, filter: 'all' });
 }

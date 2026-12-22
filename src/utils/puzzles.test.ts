@@ -190,12 +190,15 @@ describe('daily puzzle', () => {
         expect(dailyPuzzle(set, '2026-12-11')?.id).toBe(a!.id);
     });
 
-    it('gives every puzzle a day before any repeats', () => {
+    it('gives every puzzle of more than one move a day before any repeats', () => {
+        const longer = set.filter((puzzle) => puzzle.moves.length > 1);
         const start = dayNumber('2026-12-11')!;
-        const cycleStart = start - (start % set.length);
+        const cycleStart = start - (start % longer.length);
         const ids = new Set<string>();
-        for (let day = cycleStart; day < cycleStart + set.length; day++) ids.add(dailyPuzzle(set, dateKeyFromDayNumber(day))!.id);
-        expect(ids.size).toBe(set.length);
+        for (let day = cycleStart; day < cycleStart + longer.length; day++) ids.add(dailyPuzzle(set, dateKeyFromDayNumber(day))!.id);
+        expect([...ids].sort()).toEqual(longer.map((puzzle) => puzzle.id).sort());
+        const single = set.find((puzzle) => puzzle.moves.length === 1)!;
+        expect(dailyPuzzle([single], '2026-12-11')).toBe(single);
     });
 
     it('changes from one day to the next', () => {

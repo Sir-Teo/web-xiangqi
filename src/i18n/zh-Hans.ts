@@ -147,6 +147,7 @@ export const catalogue: Catalogue = {
         'drill.retryAnalysis': '重新分析',
         'drill.tryAgain': '再试一次',
         'drill.showAnswer': '看答案',
+        'drill.continue': '继续',
         'drill.close': '关闭',
         'drill.skip': '跳过',
         'drill.finish': '完成',

@@ -19,6 +19,8 @@ export type MistakeDrillState = {
   verdict: DrillVerdict | null;
   found: number;
   finished: boolean;
+  /** Goes on with today's practice (`utils/today`) once the sitting is over. */
+  onContinue?: () => void;
   /** Set for a saved mistake from the queue: one question, asked at the root. */
   source?: 'queue';
 };

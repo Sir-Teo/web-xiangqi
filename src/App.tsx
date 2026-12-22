@@ -1753,7 +1753,7 @@ function App() {
   const handleLoadFenRef = useRef<typeof handleLoadFen | null>(null);
   handleLoadFenRef.current = handleLoadFen;
   const { mistakeCards, mistakeSaveFailed, queueClock, dueMistakeCount, nextMistakeDueAt, startPuzzleSession,
-    nextPuzzleCard, discardPuzzleCard, puzzle, setPuzzle, startPuzzle, playClassicEndgame, parked, leaveExercise, choosePlayedSide } = useTrainingQueue({
+    nextPuzzleCard, discardPuzzleCard, puzzle, setPuzzle, startPuzzle, playClassicEndgame, parked, leaveExercise, choosePlayedSide, runToday } = useTrainingQueue({
     gameIdentity, playedSide, rememberPlayedSide, parking: {
       workspaceMode, orientation, engineRequested, mobileView, loadedSavedStudy, reviewedLineNodeIds,
       dismissedGameOverKey, captureGame, restoreGame, recoveryHoldRef, applyParked
@@ -2263,6 +2263,7 @@ function App() {
           nextMistakeDueAt={nextMistakeDueAt}
           queueClock={queueClock}
           startPuzzleSession={startPuzzleSession}
+          runToday={runToday}
           playClassicEndgame={playClassicEndgame}
           startPuzzle={startPuzzle}
           playerSide={playerSide}
@@ -2757,6 +2758,10 @@ function App() {
         mobileView={mobileView}
         showMobileBoard={showMobileBoard}
         setMobileView={setMobileView}
+        mobileAnalysisTab={mobileAnalysisTab}
+        setMobileAnalysisTab={setMobileAnalysisTab}
+        setLeftPanelTab={setLeftPanelTab}
+        dueMistakeCount={dueMistakeCount}
       />
 
       <CommandPaletteModal

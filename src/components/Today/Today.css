@@ -1,0 +1,38 @@
+/* ── Today: the Train tab's one-button practice ── */
+.train-today {
+  padding: 0.75rem;
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--accent);
+  border-radius: 10px;
+}
+
+.train-today ul {
+  display: grid;
+  gap: 0.3rem;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+}
+
+.train-today li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  color: var(--text-primary);
+}
+
+.train-today li[data-done] {
+  color: var(--text-tertiary);
+}
+
+.train-today li[data-done] strong {
+  font-weight: 500;
+}
+
+.train-today .chip-btn {
+  min-height: 40px;
+  width: 100%;
+  justify-content: center;
+}

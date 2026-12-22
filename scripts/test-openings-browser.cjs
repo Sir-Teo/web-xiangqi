@@ -37,8 +37,7 @@ const step = (page, value) => page.locator(`[data-testid="opening-runner"][data-
       }, GAME);
       const openTrain = async () => {
         if (phone) {
-          await page.getByTestId('mobile-view-analysis').click();
-          await page.getByTestId('mobile-analysis-tab-train').click();
+          await page.getByTestId('mobile-view-train').click();
         } else await page.getByTestId('left-panel-tab-train').click();
         await page.getByTestId('train-openings').waitFor();
       };

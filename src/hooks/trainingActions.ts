@@ -9,6 +9,12 @@ import type { PlayedSide } from '../utils/playerSide';
 import { fileReviewMistakes } from '../utils/mistakeFiling';
 import type { GameMode } from '../utils/gameModes';
 import { isWorthAutoSaving } from '../utils/autoSave';
+import { dailyPuzzle, localDateKey } from '../utils/puzzles';
+import { dailyRecordFor } from '../utils/puzzleProgress';
+import { dueRepertoire, nextRepertoireExercise } from '../utils/repertoire';
+import { nextTodayStep, TODAY_START, type TodayProgress } from '../utils/today';
+import { getRepertoire, openingStart } from '../components/Openings/repertoireStore';
+import { getPuzzleProgress, loadPuzzleSet } from '../components/Puzzles/puzzleStore';
 import type { ExerciseStart, ParkedGame, TrainingQueueContext } from './useTrainingQueue';
 
 /**
@@ -66,7 +72,7 @@ export function leaveExercise(ctx: TrainingQueueContext) {
 /** Saved mistakes asked in one sitting, at most. */
 const PUZZLE_SESSION_SIZE = 10;
 
-export function askPuzzleCard(ctx: TrainingQueueContext, card: MistakeCard) {
+export function askPuzzleCard(ctx: TrainingQueueContext, card: MistakeCard, onContinue?: () => void) {
   const { startEngineAnalysis, setMobileView, setDrill } = ctx;
   if (!loadExercise(ctx, card.fen, 'PvP')) return false;
   startEngineAnalysis();
@@ -84,16 +90,18 @@ export function askPuzzleCard(ctx: TrainingQueueContext, card: MistakeCard) {
     playedMove: card.playedMove,
     note: card.source || 'A saved mistake',
   };
-  setDrill({ moments: [moment], index: 0, attempt: null, verdict: null, found: 0, finished: false, source: 'queue' });
+  setDrill({ moments: [moment], index: 0, attempt: null, verdict: null, found: 0, finished: false, source: 'queue', onContinue });
   setMobileView('board');
   return true;
 }
 
-export function startPuzzleSession(ctx: TrainingQueueContext) {
+/** Asks the cards due, or the ones named, due or not. */
+export function startPuzzleSession(ctx: TrainingQueueContext, cardIds?: readonly string[], onContinue?: () => void) {
   const { setPuzzleSession, mistakeCards } = ctx;
-  const cards = dueMistakes(mistakeCards, Date.now(), PUZZLE_SESSION_SIZE);
+  const cards = cardIds ? mistakeCards.filter((card) => cardIds.includes(card.id)).slice(0, PUZZLE_SESSION_SIZE)
+    : dueMistakes(mistakeCards, Date.now(), PUZZLE_SESSION_SIZE);
   if (cards.length === 0) return;
-  if (!askPuzzleCard(ctx, cards[0])) return;
+  if (!askPuzzleCard(ctx, cards[0], onContinue)) return;
   setPuzzleSession({ cardIds: cards.map((card) => card.id), index: 0, found: 0 });
 }
 
@@ -131,7 +139,7 @@ function askNextCard(ctx: TrainingQueueContext, drill: MistakeDrillState, sessio
   let index = session.index + 1;
   while (index < session.cardIds.length) {
     const card = mistakeCards.find((entry) => entry.id === session.cardIds[index]);
-    if (card && askPuzzleCard(ctx, card)) {
+    if (card && askPuzzleCard(ctx, card, drill.onContinue)) {
       setPuzzleSession({ ...session, index });
       return;
     }
@@ -144,11 +152,42 @@ function askNextCard(ctx: TrainingQueueContext, drill: MistakeDrillState, sessio
 export function startPuzzle(ctx: TrainingQueueContext, next: ExerciseStart) {
   const { setOrientation, setEngineRequested, setMobileView, setPuzzle } = ctx;
   if (!loadExercise(ctx, next.fen, 'PvP')) return;
-  // Loading the position ends any drill; the engine would give the answer away.
+  // A finished drill keeps its banner until something replaces it.
+  ctx.setDrill(null);
+  ctx.setPuzzleSession(null);
+  // The engine would give the answer away.
   setEngineRequested(false);
   setOrientation(next.side);
   setPuzzle(next);
   setMobileView('board');
+}
+
+/** Today's practice: the next thing to ask, or back to the reader's game when it is done. */
+export async function runToday(ctx: TrainingQueueContext, progress: TodayProgress = TODAY_START) {
+  const now = Date.now();
+  const date = localDateKey(new Date(now));
+  const daily = await loadPuzzleSet().then(({ puzzles }) => dailyPuzzle(puzzles, date), () => null);
+  const record = dailyRecordFor(getPuzzleProgress(), date);
+  const cards = getRepertoire();
+  const step = nextTodayStep({
+    mistakes: dueMistakes(ctx.mistakeCards, now).length,
+    openings: dueRepertoire(cards, now).length,
+    dailyDone: !daily || (record?.id === daily.id && Boolean(record.solved || record.revealed)),
+  }, progress);
+  if (step === 'mistakes') {
+    startPuzzleSession(ctx, undefined, () => ctx.runToday({ ...progress, askedMistakes: true }));
+    return;
+  }
+  const line = step === 'opening' ? nextRepertoireExercise(cards, now) : null;
+  if (line) {
+    startPuzzle(ctx, { ...openingStart(line), onContinue: () => ctx.runToday({ askedMistakes: true, lines: progress.lines + 1 }) });
+  } else if (step && daily) startPuzzle(ctx, { ...daily, daily: date });
+  else {
+    ctx.setDrill(null);
+    ctx.setPuzzleSession(null);
+    ctx.setPuzzle(null);
+    leaveExercise(ctx);
+  }
 }
 
 export function playClassicEndgame(ctx: TrainingQueueContext, endgame: ClassicEndgame) {

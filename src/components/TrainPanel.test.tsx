@@ -1,15 +1,17 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { CLASSIC_ENDGAMES } from '../utils/classicEndgames';
+import type { MistakeCard } from '../utils/mistakeQueue';
 import { TrainPanel } from './TrainPanel';
 
 const NOW = Date.UTC(2026, 11, 5, 12);
+const cards = (count: number) => Array.from({ length: count }, (_, index) => ({ id: `card-${index}` })) as unknown as MistakeCard[];
 
 function render(overrides: Partial<Parameters<typeof TrainPanel>[0]> = {}) {
     return renderToStaticMarkup(
         <TrainPanel
             dueCount={0}
-            totalCount={0}
+            mistakeCards={[]}
             nextDueAt={null}
             now={NOW}
             onPractise={vi.fn()}
@@ -29,16 +31,16 @@ describe('TrainPanel', () => {
     });
 
     it('offers the due cards and counts them', () => {
-        const html = render({ dueCount: 3, totalCount: 7 });
+        const html = render({ dueCount: 3, mistakeCards: cards(7) });
         expect(html).toContain('<strong>3 due</strong> of 7 saved');
         expect(html).toContain('Practise 3');
         expect(html).toContain('chip-btn-primary');
     });
 
     it('says when the next card comes due when none is due now', () => {
-        expect(render({ totalCount: 4, nextDueAt: NOW + 10 * 60_000 })).toContain('next in 10 min');
-        expect(render({ totalCount: 4, nextDueAt: NOW + 26 * 3_600_000 })).toContain('next in 26 h');
-        expect(render({ totalCount: 4, nextDueAt: NOW + 3 * 86_400_000 })).toContain('next in 3 days');
+        expect(render({ mistakeCards: cards(4), nextDueAt: NOW + 10 * 60_000 })).toContain('next in 10 min');
+        expect(render({ mistakeCards: cards(4), nextDueAt: NOW + 26 * 3_600_000 })).toContain('next in 26 h');
+        expect(render({ mistakeCards: cards(4), nextDueAt: NOW + 3 * 86_400_000 })).toContain('next in 3 days');
     });
 
     it('lists every classic endgame with its goal', () => {

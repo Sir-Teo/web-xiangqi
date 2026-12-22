@@ -4,6 +4,7 @@ import { trainingActionsModule } from '../utils/lazyModules';
 import { useLazyActions } from './useLazyActions';
 import type { MistakeDrillState } from '../utils/appUiTypes';
 import type { PuzzleStart } from '../components/Puzzles/puzzleStore';
+import type { TodayProgress } from '../utils/today';
 import type { OpeningStart } from '../components/Openings/repertoireStore';
 import type { GameMode } from '../utils/gameModes';
 import { useMistakeQueue } from './useMistakeQueue';
@@ -86,6 +87,8 @@ export interface TrainingQueueContext extends TrainingQueueDeps {
   setParked: React.Dispatch<React.SetStateAction<ParkedGame | null>>;
   /** Set while an exercise puts its own position on the board. */
   exerciseLoadRef: React.MutableRefObject<boolean>;
+  /** The bound action, so a step of today's practice can start the next with fresh state. */
+  runToday: (progress?: TodayProgress) => void;
 }
 
 /**
@@ -136,8 +139,8 @@ export function useTrainingQueue(deps: TrainingQueueDeps) {
     setParked(null);
   }, [deps.gameIdentity, recoveryHoldRef]);
 
-  const { startPuzzleSession, nextPuzzleCard, discardPuzzleCard, startPuzzle, playClassicEndgame, leaveExercise, fileMistakes } = useLazyActions(trainingActionsModule,
-    () => ({ ...deps, mistakeCards, updateMistakeQueue, puzzle, setPuzzle, parkedRef, setParked, exerciseLoadRef }));
+  const { startPuzzleSession, nextPuzzleCard, discardPuzzleCard, startPuzzle, playClassicEndgame, leaveExercise, fileMistakes, runToday } = useLazyActions(trainingActionsModule,
+    (): TrainingQueueContext => ({ ...deps, mistakeCards, updateMistakeQueue, puzzle, setPuzzle, parkedRef, setParked, exerciseLoadRef, runToday }));
   const previousReviewStatusRef = useRef(reviewStatus);
   useEffect(() => {
     const previous = previousReviewStatusRef.current;
@@ -151,5 +154,5 @@ export function useTrainingQueue(deps: TrainingQueueDeps) {
     if (reviewStatus === 'done') fileMistakes(side);
   }, [fileMistakes, rememberPlayedSide, reviewStatus]);
   return { mistakeCards, mistakeSaveFailed, queueClock, dueMistakeCount, nextMistakeDueAt, startPuzzleSession,
-    nextPuzzleCard, discardPuzzleCard, puzzle, setPuzzle, startPuzzle, playClassicEndgame, parked, leaveExercise, choosePlayedSide };
+    nextPuzzleCard, discardPuzzleCard, puzzle, setPuzzle, startPuzzle, playClassicEndgame, parked, leaveExercise, choosePlayedSide, runToday };
 }

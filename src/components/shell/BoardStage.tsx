@@ -545,10 +545,10 @@ export function BoardStage({
                   <button
                     type="button"
                     className={`chip-btn ${drillVerdictKind === 'best' || drillVerdictKind === 'good' || drillVerdictKind === 'shown' || drillVerdictKind === 'finished' ? 'chip-btn-primary' : ''}`}
-                    onClick={drillVerdictKind === 'finished' ? stopMistakeDrill : advanceDrill}
+                    onClick={drillVerdictKind === 'finished' ? drill.onContinue ?? stopMistakeDrill : advanceDrill}
                     data-testid={drillVerdictKind === 'finished' ? 'drill-close-btn' : 'drill-next-btn'}
                   >
-                    {drillVerdictKind === 'finished' ? t('drill.close') : drillVerdictKind === 'asking' || drillVerdictKind === 'pending' || drillVerdictKind === 'unavailable' ? t('drill.skip') : drillIsLast ? t('drill.finish') : t('drill.next')}
+                    {drillVerdictKind === 'finished' ? t(drill.onContinue ? 'drill.continue' : 'drill.close') : drillVerdictKind === 'asking' || drillVerdictKind === 'pending' || drillVerdictKind === 'unavailable' ? t('drill.skip') : drillIsLast ? t('drill.finish') : t('drill.next')}
                   </button>
                   {onDiscardCard && drillVerdictKind !== 'finished' ? (
                     <button type="button" className="chip-btn" onClick={onDiscardCard} title={t('drill.removeTitle')} data-testid="drill-remove-btn">{t('drill.remove')}</button>

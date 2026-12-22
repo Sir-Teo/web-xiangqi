@@ -30,13 +30,19 @@ const trainTab = (html: string) => /<button[^>]*data-testid="mobile-analysis-tab
 
 describe('MobileAnalysisNav', () => {
     it('counts the due mistakes on the Train tab, as the left panel does', () => {
-        expect(trainTab(render({ dueMistakeCount: 3 }))).toContain('aria-label="Train, 3 due"');
-        expect(trainTab(render({ dueMistakeCount: 3 }))).toContain('<span class="tab-count" aria-hidden="true">3</span>');
-        expect(trainTab(render({ dueMistakeCount: 3, sideColumn: true, isMobile: false }))).toContain('aria-label="Train, 3 due"');
+        const tab = trainTab(render({ dueMistakeCount: 3, sideColumn: true, isMobile: false }));
+        expect(tab).toContain('aria-label="Train, 3 due"');
+        expect(tab).toContain('<span class="tab-count" aria-hidden="true">3</span>');
     });
 
     it('shows no count when nothing is due', () => {
-        expect(trainTab(render())).not.toContain('tab-count');
-        expect(trainTab(render({ dueMistakeCount: 0 }))).not.toContain('tab-count');
+        const tab = trainTab(render({ dueMistakeCount: 0, sideColumn: true, isMobile: false }));
+        expect(tab).not.toBe('');
+        expect(tab).not.toContain('tab-count');
+    });
+
+    it('leaves Train to the main tab bar on a phone', () => {
+        expect(trainTab(render({ mobileView: 'analysis' }))).toBe('');
+        expect(render({ mobileView: 'analysis', mobileAnalysisTab: 'train' })).toBe('');
     });
 });

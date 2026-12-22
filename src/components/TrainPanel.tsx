@@ -1,4 +1,7 @@
 import { CLASSIC_ENDGAMES, type ClassicEndgame } from '../utils/classicEndgames';
+import type { MistakeCard } from '../utils/mistakeQueue';
+import { TodaySection } from './Today/TodaySection';
+import { PatternsSection } from './Patterns/PatternsSection';
 import type { Translate } from '../i18n/core';
 import { useI18n } from '../i18n/react';
 import { PuzzleSection } from './Puzzles/PuzzleSection';
@@ -8,16 +11,19 @@ import '../i18n/messages/en/train';
 
 export interface TrainPanelProps {
     dueCount: number;
-    totalCount: number;
+    mistakeCards: readonly MistakeCard[];
     /** When the next saved mistake comes due, if none is due now. */
     nextDueAt: number | null;
     now: number;
     /** The last change to the saved mistakes could not be saved. */
     saveFailed?: boolean;
-    onPractise: () => void;
+    /** Asks the mistakes due, or the ones named. */
+    onPractise: (cardIds?: readonly string[]) => void;
     onPlayEndgame: (endgame: ClassicEndgame) => void;
     /** Opens a puzzle on the board (components/Puzzles/PuzzleRunner). */
     onStartPuzzle?: (puzzle: PuzzleStart) => void;
+    /** Asks what is due today, one thing after another (utils/today). */
+    onStartToday?: () => void;
     /** The repertoire (components/Openings); absent where there is no board to play it on. */
     openings?: Omit<OpeningSectionProps, 'now'>;
 }
@@ -34,11 +40,13 @@ function formatWait(ms: number, t: Translate): string {
  * Practice tab: puzzles and the daily puzzle (utils/puzzles), reviewed mistakes on a spaced
  * schedule (utils/mistakeQueue), the opening repertoire (utils/repertoire) and classic endgames against the engine (utils/classicEndgames).
  */
-export function TrainPanel({ dueCount, totalCount, nextDueAt, now, saveFailed = false, onPractise, onPlayEndgame, onStartPuzzle, openings }: TrainPanelProps) {
+export function TrainPanel({ dueCount, mistakeCards, nextDueAt, now, saveFailed = false, onPractise, onPlayEndgame, onStartPuzzle, onStartToday, openings }: TrainPanelProps) {
     const { t, locale, endgame: endgameText } = useI18n();
+    const totalCount = mistakeCards.length;
     const chinese = locale === 'zh-Hans' || locale === 'zh-Hant';
     return (
         <div className="train-panel" data-testid="train-panel">
+            {onStartToday ? <TodaySection now={now} dueMistakes={dueCount} savedMistakes={totalCount} onStart={onStartToday} /> : null}
             {onStartPuzzle ? <PuzzleSection now={now} onStart={onStartPuzzle} /> : null}
             <section className="train-section" aria-labelledby="train-mistakes-heading">
                 <h3 id="train-mistakes-heading">{t('train.mistakes')}</h3>
@@ -54,7 +62,7 @@ export function TrainPanel({ dueCount, totalCount, nextDueAt, now, saveFailed = 
                 <button
                     type="button"
                     className={`chip-btn${dueCount > 0 ? ' chip-btn-primary' : ''}`}
-                    onClick={onPractise}
+                    onClick={() => onPractise()}
                     disabled={dueCount === 0}
                     data-testid="train-practise-btn"
                 >
@@ -62,6 +70,7 @@ export function TrainPanel({ dueCount, totalCount, nextDueAt, now, saveFailed = 
                 </button>
             </section>
             {openings ? <OpeningSection now={now} {...openings} /> : null}
+            {openings && onStartPuzzle ? <PatternsSection savedGames={openings.savedGames} mistakeCards={mistakeCards} onPractise={onPractise} onStartPuzzle={onStartPuzzle} /> : null}
             <section className="train-section" aria-labelledby="train-endgames-heading">
                 <h3 id="train-endgames-heading">{t('train.endgames')}</h3>
                 <p className="train-copy">{t('train.endgamesIntro')}</p>

@@ -11,7 +11,7 @@ import '../../i18n/messages/en/shell';
 
 export interface MobileAnalysisNavProps {
   isMobile: boolean;
-  /** Two columns: the same six tabs head the one side column (see App.css). */
+  /** Two columns: the same tabs, and Train, head the one side column (see App.css). */
   sideColumn?: boolean;
   mobileView: "board" | "analysis";
   board: BoardState;
@@ -53,14 +53,14 @@ export function MobileAnalysisNav({
   const { t } = useI18n();
   return (
     <>
-      {isMobile && mobileView === 'analysis' && (
+      {isMobile && mobileView === 'analysis' && mobileAnalysisTab !== 'train' && (
         <AnalysisBoardContext board={board} orientation={orientation} pieceStyle={pieceStyle}
-          positionLabel={`${sideToMove === 'w' ? 'Red' : 'Black'} to move · ${timelineCompactText}`}
+          positionLabel={`${t('dock.toMove', { side: t(sideToMove === 'w' ? 'side.red' : 'side.black') })} · ${timelineCompactText}`}
           onReturn={focusBoard} />
       )}
 
       {/* Mobile analysis sub-tabs (analysis view only), and the side column's tabs with two columns */}
-      {(isMobile || sideColumn) && (
+      {((isMobile && mobileAnalysisTab !== 'train') || sideColumn) && (
         <div className="mobile-analysis-tabs" role="tablist" aria-label={sideColumn ? t('shell.sideTabs') : t('tabs.mobile')}
           onKeyDown={handleTablistKeyDown} data-testid={sideColumn ? 'side-column-tabs' : undefined}>
           <button
@@ -141,24 +141,27 @@ export function MobileAnalysisNav({
           >
             <IconLibrary /> {t('tab.library')}
           </button>
-          <button
-            type="button"
-            role="tab"
-            id="mobile-analysis-tab-train"
-            className={`mobile-tab-btn ${mobileAnalysisTab === 'train' ? 'active' : ''}`}
-            onClick={() => {
-              setLeftPanelTab('train');
-              setMobileAnalysisTab('train');
-            }}
-            aria-selected={mobileAnalysisTab === 'train'}
-            aria-controls="left-panel-content"
-            data-testid="mobile-analysis-tab-train"
-            // One name for the tab and its count, so it reads "Train, 3 due".
-            aria-label={dueMistakeCount > 0 ? t('tab.train') + t('tab.trainDue', { count: dueMistakeCount }) : undefined}
-          >
-            <IconTarget /> {t('tab.train')}
-            {dueMistakeCount > 0 ? <span className="tab-count" aria-hidden="true">{dueMistakeCount}</span> : null}
-          </button>
+          {/* On a phone Train is a main tab (MobileTabBar). */}
+          {sideColumn ? (
+            <button
+              type="button"
+              role="tab"
+              id="mobile-analysis-tab-train"
+              className={`mobile-tab-btn ${mobileAnalysisTab === 'train' ? 'active' : ''}`}
+              onClick={() => {
+                setLeftPanelTab('train');
+                setMobileAnalysisTab('train');
+              }}
+              aria-selected={mobileAnalysisTab === 'train'}
+              aria-controls="left-panel-content"
+              data-testid="mobile-analysis-tab-train"
+              // One name for the tab and its count, so it reads "Train, 3 due".
+              aria-label={dueMistakeCount > 0 ? t('tab.train') + t('tab.trainDue', { count: dueMistakeCount }) : undefined}
+            >
+              <IconTarget /> {t('tab.train')}
+              {dueMistakeCount > 0 ? <span className="tab-count" aria-hidden="true">{dueMistakeCount}</span> : null}
+            </button>
+          ) : null}
         </div>
       )}
     </>

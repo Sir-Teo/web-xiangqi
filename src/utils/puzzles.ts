@@ -195,9 +195,12 @@ export function dateKeyFromDayNumber(day: number): string {
 
 /**
  * The daily puzzle for a local date: the same for everyone on that date. Each run through
- * the set is a fresh shuffle, so no puzzle repeats until every one has had its day.
+ * the set is a fresh shuffle, so no puzzle repeats until every one has had its day. One-move
+ * puzzles are left for practice.
  */
-export function dailyPuzzle(puzzles: readonly Puzzle[], dateKey: string): Puzzle | null {
+export function dailyPuzzle(all: readonly Puzzle[], dateKey: string): Puzzle | null {
+    const longer = all.filter((puzzle) => puzzle.moves.length > 1);
+    const puzzles = longer.length > 0 ? longer : all;
     const day = dayNumber(dateKey);
     if (day === null || puzzles.length === 0) return null;
     const cycle = Math.floor(day / puzzles.length);

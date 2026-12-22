@@ -17,14 +17,16 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
 const KEY = 'xiangqi:puzzles:v1';
 const set = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'data', 'puzzles.json'), 'utf8'));
 const byId = new Map(set.puzzles.map((puzzle) => [puzzle.id, puzzle]));
+// utils/puzzles.ts has a chunk of the same name, so the set is told by what it holds.
 const DATA_CHUNK = /\/assets\/puzzles-[\w-]+\.js$/;
 
 async function open(browser, { now, timezoneId = 'UTC', viewport = { width: 1440, height: 900 }, progress = null }) {
   const context = await browser.newContext({ timezoneId, viewport });
   const page = await context.newPage();
-  const requests = [];
+  const chunks = [];
+  const loadedSet = async () => (await Promise.all(chunks)).some((text) => text.includes(set.puzzles[0].id));
   const errors = [];
-  page.on('request', (request) => requests.push(request.url()));
+  page.on('response', (response) => { if (DATA_CHUNK.test(response.url())) chunks.push(response.text().catch(() => '')); });
   page.on('pageerror', (error) => errors.push(error.message));
   await page.clock.setFixedTime(new Date(now));
   if (progress) {
@@ -37,13 +39,12 @@ async function open(browser, { now, timezoneId = 'UTC', viewport = { width: 1440
   }
   await page.goto(base);
   await page.locator('.xiangqi-board').first().waitFor();
-  return { context, page, requests, errors };
+  return { context, page, loadedSet, errors };
 }
 
 async function openTrain(page, mobile = false) {
   if (mobile) {
-    await page.getByTestId('mobile-view-analysis').click();
-    await page.getByTestId('mobile-analysis-tab-train').click();
+    await page.getByTestId('mobile-view-train').click();
   } else {
     await page.getByTestId('left-panel-tab-train').click();
   }
@@ -92,9 +93,10 @@ function fnv(text) {
 }
 function dailyFor(dateKey) {
   const day = Math.round(Date.parse(`${dateKey}T00:00:00Z`) / 86_400_000);
-  const cycle = Math.floor(day / set.puzzles.length);
-  const order = [...set.puzzles].sort((a, b) => fnv(`${cycle}:${a.id}`) - fnv(`${cycle}:${b.id}`) || (a.id < b.id ? -1 : 1));
-  return order[day - cycle * set.puzzles.length];
+  const longer = set.puzzles.filter((puzzle) => puzzle.moves.length > 1);
+  const cycle = Math.floor(day / longer.length);
+  const order = longer.sort((a, b) => fnv(`${cycle}:${a.id}`) - fnv(`${cycle}:${b.id}`) || (a.id < b.id ? -1 : 1));
+  return order[day - cycle * longer.length];
 }
 
 const stored = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) || 'null'), KEY);
@@ -104,10 +106,10 @@ const stored = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(
   try {
     // The daily puzzle: lazy data, the local date, a wrong move, a solve, the streak.
     {
-      const { context, page, requests, errors } = await open(browser, { now: '2026-12-11T10:00:00Z' });
-      assert.equal(requests.some((url) => DATA_CHUNK.test(url)), false, 'The puzzle set is not part of startup');
+      const { context, page, loadedSet, errors } = await open(browser, { now: '2026-12-11T10:00:00Z' });
+      assert.equal(await loadedSet(), false, 'The puzzle set is not part of startup');
       await openTrain(page);
-      assert.equal(requests.some((url) => DATA_CHUNK.test(url)), true, 'Opening the Train tab loads the puzzle set');
+      assert.equal(await loadedSet(), true, 'Opening the Train tab loads the puzzle set');
       const daily = page.getByTestId('train-daily-puzzle');
       const id = await daily.getAttribute('data-puzzle-id');
       const puzzle = byId.get(id);

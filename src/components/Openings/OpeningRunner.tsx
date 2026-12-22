@@ -154,7 +154,9 @@ export function OpeningRunner({ opening, rootFen, currentNodeId, treeNodes, onPl
                 {asking && !showing ? (
                     <button type="button" className="chip-btn" onClick={show} data-testid="opening-show-btn">{t('train.opening.show')}</button>
                 ) : null}
-                {following ? (
+                {done && opening.onContinue ? (
+                    <button type="button" className="chip-btn chip-btn-primary" onClick={opening.onContinue} data-testid="opening-continue-btn">{t('drill.continue')}</button>
+                ) : following ? (
                     <button type="button" className="chip-btn chip-btn-primary" onClick={() => onStart(openingStart(following))} data-testid="opening-next-btn">{t('train.opening.next')}</button>
                 ) : null}
                 <button type="button" className="chip-btn" onClick={onClose} aria-label={t('train.opening.closeLabel')} data-testid="opening-close-btn">{t('train.puzzle.close')}</button>

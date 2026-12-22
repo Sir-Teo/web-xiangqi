@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react';
-import { dailyPuzzle, localDateKey, matchesFilter, mateLength, nextPuzzle, PUZZLE_FILTERS, type PuzzleFilter, type PuzzleSet } from '../../utils/puzzles';
+import { dailyPuzzle, localDateKey, matchesFilter, mateLength, PUZZLE_FILTERS, type PuzzleFilter, type PuzzleSet } from '../../utils/puzzles';
 import { dailyRecordFor, puzzleStats } from '../../utils/puzzleProgress';
-import { loadPuzzleSet, setPuzzleFilter, usePuzzleFilter, usePuzzleProgress, type PuzzleStart } from './puzzleStore';
+import { choosePuzzle, loadPuzzleSet, setPuzzleFilter, usePuzzleFilter, usePuzzleProgress, type PuzzleStart } from './puzzleStore';
 import { PUZZLE_FILTER_KEYS, puzzleDailyText, puzzleStreakText, puzzleSummaryText } from './puzzleText';
 import { useI18n } from '../../i18n/react';
 import '../../i18n/messages/en/train';
@@ -31,12 +31,7 @@ export function PuzzleSection({ now, onStart }: { now: number; onStart: (puzzle:
     const dailyDone = Boolean(record?.solved && record.id === daily?.id);
     const dailyRevealed = Boolean(record?.revealed && record.id === daily?.id);
 
-    const startNext = () => {
-        if (!set) return;
-        const solved = new Set(progress.results.filter((result) => result.solved).map((result) => result.id));
-        const next = nextPuzzle(set.puzzles, { solved, filter, level: stats.level ?? 1200, seed: Date.now() % 1_000_003 });
-        if (next) onStart(next);
-    };
+    const startNext = () => void choosePuzzle(filter).then((next) => { if (next) onStart(next); }, () => setFailed(true));
     const filterEmpty = set !== null && !set.puzzles.some((puzzle) => matchesFilter(puzzle, filter));
 
     return (

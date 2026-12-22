@@ -70,11 +70,10 @@ const stored = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(
     // Missed: repeating the game's move, then seeing the answer, sends the card back to the first box.
     {
       const page = await openWithQueue(browser, [card({ box: 3, reps: 2 })], { width: 390, height: 844 });
-      await page.getByTestId('mobile-view-analysis').click();
       // The phone's Train tab counts due cards too, and says so to a screen reader.
-      assert.match(await page.getByTestId('mobile-analysis-tab-train').innerText(), /Train\s*1/);
-      await page.getByRole('tab', { name: 'Train, 1 due', exact: true }).waitFor();
-      await page.getByTestId('mobile-analysis-tab-train').click();
+      assert.match(await page.getByTestId('mobile-view-train').innerText(), /Train\s*1/i);
+      await page.getByRole('button', { name: 'Train, 1 due', exact: true }).waitFor();
+      await page.getByTestId('mobile-view-train').click();
       await page.getByTestId('train-practise-btn').click();
       await page.locator('.drill-banner').waitFor();
       assert.equal(await page.getByTestId('phone-engine-strip').count(), 0, 'The best line is hidden while the question is open');

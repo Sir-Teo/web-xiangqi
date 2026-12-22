@@ -4,9 +4,9 @@ import { useI18n } from '../../i18n/react';
 import { linePath, samePosition } from '../../utils/exerciseLine';
 import { readStoredPreferences } from '../../utils/preferences';
 import { currentStreak } from '../../utils/puzzleProgress';
-import { localDateKey, mateLength, nextPuzzle, positionAfter, readPuzzleLine } from '../../utils/puzzles';
+import { localDateKey, mateLength, positionAfter, readPuzzleLine } from '../../utils/puzzles';
 import { formatMoveInStyle, type XiangqiNotationStyle } from '../../utils/xiangqiNotation';
-import { getPuzzleFilter, getPuzzleProgress, loadPuzzleSet, recordOutcome, type PuzzleStart } from './puzzleStore';
+import { choosePuzzle, getPuzzleFilter, recordOutcome, type PuzzleStart } from './puzzleStore';
 import { puzzleAskText, puzzleDailyText, puzzleHintText, puzzleSlipsText, puzzleStreakNowText } from './puzzleText';
 import '../../i18n/messages/en/train';
 import './Puzzles.css';
@@ -150,15 +150,8 @@ export function PuzzleRunner({ puzzle, rootFen, currentNodeId, treeNodes, onPlay
         onJump(rootId);
     };
     const next = () => {
-        void loadPuzzleSet().then((set) => {
-            const progress = getPuzzleProgress();
-            const solvedIds = new Set(progress.results.filter((result) => result.solved).map((result) => result.id));
-            const recent = progress.results.filter((result) => result.solved).slice(-10);
-            const level = recent.length ? recent.reduce((sum, result) => sum + result.rating, 0) / recent.length : 1200;
-            const following = nextPuzzle(set.puzzles, { solved: solvedIds, filter: getPuzzleFilter(), level, exclude: puzzle.id, seed: Date.now() % 1_000_003 })
-                ?? nextPuzzle(set.puzzles, { solved: solvedIds, filter: 'all', level, exclude: puzzle.id, seed: Date.now() % 1_000_003 });
-            if (following) onStart(following);
-        }, () => setSession((value) => ({ ...value, unplayable: true })));
+        void choosePuzzle(getPuzzleFilter(), puzzle.id)
+            .then((following) => { if (following) onStart(following); }, () => setSession((value) => ({ ...value, unplayable: true })));
     };
 
     const mateIn = mateLength(puzzle);

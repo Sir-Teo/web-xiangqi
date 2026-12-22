@@ -69,7 +69,7 @@ const modePills = (page) => page.locator('.top-mode-pills').innerText();
       const tabs = page.locator('.mobile-analysis-tabs .mobile-tab-btn');
       const tops = await tabs.evaluateAll((nodes) => [...new Set(nodes.map((node) => Math.round(node.getBoundingClientRect().top)))]);
       assert.equal(tops.length, 1, 'The analysis tabs stay on one row in Chinese');
-      assert.equal(await page.getByTestId('mobile-analysis-tab-train').innerText(), '训练');
+      assert.equal(await page.getByTestId('mobile-view-train').innerText(), '训练');
       assert.deepEqual(errors, []);
       await context.close();
     }

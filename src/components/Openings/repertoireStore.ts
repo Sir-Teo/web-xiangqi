@@ -8,7 +8,11 @@ import { START_POSITION_FEN } from '../../utils/xiangqi';
 import { readStorage, writeStorage } from '../../utils/storage';
 
 /** A line as started on the board. */
-export type OpeningStart = RepertoireExercise & { kind: 'opening'; id: string; fen: string };
+export type OpeningStart = RepertoireExercise & {
+    kind: 'opening'; id: string; fen: string;
+    /** Goes on with today's practice (`utils/today`), in place of the next line due. */
+    onContinue?: () => void;
+};
 
 export function openingStart(exercise: RepertoireExercise): OpeningStart {
     return { ...exercise, kind: 'opening', fen: START_POSITION_FEN, id: `${exercise.side}:${exercise.moves.join('')}:${Date.now()}` };

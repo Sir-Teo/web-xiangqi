@@ -152,6 +152,7 @@ const core = {
     'drill.retryAnalysis': 'Retry analysis',
     'drill.tryAgain': 'Try again',
     'drill.showAnswer': 'Show answer',
+    'drill.continue': 'Continue',
     'drill.close': 'Close',
     'drill.skip': 'Skip',
     'drill.finish': 'Finish',
