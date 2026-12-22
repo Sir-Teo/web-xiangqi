@@ -36,8 +36,12 @@ For a clean rebuild, `rm -rf .deps/pikafish` first.
   floating-point results match the SIMD ones, and all six give the same `bench`
   node count as a native build.
 - The wrapper picks relaxed SIMD where `WebAssembly.validate` accepts that
-  instruction (Chrome 114+, Firefox 146+, and Safari once its version has it) and
-  plain SIMD otherwise.
+  instruction (Chrome 114+, Firefox 146+) and plain SIMD otherwise. Safari, and every
+  browser on iPhone and iPad, always gets plain SIMD: Safari 27.3 accepts the
+  instruction, but WebKit fixed it "returning a wrong result on ARM64 in some cases"
+  only in [Technology Preview 257](https://developer.apple.com/documentation/safari-technology-preview-release-notes/stp-release-257)
+  (WebKit 191511930), and 27.3's notes do not list that fix. Lift the guard in
+  `wasmRelaxedSIMDSupported` once a release has it.
 - Variants are staged and published only when all succeed; a failed build
   leaves the served files untouched (`npm run test:build:publication`).
 - `scripts/write-engine-manifest.cjs` writes `engine-assets.json` (SHA-256 and

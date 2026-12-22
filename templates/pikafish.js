@@ -44,10 +44,21 @@
     }
   }
 
+  // Safari, and every browser on iPhone and iPad: AppleWebKit without Chrome/ or Chromium/, as
+  // APPLE_WEBKIT_USER_AGENT in src/utils/analysisProfile.ts. Workers have a navigator too.
+  function isAppleWebKit() {
+    return !isNode() && typeof navigator !== "undefined" &&
+      /^(?!.*Chrom(?:e|ium)\/).*AppleWebKit\//.test(String(navigator.userAgent || ""));
+  }
+
   function wasmRelaxedSIMDSupported() {
     if (typeof wasmRelaxedSIMDSupportCache === "boolean") return wasmRelaxedSIMDSupportCache;
     try {
       if (!wasmSIMDSupported()) return (wasmRelaxedSIMDSupportCache = false);
+      // Safari 27.3 accepts the instruction below, but on ARM64 it returned a wrong result "in some
+      // cases" until a fix in Safari Technology Preview 257 (WebKit 191511930): the engine would
+      // misjudge positions without an error. Plain SIMD until a fixed release is known.
+      if (isAppleWebKit()) return (wasmRelaxedSIMDSupportCache = false);
       // i32x4.relaxed_dot_i8x16_i7x16_add_s, the instruction the relaxed cores are built around.
       return (wasmRelaxedSIMDSupportCache = WebAssembly.validate(Uint8Array.of(
         0x00,0x61,0x73,0x6d, 0x01,0x00,0x00,0x00,

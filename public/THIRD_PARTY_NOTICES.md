@@ -10,6 +10,16 @@ Web Xiangqi bundles browser engine artifacts built from Pikafish, a UCI Xiangqi 
 - Bundled engine artifacts: `pikafish.js`, `pikafish-core*.js`, `pikafish-core*.wasm`, and `pikafish.nnue`
 - Network (`pikafish.nnue`): the `master-net` release of https://github.com/official-pikafish/Networks, 50,308,806 bytes, SHA-256 `071aefc0730e124876a97609a4a75624d62fa5d3155858c9646a1a8272e9e458`
 
+### Licence of the network
+
+The engine's code is GPL-3.0. The network is not: Pikafish releases its weights, and weights derived from them, under its own "NNUE-License" (https://github.com/official-pikafish/Networks, read December 22, 2026). Its terms, in short:
+
+- Using the weights means accepting that licence.
+- Only for legal use; the user answers for any other use, such as cheating online.
+- "No commercial use without permission." Pikafish lists the organisations that have it.
+
+Web Xiangqi is free, without ads or payments. Anyone who reuses this app commercially needs Pikafish's permission for the network, or a different network.
+
 The corresponding source for the bundled engine artifacts is the pinned Pikafish revision above, plus this repository's `patches/pikafish-wasm.patch`, `patches/pikafish.profdata`, `templates/emscripten/`, `templates/pikafish.js`, and `scripts/build-pikafish.sh`.
 
 To rebuild the distributed browser engine artifacts from source:

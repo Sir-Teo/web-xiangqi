@@ -19,8 +19,8 @@ async function search(page, options) {
   }, options);
 }
 
-async function open(browser, rejectRelaxed) {
-  const context = await browser.newContext({ serviceWorkers: 'block' });
+async function open(browser, rejectRelaxed, userAgent) {
+  const context = await browser.newContext({ serviceWorkers: 'block', ...(userAgent ? { userAgent } : {}) });
   if (rejectRelaxed) {
     // A browser without relaxed SIMD: the page's validate refuses the relaxed dot product.
     await context.addInitScript(() => {
@@ -68,6 +68,16 @@ async function open(browser, rejectRelaxed) {
     assert.deepEqual(plain.cores, ['pikafish-core-single-simd'], 'The worker loaded a core the page did not choose');
     assert.deepEqual(plain.errors, []);
     await plain.context.close();
-    console.log(`${browserType.name()}: relaxed-SIMD upgrade${threads ? ' (single and threaded)' : ''}, opt-out and fallback passed`);
+
+    // Safari accepts relaxed SIMD from 27.3 but may answer the dot product wrongly on ARM64.
+    const safari = await open(browser, false, 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3 Mobile/15E148 Safari/604.1');
+    assert.equal(await safari.page.evaluate(() => window.Pikafish.wasmRelaxedSIMDSupported()), false);
+    assert.equal((await search(safari.page, { variant: 'single-simd' })).variant, 'single-simd');
+    // Asking for it by name, or allowing it, does not get round the guard either.
+    assert.equal((await search(safari.page, { variant: 'single-relaxed-simd', allowRelaxedSIMD: true })).variant, 'single-simd');
+    assert.deepEqual([...new Set(safari.cores)], ['pikafish-core-single-simd'], 'Safari loaded a relaxed-SIMD core');
+    assert.deepEqual(safari.errors, []);
+    await safari.context.close();
+    console.log(`${browserType.name()}: relaxed-SIMD upgrade${threads ? ' (single and threaded)' : ''}, opt-out, fallback and the Safari guard passed`);
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

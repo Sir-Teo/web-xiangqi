@@ -73,5 +73,6 @@ Sibling apps with the same shape: [web-katrain](https://github.com/Sir-Teo/web-k
 
 ## Engine license
 
-The bundled Pikafish engine is GPL-3.0; see
+The bundled Pikafish engine is GPL-3.0. Its network has a licence of its own that
+allows no commercial use without Pikafish's permission; see
 [public/THIRD_PARTY_NOTICES.md](public/THIRD_PARTY_NOTICES.md).
