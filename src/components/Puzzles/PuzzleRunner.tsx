@@ -155,6 +155,8 @@ export function PuzzleRunner({ puzzle, rootFen, currentNodeId, treeNodes, onPlay
     };
 
     const mateIn = mateLength(puzzle);
+    // A slower win is refused only because of what the puzzle asks, so say what that is.
+    const wrongDetail = (step: number, otherwise: string) => (mateIn !== null ? t('train.puzzle.wrongMate', { count: mateIn - Math.floor(step / 2) }) : otherwise);
     let kind: 'asking' | 'pending' | 'wrong' | 'best' | 'shown' | 'repeat';
     let headline: string;
     let detail: string;
@@ -168,13 +170,13 @@ export function PuzzleRunner({ puzzle, rootFen, currentNodeId, treeNodes, onPlay
     } else if (current.revealed) {
         kind = 'shown'; headline = t('train.puzzle.revealed'); detail = t('train.puzzle.revealedDetail');
     } else if (state.kind === 'wrong') {
-        kind = 'wrong'; headline = t('train.puzzle.wrong', { move: moveText(state.step, state.move) }); detail = t('train.puzzle.wrongDetail');
+        kind = 'wrong'; headline = t('train.puzzle.wrong', { move: moveText(state.step, state.move) }); detail = wrongDetail(state.step, t('train.puzzle.wrongDetail'));
     } else if (state.kind === 'off-line') {
         kind = 'repeat'; headline = t('train.puzzle.offLine'); detail = t('train.puzzle.offLineDetail');
     } else if (replyDue) {
         kind = 'pending'; headline = t('train.puzzle.replying'); detail = '';
     } else if (current.wrong && current.wrong.step === nextStep) {
-        kind = 'wrong'; headline = t('train.puzzle.wrong', { move: current.wrong.text }); detail = current.hint ?? t('train.puzzle.askDetail');
+        kind = 'wrong'; headline = t('train.puzzle.wrong', { move: current.wrong.text }); detail = current.hint ?? wrongDetail(nextStep, t('train.puzzle.askDetail'));
     } else if (nextStep > 0) {
         kind = 'asking'; headline = t('train.puzzle.keepGoing');
         detail = current.hint ?? t('train.puzzle.replied', { move: moveText(nextStep - 1, puzzle.moves[nextStep - 1]) });

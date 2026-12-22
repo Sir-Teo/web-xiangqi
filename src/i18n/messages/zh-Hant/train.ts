@@ -3,7 +3,7 @@ import type { train as source } from '../en/train';
 
 export const train: AreaTranslation<typeof source> = {
     'train.puzzle.heading': '習題',
-    'train.puzzle.intro': '找出唯一的致勝著法。每道題都經過引擎檢驗：你要走的每一步都是唯一的好棋。',
+    'train.puzzle.intro': '找出唯一的致勝著法；要求幾步殺時，找出最快的殺法。每道題都經過引擎檢驗。',
     'train.puzzle.loading': '習題載入中…',
     'train.puzzle.loadFailed': '習題無法載入。請重新載入頁面再試。',
     'train.puzzle.daily': '每日一題 · {date}',
@@ -36,6 +36,7 @@ export const train: AreaTranslation<typeof source> = {
     'train.puzzle.replying': '正確…',
     'train.puzzle.wrong': '不是 {move}，再試一次。',
     'train.puzzle.wrongDetail': '棋盤會回到題目局面。',
+    'train.puzzle.wrongMate': '也許仍能取勝，但不是 {count} 步殺。',
     'train.puzzle.hint': '提示：走{piece}（{prefix}…）。',
     'train.puzzle.solved': '解出了！',
     'train.puzzle.solvedClean': '一次解出。',

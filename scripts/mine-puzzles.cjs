@@ -42,6 +42,8 @@ const bases = args.from ? fs.readFileSync(args.from, "utf8").split("\n").filter(
 const sweepRate = bases ? Number(args.sweep || 0.5) : 0;
 // Two mates from one such game are at least this far apart, so they do not look alike.
 const minPlyGap = bases ? 12 : 4;
+// The attack a mined line leaves has mostly died down after this many plies.
+const maxPlies = bases ? 50 : 220;
 
 const START = "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1";
 
@@ -75,7 +77,7 @@ async function shallowMove(engine, fen, legal, bestMove, random) {
   return options.length ? options[Math.floor(random() * options.length)].move : null;
 }
 
-// The moves that let the other side force mate in 2 to 4 with one clearly best start.
+// The moves that let the other side force mate in 2 to 4 in one way.
 async function sweepSlips(engine, position, legal, bestMove) {
   const found = [];
   for (const slip of legal) {
@@ -85,7 +87,7 @@ async function sweepSlips(engine, position, legal, bestMove) {
     const fen = tools.toFen(after);
     const { lines: [best, second] } = await engine.search(fen, { depth: 6, lines: 2, fresh: false });
     if (best?.score.kind !== "mate" || best.score.value < 2 || best.score.value > 4 || !second) continue;
-    if (tools.winChance(best.score) - tools.winChance(second.score) < buildGap) continue;
+    if (tools.matesAboutAsFast(best.score, second.score)) continue;
     found.push({ fen, mateIn: best.score.value });
   }
   // Longest first; many turn out to have a second way on a later move, so a few are tried.
@@ -101,7 +103,7 @@ async function playGame(engine, random, gameIndex) {
   const candidates = [];
   let previousScore = null; // last search's score, from the side that moved
   const openingPlies = base ? 0 : 6 + Math.floor(random() * 8);
-  for (let ply = firstPly; ply < firstPly + 220; ply++) {
+  for (let ply = firstPly; ply < firstPly + maxPlies; ply++) {
     const legal = tools.legalMoves(position);
     if (legal.length === 0) break;
     const positionKey = key(position);

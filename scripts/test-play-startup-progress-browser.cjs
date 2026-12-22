@@ -26,7 +26,7 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
         await guide.waitFor();
         const header = page.locator('.mobile-board-header');
         const beforeHeight = width < 900 ? (await header.boundingBox()).height : null;
-        if (height < 700) await guide.locator('summary').click();
+        if (await guide.locator('summary').count()) await guide.locator('summary').click(); // Folded on phones.
         await guide.getByRole('button', { name: 'Play Beginner', exact: true }).click();
         await page.waitForFunction(() => typeof window.__finishEngineStart === 'function');
         if (width < 900) {

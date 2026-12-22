@@ -161,8 +161,17 @@ on every device (fixed depth, one thread, a table cleared per position), so a
 game gets the same grades anywhere; `utils/reviewRun.ts` orders the searches,
 `utils/reviewLabels.ts` adds Only move, Missed win and Slower mate, and
 `utils/reviewWhy.ts` explains each mistake. The method and every threshold are
-in [grading.md](grading.md). Mistakes and blunders become
-cards in `utils/mistakeQueue.ts` (five-box Leitner schedule);
+in [grading.md](grading.md). The reader's own mistakes and blunders become
+cards in `utils/mistakeQueue.ts` (five-box Leitner schedule).
+`utils/playerSide.ts` knows which side that is: in Play the reader's own side,
+otherwise the one matching a name they have played under, else the review asks
+once and keeps the answer with the game (`metadata.yourSide`).
+
+A mistake, puzzle, opening line or endgame borrows the board: `loadExercise`
+in `hooks/trainingActions.ts` parks the reader's game, review and engine
+state, `leaveExercise` puts them back, and the recovery copy stays the parked
+game's meanwhile (`RecoveryHold`). Loading another game drops the parked one.
+
 `utils/classicEndgames.ts` holds 32 positions in three levels.
 `npm run check:endgames` has the shipped engine play each one out against
 itself: a win must end in mate or stalemate, and a draw must stay level for 100
@@ -183,17 +192,30 @@ Puzzles live in `src/data/puzzles.json`, a lazy chunk loaded when the Train
 tab's puzzle section opens. They come from self-play by the shipped engine
 (`scripts/mine-puzzles.cjs`, collected by `scripts/build-puzzle-set.cjs`):
 a line is kept only if, at every solver move, a MultiPV search finds the best
-move clearly ahead of the second (win chance `tanh(cp/500)`, mates ±1). The
-last move of a mate puzzle may be any mate; otherwise a puzzle with a second
-mating path is dropped. `npm run check:puzzles` replays every line through the
+move clearly ahead of the second (win chance `tanh(cp/500)`, mates ±1). A mate
+puzzle says how many moves it takes, so there a slower win is no second answer:
+it is dropped only if another move mates less than two moves later. Its last
+move may be any mate. `npm run check:puzzles` replays every line through the
 rules and re-verifies a spread sample deeper (`--all` for the whole set).
 `utils/puzzles.ts` judges moves and picks the daily puzzle: local dates map to
 day numbers, and each cycle through the set is a fixed shuffle, so everyone
 gets the same puzzle on the same local date and none repeats within a cycle.
+One-move puzzles are never the daily.
 `components/Puzzles/` holds the Train section and the runner, which drives
 the main board; its strings are in `puzzleText.ts`. `utils/puzzleProgress.ts`
 keeps the daily records (a streak counts consecutive local dates, and today's
 or yesterday's must be solved), results and the best streak.
+
+`utils/repertoire.ts` keeps the opening repertoire: one card per side and
+position with the move to play, on the mistakes' schedule. It picks the line
+with the most moves due, and compares saved games with the repertoire: where
+the reader left it, and which replies it has no answer to.
+`components/Openings/` holds the Train section and the runner.
+`utils/patterns.ts` works out accuracy by side, phase and opening, and counts
+the kinds of mistake (`utils/reviewWhy.ts`), over saved reviews whose side is
+known. `utils/today.ts` orders today's practice: mistakes due, up to three
+opening lines, the daily puzzle; each step carries the call that starts the
+next (`runToday`).
 
 ## Storage
 
@@ -204,13 +226,15 @@ or yesterday's must be solved), results and the best streak.
 | Preferences | `xiangqi:preferences:v1` | `utils/preferences.ts` |
 | Mistake cards | `xiangqi:mistake-queue:v1` | `utils/mistakeQueue.ts` |
 | Puzzle progress | `xiangqi:puzzles:v1` | `utils/puzzleProgress.ts` |
+| Opening repertoire | `xiangqi:repertoire:v1` | `utils/repertoire.ts` |
+| Names you play under | `xiangqi:player-names:v1` | `utils/playerSide.ts` |
 
 All localStorage and size-capped. Writes to the library take a cross-tab lock
 in IndexedDB (`utils/libraryMutation.ts`). Every reader validates and drops bad
 records instead of throwing; a saved start position must be legal. Old
 unversioned keys are migrated on first read (`utils/storageKeys.ts`). A
-library backup also carries the mistake cards and puzzle progress
-(`utils/trainingBackup.ts`); restoring merges them into what is stored, and
+library backup also carries the mistake cards, puzzle progress, repertoire and
+player names (`utils/trainingBackup.ts`); restoring merges them into what is stored, and
 backups without them restore games as before.
 
 ## Formats
@@ -248,7 +272,8 @@ scores (30000 − plies) are shown as forced results, not centipawns.
 - Modes: Analysis and Play (against the engine or two people on one board).
   While a person plays, Play hides book moves, the cloud book and the library
   explorer, and until the game ends the notes, game details and result editor. The side panel switches
-  between graph, library and Train; phones split the same content into tabs.
+  between graph, library and Train; phones split the same content into tabs,
+  with Train a main tab beside Board and Analysis.
   Every Train tab (the left panel's, the two-column side column's and the
   phone's) counts the saved mistakes due now.
   Coach shows plain-language readouts; Pro adds engine diagnostics.

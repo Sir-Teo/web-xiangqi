@@ -76,7 +76,9 @@ async function closeSettings(page) {
 }
 
 async function showPanel(page, phone, name) {
-  if (phone) {
+  if (phone && name === "train") {
+    await page.getByTestId("mobile-view-train").click();
+  } else if (phone) {
     await page.getByTestId("mobile-view-analysis").click();
     await page.getByTestId(`mobile-analysis-tab-${name}`).click();
   } else {

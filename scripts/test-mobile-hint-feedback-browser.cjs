@@ -31,7 +31,7 @@ const settle = page => page.evaluate(() => new Promise(resolve => requestAnimati
           };` }));
         await page.goto(base); await page.locator('.xiangqi-board').waitFor();
         const guide = page.getByTestId('beginner-guide'); await guide.waitFor();
-        if (height < 700) await guide.locator('summary').click();
+        if (await guide.locator('summary').count()) await guide.locator('summary').click(); // Folded on phones.
         await guide.getByRole('button', { name: 'Play Beginner', exact: true }).click();
         await page.waitForFunction(() => document.querySelector('[data-testid="hint-btn"]')?.disabled === false);
         await command(page, 'Hide arrows and markers');

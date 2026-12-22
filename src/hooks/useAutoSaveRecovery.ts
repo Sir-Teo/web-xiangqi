@@ -4,7 +4,7 @@ import type React from 'react';
 import type * as AutoSaveWorker from '../utils/autoSaveWorker';
 import { autoSaveWorkerModule } from '../utils/lazyModules';
 import type { ShareLinkNotice } from '../utils/appUiTypes';
-import { isWorthAutoSaving, type AutoSavedGame, type AutoSaveInput } from '../utils/autoSave';
+import { isWorthAutoSaving, type AutoSavedGame, type AutoSaveInput, type AutoSaveWriteResult } from '../utils/autoSave';
 import { clearAutoSaveDraft, commitPreparedAutoSaveDraft, currentDraftId, readRecoveryState, readAutoSaveDrafts, writeAutoSaveDraft, type RecoveryDraft } from '../utils/autoSaveDrafts';
 import { librarySource, resolveLibrarySource } from '../utils/librarySource';
 import { useUndoTimeout } from './useUndoTimeout';
@@ -89,12 +89,20 @@ export function useAutoSaveRecovery(deps: AutoSaveRecoveryDeps) {
   useEffect(() => { void autoSaveWorkerModule.load().catch(() => undefined); }, []);
   const [autoSaveIssue, setAutoSaveIssue] = useState<'failed' | 'too-large' | null>(null);
   const autoSaveJobRef = useRef<AbortController | null>(null);
-  const persistAutoSave = useCallback((snapshot: AutoSaveInput) => {
+  // The moves on the board when a copy before replacing them failed. The next automatic save
+  // of the same moves may well succeed; it must not take away the word of why nothing happened.
+  const refusedMovesRef = useRef<string | null>(null);
+  const settleAutoSave = useCallback((result: AutoSaveWriteResult, snapshot: AutoSaveInput, automatic: boolean) => {
+    if (result === 'failed' || result === 'too-large') { setAutoSaveIssue(result); return; }
+    if (automatic && refusedMovesRef.current === snapshot.moves.join()) return;
+    refusedMovesRef.current = null;
+    setAutoSaveIssue(null);
+  }, []);
+  const persistAutoSave = useCallback((snapshot: AutoSaveInput, automatic = false) => {
     autoSaveJobRef.current?.abort();
     autoSaveJobRef.current = null;
-    const result = writeAutoSaveDraft(snapshot);
-    setAutoSaveIssue(result === 'failed' || result === 'too-large' ? result : null);
-  }, []);
+    settleAutoSave(writeAutoSaveDraft(snapshot), snapshot, automatic);
+  }, [settleAutoSave]);
   // Rewritten as the stored evaluations and opening settle; the live eval is excluded
   // (see the ref above).
   useEffect(() => {
@@ -103,14 +111,13 @@ export function useAutoSaveRecovery(deps: AutoSaveRecoveryDeps) {
     const controller = new AbortController();
     const write = ({ prepareAutoSaveInWorker, shouldPrepareAutoSaveInWorker }: typeof AutoSaveWorker) => {
       const snapshot = recoveryCopy(currentGameSnapshot);
-      if (!shouldPrepareAutoSaveInWorker(snapshot)) { persistAutoSave(snapshot); return; }
+      if (!shouldPrepareAutoSaveInWorker(snapshot)) { persistAutoSave(snapshot, true); return; }
       autoSaveJobRef.current?.abort();
       autoSaveJobRef.current = controller;
       void prepareAutoSaveInWorker(snapshot, controller.signal).then(prepared => {
         if (controller.signal.aborted || autoSaveJobRef.current !== controller) return;
         autoSaveJobRef.current = null;
-        const result = commitPreparedAutoSaveDraft(prepared);
-        setAutoSaveIssue(result === 'failed' || result === 'too-large' ? result : null);
+        settleAutoSave(commitPreparedAutoSaveDraft(prepared), snapshot, true);
       }).catch(() => { /* Cancellation leaves the last durable snapshot intact. */ });
     };
     // The worker's client loads after first paint; a write due before then waits for it.
@@ -124,7 +131,7 @@ export function useAutoSaveRecovery(deps: AutoSaveRecoveryDeps) {
       controller.abort();
       if (autoSaveJobRef.current === controller) autoSaveJobRef.current = null;
     };
-  }, [autoSaveChecked, autoSaveRecovery, currentGameSnapshot, persistAutoSave, recoveryCopy, recoveryHoldRef]);
+  }, [autoSaveChecked, autoSaveRecovery, currentGameSnapshot, persistAutoSave, recoveryCopy, recoveryHoldRef, settleAutoSave]);
   const currentGameSnapshotRef = useRef(currentGameSnapshot);
   useLayoutEffect(() => {
     currentGameSnapshotRef.current = currentGameSnapshot;
@@ -146,6 +153,7 @@ export function useAutoSaveRecovery(deps: AutoSaveRecoveryDeps) {
       const result = writeAutoSaveDraft(snapshot, undefined, Date.now(), id);
       if (result !== 'saved') {
         setAutoSaveIssue(result === 'too-large' ? 'too-large' : 'failed');
+        refusedMovesRef.current = snapshot.moves.join();
         setShowNewGameMenu(false);
         setShowSettings(false);
         return false;

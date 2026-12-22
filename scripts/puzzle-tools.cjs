@@ -203,9 +203,15 @@ function foundDepth(history, move) {
   return found;
 }
 
+/** Whether `second` mates too, less than two moves after `best` does. */
+function matesAboutAsFast(best, second) {
+  return second.kind === "mate" && second.value > 0 && second.value < best.value + 2;
+}
+
 /**
  * Judges the solver's position: the best move must be clearly better than the
- * second. Returns { ok, best, second, reason }.
+ * second. Returns { ok, best, second, reason }. The reader is told how fast the mate is, so
+ * a slower win is no second answer: only a mate less than two moves slower is.
  */
 async function judgeSolverMove(engine, position, { depth, gap }) {
   const fen = toFen(position);
@@ -217,10 +223,11 @@ async function judgeSolverMove(engine, position, { depth, gap }) {
   const finalMateInOne = best.score.kind === "mate" && best.score.value === 1;
   if (finalMateInOne) return { ok: true, best, second, history: result.history, mateInOne: true };
   if (!second) return { ok: true, best, second: null, history: result.history, forced: true };
-  if (best.score.kind === "mate" && best.score.value > 0 && second.score.kind === "mate" && second.score.value > 0) {
-    return { ok: false, best, second, reason: `second also mates (${formatScore(second.score)})` };
-  }
   const margin = winChance(best.score) - winChance(second.score);
+  if (best.score.kind === "mate" && best.score.value > 0) {
+    if (matesAboutAsFast(best.score, second.score)) return { ok: false, best, second, reason: `second also mates (${formatScore(second.score)})` };
+    return { ok: true, best, second, margin, history: result.history };
+  }
   if (margin < gap) return { ok: false, best, second, reason: `margin ${margin.toFixed(2)} < ${gap}` };
   return { ok: true, best, second, margin, history: result.history };
 }
@@ -388,6 +395,7 @@ module.exports = {
   materialBalance,
   heavyMaterial,
   winChance,
+  matesAboutAsFast,
   formatScore,
   createEngine,
   buildLine,

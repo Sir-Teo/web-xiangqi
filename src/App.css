@@ -2782,6 +2782,7 @@ summary:active {
 
 .review-your-side > div {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.3rem;
 }
 

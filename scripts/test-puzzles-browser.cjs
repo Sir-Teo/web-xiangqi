@@ -128,6 +128,8 @@ const stored = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(
       await play(page, wrong);
       await page.locator('[data-testid="puzzle-runner"][data-state="wrong"]').waitFor();
       assert.match(await runner.innerText(), /is not it\. Try again\./);
+      const mateTheme = puzzle.themes.find((theme) => /^mateIn\d$/.test(theme));
+      if (mateTheme) assert.ok((await runner.innerText()).includes(`not by mate in ${mateTheme.slice(6)}`), 'A slower win is told what the puzzle asks');
       await waitEmpty(page, wrong.slice(0, 2), false);
       assert.equal(await isEmpty(page, puzzle.moves[0].slice(0, 2)), false, 'The wrong move was taken back');
       const afterSlip = await stored(page);

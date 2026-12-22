@@ -44,10 +44,15 @@ const TWO_ROOKS: Puzzle = {
 describe('puzzle set', () => {
     const set = parsePuzzleSet(rawSet);
 
-    it('ships at least 300 puzzles, every one well formed and replayable', () => {
+    it('ships at least 1,500 puzzles, every one well formed and replayable', () => {
         expect((rawSet as { puzzles: unknown[] }).puzzles.length).toBe(set.puzzles.length);
-        expect(set.puzzles.length).toBeGreaterThanOrEqual(300);
+        expect(set.puzzles.length).toBeGreaterThanOrEqual(1500);
         expect(new Set(set.puzzles.map((puzzle) => puzzle.id)).size).toBe(set.puzzles.length);
+    });
+
+    it('asks for more than one move in at least half of them', () => {
+        const longer = set.puzzles.filter((puzzle) => solverMoveCount(puzzle) > 1);
+        expect(longer.length * 2).toBeGreaterThanOrEqual(set.puzzles.length);
     });
 
     it('names a source with a licence for every puzzle', () => {

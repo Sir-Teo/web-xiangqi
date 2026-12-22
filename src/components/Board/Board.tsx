@@ -271,14 +271,20 @@ export const Board = React.memo(function Board({
 
     useEffect(() => cancelTouchMarker, [cancelTouchMarker]);
 
+    const pressedRef = useRef(false);
     const handleHitboxFocus = useCallback((file: number, rank: number) => {
-        // Every tap focuses a square; the click after it must not wait for this render.
-        startTransition(() => setRovingSquare((previous) => (
+        const follow = () => setRovingSquare((previous) => (
             previous?.file === file && previous?.rank === rank ? previous : { file, rank }
-        )));
+        ));
+        // Every tap focuses a square; the click after it must not wait for this render. Any
+        // other focus may leave again at once, and has to be remembered by then.
+        if (pressedRef.current) startTransition(follow);
+        else follow();
+        pressedRef.current = false;
     }, []);
 
     const handleHitboxClick = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+        pressedRef.current = false;
         if (suppressNextClickRef.current) {
             suppressNextClickRef.current = false;
             return;
@@ -352,6 +358,7 @@ export const Board = React.memo(function Board({
     }, [endDrag, focusSquare, onCancelSelection, onSquareClick, onToggleHighlight, orientation, selected]);
 
     const handleMarkerPointerDown = useCallback((event: React.PointerEvent<HTMLButtonElement>, file: number, rank: number) => {
+        pressedRef.current = true;
         // A cancelled gesture may never produce a click. Its suppression must
         // not swallow the first click of a new gesture.
         suppressNextClickRef.current = false;

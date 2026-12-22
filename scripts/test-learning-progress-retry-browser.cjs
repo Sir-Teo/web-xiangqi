@@ -95,7 +95,7 @@ async function checkNotice(page, notice) {
         assert.equal(await lessons.getByRole('button', { name: 'Next lesson', exact: true }).evaluate(node => node === document.activeElement), true);
         await page.keyboard.press('Escape');
         await command(page, 'Learn the rules');
-        assert.equal(await lessons.getByTestId('lesson-progress').innerText(), '3 of 9 completed');
+        assert.equal(await lessons.getByTestId('lesson-progress').innerText(), '3 of 12 completed');
         await page.keyboard.press('Escape');
 
         await page.evaluate(() => { window.__progressWritesAllowed = false; });

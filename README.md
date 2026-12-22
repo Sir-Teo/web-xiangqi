@@ -15,9 +15,12 @@ browser, and your games stay in your browser.
   odds, a deep or infinite search, and what the opponent is threatening.
 - **Review a game**: accuracy for each side, the key moments, the line the
   engine preferred, and *Learn from mistakes* to replay your errors as exercises.
-- **Practise** in the Train tab: puzzles from your own reviewed mistakes,
-  scheduled to come back until you solve them, and 32 classic endgames to
-  play out against the engine, each result checked by Pikafish.
+- **Practise** in the Train tab, or press *Start today's practice* for a bit of
+  each: your own mistakes, scheduled to come back until you solve them; an
+  opening repertoire for Red and Black on the same schedule, which shows where
+  your games left it; 1,800 engine-checked puzzles with a daily one; and 32 classic
+  endgames to play out against the engine. *Your patterns* shows your accuracy
+  by side, phase and opening, and what goes wrong most.
 - **Play the engine** at six levels, from beginner to full strength, with hints
   and take-backs, or a friend on the same board, with an optional clock; then
   review the game in one click.
@@ -62,7 +65,8 @@ Pages.
 - [How grading works](docs/grading.md) — how Game Review grades moves and measures accuracy.
 - [Checks and deployment](docs/ci.md) — what runs where, and the browser suites.
 - Planning notes, kept as written: [competitive review](docs/audit-2026-12-05.md) (December 5, 2026)
-  and [next milestone](docs/next-milestone-2026-12-11.md) (December 11, 2026).
+  and the milestones of [December 11](docs/next-milestone-2026-12-11.md) and
+  [December 22, 2026](docs/next-milestone-2026-12-22.md).
 
 Sibling apps with the same shape: [web-katrain](https://github.com/Sir-Teo/web-katrain)
 (Go, KataGo) and [web-chess](https://github.com/Sir-Teo/web-chess) (chess, Stockfish).

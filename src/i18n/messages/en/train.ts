@@ -3,7 +3,7 @@ import { registerEnglish } from '../../englishRegistry';
 /** The Train tab: mistakes, endgames and puzzles. */
 export const train = {
     'train.puzzle.heading': 'Puzzles',
-    'train.puzzle.intro': 'Find the one move that wins. Each puzzle was checked by the engine: every move you play is the only good one.',
+    'train.puzzle.intro': 'Find the one move that wins, or the fastest mate where the puzzle asks for one. The engine checked every puzzle.',
     'train.puzzle.loading': 'Loading puzzles…',
     'train.puzzle.loadFailed': 'Puzzles could not be loaded. Reload to try again.',
     'train.puzzle.daily': 'Daily puzzle · {date}',
@@ -36,6 +36,7 @@ export const train = {
     'train.puzzle.replying': 'Correct…',
     'train.puzzle.wrong': '{move} is not it. Try again.',
     'train.puzzle.wrongDetail': 'The board goes back to the puzzle position.',
+    'train.puzzle.wrongMate': 'It may still win, but not by mate in {count}.',
     'train.puzzle.hint': 'Hint: move the {piece} ({prefix}…).',
     'train.puzzle.solved': 'Solved!',
     'train.puzzle.solvedClean': 'Solved on the first try.',
