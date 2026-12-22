@@ -111,7 +111,7 @@ export const dialogs: AreaTranslation<typeof source> = {
     'dlg.lessons.hideHint': '隱藏提示',
     'dlg.lessons.showHint': '顯示提示',
     'dlg.lessons.next': '下一課',
-    'dlg.lessons.allDone': '你已完成全部九個練習。可以隨時回到任何一課再練。',
+    'dlg.lessons.allDone': '你已完成全部練習。可以隨時回到任何一課再練。',
     'dlg.lessons.back': '返回棋盤',
 
 

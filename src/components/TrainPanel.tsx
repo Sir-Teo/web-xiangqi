@@ -1,4 +1,4 @@
-import { CLASSIC_ENDGAMES, type ClassicEndgame } from '../utils/classicEndgames';
+import { CLASSIC_ENDGAMES, type ClassicEndgame, type EndgameLevel } from '../utils/classicEndgames';
 import type { MistakeCard } from '../utils/mistakeQueue';
 import { TodaySection } from './Today/TodaySection';
 import { PatternsSection } from './Patterns/PatternsSection';
@@ -27,6 +27,8 @@ export interface TrainPanelProps {
     /** The repertoire (components/Openings); absent where there is no board to play it on. */
     openings?: Omit<OpeningSectionProps, 'now'>;
 }
+
+const LEVEL_HEADINGS = { basic: 'train.endgames.basic', single: 'train.endgames.single', combined: 'train.endgames.combined' } as const satisfies Record<EndgameLevel, string>;
 
 function formatWait(ms: number, t: Translate): string {
     const minutes = Math.max(1, Math.round(ms / 60_000));
@@ -75,10 +77,11 @@ export function TrainPanel({ dueCount, mistakeCards, nextDueAt, now, saveFailed 
                 <h3 id="train-endgames-heading">{t('train.endgames')}</h3>
                 <p className="train-copy">{t('train.endgamesIntro')}</p>
                 <ul className="train-endgames">
-                    {CLASSIC_ENDGAMES.map((endgame) => {
+                    {CLASSIC_ENDGAMES.map((endgame, i) => {
                         const text = endgameText(endgame.id);
                         const name = text?.name ?? endgame.name;
-                        return (
+                        const { level } = endgame;
+                        return [level !== CLASSIC_ENDGAMES[i - 1]?.level && <li key={level}><h4 className="train-endgames-level">{t(LEVEL_HEADINGS[level])}</h4></li>, (
                             <li key={endgame.id} className="train-endgame">
                                 <div className="train-endgame-copy">
                                     {/* Chinese shows the traditional name alone; elsewhere it sits beside the translation. */}
@@ -97,7 +100,7 @@ export function TrainPanel({ dueCount, mistakeCards, nextDueAt, now, saveFailed 
                                     {t('train.play')}
                                 </button>
                             </li>
-                        );
+                        )];
                     })}
                 </ul>
             </section>

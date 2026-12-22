@@ -49,6 +49,7 @@ describe('TrainPanel', () => {
             expect(html).toContain(`data-testid="train-endgame-${endgame.id}"`);
             expect(html).toContain(endgame.chinese);
         }
+        for (const heading of ['First checkmates', 'One piece against a defence', 'Pieces working together']) expect(html).toContain(heading);
         expect(html).toContain('Win ·');
         expect(html).toContain('Draw ·');
     });

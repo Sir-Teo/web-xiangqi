@@ -8030,6 +8030,12 @@ summary:active {
   font-weight: 600;
 }
 
+.train-endgames-level {
+  margin: 0.5rem 0 0;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
 .train-endgames {
   display: grid;
   gap: 0.35rem;

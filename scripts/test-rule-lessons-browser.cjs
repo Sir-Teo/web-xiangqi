@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5174/web-xiangqi/';
-const solutions = ['a4a7', 'e4g5', 'e4e8', 'c4a2', 'd0e1', 'e0f0', 'e5d5', 'e5e6', 'e7e8'];
+const solutions = ['a4a7', 'e4g5', 'e4e8', 'c4a2', 'd0e1', 'e0f0', 'e5d5', 'e5e6', 'a6e6', 'e7e8', 'b1b9', 'h3e3'];
 const progressKey = 'xiangqi:rule-lessons:v1';
 async function openCommand(page) {
   await page.keyboard.press('ControlOrMeta+k');
@@ -18,7 +18,9 @@ async function openCommand(page) {
       try {
         await page.goto(base);
         const guide = page.getByTestId('beginner-guide'); await guide.waitFor();
-        if (height < 700) await guide.locator('summary').click();
+        // Every phone folds the guide behind its summary; the side-by-side layouts show it open.
+        const summary = guide.locator('summary');
+        if (await summary.count()) await summary.click();
         const launch = guide.getByRole('button', { name: 'Learn the rules' });
         await launch.click();
         const dialog = page.getByTestId('rule-lessons'); await dialog.waitFor();
@@ -62,6 +64,16 @@ async function openCommand(page) {
             await dialog.getByRole('button', { name: 'Letter pieces' }).click();
             assert.ok(await dialog.locator('.piece').filter({ hasText: /^H$/ }).count());
           }
+          if (solutions[i] === 'a6e6') {
+            await square('a7').click();
+            assert.match(await feedback.textContent(), /leaves your general in check/, 'A move that ignores a check is refused with the reason');
+            assert.equal(await feedback.getAttribute('data-solved'), 'false');
+          }
+          if (solutions[i] === 'b1b9') {
+            await square('b8').click();
+            assert.match(await feedback.textContent(), /That move is legal.*Give checkmate/, 'A legal move that is not mate repeats the task');
+            assert.equal(await feedback.getAttribute('data-solved'), 'false');
+          }
           // Native keyboard activation also exercises app-shortcut isolation.
           await square(solutions[i].slice(2)).focus(); await page.keyboard.press('Enter');
           await page.waitForFunction(() => document.querySelector('[data-testid="lesson-feedback"]')?.getAttribute('data-solved') === 'true');
@@ -70,21 +82,22 @@ async function openCommand(page) {
             const modal = document.querySelector('[data-testid="rule-lessons"]').getBoundingClientRect();
             return result.top >= modal.top && result.bottom <= modal.bottom;
           });
-          assert.equal(await dialog.getByTestId('lesson-progress').textContent(), `${i + 1} of 9 completed`);
+          assert.equal(await dialog.getByTestId('lesson-progress').textContent(), `${i + 1} of ${solutions.length} completed`);
+          if (solutions[i] === 'e7e8') assert.match(await feedback.textContent(), /Black is not in check, but has no legal move/);
           if (i < solutions.length - 1) {
             await dialog.getByRole('button', { name: 'Next lesson' }).click();
             assert.equal(await select.evaluate(node => node === document.activeElement), true, 'Next lesson must retain useful keyboard focus');
           }
         }
-        assert.match(await feedback.textContent(), /Black is not in check, but has no legal move/);
+        assert.match(await feedback.textContent(), /Checkmate\. The cannon attacks along the e-file/);
         await dialog.getByRole('button', { name: 'Try again' }).click();
         assert.equal(await feedback.getAttribute('data-solved'), 'false');
-        assert.equal(await dialog.getByTestId('lesson-progress').textContent(), '9 of 9 completed');
+        assert.equal(await dialog.getByTestId('lesson-progress').textContent(), `${solutions.length} of ${solutions.length} completed`);
         await page.keyboard.press('Escape'); await dialog.waitFor({ state: 'hidden' });
         assert.equal(await launch.evaluate(node => document.activeElement === node), true, 'Closing lessons should restore launcher focus');
         assert.equal(await page.locator('.xiangqi-board .piece').count(), 32, 'Practice changed the main game');
         await page.reload(); await page.getByTestId('beginner-guide').waitFor(); await openCommand(page); await dialog.waitFor();
-        assert.equal(await dialog.getByTestId('lesson-progress').textContent(), '9 of 9 completed');
+        assert.equal(await dialog.getByTestId('lesson-progress').textContent(), `${solutions.length} of ${solutions.length} completed`);
         await page.keyboard.press('Escape');
 
         // A study loaded from a share link must survive practice and persistence.
@@ -100,6 +113,12 @@ async function openCommand(page) {
         await page.locator('.mtree-chip').first().waitFor();
         assert.equal(await page.locator('.mtree-chip').count(), 1);
 
+        // Any way out of check solves the lesson, not only the one the hint shows.
+        await openCommand(page); await dialog.waitFor();
+        await select.selectOption('8'); await square('e0').click(); await square('f0').click();
+        await page.waitForFunction(() => document.querySelector('[data-testid="lesson-feedback"]')?.getAttribute('data-solved') === 'true');
+        await page.keyboard.press('Escape');
+
         // A quota error must announce the failure and preserve session progress.
         await page.evaluate(key => {
           localStorage.removeItem(key);
@@ -108,9 +127,9 @@ async function openCommand(page) {
         }, progressKey);
         await openCommand(page); await dialog.waitFor(); await square('a7').click();
         await dialog.getByRole('alert').waitFor();
-        assert.equal(await dialog.getByTestId('lesson-progress').textContent(), '1 of 9 completed');
+        assert.equal(await dialog.getByTestId('lesson-progress').textContent(), `1 of ${solutions.length} completed`);
         await dialog.getByRole('button', { name: 'Next lesson' }).click(); await square('g5').click();
-        assert.equal(await dialog.getByTestId('lesson-progress').textContent(), '2 of 9 completed');
+        assert.equal(await dialog.getByTestId('lesson-progress').textContent(), `2 of ${solutions.length} completed`);
         await page.keyboard.press('Escape');
         await page.keyboard.press('ControlOrMeta+k');
         await page.getByRole('combobox', { name: 'Search commands' }).fill('Draw the pieces as letters');
@@ -129,7 +148,7 @@ async function openCommand(page) {
         assert.equal(await letters.getAttribute('aria-pressed'), 'true', 'Reopened lessons must follow the board preference');
         await page.keyboard.press('Escape');
         assert.deepEqual(errors, []);
-        console.log(`${browserType.name()}: nine solutions, hints, illegal moves, keyboard/focus, persistence, storage failure, piece preference, game isolation and responsive layout passed at ${width}x${height}`);
+        console.log(`${browserType.name()}: twelve solutions, hints, illegal moves, keyboard/focus, persistence, storage failure, piece preference, game isolation and responsive layout passed at ${width}x${height}`);
       } finally { await page.close(); }
     }
   } finally { await browser.close(); }

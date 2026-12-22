@@ -16,7 +16,7 @@ browser, and your games stay in your browser.
 - **Review a game**: accuracy for each side, the key moments, the line the
   engine preferred, and *Learn from mistakes* to replay your errors as exercises.
 - **Practise** in the Train tab: puzzles from your own reviewed mistakes,
-  scheduled to come back until you solve them, and eleven classic endgames to
+  scheduled to come back until you solve them, and 32 classic endgames to
   play out against the engine, each result checked by Pikafish.
 - **Play the engine** at six levels, from beginner to full strength, with hints
   and take-backs, or a friend on the same board, with an optional clock; then

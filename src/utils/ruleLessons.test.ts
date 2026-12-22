@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { RULE_LESSONS, attemptRuleLesson, completeRuleLesson, readRuleLessonProgress, ruleLessonText, saveRuleLessonProgress } from './ruleLessons';
+import { RULE_LESSONS, attemptRuleLesson, completeRuleLesson, readRuleLessonProgress, ruleLessonText, saveRuleLessonProgress, type RuleLessonId } from './ruleLessons';
 import { describeSetupProblem } from './positionSetup';
-import { hasAnyLegalMove, isInCheck, parseFenBoard, validateMoveStr } from './xiangqi';
+import { hasAnyLegalMove, isInCheck, legalMovesFrom, parseFenBoard, squareToUci, validateMoveStr, type BoardState } from './xiangqi';
 import { RULE_LESSONS_STORAGE_KEY } from './storageKeys';
 import type { KeyValueStorage } from './storage';
 import { createTranslator } from '../i18n/core';
@@ -12,7 +12,18 @@ function memoryStorage(initial: string | null = null): KeyValueStorage {
     return { getItem: key => values.get(key) ?? null, setItem: (key, value) => { values.set(key, value); }, removeItem: key => { values.delete(key); } };
 }
 
+const lessonById = (id: RuleLessonId) => RULE_LESSONS.find(item => item.id === id)!;
+/** Every legal Red move on the board, in UCI. */
+function redMoves(board: BoardState): string[] {
+    return board.flatMap((rank, r) => rank.flatMap((piece, f) => /[A-Z]/.test(piece)
+        ? legalMovesFrom(board, f, r, 'w').map(to => squareToUci(f, r) + squareToUci(to.file, to.rank)) : []));
+}
+
 describe('guided rule lessons', () => {
+    it('covers every piece, check, stalemate and two mates, each once', () => {
+        expect(RULE_LESSONS.map(item => item.id)).toEqual(['chariot', 'horse', 'cannon', 'elephant', 'advisor', 'general',
+            'soldier', 'generals', 'check', 'stalemate', 'doubleChariots', 'horseCannon']);
+    });
     it.each(RULE_LESSONS)('$id starts in a valid position and accepts its legal solution', lesson => {
         const board = parseFenBoard(lesson.fen);
         expect(describeSetupProblem(board, 'w')).toBeNull();
@@ -26,8 +37,9 @@ describe('guided rule lessons', () => {
     it.each([
         ['horse', 'e4f6'], ['elephant', 'c4e6'], ['advisor', 'd0c1'],
         ['general', 'e0f1'], ['soldier', 'e5e4'], ['generals', 'e5d5'],
+        ['check', 'a6a7'],
     ])('%s explains an illegal attempt without advancing the board', (id, move) => {
-        const lesson = RULE_LESSONS.find(item => item.id === id)!;
+        const lesson = lessonById(id as RuleLessonId);
         const attempt = attemptRuleLesson(lesson, move);
         expect(validateMoveStr(move, parseFenBoard(lesson.fen), 'w').ok).toBe(false);
         expect(attempt.solved).toBe(false);
@@ -55,11 +67,49 @@ describe('guided rule lessons', () => {
         expect(validateMoveStr(lesson.solution, board, 'w').ok).toBe(false);
     });
     it('really ends in stalemate, without check', () => {
-        const lesson = RULE_LESSONS[8];
+        const lesson = lessonById('stalemate');
         expect(hasAnyLegalMove(parseFenBoard(lesson.fen), 'b')).toBe(true);
         const { board } = attemptRuleLesson(lesson, lesson.solution);
         expect(isInCheck(board, 'b')).toBe(false);
         expect(hasAnyLegalMove(board, 'b')).toBe(false);
+    });
+    it('starts in check and accepts a capture, a block or a step aside, but nothing that ignores the check', () => {
+        const lesson = lessonById('check');
+        const board = parseFenBoard(lesson.fen);
+        expect(isInCheck(board, 'w')).toBe(true);
+        expect(redMoves(board).sort()).toEqual(['a6e6', 'd0e1', 'e0f0']);
+        for (const move of redMoves(board)) {
+            const attempt = attemptRuleLesson(lesson, move);
+            expect(attempt.solved, move).toBe(true);
+            expect(isInCheck(attempt.board, 'w'), move).toBe(false);
+        }
+        expect(validateMoveStr('a6a7', board, 'w').reason).toBe('move leaves general in check');
+        expect(validateMoveStr('e0e1', board, 'w').ok).toBe(false);
+    });
+    it.each(['doubleChariots', 'horseCannon'] as const)('%s accepts every checkmate and only checkmate', id => {
+        const lesson = lessonById(id);
+        const board = parseFenBoard(lesson.fen);
+        expect(isInCheck(board, 'b')).toBe(false);
+        const solving = redMoves(board).filter(move => attemptRuleLesson(lesson, move).solved);
+        // One mate in each, so the hint and the closing words always describe the move played.
+        expect(solving).toEqual([lesson.solution]);
+        const { board: mated } = attemptRuleLesson(lesson, lesson.solution);
+        expect(isInCheck(mated, 'b')).toBe(true);
+        expect(hasAnyLegalMove(mated, 'b')).toBe(false);
+        // A legal move that does not mate is called legal, and the task is repeated.
+        const other = redMoves(board).find(move => move !== lesson.solution)!;
+        expect(attemptRuleLesson(lesson, other).message).toContain(ruleLessonText(lesson).task);
+    });
+    it('needs both chariots, and both the horse and the cannon', () => {
+        const chariots = lessonById('doubleChariots');
+        const single = parseFenBoard(chariots.fen);
+        single[8][0] = '';
+        single[9][1] = 'R'; single[1][1] = '';
+        expect(hasAnyLegalMove(single, 'b')).toBe(true);
+        const horse = attemptRuleLesson(lessonById('horseCannon'), 'h3e3').board;
+        horse[7][4] = 'P';
+        expect(isInCheck(horse, 'b')).toBe(true);
+        expect(hasAnyLegalMove(horse, 'b')).toBe(true);
     });
 });
 

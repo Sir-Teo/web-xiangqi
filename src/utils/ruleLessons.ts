@@ -1,20 +1,23 @@
 import type { Translate } from '../i18n/core';
 import { englishTranslate } from '../i18n/english';
-import { boardToFen, parseFenBoard, uciToSquare, validateMoveStr } from './xiangqi';
+import { boardToFen, cloneBoardState, hasAnyLegalMove, isInCheck, parseFenBoard, uciToSquare, validateMoveStr, type BoardState } from './xiangqi';
 import { formatMoveRuleHint } from './moveRuleHints';
 import { getLocalStorage, readStorage, writeStorage, type KeyValueStorage } from './storage';
 import { RULE_LESSONS_STORAGE_KEY } from './storageKeys';
 import '../i18n/messages/en/utilsText';
 
-function position(pieces: Record<string, string>, blackGeneral = 'd9') {
+function position(pieces: Record<string, string>, blackGeneral = 'd9', redGeneral = 'e0') {
     const board = Array.from({ length: 10 }, () => Array<string>(9).fill(''));
-    for (const [square, piece] of Object.entries({ e0: 'K', [blackGeneral]: 'k', ...pieces })) {
+    for (const [square, piece] of Object.entries({ [redGeneral]: 'K', [blackGeneral]: 'k', ...pieces })) {
         const point = uciToSquare(square)!; board[point.rank][point.file] = piece;
     }
     return boardToFen(board, 'w');
 }
 
-export type RuleLessonId = 'chariot' | 'horse' | 'cannon' | 'elephant' | 'advisor' | 'general' | 'soldier' | 'generals' | 'stalemate';
+export type RuleLessonId = 'chariot' | 'horse' | 'cannon' | 'elephant' | 'advisor' | 'general' | 'soldier' | 'generals' | 'check' | 'stalemate' | 'doubleChariots' | 'horseCannon';
+
+/** What solves a lesson: its one move, any way out of check (every legal move), or any checkmate. */
+export type RuleLessonGoal = 'move' | 'escape' | 'mate';
 
 export interface RuleLessonText {
     title: string;
@@ -36,8 +39,8 @@ export function ruleLessonText(lesson: { id: RuleLessonId }, t: Translate = engl
     };
 }
 
-function lesson(id: RuleLessonId, fen: string, solution: string) {
-    return { id, ...ruleLessonText({ id }), fen, solution };
+function lesson(id: RuleLessonId, fen: string, solution: string, goal: RuleLessonGoal = 'move') {
+    return { id, ...ruleLessonText({ id }), fen, solution, goal };
 }
 
 // Original teaching positions, checked against the same legality rules as play. The words
@@ -51,19 +54,28 @@ export const RULE_LESSONS = [
     lesson('general', position({}), 'e0f0'),
     lesson('soldier', position({ e5: 'P' }), 'e5d5'),
     lesson('generals', position({ e5: 'P' }, 'e9'), 'e5e6'),
+    lesson('check', position({ a6: 'R', d0: 'A', e6: 'r' }), 'a6e6', 'escape'),
     lesson('stalemate', position({ e7: 'R' }), 'e7e8'),
+    lesson('doubleChariots', position({ a8: 'R', b1: 'R' }, 'f9', 'd0'), 'b1b9', 'mate'),
+    lesson('horseCannon', position({ e7: 'N', h3: 'C' }, 'e9', 'd0'), 'h3e3', 'mate'),
 ] as const;
 export type RuleLesson = typeof RULE_LESSONS[number];
+
+function solves(lesson: RuleLesson, move: string, after: BoardState) {
+    if (lesson.goal === 'mate') return isInCheck(after, 'b') && !hasAnyLegalMove(after, 'b');
+    return lesson.goal === 'escape' || move === lesson.solution;
+}
 
 export function attemptRuleLesson(lesson: RuleLesson, move: string, t: Translate = englishTranslate) {
     const board = parseFenBoard(lesson.fen);
     const checked = validateMoveStr(move, board, 'w');
     if (!checked.ok || !checked.mv) return { solved: false, board, message: formatMoveRuleHint(checked.reason, t) };
     const text = ruleLessonText(lesson, t);
-    if (move !== lesson.solution) return { solved: false, board, message: t('ut.lesson.wrongMove', { task: text.task }) };
     const mv = checked.mv;
-    board[mv.toRank][mv.toFile] = board[mv.fromRank][mv.fromFile]; board[mv.fromRank][mv.fromFile] = '';
-    return { solved: true, board, message: text.success };
+    const after = cloneBoardState(board);
+    after[mv.toRank][mv.toFile] = after[mv.fromRank][mv.fromFile]; after[mv.fromRank][mv.fromFile] = '';
+    if (!solves(lesson, move, after)) return { solved: false, board, message: t('ut.lesson.wrongMove', { task: text.task }) };
+    return { solved: true, board: after, message: text.success };
 }
 
 export function readRuleLessonProgress(storage: KeyValueStorage | null = getLocalStorage()): string[] {

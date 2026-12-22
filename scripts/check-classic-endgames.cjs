@@ -1,23 +1,47 @@
 #!/usr/bin/env node
 /**
- * Print the engine's verdict on every classic endgame in
- * src/utils/classicEndgames.ts, and fail if one disagrees with its `goal`.
+ * Prove the `goal` of every classic endgame in src/utils/classicEndgames.ts with the
+ * shipped engine, and fail if one does not hold.
  *
- *   node scripts/check-classic-endgames.cjs [depth=20]
+ *   node scripts/check-classic-endgames.cjs [depth=24] [--only id,id] [--plies 100]
  *
- * A win needs a forced mate or at least +3 pawns for Red; a draw needs the
- * evaluation within one pawn of level. Uses the single-threaded SIMD build
- * from public/, so it runs anywhere Node does.
+ * An evaluation alone proves little with so few pieces, so the engine also plays each
+ * ending out against itself from the start position:
+ *  - a win needs a mate score or at least +3 pawns for Red, and the game must end with
+ *    Black mated or without a move;
+ *  - a draw needs an evaluation within one pawn of level at the start and at the end, and
+ *    neither side may find a mate (nor the game end) in `plies` half-moves.
+ *
+ * Uses the single-threaded SIMD build from public/, so it runs anywhere Node does.
  */
 const fs = require("fs");
 const path = require("path");
 const { loadPikafishNode } = require("./load-pikafish-node.cjs");
 
-const depth = Number(process.argv[2] || 20);
+const { values, positionals } = require("util").parseArgs({
+  allowPositionals: true,
+  options: { only: { type: "string" }, plies: { type: "string", default: "100" } },
+});
+const depth = Number(positionals[0] || 24);
+const maxPlies = Number(values.plies);
+if (!Number.isInteger(depth) || depth < 1 || !Number.isInteger(maxPlies) || maxPlies < 1) {
+  throw new Error("depth and --plies must be positive whole numbers");
+}
+/** Each self-play move is searched a little shallower than the start position. */
+const playDepth = Math.max(8, depth - 6);
+const WIN_PAWNS = 3;
+const DRAW_PAWNS = 1;
+
 const source = fs.readFileSync(path.join(__dirname, "..", "src", "utils", "classicEndgames.ts"), "utf8");
-const endgames = [...source.matchAll(/id: '([^']+)'[\s\S]*?fen: '([^']+)'[\s\S]*?goal: '(win|draw)'/g)]
+const all = [...source.matchAll(/id: '([^']+)'[\s\S]*?fen: '([^']+)'[\s\S]*?goal: '(win|draw)'/g)]
   .map(([, id, fen, goal]) => ({ id, fen, goal }));
-if (endgames.length === 0) throw new Error("No endgames found in classicEndgames.ts");
+if (all.length === 0 || all.length !== source.match(/^\s+id: '/gm).length) {
+  throw new Error("Could not read every endgame in classicEndgames.ts");
+}
+const only = values.only ? values.only.split(",") : null;
+const unknown = (only ?? []).filter((id) => !all.some((endgame) => endgame.id === id));
+if (unknown.length > 0) throw new Error(`No such endgame: ${unknown.join(", ")}`);
+const endgames = only ? all.filter((endgame) => only.includes(endgame.id)) : all;
 
 async function main() {
   const dir = path.join(__dirname, "..", "public");
@@ -48,31 +72,51 @@ async function main() {
   await ask(["uci"], (line) => line === "uciok");
   await ask(["setoption name Hash value 128", "isready"], (line) => line === "readyok");
 
-  let failures = 0;
-  for (const endgame of endgames) {
+  /** The engine's move and its score for Red (`mate` is signed the same way). */
+  const search = async (fen, moves, searchDepth) => {
     let last = "";
-    const bestmove = await ask(
-      ["ucinewgame", `position fen ${endgame.fen}`, `go depth ${depth}`],
-      (line) => {
-        if (/^info .* score /.test(line) && / pv /.test(line)) last = line;
-        return line.startsWith("bestmove");
+    const line = await ask(
+      [`position fen ${fen}${moves.length ? ` moves ${moves.join(" ")}` : ""}`, `go depth ${searchDepth}`],
+      (output) => {
+        if (/^info .*\bscore (cp|mate) /.test(output) && !/(lower|upper)bound/.test(output)) last = output;
+        return output.startsWith("bestmove");
       },
     );
     const [, kind, value] = last.match(/score (cp|mate) (-?\d+)/) || [];
-    const score = Number(value);
-    const verdict = kind === "mate" ? (score > 0 ? `mate in ${score}` : `mated in ${-score}`) : `${(score / 100).toFixed(2)} pawns`;
-    const agrees = endgame.goal === "win"
-      ? (kind === "mate" && score > 0) || (kind === "cp" && score >= 300)
-      : kind === "cp" && Math.abs(score) < 100;
+    const forRed = Number(value) * (moves.length % 2 === 0 ? 1 : -1);
+    const move = line.split(" ")[1];
+    return { move: /^[a-i]\d[a-i]\d/.test(move) ? move : null, mate: kind === "mate" ? forRed : null, pawns: forRed / 100 };
+  };
+  const describe = ({ mate, pawns }) => (mate !== null ? `${mate > 0 ? "mate" : "mated"} in ${Math.abs(mate)}` : `${pawns.toFixed(2)} pawns`);
+
+  let failures = 0;
+  for (const { id, fen, goal } of endgames) {
+    await ask(["ucinewgame", "isready"], (line) => line === "readyok");
+    const first = await search(fen, [], depth);
+    const moves = [];
+    let now = first;
+    let sawMate = first.mate !== null;
+    while (now.move && moves.length < maxPlies) {
+      moves.push(now.move);
+      now = await search(fen, moves, playDepth);
+      sawMate ||= now.mate !== null;
+    }
+    // The side to move has no move left: it is mated or stalemated, and loses either way.
+    const redWon = !now.move && moves.length % 2 === 1;
+    const level = (score) => score.mate === null && Math.abs(score.pawns) < DRAW_PAWNS;
+    const agrees = goal === "win"
+      ? redWon && (first.mate !== null ? first.mate > 0 : first.pawns >= WIN_PAWNS)
+      : Boolean(now.move) && !sawMate && level(first) && level(now);
     if (!agrees) failures += 1;
-    console.log(`${agrees ? "ok  " : "FAIL"} ${endgame.id.padEnd(24)} ${endgame.goal.padEnd(5)} ${verdict.padEnd(14)} ${bestmove}`);
+    const played = now.move ? `still ${describe(now)} after ${moves.length} plies` : `${redWon ? "Red" : "Black"} won in ${Math.ceil(moves.length / 2)} moves`;
+    console.log(`${agrees ? "ok  " : "FAIL"} ${id.padEnd(30)} ${goal.padEnd(5)} ${describe(first).padEnd(12)} played out: ${played}`);
   }
   await engine.terminate();
   if (failures > 0) {
-    console.error(`${failures} endgame(s) disagree with the engine at depth ${depth}.`);
+    console.error(`${failures} endgame(s) did not reach their goal at depth ${depth}.`);
     process.exit(1);
   }
-  console.log(`All ${endgames.length} endgames agree with the engine at depth ${depth}.`);
+  console.log(`All ${endgames.length} endgames reached their goal at depth ${depth}.`);
   process.exit(0);
 }
 

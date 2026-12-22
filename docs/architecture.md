@@ -163,8 +163,14 @@ game gets the same grades anywhere; `utils/reviewRun.ts` orders the searches,
 `utils/reviewWhy.ts` explains each mistake. The method and every threshold are
 in [grading.md](grading.md). Mistakes and blunders become
 cards in `utils/mistakeQueue.ts` (five-box Leitner schedule);
-`utils/classicEndgames.ts` holds eleven positions whose results
-`npm run check:endgames` reproduces with the shipped engine.
+`utils/classicEndgames.ts` holds 32 positions in three levels.
+`npm run check:endgames` has the shipped engine play each one out against
+itself: a win must end in mate or stalemate, and a draw must stay level for 100
+plies with no mate found (`--only id,id` checks a few).
+
+`utils/ruleLessons.ts` holds the twelve rule lessons. A lesson asks for one
+move, for any way out of check, or for any checkmate, judged by the same rules
+as play; its test proves what the words claim.
 
 Review in the game-over dialog opens the Review panel at once and starts the
 review when the engine is ready; a panel the reader opens while it gets ready
