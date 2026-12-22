@@ -6,6 +6,11 @@ export const dialogs: AreaTranslation<typeof source> = {
 
 
     'dlg.newGame.aiDifficulty': '电脑难度',
+    'dlg.newGame.styleLabel': '棋风',
+    'dlg.newGame.styleEngine': '像引擎',
+    'dlg.newGame.styleHuman': '像真人',
+    'dlg.newGame.styleEngineHint': '以好棋为主，夹杂一些较弱的着法。',
+    'dlg.newGame.styleHumanHint': '走人们常走的棋，也会犯人常犯的错。同一级别下比引擎容易。',
     'dlg.newGame.loadFen': '载入局面（FEN）',
     'dlg.newGame.fenLabel': 'FEN 字符串',
     'dlg.newGame.invalidFen': 'FEN 无效',

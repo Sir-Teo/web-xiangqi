@@ -1,6 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { IconRefresh, IconX, IconCheck, IconSave, IconDownload, IconLink, IconPlay, IconSpark, IconSkipBack, IconBot, IconCopy } from '../icons';
-import { formatReviewProgressDetail, formatAverageCentipawnLoss } from '../../utils/review';
+import { formatReviewProgressDetail } from '../../utils/review';
+import { DeferredBottomReviewSummary } from '../DeferredAnalysisPanels';
 import { WatchControls } from '../Controls/WatchControls';
 import type { ReviewStatus } from '../../hooks/useGameReview';
 import type { ReviewSummary } from '../../utils/review';
@@ -60,7 +61,6 @@ export interface BottomBarProps {
   reviewProgress: number;
   handleCancelReview: () => void;
   reviewSummary: ReviewSummary | null;
-  completedReviewSummaryLabel: string;
   setAnalysisTab: Dispatch<SetStateAction<"engine" | "review" | "tree">>;
   setMobileAnalysisTab: Dispatch<SetStateAction<"engine" | "moves" | "review" | "graph" | "library" | "train">>;
   clearCompletedReview: () => void;
@@ -137,7 +137,6 @@ export function BottomBar({
   reviewProgress,
   handleCancelReview,
   reviewSummary,
-  completedReviewSummaryLabel,
   setAnalysisTab,
   setMobileAnalysisTab,
   clearCompletedReview,
@@ -315,78 +314,8 @@ export function BottomBar({
                   </button>
                 </span>
               )}
-              {reviewStatus === 'done' && reviewSummary && (
-                <span
-                  className="review-summary"
-                  aria-label={completedReviewSummaryLabel}
-                  title={completedReviewSummaryLabel}
-                  data-testid="bottom-review-summary"
-                >
-                  <strong>{reviewSummary.accuracy}%</strong> {t('bar.accuracy')}
-                  {typeof reviewSummary.averageCentipawnLoss === 'number' ? (
-                    <span
-                      className="review-summary-loss"
-                      aria-label={t('bar.averageLossLabel', { loss: formatAverageCentipawnLoss(reviewSummary.averageCentipawnLoss) })}
-                      title={t('bar.averageLossLabel', { loss: formatAverageCentipawnLoss(reviewSummary.averageCentipawnLoss) })}
-                      data-testid="bottom-review-average-loss"
-                    >
-                      {t('bar.averageLoss', { loss: formatAverageCentipawnLoss(reviewSummary.averageCentipawnLoss) })}
-                    </span>
-                  ) : null}
-                  {typeof reviewSummary.redAccuracy === 'number' ? (
-                    <span
-                      className="review-summary-side review-summary-side-red"
-                      aria-label={t('bar.redAccuracyLabel', { percent: reviewSummary.redAccuracy })}
-                      title={t('bar.redAccuracyLabel', { percent: reviewSummary.redAccuracy })}
-                      data-testid="bottom-review-red-accuracy"
-                    >
-                      {t('bar.redAccuracy', { percent: reviewSummary.redAccuracy })}
-                    </span>
-                  ) : null}
-                  {typeof reviewSummary.blackAccuracy === 'number' ? (
-                    <span
-                      className="review-summary-side review-summary-side-black"
-                      aria-label={t('bar.blackAccuracyLabel', { percent: reviewSummary.blackAccuracy })}
-                      title={t('bar.blackAccuracyLabel', { percent: reviewSummary.blackAccuracy })}
-                      data-testid="bottom-review-black-accuracy"
-                    >
-                      {t('bar.blackAccuracy', { percent: reviewSummary.blackAccuracy })}
-                    </span>
-                  ) : null}
-                  <span className="review-summary-issue quality-blunder">
-                    {t(reviewSummary.blunderCount === 1 ? 'bar.blundersOne' : 'bar.blundersMany', { count: reviewSummary.blunderCount })}
-                  </span>
-                  <span className="review-summary-issue quality-mistake">
-                    {t(reviewSummary.mistakeCount === 1 ? 'bar.mistakesOne' : 'bar.mistakesMany', { count: reviewSummary.mistakeCount })}
-                  </span>
-                  <span className="review-summary-issue quality-inaccuracy">
-                    {t(reviewSummary.inaccuracyCount === 1 ? 'bar.inaccuraciesOne' : 'bar.inaccuraciesMany', { count: reviewSummary.inaccuracyCount })}
-                  </span>
-                  <button
-                    type="button"
-                    className="chip-btn"
-                    onClick={() => {
-                      setAnalysisTab('review');
-                      setMobileAnalysisTab('review');
-                    }}
-                    title={t('bar.openReviewTitle')}
-                    aria-label={t('bar.viewReviewLabel')}
-                    data-testid="view-completed-review-btn"
-                  >
-                    {t('bar.view')}
-                  </button>
-                  <button
-                    type="button"
-                    className="chip-btn"
-                    onClick={clearCompletedReview}
-                    title={t('bar.clearReview')}
-                    aria-label={t('bar.clearReview')}
-                    data-testid="clear-review-bottom-btn"
-                  >
-                    <IconX />
-                  </button>
-                </span>
-              )}
+              {reviewStatus === 'done' && reviewSummary && <DeferredBottomReviewSummary reviewSummary={reviewSummary} setAnalysisTab={setAnalysisTab}
+                setMobileAnalysisTab={setMobileAnalysisTab} clearCompletedReview={clearCompletedReview} />}
               <span className="game-mode-badge">
                 {isAiMode && <IconBot />}
                 {t(`gameModeLong.${gameMode}`)}

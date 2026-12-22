@@ -136,6 +136,15 @@ interval, not per line.
   after one visit (`npm run test:offline:browser`). Storing never fails the install. The
   weights are prefetched when idle on fast, unmetered links, and
   `navigator.storage.persist()` is requested once ready.
+- **Quick start on a slow first visit.** When the NNUE is not cached and less than half of it has
+  come 1.5 s after the download began, the worker also fetches `pikafish-quick.nnue` (3 MB) and
+  starts the engine on it. The full network replaces it between searches, on the same engine:
+  `onFullNetwork` clears the session's cached results, and `quickNetwork` is part of the analysis
+  request in `App.tsx`, so the position is searched again. Until then the status reads "Quick
+  engine", and a review waits, so its figures never depend on the connection. An `EvalFile` with
+  the name the engine already has is ignored, so each installed network gets its own name.
+  `scripts/quick-network/` holds the tools that made the small one
+  (`scripts/test-quick-network-browser.cjs`).
 - **Opening files and shares.** The manifest's `file_handlers` (`.pgn`, `.fen`,
   `.xqf`, `.cbr`, `.cbl`) arrive through `launchQueue`; its `share_target`
   POSTs to the scope, where `coi-sw.js` keeps the files and text in the
@@ -196,6 +205,16 @@ is left showing. Reaching a finished position stops the engine, except for a run
 search: stepping onto the final position while a review runs would otherwise
 cut that search short and end the review with "no evaluation"
 (`scripts/test-review-final-position-browser.cjs`).
+
+**Playing like a person** (New Game, levels 1 to 5) draws the computer's move from
+`src/data/humanNet.bin` (425 KB), a small network trained to guess the move a person played. One
+input says whose: a casual online player's or a master's. `utils/humanNet.ts` runs it in
+`workers/humanMoves.worker.ts`, about 60 ms a position. The first level plays from it alone; the
+others also run a shallow engine search over 12 lines and make a move less likely the more it
+loses (`HUMAN_LEVELS` in `utils/humanOpponent.ts`). `hooks/useHumanMoves.ts` holds the search until
+the network has answered; if it cannot load, the computer plays as the engine does. The review asks
+the same network about each mistake and blunder, and says so when at least 25% of casual players
+would have made it (`utils/temptingMistakes.ts`). `scripts/train-human-net.py` trains the network.
 
 **Master games** (graph tab) are counts from 134,962 games of the MoonRiver Masters database:
 `src/data/masterOpenings.bin.gz` (290 KB) holds the 32,802 positions that at least 8 games reached

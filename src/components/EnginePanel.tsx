@@ -1,5 +1,6 @@
 import type React from 'react';
-import { IconPieceValues, IconPause, IconSearch, IconTarget, IconBarChart, IconRefresh, IconCheck, IconPlay, IconX, IconCopy, IconSave } from './icons';
+import { IconPieceValues } from './lazyIcons';
+import { IconPause, IconSearch, IconTarget, IconBarChart, IconRefresh, IconCheck, IconPlay, IconX, IconCopy, IconSave } from './icons';
 import { DeferredCandidatePanel as CandidatePanel } from './DeferredAnalysisPanels';
 import { hasMoveTreeLine } from '../utils/appendMoveTreeLine';
 import { formatRedPovEngineScore, normalizeEvalForSide, normalizeWdlForSide } from '../utils/engineScore';

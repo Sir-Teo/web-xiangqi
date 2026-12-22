@@ -91,6 +91,7 @@ export const review: AreaTranslation<typeof source> = {
     'review.momentSide.red': 'Đỏ',
     'review.momentSide.black': 'Đen',
     'review.sidePly': '{side} · nửa nước {ply}',
+    'review.tempting': 'Nước đi dễ mắc: khoảng {percent}% người chơi phổ thông sẽ đi như vậy ở đây.',
     'review.bestMove': 'Tốt nhất: {move}',
     'review.practice': 'Luyện thế cờ',
     'review.practiceLabel': 'Luyện thế cờ trước {move} với engine',

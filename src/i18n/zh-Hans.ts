@@ -17,6 +17,7 @@ import { fileProblems } from './messages/zh-Hans/fileProblems';
 import { ruling } from './messages/zh-Hans/ruling';
 import { dialogsStartup } from './messages/zh-Hans/dialogsStartup';
 import { libraryStartup } from './messages/zh-Hans/libraryStartup';
+import { reviewSummary } from './messages/zh-Hans/reviewSummary';
 import { panelsStartup } from './messages/zh-Hans/panelsStartup';
 import { utilsTextStartup } from './messages/zh-Hans/utilsTextStartup';
 import { studyStartup } from './messages/zh-Hans/studyStartup';
@@ -238,6 +239,7 @@ export const catalogue: Catalogue = {
         ...dialogsStartup,
         ...libraryStartup,
         ...panelsStartup,
+        ...reviewSummary,
         ...utilsTextStartup,
         ...studyStartup,
         ...appDeferred,

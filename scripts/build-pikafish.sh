@@ -190,6 +190,10 @@ cp "$NNUE_SOURCE" "$STAGED_DIST_DIR/pikafish.nnue"
 if [ "$NNUE_SOURCE" != "$PUBLIC_DIR/pikafish.nnue" ]; then
   cp "$NNUE_SOURCE" "$STAGED_PUBLIC_DIR/pikafish.nnue"
 fi
+# The small network a slow first visit starts on; made from the full one by scripts/quick-network.
+if [ -f "$PUBLIC_DIR/pikafish-quick.nnue" ]; then
+  cp "$PUBLIC_DIR/pikafish-quick.nnue" "$STAGED_DIST_DIR/pikafish-quick.nnue"
+fi
 node "$ROOT/scripts/write-engine-manifest.cjs" "$STAGED_DIST_DIR"
 cp "$STAGED_DIST_DIR/engine-assets.json" "$STAGED_PUBLIC_DIR/engine-assets.json"
 

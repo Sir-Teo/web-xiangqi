@@ -1,5 +1,6 @@
 import type React from 'react';
-import { IconX, IconUpload } from './icons';
+import { IconX } from './icons';
+import { IconUpload } from './lazyIcons';
 import { GAME_MODES, type GameMode } from '../utils/gameModes';
 import { type AiStrength } from '../utils/aiOpponent';
 import { describeAiStrength } from '../utils/aiMoveChoice';
@@ -22,6 +23,8 @@ export interface NewGameDialogProps {
   newGameDialogRef: React.MutableRefObject<HTMLDivElement | null>;
   aiStrength: AiStrength;
   setAiStrength: React.Dispatch<React.SetStateAction<AiStrength>>;
+  aiPlaysHuman: boolean;
+  setAiPlaysHuman: (next: boolean) => void;
   handleLoadFen: (fen: string, nextGameMode?: GameMode, note?: string) => boolean;
   clearFenError: () => void;
   setEditorGameMode: React.Dispatch<React.SetStateAction<GameMode | null>>;
@@ -50,6 +53,8 @@ export function NewGameDialog({
   newGameDialogRef,
   aiStrength,
   setAiStrength,
+  aiPlaysHuman,
+  setAiPlaysHuman,
   handleLoadFen,
   clearFenError,
   setEditorGameMode,
@@ -76,6 +81,8 @@ export function NewGameDialog({
   const { t } = useI18n();
   const pendingModeMeta = GAME_MODES.find(candidate => candidate.mode === pendingGameMode) ?? GAME_MODES[0];
   const pendingModeLabel = t(`gameModeLong.${pendingModeMeta.mode}`);
+  // Nobody plays like the full-strength engine.
+  const playsHuman = aiPlaysHuman && aiStrength !== 6;
   const pendingModeIsAi = pendingGameMode !== 'PvP';
   // Watching two engines has no one to time.
   const pendingModeTimed = pendingGameMode !== 'AIvAI';
@@ -150,6 +157,22 @@ export function NewGameDialog({
                     </button>
                   ))}
                 </div>
+                <div className="new-game-style" role="group" aria-label={t('dlg.newGame.styleLabel')}>
+                  {[false, true].map((human) => (
+                    <button
+                      key={String(human)}
+                      type="button"
+                      className={`new-game-strength-btn ${playsHuman === human ? 'new-game-strength-btn-active' : ''}`}
+                      onClick={() => setAiPlaysHuman(human)}
+                      aria-pressed={playsHuman === human}
+                      disabled={human && aiStrength === 6}
+                      data-testid={human ? 'ai-style-human' : 'ai-style-engine'}
+                    >
+                      {t(human ? 'dlg.newGame.styleHuman' : 'dlg.newGame.styleEngine')}
+                    </button>
+                  ))}
+                </div>
+                <p className="settings-hint">{t(playsHuman ? 'dlg.newGame.styleHumanHint' : 'dlg.newGame.styleEngineHint')}</p>
               </div>
             )}
             {pendingModeTimed && (

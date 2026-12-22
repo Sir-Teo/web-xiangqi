@@ -13,6 +13,7 @@ import type { BoardClockProps } from './BoardClock';
 import type { PieceValuesLayerProps } from './Board/PieceValuesLayer';
 import type { ImportedGlyphs } from './ImportedGlyphs';
 import type { LibraryExplorerCardsProps, OpeningBookCardsProps } from './shell/PositionBookCards';
+import type { BottomReviewSummaryProps } from './shell/BottomReviewSummary';
 import { LazyPanelBoundary } from './LazyPanelBoundary';
 import { useI18n } from '../i18n/react';
 import './ImportedGlyphs.css';
@@ -29,6 +30,7 @@ const ReturnBar = lazy(() => import('./ReturnToGame').then(module => ({ default:
 const Opening = lazy(() => import('./Openings/OpeningRunner').then(module => ({ default: module.OpeningRunner })));
 const Clock = lazy(() => import('./BoardClock').then(module => ({ default: module.BoardClock })));
 const PieceValues = lazy(() => import('./Board/PieceValuesLayer').then(module => ({ default: module.PieceValuesLayer })));
+const ReviewFigures = lazy(() => import('./shell/BottomReviewSummary').then(module => ({ default: module.BottomReviewSummary })));
 const PhoneStrip = lazy(() => import('./Board/PhoneEngineStrip').then(module => ({ default: module.PhoneEngineStrip })));
 const LinesStrip = lazy(() => import('./Panels/EngineLinesStrip').then(module => ({ default: module.EngineLinesStrip })));
 const BookCards = lazy(() => import('./shell/PositionBookCards').then(module => ({ default: module.OpeningBookCards })));
@@ -56,6 +58,9 @@ export function DeferredExerciseRunner({ exercise, ...props }: ExerciseRunnerPro
 }
 export function DeferredReturnToGame(props: { onReturn: () => void }) {
   return <LazyPanelBoundary><Suspense fallback={null}><ReturnBar {...props} /></Suspense></LazyPanelBoundary>;
+}
+export function DeferredBottomReviewSummary(props: BottomReviewSummaryProps) {
+  return <LazyPanelBoundary><Suspense fallback={null}><ReviewFigures {...props} /></Suspense></LazyPanelBoundary>;
 }
 export function DeferredPlayOpponentCard(props: PlayOpponentCardProps) {
   return <LazyPanelBoundary><Suspense fallback={<p role="status">…</p>}><PlayCard {...props} /></Suspense></LazyPanelBoundary>;

@@ -91,6 +91,7 @@ export const review = {
     'review.momentSide.red': 'red',
     'review.momentSide.black': 'black',
     'review.sidePly': '{side} · ply {ply}',
+    'review.tempting': 'A tempting move: about {percent}% of casual players would play it here.',
     'review.bestMove': 'Best: {move}',
     'review.practice': 'Practice position',
     'review.practiceLabel': 'Practice position before {move} against the engine',

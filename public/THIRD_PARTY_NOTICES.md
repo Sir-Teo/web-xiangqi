@@ -8,11 +8,12 @@ Web Xiangqi bundles browser engine artifacts built from Pikafish, a UCI Xiangqi 
 - Source revision used by the default build script: `4164e49b3bbe2968d296e49233cb6e877829a39c`
 - Upstream license text included with this distribution: `Pikafish-Copying.txt`
 - Bundled engine artifacts: `pikafish.js`, `pikafish-core*.js`, `pikafish-core*.wasm`, and `pikafish.nnue`
+- Quick network (`pikafish-quick.nnue`): made by this project from Pikafish's network with the tools in `scripts/quick-network/`; it learned that network's evaluations and starts from some of its weights
 - Network (`pikafish.nnue`): the `master-net` release of https://github.com/official-pikafish/Networks, 50,308,806 bytes, SHA-256 `071aefc0730e124876a97609a4a75624d62fa5d3155858c9646a1a8272e9e458`
 
 ### Licence of the network
 
-The engine's code is GPL-3.0. The network is not: Pikafish releases its weights, and weights derived from them, under its own "NNUE-License" (https://github.com/official-pikafish/Networks, read December 22, 2026). Its terms, in short:
+The engine's code is GPL-3.0. The networks are not: Pikafish releases its weights, and weights derived from them, under its own "NNUE-License" (https://github.com/official-pikafish/Networks, read December 22, 2026). Its terms, in short:
 
 - Using the weights means accepting that licence.
 - Only for legal use; the user answers for any other use, such as cheating online.
@@ -38,6 +39,13 @@ The opening statistics in `masterOpenings.bin.gz` were counted from MoonRiver Ma
 - Upstream source: https://github.com/jacobleft/MoonRiver
 - Terms: the repository is under the MIT licence and says of the database, "The data is free to use". It does not say where the games were collected.
 - Built with `scripts/build-master-openings.mjs`
+
+## Games the human move network learned from
+
+`humanNet.bin`, behind "Like a person" and the review's tempting mistakes, is a network trained by this project with `scripts/train-human-net.py` on two sources. It holds weights only: no games and no players' names.
+
+- Games between players on elephantchess.io, from the datasets the site publishes under GPL-3.0: https://elephantchess.io/about/datasets
+- MoonRiver Masters, described above
 
 ## Board and piece themes (xiangqi-setup)
 

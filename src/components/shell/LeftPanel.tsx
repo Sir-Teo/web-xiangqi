@@ -72,6 +72,7 @@ export interface LeftPanelProps {
   runToday: () => void;
   playerSide: "red" | "black";
   aiStrength: AiStrength;
+  aiPlaysHuman: boolean;
   isAiTurn: boolean;
   paused: boolean;
   gameResult: GameResult;
@@ -194,6 +195,7 @@ export function LeftPanel({
   startPuzzle,
   playerSide,
   aiStrength,
+  aiPlaysHuman,
   isAiTurn,
   paused,
   gameResult,
@@ -368,6 +370,7 @@ export function LeftPanel({
               <DeferredPlayOpponentCard
                 playerSide={playerSide}
                 aiStrength={aiStrength}
+                playsHuman={aiPlaysHuman && aiStrength !== 6}
                 aiToMove={isAiTurn}
                 paused={paused}
                 gameResult={gameResult}

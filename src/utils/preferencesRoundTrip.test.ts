@@ -87,6 +87,7 @@ describe('every preference is written, normalized, stored and applied', () => {
             analysisEngineMode: 'stable',
             enginePvLineCount: 5,
             aiStrength: 2,
+            aiPlaysHuman: true,
             aiSpeed: 'fast',
             notationStyle: 'chinese',
             pieceStyle: 'letters',

@@ -9,11 +9,15 @@ import type { Locale, Translate } from '../i18n/core';
 import type { GameMode } from '../utils/gameModes';
 import type { WorkspaceMode } from '../utils/appUiTypes';
 import type { SavedGame } from '../utils/savedGameFormat';
+import { makeReviewLineSignatureFromMoves, rebuildSummaryFromAnnotations, remapReviewSummaryToLine, reviewSideFromStartFen } from '../utils/review';
 import type { GameMetadata } from '../utils/gameMetadata';
 import type { GameResult, MoveTreeNode, useXiangqi } from './useXiangqi';
 import type { Side } from '../utils/xiangqi';
 import type { StudyAnalysis } from '../utils/studyAnalysis';
-import type { ReviewStatus } from './useGameReview';
+import type { useMistakeDrill } from './useMistakeDrill';
+import type { ReviewStatus, useGameReview } from './useGameReview';
+
+type MistakeDrill = ReturnType<typeof useMistakeDrill>;
 
 export interface AppActionsContext {
   setOrientation: React.Dispatch<React.SetStateAction<BoardOrientation>>;
@@ -48,6 +52,14 @@ export interface AppActionsContext {
   loadMoves: (moves: string[], startFen?: string, initialPly?: number, rootComment?: string, mainLinePinned?: boolean) => string[];
   sideToMove: Side;
   applyUciMove: (uci: string, evalScore?: number) => boolean;
+  drill: MistakeDrill['drill'];
+  drillMoment: MistakeDrill['drillMoment'];
+  drillParentNodeId: MistakeDrill['drillParentNodeId'];
+  setDrill: MistakeDrill['setDrill'];
+  focusBoard: () => void;
+  setNodeReviewDataBulk: ReturnType<typeof useXiangqi>['setNodeReviewDataBulk'];
+  hydrateReview: ReturnType<typeof useGameReview>['hydrateReview'];
+  setReviewedLineNodeIds: React.Dispatch<React.SetStateAction<string[]>>;
   applyUciLineAtNode: ReturnType<typeof useXiangqi>['applyUciLineAtNode'];
   applyUciMoveAtNode: (parentNodeId: string, uci: string, evalScore?: number) => boolean;
   keepUciLineAtNode: (parentNodeId: string, moves: string[], analysis?: StudyAnalysis) => "kept" | "invalid" | "full" | "line-full";
@@ -283,4 +295,53 @@ export function handlePlayPvLine(ctx: AppActionsContext, moves: string[], count:
   if (gameResult || isAiTurn || count <= 0) return;
   clearBoardMarkers();
   applyUciLineAtNode(currentNodeId, moves.slice(0, count));
+}
+
+/** A saved game's review, put back on the line it was loaded as. */
+export function showSavedReview(ctx: AppActionsContext, game: SavedGame, loadedNodeIds: string[]): void {
+  const { setNodeReviewDataBulk, hydrateReview, setReviewedLineNodeIds } = ctx;
+  if (!game.review) return;
+  setNodeReviewDataBulk(
+    game.review.annotations
+      .map((annotation) => {
+        const nodeId = loadedNodeIds[annotation.moveIndex];
+        if (!nodeId) return null;
+        return {
+          nodeId,
+          evalScore: annotation.evalScore,
+          evalScoreKind: annotation.evalScoreKind,
+          bestMove: annotation.bestMove,
+          bestLine: annotation.bestLine,
+          quality: annotation.quality,
+          swing: annotation.swing,
+          winPercentLoss: annotation.winPercentLoss,
+          reviewNote: annotation.reviewNote,
+          reviewLabel: annotation.reviewLabel,
+        };
+      })
+      .filter((annotation): annotation is NonNullable<typeof annotation> => Boolean(annotation))
+  );
+  // Rebuilt from annotations, so summaries saved under an older scoring stay comparable.
+  hydrateReview(remapReviewSummaryToLine({
+    ...rebuildSummaryFromAnnotations(game.review.annotations, game.review.summary, reviewSideFromStartFen(game.startFen)),
+    lineSignature: makeReviewLineSignatureFromMoves(game.moves),
+  }, loadedNodeIds));
+  setReviewedLineNodeIds(loadedNodeIds.slice(0, game.moves.length));
+}
+
+export function showDrillAnswer(ctx: AppActionsContext, event: React.MouseEvent<HTMLButtonElement>): void {
+  const { t, drill, drillMoment, drillParentNodeId, applyUciMoveAtNode, showImportNotice, setDrill, clearBoardMarkers, focusBoard } = ctx;
+  if (!drill || !drillMoment?.bestMove || !drillParentNodeId) return;
+  if (!applyUciMoveAtNode(drillParentNodeId, drillMoment.bestMove)) {
+    showImportNotice(t('app.drill.answerUnavailable'), t('app.drill.answerUnavailableDetail'));
+    const button = event.currentTarget;
+    requestAnimationFrame(() => {
+      if (button === document.activeElement) button.scrollIntoView({ block: 'nearest' });
+    });
+    return;
+  }
+  // Batch the verdict with the move so the attempt effect does not grade the answer.
+  setDrill({ ...drill, verdict: { kind: 'shown' } });
+  clearBoardMarkers();
+  focusBoard();
 }

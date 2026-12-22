@@ -22,6 +22,7 @@ import type { fileProblems } from './messages/en/fileProblems';
 import type { ruling } from './messages/en/ruling';
 import type { dialogsStartup } from './messages/en/dialogsStartup';
 import type { libraryStartup } from './messages/en/libraryStartup';
+import type { reviewSummary } from './messages/en/reviewSummary';
 import type { panelsStartup } from './messages/en/panelsStartup';
 import type { utilsTextStartup } from './messages/en/utilsTextStartup';
 import type { studyStartup } from './messages/en/studyStartup';
@@ -229,7 +230,7 @@ registerEnglish(core);
 
 type English = typeof core & typeof library & typeof panels & typeof study & typeof dialogs
     & typeof utilsText & typeof review & typeof train & typeof shell & typeof palette & typeof controlsStartup
-    & typeof dialogsStartup & typeof libraryStartup & typeof panelsStartup & typeof utilsTextStartup & typeof studyStartup & typeof appDeferred & typeof shellDeferred
+    & typeof dialogsStartup & typeof libraryStartup & typeof panelsStartup & typeof reviewSummary & typeof utilsTextStartup & typeof studyStartup & typeof appDeferred & typeof shellDeferred
     & typeof notices & typeof book & typeof appStartup & typeof reviewStartup & typeof fileProblems & typeof ruling;
 export type MessageKey = keyof English;
 export type Messages = Record<MessageKey, string>;

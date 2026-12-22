@@ -91,6 +91,7 @@ export const review: AreaTranslation<typeof source> = {
     'review.momentSide.red': '红方',
     'review.momentSide.black': '黑方',
     'review.sidePly': '{side} · 第 {ply} 步',
+    'review.tempting': '很诱人的一步：此处约有 {percent}% 的普通棋手会这样走。',
     'review.bestMove': '最佳：{move}',
     'review.practice': '练习此局面',
     'review.practiceLabel': '练习此局面：从 {move} 之前的局面与引擎对弈',

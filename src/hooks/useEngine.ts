@@ -47,6 +47,8 @@ export interface EngineInitOptions {
     captureInfoLines?: boolean;
     onBestMove?: (uci: string, score: number, searchTag: string | null, pvLines: PvLine[], hasEvaluation: boolean, hasExactEvaluation: boolean, scoreKind?: EvaluationScoreKind) => void;
     onWorkerError?: (message: string) => void;
+    /** The engine answers with the small network until the full one has downloaded; a stable setter. */
+    onQuickNetwork?: (value: boolean) => void;
     restartToken?: number;
 }
 
@@ -78,6 +80,7 @@ export function useEngine(options: EngineInitOptions = {}) {
     enabledRef.current = enabled;
     const onBestMoveRef = useRef(options.onBestMove);
     const onWorkerErrorRef = useRef(options.onWorkerError);
+    const onQuickNetworkRef = useRef(options.onQuickNetwork);
     const captureInfoLinesRef = useRef(options.captureInfoLines ?? false);
     const sessionRef = useRef<EngineSession | null>(null);
 
@@ -117,6 +120,7 @@ export function useEngine(options: EngineInitOptions = {}) {
             if (!sessionRef.current) {
                 const host: EngineSessionHost = {
                     setIsReady, setReadySessionId, setEngineName, setIsSearching, setVariant, setIsSearchQueued, setAssetProgress,
+                    setQuickNetwork: (value) => onQuickNetworkRef.current?.(value),
                     recommendations,
                     telemetry: telemetryRef.current!,
                     isEnabled: () => enabledRef.current,

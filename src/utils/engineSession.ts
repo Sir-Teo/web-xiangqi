@@ -168,6 +168,8 @@ export interface EngineSessionHost {
     setVariant(value: string): void;
     setIsSearchQueued(value: boolean): void;
     setAssetProgress(value: EngineAssetProgress | null): void;
+    /** Whether the engine answers with the small network while the full one downloads. */
+    setQuickNetwork(value: boolean): void;
     recommendations: SelectorStore<PvLine[]>;
     telemetry: EngineTelemetryStore;
     /** Whether the page still wants the engine; a session that is not wanted parks its instance. */
@@ -180,7 +182,7 @@ export interface EngineSessionHost {
 export type EngineSession = ReturnType<typeof createEngineSession>;
 
 export function createEngineSession(host: EngineSessionHost) {
-    const { setIsReady, setReadySessionId, setEngineName, setIsSearching, setVariant, setIsSearchQueued, setAssetProgress, recommendations } = host;
+    const { setIsReady, setReadySessionId, setEngineName, setIsSearching, setVariant, setIsSearchQueued, setAssetProgress, setQuickNetwork, recommendations } = host;
     const telemetryRef = { current: host.telemetry };
     const setPvLines = (update: StoreUpdate<PvLine[]>) => recommendations.set(update);
     const wdlRef = { current: null as WdlStats | null };
@@ -608,6 +610,7 @@ export function createEngineSession(host: EngineSessionHost) {
         didConfigureSessionRef.current = false;
         publishedAssetProgressRef.current = null;
         setAssetProgress(null);
+        setQuickNetwork(false);
         setIsReady(false);
         setIsSearching(false);
         telemetryRef.current!.setStats(null);
@@ -648,6 +651,16 @@ export function createEngineSession(host: EngineSessionHost) {
             setAssetProgress(progress);
         };
 
+        // The worker installs the full network before the next search it is sent.
+        const handleFullNetwork = () => {
+            if (initToken !== initTokenRef.current) return;
+            navigationCacheRef.current.clear();
+            activeNavigationCacheKeyRef.current = null;
+            publishedAssetProgressRef.current = null;
+            setAssetProgress(null);
+            setQuickNetwork(false);
+        };
+
         let createEnginePromise: Promise<any>;
         try {
             const controller = new AbortController();
@@ -668,6 +681,8 @@ export function createEngineSession(host: EngineSessionHost) {
                 initTimeoutMs: readyTimeoutMs,
                 extendInitTimeoutOnProgress: true,
                 onAssetProgress: handleAssetProgress,
+                quickNetwork: true,
+                onFullNetwork: handleFullNetwork,
             }));
         } catch (err: any) {
             clearEngineBootTimer();
@@ -695,6 +710,7 @@ export function createEngineSession(host: EngineSessionHost) {
                 engineRef.current = engineInstance;
                 instanceKeys.current.set(engineInstance, runtimeKey);
                 setVariant(String(engineInstance?.variant || options.variant || 'auto'));
+                setQuickNetwork(Boolean(engineInstance?.quickNetwork));
 
                 const listener = (msg: string) => {
                     if (initToken !== initTokenRef.current) return;
@@ -764,6 +780,7 @@ export function createEngineSession(host: EngineSessionHost) {
         wdlRef.current = null;
         publishedAssetProgressRef.current = null;
         setAssetProgress(null);
+        setQuickNetwork(false);
         telemetryRef.current!.setStats(null);
     };
 
@@ -871,7 +888,7 @@ export function createEngineSession(host: EngineSessionHost) {
             const listener = instance && listeners.get(instance);
             if (listener) instance.removeMessageListener?.(listener);
             if (instance) listeners.delete(instance);
-            if (!enabledRef.current && document.visibilityState === 'visible' && instance && healthy.has(instance)
+            if (!enabledRef.current && document.visibilityState === 'visible' && instance && healthy.has(instance) && !instance.quickNetwork
                 && typeof instance.removeMessageListener === 'function' && duration > 0) {
                 warmEngine.park(instance, keys.get(instance)!, searching, duration);
             } else {
@@ -919,7 +936,7 @@ export function createEngineSession(host: EngineSessionHost) {
             appendOutputLine(msg);
             setIsReady(true);
             void requestPersistentStorage();
-            if (publishedAssetProgressRef.current !== null) {
+            if (publishedAssetProgressRef.current !== null && !engineRef.current?.quickNetwork) {
                 publishedAssetProgressRef.current = null;
                 setAssetProgress(null);
             }
@@ -929,6 +946,7 @@ export function createEngineSession(host: EngineSessionHost) {
             appendOutputLine(msg);
             // Mark the engine unavailable so callers do not retry the same search in a loop.
             terminateEngineInstance(engineRef.current);
+            setQuickNetwork(false);
             setIsReady(false);
             setIsSearching(false);
             isSearchingRef.current = false;

@@ -14,7 +14,8 @@ browser, and your games stay in your browser.
 - **Analyse** any position with Pikafish: several lines at once, win/draw/loss
   odds, a deep or infinite search, and what the opponent is threatening.
 - **Review a game**: accuracy for each side, the key moments, the line the
-  engine preferred, and *Learn from mistakes* to replay your errors as exercises.
+  engine preferred, which mistakes many players would make too, and *Learn from
+  mistakes* to replay your errors as exercises.
 - **Practise** in the Train tab, or press *Start today's practice* for a bit of
   each: your own mistakes, scheduled to come back until you solve them; an
   opening repertoire for Red and Black on the same schedule, which shows where
@@ -23,7 +24,8 @@ browser, and your games stay in your browser.
   by side, phase and opening, and what goes wrong most.
 - **Play the engine** at six levels, from beginner to full strength, with hints
   and take-backs, or a friend on the same board, with an optional clock; then
-  review the game in one click.
+  review the game in one click. Five of the levels can also play *like a person*:
+  moves people tend to choose, their mistakes included.
 - **Study**: variations, notes, annotation symbols, tournament details, a saved
   library, an opening explorer over your own games, and practice of saved lines.
 - **See more on the board**: what 134,962 master games played from an opening

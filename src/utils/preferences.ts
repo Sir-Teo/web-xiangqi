@@ -32,6 +32,7 @@ export type StoredPreferences = {
   analysisEngineMode?: AnalysisEngineMode;
   enginePvLineCount?: PvLineCount;
   aiStrength?: AiStrength;
+  aiPlaysHuman?: boolean;
   aiSpeed?: AiSpeed;
   notationStyle?: XiangqiNotationStyle;
   pieceStyle?: PieceStyle;
@@ -120,6 +121,7 @@ export function normalizeStoredPreferencesValue(raw: string | null): StoredPrefe
       analysisEngineMode: isAnalysisEngineMode(record.analysisEngineMode) ? record.analysisEngineMode : undefined,
       enginePvLineCount: isPvLineCount(record.enginePvLineCount) ? record.enginePvLineCount : undefined,
       aiStrength: isAiStrength(record.aiStrength) ? record.aiStrength : undefined,
+      aiPlaysHuman: typeof record.aiPlaysHuman === 'boolean' ? record.aiPlaysHuman : undefined,
       aiSpeed: isAiSpeed(record.aiSpeed) ? record.aiSpeed : undefined,
       notationStyle: isNotationStyle(record.notationStyle) ? record.notationStyle : undefined,
       pieceStyle: isPieceStyle(record.pieceStyle) ? record.pieceStyle : undefined,

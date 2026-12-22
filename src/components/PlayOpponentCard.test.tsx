@@ -7,6 +7,7 @@ function render(overrides: Partial<Parameters<typeof PlayOpponentCard>[0]> = {})
         <PlayOpponentCard
             playerSide="red"
             aiStrength={3}
+            playsHuman={false}
             aiToMove={false}
             paused={false}
             gameResult={null}
@@ -23,6 +24,10 @@ describe('PlayOpponentCard', () => {
         expect(html).toContain('Pikafish');
         expect(html).toContain('Medium · plays Black');
         expect(html).toContain('play Red');
+    });
+
+    it('says when the level plays like a person', () => {
+        expect(render({ playsHuman: true })).toContain('Medium · plays like a person · Black');
     });
 
     it('says whose move it is', () => {

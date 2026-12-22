@@ -15,7 +15,7 @@ import { writeStorage } from './utils/storage';
 import { DeferredNewGameDialog as NewGameDialog, DeferredSettingsDialog as SettingsDialog, DeferredRuleLessons as RuleLessons, DeferredBoardEditor as BoardEditor } from './components/DeferredDialogs';
 import { hasMoveTreeLine } from './utils/appendMoveTreeLine';
 import { BEGINNER_GUIDE_STORAGE_KEY } from './utils/storageKeys';
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import './App.css';
 import './theme-light.css';
 import { useEnginePrefetch } from './hooks/useEnginePrefetch';
@@ -32,13 +32,12 @@ import { useEngine } from './hooks/useEngine';
 import { preloadEngineRuling, useEngineRuling } from './hooks/useEngineRuling';
 import { useEngineErrorRecovery } from './hooks/useEngineErrorRecovery';
 import { type CandidateSearch } from './utils/candidateSearch';
-import { formatEngineDownload, formatEngineDownloadShort } from './utils/engineAssetProgress';
+import { engineDownloadPercent, formatEngineDownload, formatEngineDownloadShort } from './utils/engineAssetProgress';
 import { useXiangqi, type MoveRecord } from './hooks/useXiangqi';
 import { START_FEN, START_POSITION_FEN, hasAnyLegalMove, parseFenBoard, pieceSide, squareToUci, uciToSquare, validatePieceMove, type BoardState, type Side } from './utils/xiangqi';
 import { findFenProblem, setupProblemText } from './utils/positionSetup';
 import { playMoveSound, playCaptureSound, playCheckSound } from './utils/sounds';
 import { formatMoveRuleHint } from './utils/moveRuleHints';
-import { reviewEngineDetailText, reviewQualityCountText } from './utils/reviewSummaryText';
 import { formatMaterialValue, isPieceCode, summarizeMaterial, type PieceCode } from './utils/material';
 import { initialPanelWidth } from './utils/panelWidth';
 import { getOpeningCandidates, matchOpening } from './utils/openings';
@@ -89,9 +88,10 @@ import type { PaletteHostContext } from './components/paletteCommands';
 import { SAVE_STUDY_ARIA_KEYSHORTCUTS, saveStudyShortcutLabel } from './utils/commandPalette';
 import { extractUciMoveLine } from './utils/uciMoveLine';
 import { detectDeviceProfile, detectSimdSupport, detectThreadSupport, hashChoicesForProfile, resolveDeepDiveBudget, resolveEngineBootConfig, resolveLiveAnalysisPolicy, resolveReviewPolicy, threadChoicesForProfile } from './utils/analysisProfile';
-import { classifyMoveQualityForEval, summarizeAccuracyByPhase, formatAverageCentipawnLoss, getEvalLossForMove, getReviewSideForRecord, makeReviewLineSignature, makeReviewLineSignatureFromMoves, remapReviewSummaryToLine, type ReviewMoveQuality, rebuildSummaryFromAnnotations, reviewSideFromStartFen } from './utils/review';
+import { classifyMoveQualityForEval, summarizeAccuracyByPhase, getEvalLossForMove, getReviewSideForRecord, makeReviewLineSignature, type ReviewMoveQuality } from './utils/review';
 import { createReviewController, reviewEngineSummaryForPolicy, type ReviewController } from './utils/reviewController';
 import { useReviewEngineRegime } from './hooks/useReviewEngineRegime';
+import { useHumanMoves } from './hooks/useHumanMoves';
 import { WORKER_SAFE_MAX_DEPTH, getAiSearchConfig } from './utils/aiOpponent';
 import { TopBar } from './components/shell/TopBar';
 import { MobileTabBar } from './components/shell/MobileTabBar';
@@ -188,7 +188,7 @@ function App() {
     moveLineFileUndo: setMoveLineFileUndo, moveLineError: setMoveLineError } = newGameForm.setters;
   const newGameInitialFocus = useRef<'default' | 'import'>('default');
   const { guideDismissed, setGuideDismissed, assistMode, setAssistMode, showArrows, setShowArrows, aiStrength,
-    setAiStrength, setOrientation, orientation, setLocaleChoice, locale, i18n, t, translateRef, themeChoice,
+    setAiStrength, aiPlaysHuman, setAiPlaysHuman, setOrientation, orientation, setLocaleChoice, locale, i18n, t, translateRef, themeChoice,
     setThemeChoice, setNotationStyle, notationChoice, notationStyle, uiDensity, setUiDensity, pieceStyle,
     setPieceStyle, boardLook, setBoardLook, timeControlChoice, setTimeControlChoice, soundEnabled, soundEnabledRef,
     handleSoundToggle, searchDepth, setSearchDepth, analysisEngineMode, setAnalysisEngineMode, engineHashMB,
@@ -433,19 +433,6 @@ function App() {
    * while those nodes exist, and is saved only with that line.
    */
   const [reviewedLineNodeIds, setReviewedLineNodeIds] = useState<string[]>([]);
-  const completedReviewSummaryLabel = useMemo(() => {
-    if (!reviewSummary) return '';
-    return [
-      t('app.review.summary', { accuracy: reviewSummary.accuracy }),
-      typeof reviewSummary.averageCentipawnLoss === 'number' ? t('app.review.summaryLoss', { loss: formatAverageCentipawnLoss(reviewSummary.averageCentipawnLoss) }) : '',
-      typeof reviewSummary.redAccuracy === 'number' ? t('app.review.summaryRed', { percent: reviewSummary.redAccuracy }) : '',
-      typeof reviewSummary.blackAccuracy === 'number' ? t('app.review.summaryBlack', { percent: reviewSummary.blackAccuracy }) : '',
-      reviewQualityCountText('blunder', reviewSummary.blunderCount, t),
-      reviewQualityCountText('mistake', reviewSummary.mistakeCount, t),
-      reviewQualityCountText('inaccuracy', reviewSummary.inaccuracyCount, t),
-      t('app.review.summaryEngine', { engine: reviewEngineDetailText(reviewSummary.engine, t) }),
-    ].filter(Boolean).join(t('app.review.listSeparator'));
-  }, [reviewSummary, t]);
 
   const applyBestMoveRef = useRef(false);
   /**
@@ -518,9 +505,11 @@ function App() {
 
   const reviewPolicy = useMemo(() => resolveReviewPolicy(deviceProfile), [deviceProfile]);
   const reviewEngineSummary = useMemo(() => reviewEngineSummaryForPolicy(reviewPolicy), [reviewPolicy]);
+  // Part of the request, so that what the small network said is searched again with the full one.
+  const [quickNetwork, setQuickNetwork] = useState(false);
   const analysisRequestKey = useMemo(
-    () => `${currentPositionCommand}::mode:${analysisEngineMode}::policy:${liveAnalysisPolicy.signature}::detail:${engineDetailEnabled ? 'detail' : 'compact'}::multipv:${analysisMultiPv}`,
-    [analysisEngineMode, analysisMultiPv, currentPositionCommand, engineDetailEnabled, liveAnalysisPolicy.signature]
+    () => `${currentPositionCommand}::mode:${analysisEngineMode}::policy:${liveAnalysisPolicy.signature}${quickNetwork ? '-quick' : ''}::detail:${engineDetailEnabled ? 'detail' : 'compact'}::multipv:${analysisMultiPv}`,
+    [analysisEngineMode, analysisMultiPv, currentPositionCommand, engineDetailEnabled, liveAnalysisPolicy.signature, quickNetwork]
   );
   currentAnalysisRequestKeyRef.current = analysisRequestKey;
   const candidateActive = candidateSearch?.requestKey === analysisRequestKey;
@@ -549,7 +538,7 @@ function App() {
     stepPendingRef, aiSpeedRef, setPaused, setAiMoveError, pauseAiWithMoveError, candidateActiveKeyRef,
     candidateRequestKeyRef, setCandidateSearch, setDeepDiveActive, currentAnalysisRequestKeyRef,
     activeAnalysisRequestRef, analysisStageRef, drillJudgeRef, liveAnalysisPolicy, engineRecoveryTimestampsRef,
-    clearAnalysisDeepenTimer, setEngineNotice, setAnalysisEngineMode, setEngineSafetyBootLevel, restartEngine, wakeReviewQueue, queueSearch, isReady, isAiMode, stopAnalysis,
+    clearAnalysisDeepenTimer, setEngineNotice, setAnalysisEngineMode, setEngineSafetyBootLevel, restartEngine, wakeReviewQueue, queueSearch, isReady, isAiMode, stopAnalysis, human,
     clearPvLines, clearWdl, currentMultiPvRef, currentShowWdlRef, setOption, setMobileView, reviewLineSignatureRef,
     currentLineSignature, startReview, rootNodeId, deviceProfile, engineBootConfig, engineThreads, rootFen, getNodeMoves,
   }));
@@ -592,6 +581,7 @@ function App() {
     requestRuleJudge,
     requestStaticEval,
   } = useEngine({
+    onQuickNetwork: setQuickNetwork,
     enabled: engineRequired,
     restartToken: engineRestartToken,
     variant: engineBootConfig.variant,
@@ -622,9 +612,10 @@ function App() {
     );
   }, [engineSafetyBootLevel, isReady, readySessionId]);
 
+  const { held: humanHeld, human } = useHumanMoves(aiPlaysHuman && isAiTurn && !gameResult, aiStrength, currentPositionCommand, board, sideToMove);
   const aiSearchConfig = useMemo(
-    () => getAiSearchConfig(aiStrength, WORKER_SAFE_MAX_DEPTH),
-    [aiStrength]
+    () => human?.level ?? getAiSearchConfig(aiStrength, WORKER_SAFE_MAX_DEPTH),
+    [aiStrength, human]
   );
   const canGoBack = currentMoveIndex >= 0;
   const canGoForward = currentMoveIndex < moveHistory.length - 1;
@@ -967,7 +958,7 @@ function App() {
     analysisWdlEnabled, liveAnalysisPolicy, analysisRequestKey, candidateActive, retainCandidateInBackground,
     clearAnalysisDeepenTimer, isReady, readySessionId, isSearching, isSearchQueued, stopSearch, getActiveSearchTag,
     queueSearch, clearQueuedSearch, clearPvLines, trimPvLines, clearWdl, setOption, aiSearchConfig,
-    aiMoveHeld: rulingDecidesPlay && engineRuling.status === 'checking',
+    aiMoveHeld: humanHeld || (rulingDecidesPlay && engineRuling.status === 'checking'),
   });
 
   // One thread and a fixed table while a review runs (docs/grading.md); must run before the queue below.
@@ -998,7 +989,7 @@ function App() {
   const { playedSide, rememberPlayedSide } = usePlayedSide({ gameMetadata, setGameMetadata, gameMode, movesPlayed: moveHistory.length });
 
   const appActions = useLazyActions(appActionsModule, (): AppActionsContext => ({
-    applyUciLineAtNode,     setOrientation, t, locale, setGameMode, setWorkspaceMode, startEngineAnalysis, setMobileView,
+    applyUciLineAtNode, drill, drillMoment, drillParentNodeId, focusBoard, setDrill, setNodeReviewDataBulk, hydrateReview, setReviewedLineNodeIds,     setOrientation, t, locale, setGameMode, setWorkspaceMode, startEngineAnalysis, setMobileView,
     setAnalysisTab, setMobileAnalysisTab, setLeftPanelTab, openAnalysisPanel, setUserHighlights, setUserArrows,
     setLoadedSavedStudy, setGraphLoadSweepToken, setPaused, paused, setAiMoveError, stepPendingRef,
     currentMoveIndex, currentNodeId, rootNodeId, gameMetadata, setGameMetadata, treeNodes, activeLineNodeIds,
@@ -1011,7 +1002,7 @@ function App() {
   }));
   const { handleToggleHighlight, handleAddUserArrow, playFromHere, handleKeepPvLine, handlePlayBookMove,
     handlePlayReviewBestMove, handlePracticeReviewMoment, handleTakeBack, openMoveCommentEditor,
-    handleLoadHistoricalGame, dismissGameOverForReview, handlePlayPvMove, handlePlayPvLine } = appActions;
+    handleLoadHistoricalGame, dismissGameOverForReview, handlePlayPvMove, handlePlayPvLine, showSavedReview, showDrillAnswer } = appActions;
 
 
   useEffect(() => {
@@ -1278,7 +1269,7 @@ function App() {
   const engineDownloadShortText = formatEngineDownloadShort(assetProgress);
   const topEngineStatusText = engineNotice?.text ?? (
     isReady
-      ? t('app.engineReady')
+      ? quickNetwork ? t('app.engineQuick', { percent: engineDownloadPercent(assetProgress) ?? 0 }) : t('app.engineReady')
       : engineDownloadText
         ? t('shell.engineLoadingTitle', { progress: engineDownloadText })
         : t('ut.activity.loading')
@@ -1343,7 +1334,9 @@ function App() {
     return t('app.cloudRule.verdict', { site, ruling });
   }, [board, cloudRule.status, cloudRule.banned, cloudRule.drawing, cloudRuleHasVerdict, notationStyle, t]);
 
-  const canStartReview = engineEnabled && isReady && moveHistory.length > 0 && !aiMoveSearchActive;
+  // A review's figures must not depend on the network it happened to start with.
+  const fullyReady = isReady && !quickNetwork;
+  const canStartReview = engineEnabled && fullyReady && moveHistory.length > 0 && !aiMoveSearchActive;
   const engineUnavailableReviewTitle = engineNotice?.text ?? t('app.engineStillLoading');
   const engineUnavailableReviewLabel = engineNotice?.kind === 'crashed'
     ? t('app.review.pausedLabel')
@@ -1354,7 +1347,7 @@ function App() {
     ? t('app.review.startTitleOff')
     : moveHistory.length === 0
       ? t('app.review.startTitleNoMoves')
-      : !isReady
+      : !fullyReady
         ? engineUnavailableReviewTitle
         : aiMoveSearchActive
           ? t('app.review.startTitleAi')
@@ -1365,7 +1358,7 @@ function App() {
       ? t('app.review.analysisOff')
       : moveHistory.length === 0
         ? t('app.review.noMoves')
-        : !isReady
+        : !fullyReady
           ? engineUnavailableReviewLabel
           : aiMoveSearchActive
             ? t('app.review.aiThinking')
@@ -1766,32 +1759,7 @@ function App() {
       setGameResult(loadedResult => loadedResult ?? recordedResultFromSavedResult(navigation ? navigation.result : savedGamePositionResult(game)) ?? null);
     }
     if (game.review) {
-      setNodeReviewDataBulk(
-        game.review.annotations
-          .map((annotation) => {
-            const nodeId = loadedNodeIds[annotation.moveIndex];
-            if (!nodeId) return null;
-            return {
-              nodeId,
-              evalScore: annotation.evalScore,
-              evalScoreKind: annotation.evalScoreKind,
-              bestMove: annotation.bestMove,
-              bestLine: annotation.bestLine,
-              quality: annotation.quality,
-              swing: annotation.swing,
-              winPercentLoss: annotation.winPercentLoss,
-              reviewNote: annotation.reviewNote,
-              reviewLabel: annotation.reviewLabel,
-            };
-          })
-          .filter((annotation): annotation is NonNullable<typeof annotation> => Boolean(annotation))
-      );
-      // Rebuilt from annotations, so summaries saved under an older scoring stay comparable.
-      hydrateReview(remapReviewSummaryToLine({
-        ...rebuildSummaryFromAnnotations(game.review.annotations, game.review.summary, reviewSideFromStartFen(game.startFen)),
-        lineSignature: makeReviewLineSignatureFromMoves(game.moves),
-      }, loadedNodeIds));
-      setReviewedLineNodeIds(loadedNodeIds.slice(0, game.moves.length));
+      showSavedReview(game, loadedNodeIds);
       setAnalysisTab('review');
       setMobileAnalysisTab('review');
     }
@@ -1802,7 +1770,7 @@ function App() {
     setMobileView('analysis');
     setGraphLoadSweepToken((token) => token + 1);
     return true;
-  }, [restoreRecordedResult, rootNodeId, handleCancelReview, hydrateReview, loadMoves, loadMoveTree, resetReview, savedGames, setGameMetadata, setGameResult, setNodeReviewDataBulk, stopAnalysis, validateMoveSequence, validateMoveTree, setAnalysisTab, setLeftPanelTab, setMobileAnalysisTab, setMobileView]);
+  }, [restoreRecordedResult, rootNodeId, handleCancelReview, showSavedReview, loadMoves, loadMoveTree, resetReview, savedGames, setGameMetadata, setGameResult, stopAnalysis, validateMoveSequence, validateMoveTree, setAnalysisTab, setLeftPanelTab, setMobileAnalysisTab, setMobileView]);
   const { setRecoveryState, recoveryDrafts, recoveryProblems, recoveryError, setRecoveryError,
     setRecoveryDownloadFailed, recoveryDownloadFailed, autoSaveRecovery, setAutoSaveRecovery, autoSaveChecked,
     autoSaveIssue, persistAutoSave, discardedAutoSave, setDiscardedAutoSave, discardedAutoSaveTimeout,
@@ -1842,22 +1810,6 @@ function App() {
     askDrillMoment(drillMoment);
     focusBoard();
   }, [askDrillMoment, drill, drillMoment, focusBoard, setDrill]);
-
-  const showDrillAnswer = useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
-    if (!drill || !drillMoment?.bestMove || !drillParentNodeId) return;
-    if (!applyUciMoveAtNode(drillParentNodeId, drillMoment.bestMove)) {
-      showImportNotice(t('app.drill.answerUnavailable'), t('app.drill.answerUnavailableDetail'));
-      const button = event.currentTarget;
-      requestAnimationFrame(() => {
-        if (button === document.activeElement) button.scrollIntoView({ block: 'nearest' });
-      });
-      return;
-    }
-    // Batch the verdict with the move so the attempt effect does not grade the answer.
-    setDrill({ ...drill, verdict: { kind: 'shown' } });
-    clearBoardMarkers();
-    focusBoard();
-  }, [applyUciMoveAtNode, clearBoardMarkers, drill, drillMoment, drillParentNodeId, focusBoard, showImportNotice, t, setDrill]);
 
   const incomingLink = useMemo(() => {
     if (typeof window === 'undefined') return null;
@@ -2141,6 +2093,8 @@ function App() {
         newGameDialogRef={newGameDialogRef}
         aiStrength={aiStrength}
         setAiStrength={setAiStrength}
+        aiPlaysHuman={aiPlaysHuman}
+        setAiPlaysHuman={setAiPlaysHuman}
         handleLoadFen={handleLoadFen}
         clearFenError={clearFenError}
         setEditorGameMode={setEditorGameMode}
@@ -2191,6 +2145,7 @@ function App() {
           startPuzzle={startPuzzle}
           playerSide={playerSide}
           aiStrength={aiStrength}
+          aiPlaysHuman={aiPlaysHuman}
           isAiTurn={isAiTurn}
           paused={paused}
           gameResult={gameResult}
@@ -2263,7 +2218,7 @@ function App() {
 
         <BoardStage
           boardOverlay={pieceValuesOn && isReady && engineEnabled && reviewStatus !== 'running'
-            ? <DeferredPieceValues fen={currentFen} orientation={orientation} evaluate={requestStaticEval} /> : undefined}
+            ? <DeferredPieceValues key={String(quickNetwork)} fen={currentFen} orientation={orientation} evaluate={requestStaticEval} /> : undefined}
           isMobile={isMobile}
           mobileView={mobileView}
           sideToMove={sideToMove}
@@ -2647,7 +2602,6 @@ function App() {
         reviewProgress={reviewProgress}
         handleCancelReview={handleCancelReview}
         reviewSummary={reviewSummary}
-        completedReviewSummaryLabel={completedReviewSummaryLabel}
         setAnalysisTab={setAnalysisTab}
         setMobileAnalysisTab={setMobileAnalysisTab}
         clearCompletedReview={clearCompletedReview}

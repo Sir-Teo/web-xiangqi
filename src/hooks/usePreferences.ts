@@ -24,6 +24,8 @@ export function usePreferences() {
   const [guideDismissed, setGuideDismissed] = useState(() => readStorage(BEGINNER_GUIDE_STORAGE_KEY) === 'true');
   const [assistMode, setAssistMode] = useState<AssistMode>(storedPreferences.assistMode ?? 'coach');
   const [showArrows, setShowArrows] = useState(storedPreferences.showArrows ?? true);
+  /** Off: the levels play as the engine does, only weaker. */
+  const [aiPlaysHuman, setAiPlaysHuman] = useState(storedPreferences.aiPlaysHuman ?? false);
   const [aiStrength, setAiStrength] = useState<AiStrength>(storedPreferences.aiStrength ?? 2);
   const [orientation, setOrientation] = useState<BoardOrientation>(storedPreferences.orientation ?? 'red');
   const [localeChoice, setLocaleChoice] = useState<Locale | undefined>(storedPreferences.locale);
@@ -107,6 +109,7 @@ export function usePreferences() {
     setEngineThreads(preferences.engineThreads);
     setEnginePvLineCount(preferences.enginePvLineCount ?? 3);
     setAiStrength(preferences.aiStrength ?? 2);
+    setAiPlaysHuman(preferences.aiPlaysHuman ?? false);
     setLocaleChoice(preferences.locale);
     setThemeChoice(preferences.theme);
     setNotationStyle(preferences.notationStyle ?? (detectLocale(navigator.languages).startsWith('zh') ? 'chinese' : 'wxf'));
@@ -136,6 +139,7 @@ export function usePreferences() {
       analysisEngineMode,
       enginePvLineCount,
       aiStrength,
+      aiPlaysHuman,
       aiSpeed,
       notationStyle: notationChoiceOf(notationChoice),
       pieceStyle,
@@ -158,6 +162,7 @@ export function usePreferences() {
     cloudBookEnabled,
     deepSearchMode,
     aiStrength,
+    aiPlaysHuman,
     analysisEngineMode,
     assistMode,
     engineHashMB,
@@ -186,7 +191,7 @@ export function usePreferences() {
     return () => window.removeEventListener('storage', onStorage);
   }, [applyPreferences]);
   return { guideDismissed, setGuideDismissed, assistMode, setAssistMode, showArrows, setShowArrows, aiStrength,
-    setAiStrength, setOrientation, orientation, setLocaleChoice, locale, i18n, t, translateRef, themeChoice,
+    setAiStrength, aiPlaysHuman, setAiPlaysHuman, setOrientation, orientation, setLocaleChoice, locale, i18n, t, translateRef, themeChoice,
     setThemeChoice, setNotationStyle, notationChoice, notationStyle, uiDensity, setUiDensity, pieceStyle,
     setPieceStyle, boardLook, setBoardLook, timeControlChoice, setTimeControlChoice, soundEnabled, soundEnabledRef,
     handleSoundToggle, searchDepth, setSearchDepth, analysisEngineMode, setAnalysisEngineMode, engineHashMB,

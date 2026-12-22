@@ -560,6 +560,8 @@ export function RightPanel({
                 progressTotal={reviewTotalSteps}
                 onReviewedLine={reviewMatchesActiveLine}
                 summary={reviewSummary}
+                treeNodes={treeNodes}
+                rootFen={rootFen}
                 narrativeSource={reviewNarrativeSource}
                 phaseAccuracy={reviewPhaseAccuracy}
                 phaseByMoveIndex={reviewPhaseByMoveIndex}

@@ -18,6 +18,7 @@ const complete: Required<StoredPreferences> = {
   analysisEngineMode: 'optimized',
   enginePvLineCount: 3,
   aiStrength: 5,
+  aiPlaysHuman: true,
   aiSpeed: 'fast',
   notationStyle: 'chinese',
   pieceStyle: 'letters',

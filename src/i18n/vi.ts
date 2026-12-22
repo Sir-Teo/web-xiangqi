@@ -17,6 +17,7 @@ import { fileProblems } from './messages/vi/fileProblems';
 import { ruling } from './messages/vi/ruling';
 import { dialogsStartup } from './messages/vi/dialogsStartup';
 import { libraryStartup } from './messages/vi/libraryStartup';
+import { reviewSummary } from './messages/vi/reviewSummary';
 import { panelsStartup } from './messages/vi/panelsStartup';
 import { utilsTextStartup } from './messages/vi/utilsTextStartup';
 import { studyStartup } from './messages/vi/studyStartup';
@@ -238,6 +239,7 @@ export const catalogue: Catalogue = {
         ...dialogsStartup,
         ...libraryStartup,
         ...panelsStartup,
+        ...reviewSummary,
         ...utilsTextStartup,
         ...studyStartup,
         ...appDeferred,

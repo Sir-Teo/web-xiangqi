@@ -147,8 +147,9 @@
   // Cores are kept per build (two builds per app path); the network is kept by its SHA-256
   // alone, so a core-only rebuild never downloads it again. Quota/private-mode failures just
   // disable caching.
-  // `requested` is the manifest if the page asked for it already, else null.
-  async function loadPublishedAssets(basePath, variant, onProgress, signal, loadWeights, timing, requested) {
+  // `requested` is the manifest if the page asked for it already, else null. `allowQuick` lets a
+  // slow first download start on the small network (see QUICK_NETWORK).
+  async function loadPublishedAssets(basePath, variant, onProgress, signal, loadWeights, timing, requested, allowQuick) {
     if (typeof crypto === "undefined" || !crypto.subtle) return null;
     const response = (await requested) || await fetch(joinPath(basePath, "engine-assets.json"), { cache: "no-cache", signal });
     if (response.status === 404 || (response.ok && !/json/i.test(response.headers.get("content-type") || ""))) return null;
@@ -163,6 +164,7 @@
     }
     timing("manifest-ready");
     const names = engineCacheNames(basePath);
+    const full = { cached: false, done: false, loaded: 0 };
     let cache = null;
     let weightsCache = null;
     let legacy = [];
@@ -192,9 +194,11 @@
       const url = new URL(joinPath(basePath, name), self.location.href);
       url.searchParams.set("pikafish-sha256", entry.sha256);
       const isWeights = name === "pikafish.nnue";
-      const store = isWeights ? weightsCache : cache;
+      // The small network is of no use once the full one is here, so it is not kept.
+      const store = isWeights ? weightsCache : name === QUICK_NETWORK ? null : cache;
       let cached = null;
       try { cached = await find(store, url.href, isWeights); } catch (_) {}
+      if (isWeights) full.cached = Boolean(cached);
       const result = cached ? cached.response : await fetch(url.href, { cache: "no-cache", signal });
       if (!result.ok) throw new Error("Failed to fetch engine asset: " + name);
       const bytes = await readResponseBytes(result, progress);
@@ -217,12 +221,21 @@
       return bytes;
     }
     // Attach all rejection handlers immediately, including for a failed sibling.
-    const weights = loadWeights ? get("pikafish.nnue", onProgress).then(bytes => { timing("weights-ready"); return { bytes }; }, error => ({ error })) : null;
+    const weights = loadWeights ? get("pikafish.nnue", progress => { full.loaded = progress.loaded; reportProgress(onProgress, progress.loaded, progress.total, progress.done); })
+      .then(bytes => { full.done = true; timing("weights-ready"); return { bytes }; }, error => { full.done = true; return { error }; }) : null;
+    const quick = allowQuick && weights && manifest.assets[QUICK_NETWORK] ? new Promise(resolve => { setTimeout(resolve, QUICK_NETWORK_AFTER_MS); })
+      .then(() => full.cached || full.done || full.loaded * 2 > manifest.assets["pikafish.nnue"].size ? null : get(QUICK_NETWORK))
+      .catch(() => null) : null;
     const all = await Promise.all([get(jsFile), get(wasmFile)]);
     timing("core-download-ready");
     const coreUrl = URL.createObjectURL(new Blob([all[0]], { type: "application/javascript" }));
-    return { coreUrl, wasmBinary: all[1], nnuePromise: weights };
+    return { coreUrl, wasmBinary: all[1], nnuePromise: weights, quickPromise: quick };
   }
+
+  // A 3MB network the engine can start on while the 50MB one downloads; the full one replaces it
+  // between searches. Only asked for when the full one is not cached and not half here by then.
+  const QUICK_NETWORK = "pikafish-quick.nnue";
+  const QUICK_NETWORK_AFTER_MS = 1500;
 
   // Mirrored by src/utils/engineAssetPrefetch.ts, which fills the weights cache while idle.
   function engineCacheNames(basePath) {
@@ -484,7 +497,8 @@
       if (searching || pendingHead >= pending.length) return;
       while (pendingHead < pending.length && !searching) {
         const cmd = pending[pendingHead++];
-        rawSend(cmd);
+        if (typeof cmd === "function") cmd();
+        else rawSend(cmd);
       }
       if (pendingHead && (pendingHead === pending.length || (pendingHead >= 64 && pendingHead * 2 >= pending.length))) {
         pending.splice(0, pendingHead);
@@ -521,8 +535,10 @@
     }
     timing("core-ready");
 
+    let networksLoaded = 0;
     async function loadNNUE(nnueSource, initialBytes) {
-      const target = "/pikafish.nnue";
+      // The engine ignores an EvalFile with the name it already has, so a replacement gets its own.
+      const target = "/pikafish" + (networksLoaded++ || "") + ".nnue";
       const source = nnueSource || opts.nnuePath || joinPath(basePath, "pikafish.nnue");
       const bytes = initialBytes || await readBytes(
         source,
@@ -569,13 +585,27 @@
       if (hashMB && hashMB >= 1) rawSend("setoption name Hash value " + hashMB);
     }
 
+    let quickNetwork = false;
     if (opts.autoLoadNNUE !== false) {
-      let downloaded = prefetched ? await prefetched : null;
+      const full = prefetched;
+      // Never settles without a small network: the full one, or its failure, then decides.
+      const quick = full && opts.quickPromise ? opts.quickPromise.then(bytes => bytes ? { bytes, quick: true } : new Promise(() => {})) : null;
+      let downloaded = quick ? await Promise.race([full, quick]) : full ? await full : null;
       // Every reference to the 50MB download has to go for it to be freed.
       prefetched = null;
-      opts.nnuePromise = opts.nnueBytes = opts.wasmBinary = null;
+      opts.nnuePromise = opts.nnueBytes = opts.wasmBinary = opts.quickPromise = null;
       if (downloaded && downloaded.error) throw downloaded.error;
       await loadNNUE(opts.nnuePath, downloaded && downloaded.bytes);
+      quickNetwork = Boolean(downloaded && downloaded.quick);
+      if (quickNetwork) full.then(({ bytes, error }) => {
+        if (!error) {
+          // Before any search asked for from now on; one that is running ends on the small network.
+          pending.push(() => { loadNNUE(opts.nnuePath, bytes); rawSend("setoption name Clear Hash"); bytes = null; });
+          maybeFlush();
+          quickNetwork = false;
+        }
+        if (typeof opts.onFullNetwork === "function") opts.onFullNetwork(error || null);
+      });
       downloaded = null;
       timing("network-installed");
     }
@@ -655,6 +685,8 @@
 
     return {
       variant,
+      /** Whether the engine still runs on the small network. */
+      get quickNetwork() { return quickNetwork; },
       postMessage,
       command: postMessage,
       send: postMessage,
@@ -726,6 +758,7 @@
     let worker;
     let terminated = false;
     let activeVariant = bootstrapVariant;
+    let quickNetwork = false;
     let nextRequestId = 1;
     let onmessageHandler = null;
     let onerrorHandler = null;
@@ -859,9 +892,17 @@
           }
           if (data.type === "inited") {
             activeVariant = data.variant || activeVariant;
+            quickNetwork = data.quickNetwork === true;
             settled = true;
             cleanup();
             resolve();
+            return;
+          }
+          if (data.type === "fullNetwork") {
+            quickNetwork = false;
+            if (typeof opts.onFullNetwork === "function") {
+              try { opts.onFullNetwork(); } catch (_) {}
+            }
             return;
           }
           if (data.type === "error") {
@@ -918,6 +959,7 @@
         reportStartupTiming: typeof opts.onStartupTiming === "function",
         useAssetManifest: opts.assetManifest === true || (opts.assetManifest !== false && !opts.coreScript && !opts.coreScripts && !opts.nnuePath && !opts.workerScript),
         manifestFromPage: Boolean(opts.manifestResponse),
+        quickNetwork: opts.quickNetwork === true,
         coreScript,
         coreScripts
       });
@@ -948,6 +990,8 @@
 
     return {
       get variant() { return activeVariant; },
+      /** With `quickNetwork: true`: whether the full network is still on its way. `onFullNetwork` says when it has come. */
+      get quickNetwork() { return quickNetwork; },
       postMessage(cmd) {
         if (terminated) throw new Error("Worker engine already terminated");
         worker.postMessage(String(cmd));
@@ -1132,6 +1176,7 @@
             hashMB: hashMBOverride,
             ...(publishedAssets || {}),
             onStartupTiming: entry => postStartupTiming(entry.phase),
+            onFullNetwork: error => error ? postWorkerError(error) : self.postMessage({ type: "fullNetwork" }),
             onAssetProgress: reportAssetProgressOverride ? postAssetProgress : undefined
           });
         }
@@ -1245,7 +1290,7 @@
           if (data.useAssetManifest) {
             const requested = data.manifestFromPage ? new Promise(resolve => { receiveManifest = resolve; }) : null;
             publishedAssets = await loadPublishedAssets(data.basePath || defaultBasePath(), data.bootstrapVariant || data.variant,
-              reportAssetProgressOverride ? postAssetProgress : undefined, undefined, data.autoLoadNNUE !== false, postStartupTiming, requested);
+              reportAssetProgressOverride ? postAssetProgress : undefined, undefined, data.autoLoadNNUE !== false, postStartupTiming, requested, data.quickNetwork === true);
           }
           const coreScripts = Array.isArray(data.coreScripts) && data.coreScripts.length
             ? data.coreScripts
@@ -1271,7 +1316,7 @@
           publishedAssets = null; // it holds the 50MB network, which the engine has unpacked
           attachForwarder(engine);
           postStartupTiming("engine-created");
-          self.postMessage({ type: "inited", variant: engine.variant });
+          self.postMessage({ type: "inited", variant: engine.variant, quickNetwork: engine.quickNetwork });
           return;
         }
 

@@ -5247,7 +5247,8 @@ summary:active {
   color: var(--text-tertiary);
 }
 
-.new-game-strength-pills {
+.new-game-strength-pills,
+.new-game-style {
   display: flex;
   gap: 0.35rem;
   flex-wrap: wrap;
@@ -5255,7 +5256,12 @@ summary:active {
 
 /* Size from the label and grow, never shrink under it; the row wraps instead. Scoped here because
    Load and Import share the base rule. */
-.new-game-strength-pills .new-game-strength-btn {
+.new-game-style {
+  margin: 0.5rem 0;
+}
+
+.new-game-strength-pills .new-game-strength-btn,
+.new-game-style .new-game-strength-btn {
   flex: 1 0 auto;
   min-width: auto;
 }
@@ -6973,6 +6979,10 @@ summary:active {
 }
 
 /* Engine continuation under the recommended move: monospace and quieter, so move and line read apart. */
+.review-tempting {
+  color: var(--text-tertiary);
+}
+
 .review-best-line {
   display: block;
   font-family: var(--font-mono);

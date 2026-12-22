@@ -228,6 +228,7 @@ export const panels: AreaTranslation<typeof source> = {
     'play.engineName': 'Pikafish',
     'play.cardLabel': 'Ván đấu với máy',
     'play.engineSide': '{level} · cầm quân {side}',
+    'play.humanSide': '{level} · chơi như người · {side}',
     'play.yourSide': 'cầm quân {side}',
     'play.yourMove': 'Đến lượt bạn',
     'play.thinking': 'Pikafish đang nghĩ…',

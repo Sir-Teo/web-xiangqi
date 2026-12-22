@@ -18,6 +18,8 @@ import { chooseAiMoveFromPv } from '../utils/aiMoveChoice';
 import { normalizeEvalForSide } from '../utils/engineScore';
 import { logDiagnosticError } from '../utils/diagnostics';
 import { reviewArtifactsModule, reviewHelpersModule, reviewRunModule } from '../utils/lazyModules';
+import { chooseHumanMove } from '../utils/humanOpponent';
+import type { HumanAnswer } from '../utils/humanMoves';
 import type { PvLine } from './useEngine';
 import type { useXiangqi } from './useXiangqi';
 import type { useGameReview } from './useGameReview';
@@ -94,6 +96,7 @@ export interface EngineOutputContext {
   stepPendingRef: React.MutableRefObject<boolean>;
   aiSpeedRef: ReturnType<typeof usePreferences>['aiSpeedRef'];
   setPaused: React.Dispatch<React.SetStateAction<boolean>>;
+  human: HumanAnswer | null;
   setAiMoveError: React.Dispatch<React.SetStateAction<string | null>>;
   pauseAiWithMoveError: (message: string) => void;
   candidateActiveKeyRef: React.MutableRefObject<string>;
@@ -119,7 +122,7 @@ export function handleBestMove(ctx: EngineOutputContext, uci: string, score: num
     applyUciMove, setCurrentNodeEval, reviewStatus, cancelReview, updateReviewProgress, reviewControllerRef,
     resetReviewController, reviewPolicy, analysisTab, currentPositionCommand, engineEnabled, aiPlayActive,
     isAiTurn, setHintPending, setHintMove, setHintUnavailable, applyBestMoveRef, pausedRef, stepPendingRef,
-    aiSpeedRef, setPaused, setAiMoveError, pauseAiWithMoveError, candidateActiveKeyRef,
+    aiSpeedRef, setPaused, human, setAiMoveError, pauseAiWithMoveError, candidateActiveKeyRef,
     candidateRequestKeyRef, setCandidateSearch, setDeepDiveActive, currentAnalysisRequestKeyRef,
     activeAnalysisRequestRef, analysisStageRef, drillJudgeRef, liveAnalysisPolicy } = ctx;
   const reviewTag = parseReviewTag(searchTag);
@@ -180,13 +183,14 @@ export function handleBestMove(ctx: EngineOutputContext, uci: string, score: num
     applyBestMoveRef.current = false;
 
     if (shouldApplyAiMove) {
-      const choice = chooseAiMoveFromPv({
+      let choice = chooseAiMoveFromPv({
         fallbackMove: uci || '',
         fallbackScore: score,
         pvLines: completedPvLines,
         searchTag,
         strength: aiTag.strength,
       });
+      if (human) choice = chooseHumanMove({ ...human, pvLines: completedPvLines, searchTag, fallback: choice });
       if (!choice.move) {
         pauseAiWithMoveError('AI move unavailable');
       } else if (applyUciMove(choice.move)) {

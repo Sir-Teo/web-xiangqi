@@ -1,0 +1,77 @@
+--- a/src/evaluate.cpp
++++ b/src/evaluate.cpp
+@@ -53,6 +53,66 @@
+     return v;
+ }
+ 
++#include <cstdio>
++#include <cstdlib>
++struct SnRecord { u16 idx[32]; i16 value; u8 stack; u8 blocks[2]; u8 kings[2]; u8 flip; };
++static_assert(sizeof(SnRecord) == 72);
++int sn_stack(const Position& pos) {
++    Color us = pos.side_to_move();
++    int ur = pos.count<ROOK>(us), er = pos.count<ROOK>(~us);
++    int u = pos.count<KNIGHT>(us) + pos.count<CANNON>(us), e = pos.count<KNIGHT>(~us) + pos.count<CANNON>(~us);
++    if (ur == er) return ur * 8 + int(u == e) * 4 + std::min((u + e) / 2, 3);
++    if (ur == 2 && er == 1) return 24 + int(u + e >= 4);
++    if (ur == 1 && er == 2) return 26 + int(u + e >= 4);
++    if (ur > 0 && er == 0) return 28 + int(u + e >= 4);
++    return 30 + int(u + e >= 4);
++}
++static void sn_sample(const Position& pos, Eval::NNUE::AccumulatorStack& acc, Value nnue) {
++    using F = Eval::NNUE::Features::K6H4;
++    static const char* path = getenv("SN_DUMP");
++    if (!path) return;
++    static FILE* out = fopen(path, "wb");
++    static const int every = atoi(getenv("SN_EVERY"));
++    static const char* fitPath = getenv("SN_FIT");
++    static const int fitEvery = fitPath ? atoi(getenv("SN_FIT_EVERY")) : 0;
++    constexpr int N = 690;
++    static double* xx = fitPath ? (double*) calloc(4 * N * N, 8) : nullptr;
++    static double* xy = fitPath ? (double*) calloc(4 * N * 1024, 8) : nullptr;
++    static u64 state = 88172645463325252ull, written = 0;
++    static struct AtEnd { ~AtEnd() {
++        if (out) fclose(out);
++        if (xx) { FILE* f = fopen(fitPath, "wb"); fwrite(xx, 8, 4 * N * N, f); fwrite(xy, 8, 4 * N * 1024, f); fclose(f); }
++    } } atEnd;
++    state ^= state << 13; state ^= state >> 7; state ^= state << 17;
++    if ((state >> 20) % every) return;
++    SnRecord r; Color us = pos.side_to_move();
++    bool mirrors[2];
++    for (int p = 0; p < 2; ++p) {
++        Color c = p ? ~us : us;
++        auto [bucket, mirror] = F::make_king_bucket(c, pos);
++        mirrors[p] = mirror; r.kings[p] = u8(bucket); r.blocks[p] = u8(F::block(pos, c));
++    }
++    r.flip = u8(mirrors[0] != mirrors[1]); r.stack = u8(sn_stack(pos)); r.value = i16(nnue);
++    int n = 0; Bitboard bb = pos.pieces();
++    while (bb) { Square sq = pop_lsb(bb); r.idx[n++] = u16(F::make_index(us, sq, pos.piece_on(sq), 0, mirrors[0])); }
++    while (n < 32) r.idx[n++] = 0xffff;
++    fwrite(&r, sizeof r, 1, out);
++    if (fitEvery && written++ % fitEvery == 0)
++        for (int p = 0; p < 2; ++p) {
++            Color c = p ? ~us : us; int list[33], m = 0;
++            bb = pos.pieces();
++            while (bb) { Square sq = pop_lsb(bb); list[m++] = F::make_index(c, sq, pos.piece_on(sq), 0, mirrors[p]); }
++            list[m++] = N - 1;
++            double *X = xx + r.blocks[p] * N * N, *Y = xy + r.blocks[p] * N * 1024;
++            const auto& a = acc.latest().accumulation[c];
++            for (int i = 0; i < m; ++i) {
++                for (int j = 0; j < m; ++j) X[list[i] * N + list[j]] += 1;
++                double* y = Y + list[i] * 1024;
++                for (int k = 0; k < 1024; ++k) y[k] += a[k];
++            }
++        }
++}
++
+ Value Eval::evaluate(const Eval::NNUE::Network&     network,
+                      const Position&                pos,
+                      Eval::NNUE::AccumulatorStack&  accumulators,
+@@ -60,6 +120,7 @@
+ 
+     assert(!pos.checkers());
+     Value nnue = network.evaluate(pos, accumulators, caches);
++    sn_sample(pos, accumulators, nnue);
+     return scale_evaluation(nnue, pos);
+ }
+ 

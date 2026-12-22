@@ -75,6 +75,8 @@ const scripts = [
   'test-parallel-review-browser.cjs',
   'test-piece-values-browser.cjs',
   'test-master-games-browser.cjs',
+  'test-human-opponent-browser.cjs',
+  'test-quick-network-browser.cjs',
   'test-hint-restart-browser.cjs',
   'test-hint-unavailable-browser.cjs',
   'test-pgn-result-endpoint-browser.cjs',

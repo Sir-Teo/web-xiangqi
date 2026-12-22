@@ -3,7 +3,7 @@
 ## Gates
 
 `npm run verify` is the gate: typecheck, lint, unit tests, openings, library,
-build publication, engine contract, Node smoke and parity, production build,
+build publication, engine contract, Node smoke, network switch and parity, production build,
 built CSS (`check:css`: no `-webkit-` property without its standard form, which
 the minifier would otherwise drop) and server headers. It needs no browser, so
 it runs anywhere.

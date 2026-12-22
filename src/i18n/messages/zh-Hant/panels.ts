@@ -228,6 +228,7 @@ export const panels: AreaTranslation<typeof source> = {
     'play.engineName': '皮卡魚',
     'play.cardLabel': '人機對局',
     'play.engineSide': '{level} · 執{side}',
+    'play.humanSide': '{level} · 仿真人 · {side}',
     'play.yourSide': '執{side}',
     'play.yourMove': '輪到你走',
     'play.thinking': '皮卡魚思考中…',

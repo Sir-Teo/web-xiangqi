@@ -121,7 +121,7 @@ function checkAssetManifest(dir) {
     const directory = path.join(ROOT, dir);
     const manifest = JSON.parse(fs.readFileSync(path.join(directory, 'engine-assets.json'), 'utf8'));
     const assets = {};
-    for (const name of fs.readdirSync(directory).filter(name => /^pikafish-core(?:-single)?(?:-simd|-relaxed-simd)?\.(?:js|wasm)$/.test(name) || name === 'pikafish.nnue').sort()) {
+    for (const name of fs.readdirSync(directory).filter(name => /^pikafish-core(?:-single)?(?:-simd|-relaxed-simd)?\.(?:js|wasm)$/.test(name) || name === 'pikafish.nnue' || name === 'pikafish-quick.nnue').sort()) {
       const bytes = fs.readFileSync(path.join(directory, name));
       assets[name] = { sha256: createHash('sha256').update(bytes).digest('hex'), size: bytes.length };
     }

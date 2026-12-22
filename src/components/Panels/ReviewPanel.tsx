@@ -3,6 +3,8 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardE
 import { rovingIndexForKey, rovingTabStopIndex } from '../../utils/rovingFocus';
 import type { ReviewStatus } from '../../hooks/useGameReview';
 import type { PhaseAccuracySummary, ReviewKeyMoment, ReviewSide, ReviewSummary } from '../../utils/review';
+import type { MoveTreePathNode } from '../../utils/moveTreePath';
+import { useTemptingMistakes } from '../../hooks/useTemptingMistakes';
 import type { PlayedSide } from '../../utils/playerSide';
 import { filterKeyMoments } from '../../utils/reviewArtifacts';
 import type { GamePhase } from '../../utils/gamePhase';
@@ -100,6 +102,9 @@ type Props = {
      * tree needed for WXF/Chinese. Defaults to coordinates.
      */
     formatMoveText?: (nodeId: string, uci: string) => string;
+    /** The reviewed game, to ask how many people would have made its mistakes. */
+    treeNodes?: Record<string, MoveTreePathNode | undefined>;
+    rootFen?: string;
     /** The engine's line from the position before a move, in one string. */
     formatLineText?: (nodeId: string, moves: string[]) => string;
 };
@@ -132,11 +137,14 @@ export const ReviewPanel = memo(function ReviewPanel({
     drillAvailable = false,
     playedSide = null,
     onChoosePlayedSide,
+    treeNodes,
+    rootFen,
     formatMoveText = (_nodeId, uci) => formatUciMove(uci),
     formatLineText = (_nodeId, moves) => moves.map((uci) => formatUciMove(uci)).join(' '),
 }: Props) {
     const narrativeTags = useMemo(() => narrativeSource ? tagsForGame(narrativeSource.evalScores, narrativeSource.result) : [], [narrativeSource]);
     const { t, locale } = useI18n();
+    const tempting = useTemptingMistakes(summary, treeNodes, rootFen);
     const reviewActionRef = useRef<HTMLButtonElement>(null);
     const reviewTitleRef = useRef<HTMLHeadingElement>(null);
     const reviewActionText = status === 'running' ? t('review.cancel') : status === 'done' ? t('review.rerun') : startLabel ?? (canStart ? t('review.run') : t('review.engineLoading'));
@@ -609,6 +617,9 @@ export const ReviewPanel = memo(function ReviewPanel({
                                             <strong>{formatReviewChanceLoss(moment)}</strong>
                                         </div>
                                         <p>{explainMoment(moment)}</p>
+                                        {tempting.has(moment.moveIndex) ? (
+                                            <p className="review-tempting" data-testid={`review-tempting-${moment.moveIndex}`}>{t('review.tempting', { percent: tempting.get(moment.moveIndex)! })}</p>
+                                        ) : null}
                                         {moment.bestMove ? (
                                             <em>{t('review.bestMove', { move: formatMoveText(moment.nodeId, moment.bestMove) })}</em>
                                         ) : null}

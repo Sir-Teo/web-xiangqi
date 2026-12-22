@@ -6,6 +6,11 @@ export const dialogs = {
 
 
     'dlg.newGame.aiDifficulty': 'AI Difficulty',
+    'dlg.newGame.styleLabel': 'Style of play',
+    'dlg.newGame.styleEngine': 'Like the engine',
+    'dlg.newGame.styleHuman': 'Like a person',
+    'dlg.newGame.styleEngineHint': 'Strong moves with some weaker ones mixed in.',
+    'dlg.newGame.styleHumanHint': 'Moves people tend to play, mistakes included. Easier than the engine at the same level.',
     'dlg.newGame.loadFen': 'Load Position (FEN)',
     'dlg.newGame.fenLabel': 'FEN string',
     'dlg.newGame.invalidFen': 'Invalid FEN',

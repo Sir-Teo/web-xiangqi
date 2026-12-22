@@ -6,6 +6,11 @@ export const dialogs: AreaTranslation<typeof source> = {
 
 
     'dlg.newGame.aiDifficulty': 'Độ khó của máy',
+    'dlg.newGame.styleLabel': 'Lối chơi',
+    'dlg.newGame.styleEngine': 'Như máy',
+    'dlg.newGame.styleHuman': 'Như người',
+    'dlg.newGame.styleEngineHint': 'Chủ yếu là nước mạnh, xen vài nước yếu hơn.',
+    'dlg.newGame.styleHumanHint': 'Đi những nước người ta thường đi, kể cả sai lầm. Dễ hơn máy ở cùng cấp độ.',
     'dlg.newGame.loadFen': 'Tải thế cờ (FEN)',
     'dlg.newGame.fenLabel': 'Chuỗi FEN',
     'dlg.newGame.invalidFen': 'FEN không hợp lệ',

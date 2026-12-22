@@ -228,6 +228,7 @@ export const panels = {
     'play.engineName': 'Pikafish',
     'play.cardLabel': 'Game against the computer',
     'play.engineSide': '{level} · plays {side}',
+    'play.humanSide': '{level} · plays like a person · {side}',
     'play.yourSide': 'play {side}',
     'play.yourMove': 'Your move',
     'play.thinking': 'Pikafish is thinking…',

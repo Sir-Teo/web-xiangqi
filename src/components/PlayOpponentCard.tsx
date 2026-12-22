@@ -7,6 +7,8 @@ import '../i18n/messages/en/panels';
 export interface PlayOpponentCardProps {
     playerSide: 'red' | 'black';
     aiStrength: AiStrength;
+    /** The level imitates a person's play. */
+    playsHuman: boolean;
     /** True while it is the computer's move. */
     aiToMove: boolean;
     paused: boolean;
@@ -26,7 +28,7 @@ function resultLine(result: NonNullable<GameResult>, playerSide: 'red' | 'black'
  * Left column during a game against the computer: who is playing, whose move, and after
  * the game a way into review. No eval or book hints.
  */
-export function PlayOpponentCard({ playerSide, aiStrength, aiToMove, paused, gameResult, moveNumber, onReview }: PlayOpponentCardProps) {
+export function PlayOpponentCard({ playerSide, aiStrength, playsHuman, aiToMove, paused, gameResult, moveNumber, onReview }: PlayOpponentCardProps) {
     const { t } = useI18n();
     const engineSide = t(playerSide === 'red' ? 'sideShort.black' : 'sideShort.red');
     const yourSide = t(playerSide === 'red' ? 'sideShort.red' : 'sideShort.black');
@@ -41,7 +43,7 @@ export function PlayOpponentCard({ playerSide, aiStrength, aiToMove, paused, gam
                 <span className={`turn-dot turn-dot-${playerSide === 'red' ? 'black' : 'red'}`} aria-hidden="true" />
                 <div className="play-card-player">
                     <strong>{t('play.engineName')}</strong>
-                    <span>{t('play.engineSide', { level: t(`ai.level.${aiStrength}`), side: engineSide })}</span>
+                    <span>{t(playsHuman ? 'play.humanSide' : 'play.engineSide', { level: t(`ai.level.${aiStrength}`), side: engineSide })}</span>
                 </div>
             </div>
             <div className="play-card-row">
