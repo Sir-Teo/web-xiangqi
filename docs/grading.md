@@ -21,6 +21,17 @@ workstation. While a review runs the engine is set to one thread and a 16 MB
 table; afterwards it gets back the threads and table it had for analysis
 (`src/hooks/useReviewEngineRegime.ts`).
 
+Because each search starts from a cleared table, the positions do not depend
+on each other, so a desktop reviews several at once: up to three helper
+engines, each one thread and 16 MB, take positions from the same queue
+(`src/utils/reviewHelpers.ts`). The readings are the same, only sooner; on 61
+positions one engine took 14.1 s, four took 4.2 s. A helper holds its own copy
+of the network, about 185 MB in Chromium, so phones, tablets, machines
+reporting 2 GB or less and the safer engine mode get none, one reporting 4 GB
+at most one, two cores always stay free, a short game gets fewer, and a
+thread count the reader chose caps the engines too. A helper that crashes,
+stalls or cannot start gives its position back to the main engine.
+
 Depth, not time, ends a search. The safety cap only stops a position that
 would otherwise take far too long; a review lists how many positions it
 stopped ("2 capped" beside the engine line), because those readings depend on
@@ -130,7 +141,9 @@ readings, grades, labels and accuracy on any device: one thread, a fixed
 table cleared before every search, and a fixed depth leave nothing to the
 machine. `src/utils/reviewReproducible.test.ts` boots the shipped engine the
 way four different devices would, lets each analyse first, and checks that
-their reviews of one game are identical.
+their reviews of one game are identical, also when three helper engines share
+the positions. `scripts/test-parallel-review-browser.cjs` checks the same in
+the app.
 
 What can still differ:
 

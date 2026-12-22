@@ -4,19 +4,19 @@ import '../i18n/messages/en/appDeferred';
 import type { Translate } from '../i18n/core';
 import type * as ReviewArtifacts from '../utils/reviewArtifacts';
 import type { EngineNoticeState, WorkspaceMode } from '../utils/appUiTypes';
-import type { LiveAnalysisPolicy, ReviewPolicy } from '../utils/analysisProfile';
+import type { DeviceProfile, EngineBootConfig, LiveAnalysisPolicy, ReviewPolicy } from '../utils/analysisProfile';
 import type { ReviewController } from '../utils/reviewController';
 import type { ReviewEngineSummary } from '../utils/review';
 import type { CandidateSearch } from '../utils/candidateSearch';
 import type { EvaluationScoreKind } from '../utils/engineEvalReading';
 import { parseCandidateTag } from '../utils/candidateSearch';
-import { parseAnalysisTag } from '../utils/engineTags';
+import { makeEnginePositionCommand, parseAnalysisTag } from '../utils/engineTags';
 import { parseAiTag, parseHintTag, parseReviewTag } from '../utils/engineTagParsers';
 import { validateMoveStr } from '../utils/xiangqi';
 import { chooseAiMoveFromPv } from '../utils/aiMoveChoice';
 import { normalizeEvalForSide } from '../utils/engineScore';
 import { logDiagnosticError } from '../utils/diagnostics';
-import { reviewRunModule } from '../utils/lazyModules';
+import { reviewHelpersModule, reviewRunModule } from '../utils/lazyModules';
 import type { PvLine } from './useEngine';
 import type { useXiangqi } from './useXiangqi';
 import type { useGameReview } from './useGameReview';
@@ -53,6 +53,14 @@ export interface EngineOutputContext {
   reviewControllerRef: React.MutableRefObject<ReviewController>;
   resetReviewController: () => void;
   reviewPolicy: ReviewPolicy;
+  /** Runs App's review queue again after a helper engine returned a position. */
+  wakeReviewQueue: () => void;
+  deviceProfile: DeviceProfile;
+  engineBootConfig: EngineBootConfig;
+  /** The reader's thread setting; unset for automatic. */
+  engineThreads: number | undefined;
+  rootFen: string;
+  getNodeMoves: Xiangqi['getNodeMoves'];
   reviewEngineSummary: ReviewEngineSummary;
   setReviewedLineNodeIds: React.Dispatch<React.SetStateAction<string[]>>;
   setAnalysisTab: Layout['setAnalysisTab'];
@@ -92,7 +100,7 @@ export interface EngineOutputContext {
 
 export function handleBestMove(ctx: EngineOutputContext, uci: string, score: number, searchTag: string | null,
   completedPvLines: PvLine[], hasEvaluation: boolean, hasExactEvaluation: boolean, scoreKind?: EvaluationScoreKind): void {
-  const { t, treeNodes, activeLineNodeIds, board, sideToMove, gameResult, currentMoveIndex, getNodeFen,
+  const { t, board, sideToMove, gameResult, currentMoveIndex, getNodeFen,
     applyUciMove, setCurrentNodeEval, reviewStatus, cancelReview, updateReviewProgress, reviewControllerRef,
     resetReviewController, reviewPolicy, analysisTab, currentPositionCommand, engineEnabled, aiPlayActive,
     isAiTurn, setHintPending, setHintMove, setHintUnavailable, applyBestMoveRef, pausedRef, stepPendingRef,
@@ -119,18 +127,18 @@ export function handleBestMove(ctx: EngineOutputContext, uci: string, score: num
       cancelReview(t('app.review.stoppedLoad'));
       return;
     }
-    const childNodeId = treeNodes[reviewTag.nodeId]?.childrenIds.find(cid => activeLineNodeIds.includes(cid));
-    const childUci = childNodeId ? treeNodes[childNodeId]?.record?.uci : undefined;
+    controller.currentNodeId = null;
     run.recordReviewSearch(controller, {
       phase: reviewTag.phase,
       nodeId: reviewTag.nodeId,
       fen: getNodeFen(reviewTag.nodeId),
-      child: childNodeId && childUci ? { nodeId: childNodeId, uci: childUci } : undefined,
+      child: reviewedChild(ctx, reviewTag.nodeId),
       bestMove: uci,
       score,
       scoreKind,
       lines: completedPvLines,
     }, reviewPolicy);
+    controller.wakeHelpers?.();
     updateReviewProgress(controller.completed, controller.total);
     return;
   }
@@ -222,6 +230,35 @@ export function handleBestMove(ctx: EngineOutputContext, uci: string, score: num
   } else {
     analysisStageRef.current = analysisTag.phase === 'deep' ? 'deep-complete' : 'settled';
   }
+}
+
+/** The played move after a position on the reviewed line. */
+function reviewedChild({ treeNodes, activeLineNodeIds }: Pick<EngineOutputContext, 'treeNodes' | 'activeLineNodeIds'>, nodeId: string) {
+  const childId = treeNodes[nodeId]?.childrenIds.find((id) => activeLineNodeIds.includes(id));
+  const uci = childId ? treeNodes[childId]?.record?.uci : undefined;
+  return childId && uci ? { nodeId: childId, uci } : undefined;
+}
+
+/** Puts a desktop's spare cores on the review that just started (`utils/reviewHelpers.ts`). */
+export async function startReviewHelpers(ctx: EngineOutputContext): Promise<void> {
+  const { reviewControllerRef, reviewPolicy, deviceProfile, engineBootConfig, engineThreads, rootFen, getNodeMoves,
+    getNodeFen, updateReviewProgress, wakeReviewQueue } = ctx;
+  const controller = reviewControllerRef.current;
+  // After a crash the engine runs in its safer mode, so nothing extra is started.
+  if (!controller.active || engineBootConfig.saferBoot) return;
+  // Without this code the review runs on the main engine alone.
+  const helpers = await reviewHelpersModule.load().catch(() => null);
+  if (!helpers || !controller.active || reviewControllerRef.current !== controller) return;
+  helpers.startReviewHelpers({
+    controller,
+    policy: reviewPolicy,
+    count: helpers.reviewHelperCount(deviceProfile, controller.total, engineThreads),
+    createEngine: (signal) => helpers.createReviewHelperEngine(engineBootConfig.allowSIMD, signal),
+    positionCommand: (nodeId) => makeEnginePositionCommand(rootFen, getNodeMoves(nodeId)),
+    position: (nodeId) => ({ fen: getNodeFen(nodeId), child: reviewedChild(ctx, nodeId) }),
+    onRecorded: () => updateReviewProgress(controller.completed, controller.total),
+    onReturned: wakeReviewQueue,
+  });
 }
 
 export function finalizeReview(ctx: EngineOutputContext, { computeReviewArtifacts }: typeof ReviewArtifacts): void {

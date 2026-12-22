@@ -459,7 +459,7 @@ function App() {
     && activeAnalysisRequestRef.current === currentAnalysisRequestKeyRef.current, []);
   const currentMultiPvRef = useRef(1);
   const currentShowWdlRef = useRef(false);
-  /** Counts loads of the review's building code, so the review effect runs again once it arrives. */
+  /** Runs the review effect again: its code has loaded, or a helper engine gave a position back. */
   const [reviewCodeLoads, setReviewCodeLoads] = useState(0);
   const reviewControllerRef = useRef<ReviewController>(createReviewController());
   const reviewLineSignatureRef = useRef('');
@@ -532,9 +532,12 @@ function App() {
   }, []);
 
   const resetReviewController = useCallback(() => {
+    reviewControllerRef.current.active = false;
+    reviewControllerRef.current.stopHelpers?.();
     reviewControllerRef.current = createReviewController();
   }, []);
 
+  const wakeReviewQueue = useCallback(() => setReviewCodeLoads((count) => count + 1), []);
   const engineOutput = useLazyActions(engineOutputActionsModule, (): EngineOutputContext => ({
     t, treeNodes, activeLineNodeIds, board, sideToMove, gameResult, currentMoveIndex, getNodeFen, applyUciMove,
     setCurrentNodeEval, setNodeReviewDataBulk, reviewStatus, cancelReview, completeReview, updateReviewProgress,
@@ -544,7 +547,7 @@ function App() {
     stepPendingRef, aiSpeedRef, setPaused, setAiMoveError, pauseAiWithMoveError, candidateActiveKeyRef,
     candidateRequestKeyRef, setCandidateSearch, setDeepDiveActive, currentAnalysisRequestKeyRef,
     activeAnalysisRequestRef, analysisStageRef, drillJudgeRef, liveAnalysisPolicy, engineRecoveryTimestampsRef,
-    clearAnalysisDeepenTimer, setEngineNotice, setAnalysisEngineMode, setEngineSafetyBootLevel, restartEngine,
+    clearAnalysisDeepenTimer, setEngineNotice, setAnalysisEngineMode, setEngineSafetyBootLevel, restartEngine, wakeReviewQueue, deviceProfile, engineBootConfig, engineThreads, rootFen, getNodeMoves,
   }));
 
   const engineBootKey = `${engineRestartToken}:${engineBootConfig.variant}:${engineBootConfig.allowSIMD}:${engineBootConfig.threads}:${engineBootConfig.hashMB}`;
@@ -719,8 +722,6 @@ function App() {
 
   const handleCancelReview = useCallback(() => {
     reviewLineSignatureRef.current = '';
-    reviewControllerRef.current.active = false;
-    reviewControllerRef.current.currentNodeId = null;
     resetReviewController();
     cancelReview();
     clearQueuedSearch();
@@ -729,8 +730,6 @@ function App() {
 
   const clearCompletedReview = useCallback(() => {
     reviewLineSignatureRef.current = '';
-    reviewControllerRef.current.active = false;
-    reviewControllerRef.current.currentNodeId = null;
     resetReviewController();
     clearReviewData(reviewedLineNodeIds);
     resetReview();
@@ -982,7 +981,7 @@ function App() {
     const run = reviewRunModule.get();
     if (!run) {
       // Loaded when the review started; carry on once it arrives (this effect runs again).
-      void reviewRunModule.load().then(() => setReviewCodeLoads((count) => count + 1), () => {
+      void reviewRunModule.load().then(wakeReviewQueue, () => {
         resetReviewController();
         cancelReview(translateRef.current('app.review.stoppedLoad'));
       });
@@ -990,10 +989,12 @@ function App() {
     }
     const next = run.takeNextReviewSearch(controller, reviewPolicy);
     if (!next) {
+      // A helper engine is still searching; its result runs this effect again.
+      if (controller.helping > 0) return;
       const artifacts = reviewArtifactsModule.get();
       if (artifacts) engineOutput.finalizeReview(artifacts);
       // Loaded when the review started; finish once it arrives (this effect runs again).
-      else void reviewArtifactsModule.load().then(() => setReviewCodeLoads((count) => count + 1), () => {
+      else void reviewArtifactsModule.load().then(wakeReviewQueue, () => {
         resetReviewController();
         cancelReview(translateRef.current('app.review.stoppedLoad'));
       });
@@ -1006,7 +1007,7 @@ function App() {
     const positionCommand = makeEnginePositionCommand(rootFen, getNodeMoves(next.nodeId));
     queueSearch(positionCommand, next.goCmd, 0, makeReviewTag(next.phase, next.nodeId));
   }, [engineOutput, activeLineNodeIds, completeReview, reviewEngineSummary, setNodeReviewDataBulk, treeNodes, setAnalysisTab,
-    setMobileAnalysisTab, getNodeMoves, isReady, readySessionId, isSearchQueued, isSearching, queueSearch, reviewPolicy, reviewCompletedSteps, reviewStatus, rootFen, setOption, reviewCodeLoads, resetReviewController, cancelReview, translateRef]);
+    setMobileAnalysisTab, getNodeMoves, isReady, readySessionId, isSearchQueued, isSearching, queueSearch, reviewPolicy, reviewCompletedSteps, reviewStatus, rootFen, setOption, reviewCodeLoads, wakeReviewQueue, resetReviewController, cancelReview, translateRef]);
 
   /** `showReview`: open the Review panel. The game-over hand-off opened it already, and a reader
    * who moved to another panel while the engine got ready stays there. */
@@ -1046,7 +1047,8 @@ function App() {
     }
 
     reviewControllerRef.current = startReviewController([rootNodeId, ...activeLineNodeIds]);
-  }, [activeLineNodeIds, applyBestMoveRef, clearPvLines, clearWdl, completeReview, currentLineSignature, engineEnabled, isAiMode, isReady, resetReviewController, reviewEngineSummary, rootNodeId, setOption, startReview, stopAnalysis, treeNodes, setAnalysisTab, setMobileAnalysisTab, setMobileView]);
+    engineOutput.startReviewHelpers();
+  }, [engineOutput, activeLineNodeIds, applyBestMoveRef, clearPvLines, clearWdl, completeReview, currentLineSignature, engineEnabled, isAiMode, isReady, resetReviewController, reviewEngineSummary, rootNodeId, setOption, startReview, stopAnalysis, treeNodes, setAnalysisTab, setMobileAnalysisTab, setMobileView]);
   const startGameReview = useCallback(() => beginGameReview(true), [beginGameReview]);
 
   const clearBoardMarkers = useCallback(() => {

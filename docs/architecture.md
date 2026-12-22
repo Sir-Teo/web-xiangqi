@@ -159,6 +159,7 @@ centipawn loss is capped at 1,000 before it is averaged, so a swing to a mate
 score counts as 1,000; the annotation keeps the raw swing. The review searches the same way
 on every device (fixed depth, one thread, a table cleared per position), so a
 game gets the same grades anywhere; `utils/reviewRun.ts` orders the searches,
+`utils/reviewHelpers.ts` shares them with up to three helper engines on a desktop,
 `utils/reviewLabels.ts` adds Only move, Missed win and Slower mate, and
 `utils/reviewWhy.ts` explains each mistake. The method and every threshold are
 in [grading.md](grading.md). The reader's own mistakes and blunders become

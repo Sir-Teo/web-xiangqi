@@ -26,26 +26,43 @@ export function legalMovesForFen(fen: string): string[] {
     return moves;
 }
 
+export type QueuedReviewSearch = { nodeId: string; phase: ReviewPhase; goCmd: string; searchMoves?: string[] };
+
 /**
- * The next search, marked current, or null when the review is complete. An alternative
+ * Takes the next search off the queue, or null when none is waiting. An alternative
  * search runs straight after the position's own search.
  */
+export function takeQueuedReviewSearch(
+    controller: ReviewController,
+    policy: Pick<ReviewPolicy, 'base' | 'alternative'>,
+): QueuedReviewSearch | null {
+    const alternative = controller.alternativeQueue.shift();
+    if (alternative) {
+        const { nodeId, searchMoves } = alternative;
+        // `searchmoves` takes the rest of the line, so it goes last.
+        return { nodeId, phase: 'alternative', goCmd: `${policy.alternative.goCmd} searchmoves ${searchMoves.join(' ')}`, searchMoves };
+    }
+    const nodeId = controller.baseQueue.shift();
+    return nodeId ? { nodeId, phase: 'base', goCmd: policy.base.goCmd } : null;
+}
+
+/** Puts a search nobody finished back at the front of its queue. */
+export function returnReviewSearch(controller: ReviewController, search: QueuedReviewSearch): void {
+    if (search.phase === 'alternative') controller.alternativeQueue.unshift({ nodeId: search.nodeId, searchMoves: search.searchMoves ?? [] });
+    else controller.baseQueue.unshift(search.nodeId);
+}
+
+/** The main engine's next search, marked current, or null when none is waiting. */
 export function takeNextReviewSearch(
     controller: ReviewController,
     policy: Pick<ReviewPolicy, 'base' | 'alternative'>,
 ): { nodeId: string; phase: ReviewPhase; goCmd: string } | null {
-    const alternative = controller.alternativeQueue.shift();
-    if (alternative) {
-        controller.phase = 'alternative';
-        controller.currentNodeId = alternative.nodeId;
-        // `searchmoves` takes the rest of the line, so it goes last.
-        return { nodeId: alternative.nodeId, phase: 'alternative', goCmd: `${policy.alternative.goCmd} searchmoves ${alternative.searchMoves.join(' ')}` };
-    }
-    const nodeId = controller.baseQueue.shift();
-    if (!nodeId) return null;
-    controller.phase = 'base';
+    const next = takeQueuedReviewSearch(controller, policy);
+    if (!next) return null;
+    const { nodeId, phase, goCmd } = next;
+    controller.phase = phase;
     controller.currentNodeId = nodeId;
-    return { nodeId, phase: 'base', goCmd: policy.base.goCmd };
+    return { nodeId, phase, goCmd };
 }
 
 type ReviewSearchLine = { moves: string[]; depth: string; bounded?: boolean; multipv?: number };
@@ -71,13 +88,12 @@ export interface ReviewSearchResult {
     lines: readonly ReviewSearchLine[];
 }
 
-/** Folds one finished search into the controller. */
+/** Folds one finished search into the controller, whichever engine ran it. */
 export function recordReviewSearch(
     controller: ReviewController,
     result: ReviewSearchResult,
     policy: Pick<ReviewPolicy, 'base' | 'alternative'>,
 ): void {
-    controller.currentNodeId = null;
     controller.completed += 1;
     const score = normalizeEvalForFen(result.score, result.fen);
     const depth = result.phase === 'alternative' ? policy.alternative.depth : policy.base.depth;

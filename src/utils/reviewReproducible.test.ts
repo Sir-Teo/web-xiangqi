@@ -7,6 +7,7 @@ import { MATE_SCORE_BASE, type EvaluationScoreKind } from './engineEvalReading';
 import { makeEnginePositionCommand } from './engineTags';
 import { type ReviewTreeNodeLike } from './review';
 import { computeReviewArtifacts } from './reviewArtifacts';
+import { startReviewHelpers } from './reviewHelpers';
 import { recordReviewSearch, reviewEngineSummaryForPolicy, startReviewController, takeNextReviewSearch } from './reviewRun';
 import { START_POSITION_FEN, boardToFen, parseFenBoard, validateMoveStr, type BoardState, type Side } from './xiangqi';
 
@@ -170,6 +171,55 @@ async function reviewOnTier(input: DeviceProfileInput, allowSIMD = true) {
     return { boot, summary, annotations, alternatives: [...controller.alternatives] };
 }
 
+/** The same review with helper engines working through the queue and no main engine at all. */
+async function reviewOnHelpers(count: number) {
+    const policy = resolveReviewPolicy({ tier: 'high' });
+    const atDepth = (budget: typeof policy.base, depth: number) => ({ ...budget, depth, goCmd: budget.goCmd.replace(/\bdepth \d+/, `depth ${depth}`) });
+    const testPolicy = {
+        ...policy,
+        base: atDepth(policy.base, DEPTH),
+        alternative: atDepth(policy.alternative, DEPTH - (policy.base.depth - policy.alternative.depth)),
+    };
+    const { tree, fens, lineIds } = fixtureTree();
+    const controller = startReviewController(['root', ...lineIds]);
+    const searchesBy = new Map<number, number>();
+    let started = 0;
+    await new Promise<void>((resolve, reject) => startReviewHelpers({
+        controller, policy: testPolicy, count,
+        createEngine: async () => {
+            const engine = await bootEngine('single-simd', policy.threads, policy.hashMB);
+            const index = started++;
+            engine.addMessageListener((line) => { if (line.startsWith('bestmove')) searchesBy.set(index, (searchesBy.get(index) ?? 0) + 1); });
+            // Without a worker this core answers inside `postMessage`; a browser's answers come later.
+            const later = new Map<(line: string) => void, (line: string) => void>();
+            return {
+                postMessage: (command) => engine.postMessage(command),
+                addMessageListener: (listener) => {
+                    later.set(listener, (line) => { setImmediate(listener, line); });
+                    engine.addMessageListener(later.get(listener)!);
+                },
+                removeMessageListener: (listener) => engine.removeMessageListener(later.get(listener)!),
+                terminate: () => {},
+            };
+        },
+        positionCommand: (nodeId) => makeEnginePositionCommand(START_POSITION_FEN, lineIds.slice(0, nodeIdsBefore(lineIds, nodeId)).map((id) => tree[id].record!.uci)),
+        position: (nodeId) => {
+            const child = tree[nodeId].childrenIds[0];
+            return { fen: fens[nodeId], child: child ? { nodeId: child, uci: tree[child].record!.uci } : undefined };
+        },
+        onRecorded: () => { if (controller.completed === controller.total) resolve(); },
+        onReturned: () => reject(new Error('A helper gave up')),
+    }));
+    const reviewed = Object.fromEntries(Object.entries(tree).map(([id, node]) => [id, node.record ? {
+        ...node,
+        record: { ...node.record, ...controller.recommendations.get(id), evalScoreKind: controller.provisionalKinds.get(id) },
+    } : node]));
+    const { summary, annotations } = computeReviewArtifacts(lineIds, reviewed, controller.provisionalEvals, 0,
+        reviewEngineSummaryForPolicy({ ...testPolicy, tier: 'low' }), controller.provisionalKinds, controller);
+    controller.stopHelpers?.();
+    return { summary, annotations, alternatives: [...controller.alternatives], searchesBy };
+}
+
 function nodeIdsBefore(lineIds: string[], nodeId: string) {
     return nodeId === 'root' ? 0 : lineIds.indexOf(nodeId) + 1;
 }
@@ -188,6 +238,13 @@ describe.skipIf(!shipped)('a review on the shipped engine', () => {
         expect(report(quadDesktop)).toBe(report(phone));
         expect(report(workstation)).toBe(report(phone));
         expect(report(noSimd)).toBe(report(phone));
+
+        // Three helper engines sharing the queue finish positions in another order.
+        const { searchesBy, ...shared } = await reviewOnHelpers(3);
+        expect(searchesBy.size).toBe(3);
+        const byNode = (alternatives: typeof shared.alternatives) => [...alternatives].sort(([a], [b]) => a.localeCompare(b));
+        expect(JSON.stringify({ ...shared, alternatives: byNode(shared.alternatives) }))
+            .toBe(JSON.stringify({ summary: phone.summary, annotations: phone.annotations, alternatives: byNode(phone.alternatives) }));
         // A real game's worth of grades, not a run of identical ones.
         expect(phone.annotations).toHaveLength(GAME.length);
         expect(phone.summary.keyMoments.length).toBeGreaterThan(0);

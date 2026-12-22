@@ -26,7 +26,13 @@ export type ReviewController = {
     capped: Set<string>;
     completed: number;
     total: number;
+    /** The node the main engine is searching. */
     currentNodeId: string | null;
+    /** Searches running on helper engines (`utils/reviewHelpers.ts`); the review is not over before they are. */
+    helping: number;
+    stopHelpers?: () => void;
+    /** Offers the queue to idle helpers after a search adds to it. */
+    wakeHelpers?: () => void;
 };
 
 export function createReviewController(): ReviewController {
@@ -44,6 +50,7 @@ export function createReviewController(): ReviewController {
         completed: 0,
         total: 0,
         currentNodeId: null,
+        helping: 0,
     };
 }
 

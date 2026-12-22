@@ -12,6 +12,9 @@ export const reviewArtifactsModule = deferredModule(() => import('./reviewArtifa
 /** A review's searching: what to search next and how each result counts; loaded when a review starts. */
 export const reviewRunModule = deferredModule(() => import('./reviewRun'));
 
+/** The extra engines a review runs on a desktop; loaded when a review starts. */
+export const reviewHelpersModule = deferredModule(() => import('./reviewHelpers'));
+
 /** Reading a shared link; `main.tsx` loads it before the first render of a visit that has one. */
 export const sharedLinkPlanModule = deferredModule(() => import('./sharedLinkPlan'));
 
@@ -47,4 +50,4 @@ export const appActionsModule = deferredModule(() => import('../hooks/appActions
 /** Saving the study and deleting moves or saved studies (`useStudyStorage`, fetched after first paint). */
 export const studyStorageActionsModule = deferredModule(() => import('../hooks/studyStorageActions'));
 
-export const deferredUtilityModules = [studyStorageActionsModule, appActionsModule, engineOutputActionsModule, gameImportActionsModule, cloudReadsModule, autoSaveWorkerModule, trainingActionsModule, exportActionsModule, engineToolsActionsModule, gameExportModule, libraryActionsModule, reviewArtifactsModule, reviewRunModule, directImportModule, engineSessionModule];
+export const deferredUtilityModules = [studyStorageActionsModule, appActionsModule, engineOutputActionsModule, gameImportActionsModule, cloudReadsModule, autoSaveWorkerModule, trainingActionsModule, exportActionsModule, engineToolsActionsModule, gameExportModule, libraryActionsModule, reviewArtifactsModule, reviewRunModule, reviewHelpersModule, directImportModule, engineSessionModule];

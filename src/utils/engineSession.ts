@@ -39,7 +39,7 @@ type SearchRequest = {
 
 type WindowWithEngineQa = Window & { __WEB_XIANGQI_ENGINE_READY_TIMEOUT_MS?: number };
 
-function detectSIMDSupport(): boolean {
+export function detectSIMDSupport(): boolean {
     try {
         return WebAssembly.validate(new Uint8Array([
             0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,
@@ -65,7 +65,7 @@ function getEngineReadyTimeoutMs() {
     return ENGINE_READY_TIMEOUT_MS;
 }
 
-function getEngineAssetUrl(fileName = '') {
+export function getEngineAssetUrl(fileName = '') {
     if (typeof window === 'undefined') return `${import.meta.env.BASE_URL}${fileName}`;
     return new URL(fileName, new URL(import.meta.env.BASE_URL, window.location.href)).href;
 }
