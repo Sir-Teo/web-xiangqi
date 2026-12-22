@@ -64,8 +64,8 @@ describe('choosing a human move', () => {
             return kept / 1000;
         };
         expect(share(2)).toBeGreaterThan(0.5);
-        expect(share(2)).toBeLessThan(0.75);
-        expect(share(5)).toBeGreaterThan(0.95);
+        expect(share(2)).toBeLessThan(0.6);
+        expect(share(5)).toBeGreaterThan(0.8);
     });
 
     it('takes the engine\'s move when it has nothing to go on', () => {

@@ -210,7 +210,7 @@ cut that search short and end the review with "no evaluation"
 `src/data/humanNet.bin` (425 KB), a small network trained to guess the move a person played. One
 input says whose: a casual online player's or a master's. `utils/humanNet.ts` runs it in
 `workers/humanMoves.worker.ts`, about 60 ms a position. The first level plays from it alone; the
-others also run a shallow engine search over 12 lines and make a move less likely the more it
+others also run a shallow engine search over every move and make a move less likely the more it
 loses (`HUMAN_LEVELS` in `utils/humanOpponent.ts`). `hooks/useHumanMoves.ts` holds the search until
 the network has answered; if it cannot load, the computer plays as the engine does. The review asks
 the same network about each mistake and blunder, and says so when at least 25% of casual players

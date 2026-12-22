@@ -13,13 +13,18 @@ export interface HumanLevel extends AiSearchConfig {
     tolerance: number | null;
 }
 
-/** The engine still searches at the first level, but only so there is a move if the network has none. */
+/**
+ * The 60 lines are for every legal move, so that a blunder keeps its small chance; 12 lines left
+ * them all out. In matches of 12 to 20 games each level scored 70% to 90% or so against the one
+ * before, and each was easier than the engine at the same level. The engine still searches at the
+ * first level, but only so there is a move if the network has none.
+ */
 export const HUMAN_LEVELS: Record<Exclude<AiStrength, 6>, HumanLevel> = {
     1: { master: 0, tolerance: null, depth: 1, multiPv: 1, moveTimeMs: 250 },
-    2: { master: 0, tolerance: 600, depth: 3, multiPv: 12, moveTimeMs: 500 },
-    3: { master: 0, tolerance: 250, depth: 4, multiPv: 12, moveTimeMs: 900 },
-    4: { master: 0.5, tolerance: 120, depth: 5, multiPv: 12, moveTimeMs: 1500 },
-    5: { master: 1, tolerance: 50, depth: 7, multiPv: 12, moveTimeMs: 2500 },
+    2: { master: 0, tolerance: 1500, depth: 2, multiPv: 60, moveTimeMs: 500 },
+    3: { master: 0, tolerance: 400, depth: 3, multiPv: 60, moveTimeMs: 900 },
+    4: { master: 0.5, tolerance: 280, depth: 4, multiPv: 60, moveTimeMs: 1500 },
+    5: { master: 1, tolerance: 110, depth: 5, multiPv: 60, moveTimeMs: 2500 },
 };
 
 const PIECES = '.RNBAKCPrnbakcp';
