@@ -6,6 +6,7 @@ import type { TrainPanelProps } from './TrainPanel';
 import type { PlayOpponentCardProps } from './PlayOpponentCard';
 import type { PhoneEngineStripProps } from './Board/PhoneEngineStrip';
 import type { PuzzleRunnerProps } from './Puzzles/PuzzleRunner';
+import type { ExerciseStart } from '../hooks/useTrainingQueue';
 import type { EngineLinesStripProps } from './Panels/EngineLinesStrip';
 import type { PhoneMoveStripProps } from './Board/PhoneMoveStrip';
 import type { BoardClockProps } from './BoardClock';
@@ -24,6 +25,7 @@ const PlayCard = lazy(() => import('./PlayOpponentCard').then(module => ({ defau
 const Glyphs = lazy(() => import('./ImportedGlyphs').then(module => ({ default: module.ImportedGlyphs })));
 const Puzzle = lazy(() => import('./Puzzles/PuzzleRunner').then(module => ({ default: module.PuzzleRunner })));
 const ReturnBar = lazy(() => import('./ReturnToGame').then(module => ({ default: module.ReturnToGame })));
+const Opening = lazy(() => import('./Openings/OpeningRunner').then(module => ({ default: module.OpeningRunner })));
 const Clock = lazy(() => import('./BoardClock').then(module => ({ default: module.BoardClock })));
 const PhoneStrip = lazy(() => import('./Board/PhoneEngineStrip').then(module => ({ default: module.PhoneEngineStrip })));
 const LinesStrip = lazy(() => import('./Panels/EngineLinesStrip').then(module => ({ default: module.EngineLinesStrip })));
@@ -44,8 +46,11 @@ export function DeferredEnginePanel(props: EnginePanelProps) {
 export function DeferredTrainPanel(props: TrainPanelProps) {
   return <LazyPanelBoundary><Suspense fallback={<p role="status">…</p>}><Train {...props} /></Suspense></LazyPanelBoundary>;
 }
-export function DeferredPuzzleRunner(props: PuzzleRunnerProps) {
-  return <LazyPanelBoundary><Suspense fallback={null}><Puzzle {...props} /></Suspense></LazyPanelBoundary>;
+export type ExerciseRunnerProps = Omit<PuzzleRunnerProps, 'puzzle' | 'onStart'> & { exercise: ExerciseStart; onStart: (exercise: ExerciseStart) => void };
+export function DeferredExerciseRunner({ exercise, ...props }: ExerciseRunnerProps) {
+  return <LazyPanelBoundary><Suspense fallback={null}>
+    {'kind' in exercise ? <Opening opening={exercise} {...props} /> : <Puzzle puzzle={exercise} {...props} />}
+  </Suspense></LazyPanelBoundary>;
 }
 export function DeferredReturnToGame(props: { onReturn: () => void }) {
   return <LazyPanelBoundary><Suspense fallback={null}><ReturnBar {...props} /></Suspense></LazyPanelBoundary>;

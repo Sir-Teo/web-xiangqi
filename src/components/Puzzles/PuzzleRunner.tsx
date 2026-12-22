@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MoveTreeNode } from '../../hooks/useXiangqi';
 import { useI18n } from '../../i18n/react';
+import { linePath, samePosition } from '../../utils/exerciseLine';
 import { readStoredPreferences } from '../../utils/preferences';
 import { currentStreak } from '../../utils/puzzleProgress';
 import { localDateKey, mateLength, nextPuzzle, positionAfter, readPuzzleLine } from '../../utils/puzzles';
@@ -41,21 +42,6 @@ interface Session {
 const fresh = (puzzle: PuzzleStart): Session => ({
     puzzle, slips: 0, hinted: false, hint: null, revealed: false, finished: null, clean: true, wrong: null, unplayable: false, streak: null,
 });
-
-const samePosition = (a: string, b: string) => a.split(' ').slice(0, 2).join(' ') === b.split(' ').slice(0, 2).join(' ');
-
-/** The moves from the root to `nodeId`, with their node ids. */
-function linePath(treeNodes: Record<string, MoveTreeNode>, nodeId: string) {
-    const ids: string[] = [];
-    const moves: string[] = [];
-    let id: string | null = nodeId;
-    while (id && treeNodes[id]?.record && ids.length < 4_000) {
-        ids.push(id);
-        moves.push(treeNodes[id].record!.uci);
-        id = treeNodes[id].parentId;
-    }
-    return { ids: ids.reverse(), moves: moves.reverse(), rootId: id ?? nodeId };
-}
 
 /**
  * The puzzle on the board: watches the moves played from the puzzle's start, plays the

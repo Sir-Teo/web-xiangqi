@@ -281,6 +281,8 @@ export const library = {
     'library.trainingMistakesMany': '{count} saved mistakes',
     'library.trainingPuzzlesOne': '{count} puzzle record',
     'library.trainingPuzzlesMany': '{count} puzzle records',
+    'library.trainingOpeningsOne': '{count} opening move',
+    'library.trainingOpeningsMany': '{count} opening moves',
     'library.trainingBoth': '{first} and {second}',
     'library.trainingAdded': 'Added {records}.',
     'library.trainingAlsoAdds': 'Also adds {records}.',

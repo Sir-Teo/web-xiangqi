@@ -2243,6 +2243,9 @@ function App() {
       <div className="main-container" data-mobile-tab={isMobile || isTwoColumn ? mobileAnalysisTab : undefined}>
         <div className="main-workspace">
         <LeftPanel
+          rootFen={rootFen}
+          currentLineMoves={currentLineMoves}
+          playedSide={playedSide}
           startLeftResize={startLeftResize}
           leftWidth={leftWidth}
           setLeftWidth={setLeftWidth}
@@ -2429,13 +2432,10 @@ function App() {
           drillIsLast={drillIsLast}
           showPhoneEngineStrip={showPhoneEngineStrip}
           drillAsking={drillAsking}
-          puzzleRunner={puzzle ? {
-            puzzle,
-            props: {
-              rootFen, currentNodeId, treeNodes, onPlay: applyUciMoveAtNode, onJump: jumpToNode, onStart: startPuzzle,
-              onClose: () => { setPuzzle(null); setDismissedGameOverKey(gameOverKey); leaveExercise(); },
-              onReplaced: () => setPuzzle(null),
-            },
+          exerciseRunner={puzzle ? {
+            exercise: puzzle, rootFen, currentNodeId, treeNodes, onPlay: applyUciMoveAtNode, onJump: jumpToNode, onStart: startPuzzle,
+            onClose: () => { setPuzzle(null); setDismissedGameOverKey(gameOverKey); leaveExercise(); },
+            onReplaced: () => setPuzzle(null),
           } : null}
           onDiscardCard={drill?.source === 'queue' ? discardPuzzleCard : null}
           onLeaveExercise={parked?.asGame && !puzzle && !drill ? leaveExercise : null}

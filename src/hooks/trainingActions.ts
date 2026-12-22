@@ -1,5 +1,4 @@
 /** Starting and grading Train-tab sessions (saved mistakes, puzzles, endgames); bound by `useTrainingQueue`. */
-import type { PuzzleStart } from '../components/Puzzles/puzzleStore';
 import { dueMistakes, type MistakeCard } from '../utils/mistakeQueue';
 import { gradeMistake, replaceCard } from '../utils/mistakeGrading';
 import type { ClassicEndgame } from '../utils/classicEndgames';
@@ -10,7 +9,7 @@ import type { PlayedSide } from '../utils/playerSide';
 import { fileReviewMistakes } from '../utils/mistakeFiling';
 import type { GameMode } from '../utils/gameModes';
 import { isWorthAutoSaving } from '../utils/autoSave';
-import type { ParkedGame, TrainingQueueContext } from './useTrainingQueue';
+import type { ExerciseStart, ParkedGame, TrainingQueueContext } from './useTrainingQueue';
 
 /**
  * Puts an exercise on the board. The first one of a sitting parks the reader's game, which
@@ -142,7 +141,7 @@ function askNextCard(ctx: TrainingQueueContext, drill: MistakeDrillState, sessio
   setDrill({ ...drill, attempt: null, verdict: null, found: session.found, finished: true });
 }
 
-export function startPuzzle(ctx: TrainingQueueContext, next: PuzzleStart) {
+export function startPuzzle(ctx: TrainingQueueContext, next: ExerciseStart) {
   const { setOrientation, setEngineRequested, setMobileView, setPuzzle } = ctx;
   if (!loadExercise(ctx, next.fen, 'PvP')) return;
   // Loading the position ends any drill; the engine would give the answer away.

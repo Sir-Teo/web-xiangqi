@@ -1,0 +1,82 @@
+/* ── Openings: the Train tab's repertoire ── */
+.train-opening-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.5rem;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.train-opening-add select {
+  flex: 1 1 9rem;
+  min-width: 0;
+  max-width: 100%;
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 0.3rem 0.55rem;
+  font: inherit;
+  color: var(--text-primary);
+}
+
+.train-opening-sides {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.train-opening-sides .chip-btn[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
+
+.train-opening-lines,
+.train-opening-report {
+  width: 100%;
+  font-size: 0.78rem;
+}
+
+.train-opening-lines summary {
+  cursor: pointer;
+  padding: 0.25rem 0;
+}
+
+.train-opening-lines ul,
+.train-opening-report ul {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.3rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.train-opening-lines li,
+.train-opening-report li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.train-opening-lines small {
+  color: var(--text-tertiary);
+}
+
+.train-opening-report h4 {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.train-opening-lines .chip-btn,
+.train-opening-report .chip-btn {
+  flex: 0 0 auto;
+}
+
+@media (pointer: coarse) {
+  .train-opening-lines summary {
+    min-height: 44px;
+    align-content: center;
+  }
+}

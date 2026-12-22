@@ -15,7 +15,9 @@ import type { MistakeCard } from '../../utils/mistakeQueue';
 import type { ComponentProps, Dispatch, KeyboardEvent, MutableRefObject, PointerEvent, SetStateAction } from 'react';
 import { initialPanelWidth, PANEL_MAX_WIDTH } from '../../utils/panelWidth';
 import { IconBarChart, IconLibrary, IconTarget, IconSkipBack, IconChevronLeft, IconChevronRight, IconSkipForward } from '../icons';
-import type { PuzzleStart } from '../Puzzles/puzzleStore';
+import type { ExerciseStart } from '../../hooks/useTrainingQueue';
+import type { PlayedSide } from '../../utils/playerSide';
+import { START_POSITION_FEN } from '../../utils/xiangqi';
 import { DeferredTrainPanel, DeferredPlayOpponentCard, DeferredEvalGraph as EvalGraph, DeferredOpeningBookCards, DeferredLibraryExplorerCards } from '../DeferredAnalysisPanels';
 import { WdlBar } from '../Panels/WdlBar';
 import { LazyPanelBoundary } from '../LazyPanelBoundary';
@@ -66,7 +68,7 @@ export interface LeftPanelProps {
   queueClock: number;
   startPuzzleSession: () => void;
   playClassicEndgame: (endgame: ClassicEndgame) => void;
-  startPuzzle: (puzzle: PuzzleStart) => void;
+  startPuzzle: (exercise: ExerciseStart) => void;
   playerSide: "red" | "black";
   aiStrength: AiStrength;
   isAiTurn: boolean;
@@ -113,6 +115,9 @@ export interface LeftPanelProps {
   libraryPositionReport: LibraryPositionReport;
   openLibraryPanel: () => void;
   savedGames: SavedGame[];
+  rootFen: string;
+  currentLineMoves: string[];
+  playedSide: PlayedSide | null;
   handleLoadGame: (game: SavedGame, initialPly?: number, openPrimaryLine?: boolean, selectedMoves?: string[], selectedPath?: number[]) => boolean;
   setAnalysisTab: Dispatch<SetStateAction<"tree" | "review" | "engine">>;
   setMobileAnalysisTab: Dispatch<SetStateAction<"graph" | "library" | "train" | "review" | "engine" | "moves">>;
@@ -230,6 +235,9 @@ export function LeftPanel({
   libraryPositionReport,
   openLibraryPanel,
   savedGames,
+  rootFen,
+  currentLineMoves,
+  playedSide,
   handleLoadGame,
   setAnalysisTab,
   setMobileAnalysisTab,
@@ -351,6 +359,7 @@ export function LeftPanel({
                 onPractise={startPuzzleSession}
                 onPlayEndgame={playClassicEndgame}
                 onStartPuzzle={startPuzzle}
+                openings={{ savedGames, boardMoves: rootFen === START_POSITION_FEN ? currentLineMoves : null, playedSide, onStart: startPuzzle }}
               />
             ) : leftPanelTab === 'graph' && focusedPlay ? (
               <DeferredPlayOpponentCard

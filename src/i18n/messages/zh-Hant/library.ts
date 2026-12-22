@@ -280,6 +280,8 @@ export const library: AreaTranslation<typeof source> = {
     'library.trainingMistakesMany': '{count} 個已儲存的失誤',
     'library.trainingPuzzlesOne': '{count} 筆習題紀錄',
     'library.trainingPuzzlesMany': '{count} 筆習題紀錄',
+    'library.trainingOpeningsOne': '{count} 著開局著法',
+    'library.trainingOpeningsMany': '{count} 著開局著法',
     'library.trainingBoth': '{first}和{second}',
     'library.trainingAdded': '已加入{records}。',
     'library.trainingAlsoAdds': '還會加入{records}。',

@@ -206,7 +206,7 @@ export function renameGame(id: string, label: string): boolean {
 }
 
 /** Room in a backup for fields beside `games` (the Train tab's records: utils/trainingBackup). */
-export const MAX_BACKUP_EXTRAS_LENGTH = 500_000;
+export const MAX_BACKUP_EXTRAS_LENGTH = 1_000_000;
 
 /** Versioned, portable backup. Recovery downloads use LibraryState.raw instead. */
 export function exportLibraryBackup(extras: Record<string, unknown> = {}): string | null {

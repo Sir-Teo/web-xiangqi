@@ -3,6 +3,7 @@ import type { Translate } from '../i18n/core';
 import { useI18n } from '../i18n/react';
 import { PuzzleSection } from './Puzzles/PuzzleSection';
 import type { PuzzleStart } from './Puzzles/puzzleStore';
+import { OpeningSection, type OpeningSectionProps } from './Openings/OpeningSection';
 import '../i18n/messages/en/train';
 
 export interface TrainPanelProps {
@@ -17,6 +18,8 @@ export interface TrainPanelProps {
     onPlayEndgame: (endgame: ClassicEndgame) => void;
     /** Opens a puzzle on the board (components/Puzzles/PuzzleRunner). */
     onStartPuzzle?: (puzzle: PuzzleStart) => void;
+    /** The repertoire (components/Openings); absent where there is no board to play it on. */
+    openings?: Omit<OpeningSectionProps, 'now'>;
 }
 
 function formatWait(ms: number, t: Translate): string {
@@ -29,9 +32,9 @@ function formatWait(ms: number, t: Translate): string {
 
 /**
  * Practice tab: puzzles and the daily puzzle (utils/puzzles), reviewed mistakes on a spaced
- * schedule (utils/mistakeQueue) and classic endgames against the engine (utils/classicEndgames).
+ * schedule (utils/mistakeQueue), the opening repertoire (utils/repertoire) and classic endgames against the engine (utils/classicEndgames).
  */
-export function TrainPanel({ dueCount, totalCount, nextDueAt, now, saveFailed = false, onPractise, onPlayEndgame, onStartPuzzle }: TrainPanelProps) {
+export function TrainPanel({ dueCount, totalCount, nextDueAt, now, saveFailed = false, onPractise, onPlayEndgame, onStartPuzzle, openings }: TrainPanelProps) {
     const { t, locale, endgame: endgameText } = useI18n();
     const chinese = locale === 'zh-Hans' || locale === 'zh-Hant';
     return (
@@ -58,6 +61,7 @@ export function TrainPanel({ dueCount, totalCount, nextDueAt, now, saveFailed = 
                     {dueCount > 0 ? t('train.practise', { count: dueCount }) : t('train.nothingDue')}
                 </button>
             </section>
+            {openings ? <OpeningSection now={now} {...openings} /> : null}
             <section className="train-section" aria-labelledby="train-endgames-heading">
                 <h3 id="train-endgames-heading">{t('train.endgames')}</h3>
                 <p className="train-copy">{t('train.endgamesIntro')}</p>

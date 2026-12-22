@@ -4,6 +4,7 @@ import { trainingActionsModule } from '../utils/lazyModules';
 import { useLazyActions } from './useLazyActions';
 import type { MistakeDrillState } from '../utils/appUiTypes';
 import type { PuzzleStart } from '../components/Puzzles/puzzleStore';
+import type { OpeningStart } from '../components/Openings/repertoireStore';
 import type { GameMode } from '../utils/gameModes';
 import { useMistakeQueue } from './useMistakeQueue';
 import { dueMistakes, nextDueAt, type MistakeCard } from '../utils/mistakeQueue';
@@ -36,6 +37,9 @@ export interface ParkedGame {
   /** The exercise is a whole game (a classic endgame), so the way back needs its own button. */
   asGame: boolean;
 }
+
+/** What a runner beside the board is asking: a puzzle or a line of the repertoire. */
+export type ExerciseStart = PuzzleStart | OpeningStart;
 
 export interface TrainingQueueDeps {
   /** What to put back after an exercise, and how. */
@@ -76,8 +80,8 @@ export interface TrainingQueueDeps {
 export interface TrainingQueueContext extends TrainingQueueDeps {
   mistakeCards: MistakeCard[];
   updateMistakeQueue: ReturnType<typeof useMistakeQueue>['update'];
-  puzzle: PuzzleStart | null;
-  setPuzzle: React.Dispatch<React.SetStateAction<PuzzleStart | null>>;
+  puzzle: ExerciseStart | null;
+  setPuzzle: React.Dispatch<React.SetStateAction<ExerciseStart | null>>;
   parkedRef: React.MutableRefObject<ParkedGame | null>;
   setParked: React.Dispatch<React.SetStateAction<ParkedGame | null>>;
   /** Set while an exercise puts its own position on the board. */
@@ -117,7 +121,7 @@ export function useTrainingQueue(deps: TrainingQueueDeps) {
     }
   }, [drill, mistakeCards, puzzleSession, rootFen, setDrill, setPuzzleSession]);
   // --- Puzzles (components/Puzzles): the Train tab opens one; PuzzleRunner drives the board. ---
-  const [puzzle, setPuzzle] = useState<PuzzleStart | null>(null);
+  const [puzzle, setPuzzle] = useState<ExerciseStart | null>(null);
   // --- end puzzles ---
   const [parked, setParked] = useState<ParkedGame | null>(null);
   const parkedRef = useRef<ParkedGame | null>(null);

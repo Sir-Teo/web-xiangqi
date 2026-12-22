@@ -23,9 +23,10 @@ function describeTraining(counts: TrainingRestoreCounts | undefined, added: bool
   const parts = [
     counts.mistakes ? countText(t, counts.mistakes, 'library.trainingMistakesOne', 'library.trainingMistakesMany') : '',
     counts.puzzles ? countText(t, counts.puzzles, 'library.trainingPuzzlesOne', 'library.trainingPuzzlesMany') : '',
+    counts.openings ? countText(t, counts.openings, 'library.trainingOpeningsOne', 'library.trainingOpeningsMany') : '',
   ].filter(Boolean);
   if (!parts.length) return '';
-  const list = parts.length === 2 ? t('library.trainingBoth', { first: parts[0], second: parts[1] }) : parts[0];
+  const list = parts.reduce((first, second) => t('library.trainingBoth', { first, second }));
   return t(added ? 'library.trainingAdded' : 'library.trainingAlsoAdds', { records: list });
 }
 
@@ -218,8 +219,8 @@ export function LibraryTransfer({ state, onChange }: { state: LibraryState; onCh
             </fieldset>)}
             {pending.preview.error && <p role="alert">{pending.preview.error}</p>}
             <div className="lib-transfer-actions">
-              <button type="button" disabled={restoring || state.mutationBlocked || (pending.preview.added === 0 && !pending.preview.conflicts?.length && !pending.training.mistakes && !pending.training.puzzles) || Boolean(pending.preview.error)} onClick={restore}>
-                {pending.preview.added === 0 && !pending.preview.conflicts?.length && (pending.training.mistakes || pending.training.puzzles)
+              <button type="button" disabled={restoring || state.mutationBlocked || (pending.preview.added === 0 && !pending.preview.conflicts?.length && !pending.training.mistakes && !pending.training.puzzles && !pending.training.openings) || Boolean(pending.preview.error)} onClick={restore}>
+                {pending.preview.added === 0 && !pending.preview.conflicts?.length && (pending.training.mistakes || pending.training.puzzles || pending.training.openings)
                   ? t('library.restoreTraining')
                   : t('library.restoreButton', { games: gameCountText(pending.preview.added, t) })}
               </button>

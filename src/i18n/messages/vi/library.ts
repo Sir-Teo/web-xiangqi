@@ -280,6 +280,8 @@ export const library: AreaTranslation<typeof source> = {
     'library.trainingMistakesMany': '{count} sai lầm đã lưu',
     'library.trainingPuzzlesOne': '{count} bản ghi bài tập',
     'library.trainingPuzzlesMany': '{count} bản ghi bài tập',
+    'library.trainingOpeningsOne': '{count} nước khai cuộc',
+    'library.trainingOpeningsMany': '{count} nước khai cuộc',
     'library.trainingBoth': '{first} và {second}',
     'library.trainingAdded': 'Đã thêm {records}.',
     'library.trainingAlsoAdds': 'Cũng thêm {records}.',

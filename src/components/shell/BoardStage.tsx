@@ -12,12 +12,11 @@ import type { BoardState } from '../../utils/xiangqi';
 import type { BoardOrientation } from '../Board/Board';
 import type { Side } from '../../utils/xiangqi';
 import { pieceLabel } from '../../utils/pieceStyle';
-import type { ComponentProps, Dispatch, MouseEvent, MutableRefObject, ReactNode, RefObject, SetStateAction } from 'react';
+import type { Dispatch, MouseEvent, MutableRefObject, ReactNode, RefObject, SetStateAction } from 'react';
 import { IconRefresh, IconLibrary, IconPlay, IconPause, IconMore, IconSkipBack, IconBot, IconChevronLeft, IconChevronRight, IconSkipForward } from '../icons';
 import { isComposingKey } from '../../utils/keyboard';
 import { LazyBoardActionMenu as BoardActionMenu } from '../LazyComponents';
-import { DeferredBoardClock, DeferredPhoneMoveStrip, DeferredPuzzleRunner, DeferredReturnToGame } from '../DeferredAnalysisPanels';
-import type { PuzzleStart } from '../Puzzles/puzzleStore';
+import { DeferredBoardClock, DeferredExerciseRunner, DeferredPhoneMoveStrip, DeferredReturnToGame, type ExerciseRunnerProps } from '../DeferredAnalysisPanels';
 import type { GameClockView } from '../../hooks/useGameClock';
 import { formatMaterialValue, formatCapturedTrayLabel } from '../../utils/material';
 import type { MessageKey } from '../../i18n/core';
@@ -140,8 +139,8 @@ export interface BoardStageProps {
   drillIsLast: boolean;
   showPhoneEngineStrip: boolean;
   drillAsking: boolean;
-  /** The puzzle being solved, from the Train tab; its runner drives the board. */
-  puzzleRunner: { puzzle: PuzzleStart; props: Omit<ComponentProps<typeof DeferredPuzzleRunner>, 'puzzle'> } | null;
+  /** The puzzle or opening line being asked, from the Train tab; its runner drives the board. */
+  exerciseRunner: ExerciseRunnerProps | null;
   /** Set while an endgame has the board and the reader's own game waits. */
   onLeaveExercise: (() => void) | null;
   /** Set in a drill over saved mistakes: takes the card out of the queue. */
@@ -279,7 +278,7 @@ export function BoardStage({
   drillIsLast,
   showPhoneEngineStrip,
   drillAsking,
-  puzzleRunner,
+  exerciseRunner,
   onLeaveExercise,
   onDiscardCard,
   handlePlayPvLine,
@@ -448,7 +447,7 @@ export function BoardStage({
         ) : null}
         {isMobile && beginnerGuide}
         <div className="mobile-board-center">
-          <div className={`board-workspace${drill || puzzleRunner || onLeaveExercise ? ' board-workspace-drill' : ''}${isMobile && aiPlayActive && hintText ? ' board-workspace-hint' : ''}`}>
+          <div className={`board-workspace${drill || exerciseRunner || onLeaveExercise ? ' board-workspace-drill' : ''}${isMobile && aiPlayActive && hintText ? ' board-workspace-hint' : ''}`}>
             <div className="board-wrap" data-clocked={gameClock ? 'true' : undefined}>
               {/* Positioned against .board-wrap, which stays board-shaped, so the bar is board-height. */}
               {showEvalBar ? (
@@ -561,7 +560,7 @@ export function BoardStage({
               </div>
             ) : null}
 
-            {puzzleRunner ? <DeferredPuzzleRunner puzzle={puzzleRunner.puzzle} {...puzzleRunner.props} /> : null}
+            {exerciseRunner ? <DeferredExerciseRunner {...exerciseRunner} /> : null}
 
             {onLeaveExercise ? <DeferredReturnToGame onReturn={onLeaveExercise} /> : null}
 
