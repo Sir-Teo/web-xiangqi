@@ -5878,14 +5878,14 @@ async function assertPanelTabAccessibility(page) {
     mobileUpdated.boardCurrent !== "" ||
     mobileUpdated.analysisCurrent !== "page" ||
     mobileUpdated.tablist !== "tablist" ||
-    // Moves, Review, Engine, Graph, Library and Train.
-    mobileUpdated.tabCount !== 6 ||
+    // Moves, Review, Engine, Graph and Library; Train is a main tab.
+    mobileUpdated.tabCount !== 5 ||
     mobileUpdated.movesSelected !== "false" ||
     mobileUpdated.reviewControls !== "right-analysis-content" ||
     mobileUpdated.engineControls !== "right-analysis-content" ||
     mobileUpdated.librarySelected !== "true" ||
     mobileUpdated.libraryControls !== "left-panel-content" ||
-    mobileUpdated.exposedTabs !== 6 ||
+    mobileUpdated.exposedTabs !== 5 ||
     mobileUpdated.overflowX > 2
   ) {
     throw new Error(`Mobile panel tabs are not exposed accessibly: ${JSON.stringify(mobileUpdated)}`);
