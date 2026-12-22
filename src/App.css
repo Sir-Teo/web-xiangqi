@@ -2641,11 +2641,23 @@ summary:active {
 
 .letter-pieces-check {
   flex-shrink: 0;
-  visibility: hidden;
 }
 
-.letter-pieces-toggle[aria-pressed="true"] .letter-pieces-check {
-  visibility: visible;
+.letter-pieces-toggle:not([aria-pressed="true"]) .letter-pieces-check {
+  display: none;
+}
+
+/* A phone's first-move guide is one closed row; it is held while its code loads so the board stays put. */
+.beginner-guide-loading {
+  box-sizing: border-box;
+  height: 46px;
+}
+
+@media (max-width: 900px),
+       (max-width: 960px) and (max-height: 500px) and (pointer: coarse) {
+  [data-mobile-view="board"] .board-stage:has(> :is(.beginner-guide, .beginner-guide-loading)) {
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
 }
 
 .chip-btn-primary {
@@ -2756,6 +2768,33 @@ summary:active {
   font-size: 0.72rem;
   line-height: 1.45;
   max-width: 22rem;
+}
+
+.review-your-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.6rem;
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+}
+
+.review-your-side > div {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.review-your-side > small {
+  flex: 1 1 100%;
+  color: var(--text-tertiary);
+  font-size: 0.7rem;
+}
+
+.review-your-side-ask {
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
 }
 
 /* Wraps so the third action is not clipped at the default panel width. */
@@ -7471,8 +7510,9 @@ summary:active {
 
   .position-dock > .position-stat-selection {
     /* The one long card takes the slack on one line; its full text is in the title. */
-    flex: 1 1 9rem !important;
+    flex: 1 1 13.5rem !important;
     min-width: 0;
+    overflow: hidden;
   }
 
   .position-dock > .position-stat > span {
@@ -7541,8 +7581,9 @@ summary:active {
   }
 
   .position-dock > .position-stat.position-stat-opening {
+    /* A small basis keeps the dock on one line, so naming an opening does not resize the board. */
     display: flex;
-    flex: 0 1 auto;
+    flex: 1 1 9rem;
     min-width: 0;
     max-width: 24rem;
   }
@@ -7580,6 +7621,20 @@ summary:active {
   .bottom .game-controls {
     flex: 100 1 8rem;
     max-width: max-content;
+  }
+
+  /* Accuracy and the buttons stay; each figure after them shows whole or not at all. The label and the
+     Review tab have them all. */
+  .bottom .review-summary {
+    flex: 0 1 auto;
+    min-width: 12rem;
+    max-height: calc(24px + 0.24rem + 2px);
+    overflow: hidden;
+    align-content: flex-start;
+  }
+
+  .bottom .review-summary > span {
+    order: 1;
   }
 
   /* Playback stays at the end of the line, as when the commands took the spare room. */

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { MISTAKE_QUEUE_STORAGE_KEY, addMistakes, type MistakeCard, type NewMistake } from '../utils/mistakeQueue';
+import { MISTAKE_QUEUE_STORAGE_KEY, type MistakeCard } from '../utils/mistakeQueue';
+import { addMistakes, type NewMistake } from '../utils/mistakeFiling';
 import { START_POSITION_FEN } from '../utils/xiangqi';
 
 /** One component's worth of React: state lives in cells by call order, effects run once. */

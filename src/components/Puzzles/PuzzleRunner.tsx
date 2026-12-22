@@ -20,6 +20,8 @@ export interface PuzzleRunnerProps {
     onJump: (nodeId: string) => void;
     onStart: (puzzle: PuzzleStart) => void;
     onClose: () => void;
+    /** Another position took the board. */
+    onReplaced: () => void;
 }
 
 interface Session {
@@ -60,7 +62,7 @@ function linePath(treeNodes: Record<string, MoveTreeNode>, nodeId: string) {
  * defender's replies, sends a wrong move back, and records the result (components/Puzzles/
  * puzzleStore). Rendered beside the board while a puzzle is open.
  */
-export function PuzzleRunner({ puzzle, rootFen, currentNodeId, treeNodes, onPlay, onJump, onStart, onClose }: PuzzleRunnerProps) {
+export function PuzzleRunner({ puzzle, rootFen, currentNodeId, treeNodes, onPlay, onJump, onStart, onClose, onReplaced }: PuzzleRunnerProps) {
     const { t, locale } = useI18n();
     const [session, setSession] = useState(() => fresh(puzzle));
     const current = session.puzzle === puzzle ? session : fresh(puzzle);
@@ -78,8 +80,8 @@ export function PuzzleRunner({ puzzle, rootFen, currentNodeId, treeNodes, onPlay
 
     // Another position was loaded: the puzzle is over.
     useEffect(() => {
-        if (!onTrack) onClose();
-    }, [onClose, onTrack]);
+        if (!onTrack) onReplaced();
+    }, [onReplaced, onTrack]);
 
     // The defender answers, and a shown solution plays itself out.
     const nextStep = state.kind === 'on-track' ? state.step : -1;

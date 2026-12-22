@@ -67,6 +67,8 @@ export const train = {
     'train.puzzle.piece.P': 'soldier',
     'train.puzzle.piece.unknown': 'piece',
     // Moved from the core catalogue: only this area's lazily loaded screens use them.
+    'train.waiting': 'Your own game is waiting.',
+    'train.backToGame': 'Back to your game',
     'train.mistakes': 'Your mistakes',
     'train.empty': 'Review a game and its mistakes and blunders land here. Each comes back until you find the better move: soon if you miss it, a day, then three, then a week later as you keep finding it.',
     'train.saveFailed': 'Could not save your mistakes: browser storage is full or blocked. The ones already saved are kept.',

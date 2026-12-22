@@ -1,5 +1,5 @@
 const path = require("path");
-const { loadPikafishNode } = require("./load-pikafish-node.cjs");
+const { engineDir, loadPikafishNode } = require("./load-pikafish-node.cjs");
 
 async function waitFor(engine, lines, predicate, timeoutMs, label) {
   for (const line of lines) {
@@ -30,7 +30,7 @@ async function waitFor(engine, lines, predicate, timeoutMs, label) {
 
 async function main() {
   const variant = (process.argv[2] || process.env.PIKAFISH_VARIANT || "threaded").trim();
-  const distDir = path.resolve(__dirname, "..", "dist");
+  const distDir = engineDir();
   const pikafish = loadPikafishNode(distDir, variant, "pikafish-smoke");
 
   const engine = await pikafish.createPikafish({

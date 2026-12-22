@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
 import { trainingActionsModule } from '../utils/lazyModules';
 import { useLazyActions } from './useLazyActions';
@@ -6,17 +6,50 @@ import type { MistakeDrillState } from '../utils/appUiTypes';
 import type { PuzzleStart } from '../components/Puzzles/puzzleStore';
 import type { GameMode } from '../utils/gameModes';
 import { useMistakeQueue } from './useMistakeQueue';
-import { addMistakes, dueMistakes, nextDueAt, type MistakeCard, type NewMistake } from '../utils/mistakeQueue';
+import { dueMistakes, nextDueAt, type MistakeCard } from '../utils/mistakeQueue';
+import type { PlayedSide } from '../utils/playerSide';
 import type { BoardOrientation } from '../components/Board/Board';
 import { isSideTabShown } from '../utils/layoutMode';
 import type { I18n } from '../i18n/react';
 import type { Translate } from '../i18n/core';
-import type { MoveTreeNode } from './useXiangqi';
+import type { GameOnBoard, MoveTreeNode } from './useXiangqi';
+import type { RecoveryHold } from './useAutoSaveRecovery';
+import type { SavedGame } from '../utils/savedGameFormat';
+import type { WorkspaceMode } from '../utils/appUiTypes';
 import type { ReviewStatus } from './useGameReview';
 import type { ReviewSummary } from '../utils/review';
 import type { LayoutMode } from '../utils/layoutMode';
 
+/** The reader's game, waiting while an exercise has the board; `leaveExercise` puts it back. */
+export interface ParkedGame {
+  game: GameOnBoard;
+  gameMode: GameMode;
+  workspaceMode: WorkspaceMode;
+  orientation: BoardOrientation;
+  engineRequested: boolean;
+  mobileView: "board" | "analysis";
+  loadedSavedStudy: SavedGame | null;
+  reviewSummary: ReviewSummary | null;
+  reviewedLineNodeIds: string[];
+  dismissedGameOverKey: string | null;
+  clock: unknown;
+  /** The exercise is a whole game (a classic endgame), so the way back needs its own button. */
+  asGame: boolean;
+}
+
 export interface TrainingQueueDeps {
+  /** What to put back after an exercise, and how. */
+  parking: Omit<ParkedGame, 'game' | 'clock' | 'asGame' | 'gameMode' | 'reviewSummary'> & {
+    captureGame: () => GameOnBoard;
+    restoreGame: (game: GameOnBoard) => void;
+    recoveryHoldRef: React.MutableRefObject<RecoveryHold>;
+    /** Applies everything but the moves themselves. */
+    applyParked: (parked: ParkedGame) => void;
+  };
+  gameIdentity: object;
+  /** The side the reader played, null until known (`usePlayedSide`). */
+  playedSide: PlayedSide | null;
+  rememberPlayedSide: (side: PlayedSide) => void;
   i18n: I18n;
   t: Translate;
   setOrientation: React.Dispatch<React.SetStateAction<BoardOrientation>>;
@@ -45,6 +78,10 @@ export interface TrainingQueueContext extends TrainingQueueDeps {
   updateMistakeQueue: ReturnType<typeof useMistakeQueue>['update'];
   puzzle: PuzzleStart | null;
   setPuzzle: React.Dispatch<React.SetStateAction<PuzzleStart | null>>;
+  parkedRef: React.MutableRefObject<ParkedGame | null>;
+  setParked: React.Dispatch<React.SetStateAction<ParkedGame | null>>;
+  /** Set while an exercise puts its own position on the board. */
+  exerciseLoadRef: React.MutableRefObject<boolean>;
 }
 
 /**
@@ -52,7 +89,7 @@ export interface TrainingQueueContext extends TrainingQueueDeps {
  * through the drill banner), puzzles and the classic endgames.
  */
 export function useTrainingQueue(deps: TrainingQueueDeps) {
-  const { i18n, t, gameMode, leftPanelTab, treeNodes, rootFen, getNodeFen, reviewStatus, reviewSummary, sideTabState,
+  const { playedSide, rememberPlayedSide, leftPanelTab, rootFen, reviewStatus, sideTabState,
     setDrill, setPuzzleSession, drill, puzzleSession } = deps;
   /**
    * Saved mistakes (utils/mistakeQueue): fed by finished reviews, drawn by the Train tab,
@@ -69,32 +106,6 @@ export function useTrainingQueue(deps: TrainingQueueDeps) {
   }, [trainVisible]);
   const dueMistakeCount = useMemo(() => dueMistakes(mistakeCards, queueClock).length, [mistakeCards, queueClock]);
   const nextMistakeDueAt = useMemo(() => nextDueAt(mistakeCards), [mistakeCards]);
-  const previousReviewStatusRef = useRef(reviewStatus);
-  useEffect(() => {
-    const previous = previousReviewStatusRef.current;
-    previousReviewStatusRef.current = reviewStatus;
-    // Only a review that just ran adds cards; reopening a saved one does not.
-    if (previous !== 'running' || reviewStatus !== 'done' || !reviewSummary || gameMode === 'AIvAI') return;
-    const humanSide = gameMode === 'PvAI-Black' ? 'red' : gameMode === 'PvAI-Red' ? 'black' : null;
-    const reviewedOn = new Date(reviewSummary.reviewedAt).toLocaleDateString(i18n.locale === 'en' ? undefined : i18n.locale, { day: 'numeric', month: 'short' });
-    const mistakes: NewMistake[] = [];
-    for (const moment of reviewSummary.keyMoments) {
-      if (moment.quality === 'inaccuracy' || !moment.bestMove) continue;
-      if (humanSide && moment.side !== humanSide) continue;
-      const parentId = treeNodes[moment.nodeId]?.parentId;
-      if (!parentId) continue;
-      mistakes.push({
-        fen: getNodeFen(parentId),
-        side: moment.side,
-        bestMove: moment.bestMove,
-        playedMove: moment.playedMove,
-        quality: moment.quality,
-        evalBefore: moment.evalBefore,
-        source: t('train.source', { date: reviewedOn, move: Math.ceil(moment.ply / 2) }),
-      });
-    }
-    if (mistakes.length > 0) updateMistakeQueue((cards) => addMistakes(cards, mistakes, Date.now()));
-  }, [gameMode, getNodeFen, i18n.locale, reviewStatus, reviewSummary, t, treeNodes, updateMistakeQueue]);
   // A queue drill ends when another position is loaded.
   useEffect(() => {
     if (drill?.source !== 'queue' || drill.finished || !puzzleSession) return;
@@ -108,9 +119,33 @@ export function useTrainingQueue(deps: TrainingQueueDeps) {
   // --- Puzzles (components/Puzzles): the Train tab opens one; PuzzleRunner drives the board. ---
   const [puzzle, setPuzzle] = useState<PuzzleStart | null>(null);
   // --- end puzzles ---
+  const [parked, setParked] = useState<ParkedGame | null>(null);
+  const parkedRef = useRef<ParkedGame | null>(null);
+  const exerciseLoadRef = useRef(false);
+  const { recoveryHoldRef } = deps.parking;
+  // Another game replaced the exercise: the waiting one went to the recovery drafts.
+  useLayoutEffect(() => {
+    if (exerciseLoadRef.current) { exerciseLoadRef.current = false; return; }
+    if (!parkedRef.current) return;
+    parkedRef.current = null;
+    recoveryHoldRef.current.held = null;
+    setParked(null);
+  }, [deps.gameIdentity, recoveryHoldRef]);
 
-  const { startPuzzleSession, nextPuzzleCard, startPuzzle, playClassicEndgame } = useLazyActions(trainingActionsModule,
-    () => ({ ...deps, mistakeCards, updateMistakeQueue, puzzle, setPuzzle }));
+  const { startPuzzleSession, nextPuzzleCard, discardPuzzleCard, startPuzzle, playClassicEndgame, leaveExercise, fileMistakes } = useLazyActions(trainingActionsModule,
+    () => ({ ...deps, mistakeCards, updateMistakeQueue, puzzle, setPuzzle, parkedRef, setParked, exerciseLoadRef }));
+  const previousReviewStatusRef = useRef(reviewStatus);
+  useEffect(() => {
+    const previous = previousReviewStatusRef.current;
+    previousReviewStatusRef.current = reviewStatus;
+    // Only a review that just ran adds cards by itself; reopening a saved one does not.
+    if (previous === 'running' && reviewStatus === 'done' && playedSide) fileMistakes(playedSide);
+  }, [fileMistakes, playedSide, reviewStatus]);
+  /** The reader's answer to "Which side did you play?". */
+  const choosePlayedSide = useCallback((side: PlayedSide) => {
+    rememberPlayedSide(side);
+    if (reviewStatus === 'done') fileMistakes(side);
+  }, [fileMistakes, rememberPlayedSide, reviewStatus]);
   return { mistakeCards, mistakeSaveFailed, queueClock, dueMistakeCount, nextMistakeDueAt, startPuzzleSession,
-    nextPuzzleCard, puzzle, setPuzzle, startPuzzle, playClassicEndgame };
+    nextPuzzleCard, discardPuzzleCard, puzzle, setPuzzle, startPuzzle, playClassicEndgame, parked, leaveExercise, choosePlayedSide };
 }

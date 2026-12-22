@@ -33,6 +33,8 @@
     "test:review:parity": "node scripts/test-review-parity.cjs",
     "test:review:calibration": "node scripts/test-review-calibration.cjs",
     "test:train:browser": "node scripts/test-train-browser.cjs",
+    "test:your-game:browser": "node scripts/test-your-game-browser.cjs",
+    "test:first-screen:browser": "node scripts/test-first-screen-layout-browser.cjs",
     "test:puzzles:browser": "node scripts/test-puzzles-browser.cjs",
     "test:i18n:browser": "node scripts/test-i18n-browser.cjs",
     "test:theme:browser": "node scripts/test-theme-browser.cjs",

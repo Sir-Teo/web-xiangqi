@@ -142,10 +142,11 @@ const stored = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(
       assert.match(await page.getByTestId('train-puzzle-stats').innerText(), /Streak: 1 day \(best 1\) · Solved 1 of \d+ · 0 on the first try/);
       assert.equal(await page.getByTestId('train-daily-btn').innerText(), 'Play again');
 
-      // Closing keeps the final position without a game-over dialog, and the runner goes.
+      // Closing puts the board back as it was, without a game-over dialog.
       await page.getByTestId('puzzle-close-btn').click();
       await runner.waitFor({ state: 'detached' });
       assert.equal(await page.getByTestId('game-over-modal').count(), 0);
+      await waitEmpty(page, 'h2', false);
       assert.deepEqual(errors, []);
       await context.close();
     }

@@ -94,6 +94,18 @@ export type MoveTreeSnapshot = {
     gameIdentity: object;
 };
 
+/** The whole game as it stands, for putting back after an exercise borrowed the board. */
+export interface GameOnBoard {
+    treeNodes: Record<string, MoveTreeNode>;
+    moveStructure: MoveTreeStructure;
+    gameMetadata: GameMetadata | undefined;
+    rootPosition: RootPosition;
+    activeLineNodeIds: string[];
+    currentMoveIndex: number;
+    gameResult: GameResult;
+    nodeCounter: number;
+}
+
 export type MoveSequenceValidation =
     | { ok: true }
     | { ok: false; failedIndex: number; move: string; reason: string };
@@ -585,6 +597,31 @@ export function useXiangqi() {
         }
         return true;
     }, [activeLineNodeIds, currentMoveIndex, rootPosition, syncPositionForNode, treeNodes]);
+
+    const captureGame = useCallback((): GameOnBoard => ({
+        treeNodes, moveStructure, gameMetadata, rootPosition, activeLineNodeIds, currentMoveIndex, gameResult,
+        nodeCounter: nodeCounterRef.current,
+    }), [activeLineNodeIds, currentMoveIndex, gameMetadata, gameResult, moveStructure, rootPosition, treeNodes]);
+
+    /** Puts a captured game back, under the identity it had. */
+    const restoreGame = useCallback((game: GameOnBoard) => {
+        const nodeId = game.activeLineNodeIds[game.currentMoveIndex] ?? ROOT_NODE_ID;
+        const position = getPositionFromNode(game.treeNodes, nodeId, game.rootPosition);
+        setTreeNodes(game.treeNodes);
+        setMoveStructure(game.moveStructure);
+        setGameMetadata(game.gameMetadata);
+        setRootPosition(game.rootPosition);
+        setMoveCapacityError(null);
+        setActiveLineNodeIds(game.activeLineNodeIds);
+        setCurrentMoveIndex(game.currentMoveIndex);
+        setBoard(position.board);
+        setSideToMove(position.sideToMove);
+        setInCheck(position.inCheck);
+        setSelected(null);
+        setValidTargets([]);
+        setGameResult(game.gameResult);
+        nodeCounterRef.current = game.nodeCounter;
+    }, []);
 
     /**
      * Snapshot for undoing a deletion. `gameIdentity` lets restore refuse snapshots
@@ -1169,5 +1206,7 @@ export function useXiangqi() {
         openStudyMainLine,
         captureTreeSnapshot,
         restoreDeletedSubtree,
+        captureGame,
+        restoreGame,
     };
 }

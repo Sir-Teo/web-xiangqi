@@ -28,6 +28,7 @@ import { LazyStudyAnalysisCard as StudyAnalysisCard, LazyStudyMainLineControls a
 import { isComposingKey } from '../../utils/keyboard';
 import { MAX_MOVE_COMMENT_LENGTH } from '../../utils/moveComment';
 import { NOTATION_STYLE_LABELS } from '../../utils/xiangqiNotation';
+import type { PlayedSide } from '../../utils/playerSide';
 import { DeferredReviewPanel } from '../Panels/DeferredReviewPanel';
 import type { MoveTreeNode } from '../../hooks/useXiangqi';
 import type { MoveTreeStructure } from '../../hooks/useXiangqi';
@@ -72,6 +73,8 @@ export interface RightPanelProps {
   activeLineNodeIds: string[];
   notationStyle: XiangqiNotationStyle;
   jumpToNode: (nodeId: string) => void;
+  playedSide: PlayedSide | null;
+  onChoosePlayedSide: (side: PlayedSide) => void;
   beginnerGuide: ReactNode | null;
   moveTreeVisible: boolean;
   moveStructure: MoveTreeStructure;
@@ -217,6 +220,8 @@ export function RightPanel({
   activeLineNodeIds,
   notationStyle,
   jumpToNode,
+  playedSide,
+  onChoosePlayedSide,
   beginnerGuide,
   moveTreeVisible,
   moveStructure,
@@ -564,6 +569,8 @@ export function RightPanel({
                 onNavigateNode={jumpToNode}
                 onPlayBestMove={handlePlayReviewBestMove}
                 onPracticeMoment={handlePracticeReviewMoment}
+                playedSide={playedSide}
+                onChoosePlayedSide={onChoosePlayedSide}
                 onStartDrill={startMistakeDrill}
                 drillAvailable={canStartDrill}
                 formatMoveText={formatReviewMoveText}

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { exportLibraryBackup, GAME_LIBRARY_STORAGE_KEY, previewLibraryRestore, restoreLibraryBackup } from './gameLibrary';
-import { addMistakes, MAX_MISTAKE_CARDS, MISTAKE_QUEUE_STORAGE_KEY, parseMistakeQueue, type NewMistake } from './mistakeQueue';
+import { MAX_MISTAKE_CARDS, MISTAKE_QUEUE_STORAGE_KEY, parseMistakeQueue } from './mistakeQueue';
+import { addMistakes, type NewMistake } from './mistakeFiling';
 import { EMPTY_PUZZLE_PROGRESS, parsePuzzleProgress, PUZZLE_PROGRESS_STORAGE_KEY, recordPuzzleOutcome, serializePuzzleProgress } from './puzzleProgress';
 import { mergeMistakeCards, previewTrainingRestore, readTrainingBackup, restoreTrainingBackup, trainingFromBackup } from './trainingBackup';
 

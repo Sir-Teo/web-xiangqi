@@ -28,6 +28,10 @@ export const review = {
     'review.positionsMany': '{done} of {total} positions',
     'review.offLine': "The board has left the line this review covers. Everything below is still the reviewed game's — re-run the review to score the line you are on now. Saving from here keeps the moves, not the review.",
 
+    'review.yourSide': 'Which side did you play?',
+    'review.yourSideNone': 'Neither',
+    'review.yourSideWhy': 'Your own mistakes are saved for practice once you say.',
+    'review.sideYou': '{side} · you',
     'review.accuracy': 'Accuracy',
     'review.accuracyTitle': 'Heuristic move quality based on engine advantage changes, not a win probability',
     'review.avgLoss': 'Avg loss',

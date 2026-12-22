@@ -151,6 +151,8 @@ export const catalogue: Catalogue = {
         'drill.skip': '跳過',
         'drill.finish': '完成',
         'drill.next': '下一題',
+        'drill.remove': '移除',
+        'drill.removeTitle': '把這一題移出你的失誤，例如那步不是你走的',
         'drill.stop': '停止',
         'drill.stopLabel': '停止失誤練習',
         'drill.askQueue': '{side}走。找一步比你當時更好的著法。',

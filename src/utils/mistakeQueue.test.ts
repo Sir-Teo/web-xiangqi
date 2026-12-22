@@ -1,14 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-    LEITNER_INTERVAL_MS,
-    MAX_MISTAKE_CARDS,
-    addMistakes,
-    dueMistakes,
-    mistakeCardId,
-    nextDueAt,
-    parseMistakeQueue,
-    type NewMistake,
-} from './mistakeQueue';
+import { LEITNER_INTERVAL_MS, MAX_MISTAKE_CARDS, dueMistakes, mistakeCardId, nextDueAt, parseMistakeQueue } from './mistakeQueue';
+import { addMistakes, type NewMistake } from './mistakeFiling';
 import { gradeMistake } from './mistakeGrading';
 
 const START = 'rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1';

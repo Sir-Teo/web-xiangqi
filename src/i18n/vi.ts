@@ -151,6 +151,8 @@ export const catalogue: Catalogue = {
         'drill.skip': 'Bỏ qua',
         'drill.finish': 'Hoàn tất',
         'drill.next': 'Tiếp',
+        'drill.remove': 'Xóa',
+        'drill.removeTitle': 'Bỏ thẻ này khỏi các lỗi đã lưu, chẳng hạn vì nước đó không phải của bạn',
         'drill.stop': 'Dừng',
         'drill.stopLabel': 'Dừng học từ lỗi sai',
         'drill.askQueue': '{side} đi. Hãy tìm nước tốt hơn nước bạn đã đi.',

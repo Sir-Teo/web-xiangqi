@@ -43,7 +43,7 @@ export function LazyBoardActionMenu(props: ComponentProps<typeof ActionMenu>) {
 }
 
 export function LazyBeginnerGuide(props: ComponentProps<typeof Guide>) {
-  return <LazyPanelBoundary><Suspense fallback={null}><Guide {...props} /></Suspense></LazyPanelBoundary>;
+  return <LazyPanelBoundary><Suspense fallback={props.compact ? <div className="beginner-guide-loading" aria-hidden="true" /> : null}><Guide {...props} /></Suspense></LazyPanelBoundary>;
 }
 
 export function LazyStudyMainLineControls(props: ComponentProps<typeof MainLine>) {

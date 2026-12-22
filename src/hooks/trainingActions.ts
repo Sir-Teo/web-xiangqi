@@ -5,14 +5,71 @@ import { gradeMistake, replaceCard } from '../utils/mistakeGrading';
 import type { ClassicEndgame } from '../utils/classicEndgames';
 import { isDrillSuccess } from '../utils/mistakeDrill';
 import type { ReviewKeyMoment } from '../utils/review';
-import type { TrainingQueueContext } from './useTrainingQueue';
+import type { MistakeDrillState } from '../utils/appUiTypes';
+import type { PlayedSide } from '../utils/playerSide';
+import { fileReviewMistakes } from '../utils/mistakeFiling';
+import type { GameMode } from '../utils/gameModes';
+import { isWorthAutoSaving } from '../utils/autoSave';
+import type { ParkedGame, TrainingQueueContext } from './useTrainingQueue';
+
+/**
+ * Puts an exercise on the board. The first one of a sitting parks the reader's game, which
+ * `leaveExercise` puts back; its recovery copy is held meanwhile (`RecoveryHold`).
+ */
+function loadExercise(ctx: TrainingQueueContext, fen: string, gameMode: GameMode, note?: string): boolean {
+  const { parking, reviewStatus, reviewSummary, parkedRef, exerciseLoadRef, setParked, handleLoadFen } = ctx;
+  const hold = parking.recoveryHoldRef.current;
+  const asGame = gameMode !== 'PvP';
+  const waiting = parkedRef.current;
+  const held = waiting ? hold.held : hold.capture();
+  // With nothing worth going back to, an endgame is simply the next game.
+  if (asGame && !(held && isWorthAutoSaving(held))) return handleLoadFen(fen, gameMode, note);
+  // An endgame in progress is a game of its own; keep it before the next exercise.
+  if (waiting?.asGame) {
+    const endgame = hold.capture();
+    if (endgame?.moves.length && !hold.checkpoint(endgame)) return false;
+  }
+  const { captureGame, restoreGame: _restore, applyParked: _apply, recoveryHoldRef: _hold, ...view } = parking;
+  const parked: ParkedGame = waiting ? { ...waiting, asGame } : {
+    ...view, game: captureGame(), gameMode: ctx.gameMode, clock: held?.clock ?? null, asGame,
+    reviewSummary: reviewStatus === 'done' ? reviewSummary : null,
+  };
+  exerciseLoadRef.current = true;
+  if (!handleLoadFen(fen, gameMode, note, { skipCheckpoint: true })) {
+    exerciseLoadRef.current = false;
+    return false;
+  }
+  if (!waiting && held) hold.persist(held);
+  hold.held = held;
+  hold.keepExercise = asGame;
+  parkedRef.current = parked;
+  setParked(parked);
+  return true;
+}
+
+/** Puts the waiting game back; does nothing when another game has already replaced the exercise. */
+export function leaveExercise(ctx: TrainingQueueContext) {
+  const { parking, parkedRef, setParked } = ctx;
+  const parked = parkedRef.current;
+  if (!parked) return;
+  const hold = parking.recoveryHoldRef.current;
+  if (parked.asGame) {
+    const endgame = hold.capture();
+    if (endgame?.moves.length && !hold.checkpoint(endgame)) return;
+  }
+  parkedRef.current = null;
+  hold.held = null;
+  setParked(null);
+  parking.applyParked(parked);
+  parking.restoreGame(parked.game);
+}
 
 /** Saved mistakes asked in one sitting, at most. */
 const PUZZLE_SESSION_SIZE = 10;
 
-export function askPuzzleCard(ctx: TrainingQueueContext, card: MistakeCard, first: boolean) {
-  const { startEngineAnalysis, setMobileView, setDrill, handleLoadFen } = ctx;
-  if (!handleLoadFen(card.fen, 'PvP', undefined, { skipCheckpoint: !first })) return false;
+export function askPuzzleCard(ctx: TrainingQueueContext, card: MistakeCard) {
+  const { startEngineAnalysis, setMobileView, setDrill } = ctx;
+  if (!loadExercise(ctx, card.fen, 'PvP')) return false;
   startEngineAnalysis();
   const moment: ReviewKeyMoment = {
     nodeId: '',
@@ -37,12 +94,12 @@ export function startPuzzleSession(ctx: TrainingQueueContext) {
   const { setPuzzleSession, mistakeCards } = ctx;
   const cards = dueMistakes(mistakeCards, Date.now(), PUZZLE_SESSION_SIZE);
   if (cards.length === 0) return;
-  if (!askPuzzleCard(ctx, cards[0], true)) return;
+  if (!askPuzzleCard(ctx, cards[0])) return;
   setPuzzleSession({ cardIds: cards.map((card) => card.id), index: 0, found: 0 });
 }
 
 export function nextPuzzleCard(ctx: TrainingQueueContext) {
-  const { setDrill, setPuzzleSession, drill, puzzleSession, mistakeCards, updateMistakeQueue } = ctx;
+  const { drill, puzzleSession, updateMistakeQueue } = ctx;
   if (!drill || drill.source !== 'queue' || !puzzleSession) return;
   const verdict = drill.verdict;
   const found = isDrillSuccess(verdict);
@@ -56,11 +113,26 @@ export function nextPuzzleCard(ctx: TrainingQueueContext) {
       return card ? replaceCard(cards, gradeMistake(card, found, now)) : cards;
     });
   }
-  const session = { ...puzzleSession, found: puzzleSession.found + (found ? 1 : 0) };
+  askNextCard(ctx, drill, { ...puzzleSession, found: puzzleSession.found + (found ? 1 : 0) });
+}
+
+/** Takes the card being asked out of the queue: not the reader's mistake, or not worth repeating. */
+export function discardPuzzleCard(ctx: TrainingQueueContext) {
+  const { drill, puzzleSession, updateMistakeQueue } = ctx;
+  if (!drill || drill.source !== 'queue' || !puzzleSession) return;
+  const cardId = puzzleSession.cardIds[puzzleSession.index];
+  updateMistakeQueue((cards) => cards.filter((card) => card.id !== cardId));
+  // It no longer counts towards the sitting.
+  const cardIds = puzzleSession.cardIds.filter((id) => id !== cardId);
+  askNextCard(ctx, drill, { ...puzzleSession, cardIds, index: puzzleSession.index - 1 });
+}
+
+function askNextCard(ctx: TrainingQueueContext, drill: MistakeDrillState, session: { cardIds: string[]; index: number; found: number }) {
+  const { setDrill, setPuzzleSession, mistakeCards } = ctx;
   let index = session.index + 1;
   while (index < session.cardIds.length) {
     const card = mistakeCards.find((entry) => entry.id === session.cardIds[index]);
-    if (card && askPuzzleCard(ctx, card, false)) {
+    if (card && askPuzzleCard(ctx, card)) {
       setPuzzleSession({ ...session, index });
       return;
     }
@@ -71,8 +143,8 @@ export function nextPuzzleCard(ctx: TrainingQueueContext) {
 }
 
 export function startPuzzle(ctx: TrainingQueueContext, next: PuzzleStart) {
-  const { setOrientation, setEngineRequested, setMobileView, handleLoadFen, puzzle, setPuzzle } = ctx;
-  if (!handleLoadFen(next.fen, 'PvP', undefined, { skipCheckpoint: puzzle !== null })) return;
+  const { setOrientation, setEngineRequested, setMobileView, setPuzzle } = ctx;
+  if (!loadExercise(ctx, next.fen, 'PvP')) return;
   // Loading the position ends any drill; the engine would give the answer away.
   setEngineRequested(false);
   setOrientation(next.side);
@@ -81,8 +153,19 @@ export function startPuzzle(ctx: TrainingQueueContext, next: PuzzleStart) {
 }
 
 export function playClassicEndgame(ctx: TrainingQueueContext, endgame: ClassicEndgame) {
-  const { setMobileView, setLeftPanelTab, handleLoadFen } = ctx;
-  if (!handleLoadFen(endgame.fen, 'PvAI-Black', `${endgame.chinese} ${endgame.name}: ${endgame.lesson}`)) return;
+  const { setMobileView, setLeftPanelTab } = ctx;
+  if (!loadExercise(ctx, endgame.fen, 'PvAI-Black', `${endgame.chinese} ${endgame.name}: ${endgame.lesson}`)) return;
   setLeftPanelTab('graph');
   setMobileView('board');
+}
+
+/** Files the review's mistakes under the side the reader played; see `fileReviewMistakes`. */
+export function fileMistakes(ctx: TrainingQueueContext, side: PlayedSide) {
+  const { reviewSummary, i18n, t, treeNodes, getNodeFen, updateMistakeQueue } = ctx;
+  if (!reviewSummary) return;
+  const date = new Date(reviewSummary.reviewedAt).toLocaleDateString(i18n.locale === 'en' ? undefined : i18n.locale, { day: 'numeric', month: 'short' });
+  updateMistakeQueue((cards) => fileReviewMistakes(cards, reviewSummary, side, (nodeId) => {
+    const parentId = treeNodes[nodeId]?.parentId;
+    return parentId ? getNodeFen(parentId) : null;
+  }, (ply) => t('train.source', { date, move: Math.ceil(ply / 2) }), Date.now()));
 }

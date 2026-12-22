@@ -110,10 +110,11 @@ import { useExportActions } from './hooks/useExportActions';
 import { useMoveCommentDraft } from './hooks/useMoveCommentDraft';
 import { useEngineTools } from './hooks/useEngineTools';
 import { useMistakeDrill } from './hooks/useMistakeDrill';
-import { useTrainingQueue } from './hooks/useTrainingQueue';
+import { useTrainingQueue, type ParkedGame } from './hooks/useTrainingQueue';
 import { useGameImports } from './hooks/useGameImports';
 import { useStudyStorage } from './hooks/useStudyStorage';
-import { useAutoSaveRecovery } from './hooks/useAutoSaveRecovery';
+import { usePlayedSide } from './hooks/usePlayedSide';
+import { emptyRecoveryHold, useAutoSaveRecovery, type RecoveryHold } from './hooks/useAutoSaveRecovery';
 import { useLazyActions } from './hooks/useLazyActions';
 import type { EngineOutputContext } from './hooks/engineOutputActions';
 import type { AppActionsContext } from './hooks/appActions';
@@ -351,6 +352,8 @@ function App() {
     openStudyMainLine,
     captureTreeSnapshot,
     restoreDeletedSubtree,
+    captureGame,
+    restoreGame,
   } = useXiangqi();
   const currentLineMoves = useMemo(() => {
     return activeLineNodeIds
@@ -733,6 +736,7 @@ function App() {
   }, [clearReviewData, resetReview, resetReviewController, reviewedLineNodeIds]);
 
   const checkpointBeforeReplaceRef = useRef<() => boolean>(() => true);
+  const recoveryHoldRef = useRef<RecoveryHold>({ ...emptyRecoveryHold });
 
   /** False when the current game could not be kept first, so nothing was replaced. */
   const resetGame = useCallback((): boolean => {
@@ -1049,6 +1053,8 @@ function App() {
     setUserHighlights((prev) => prev.length ? [] : prev);
     setUserArrows((prev) => prev.length ? [] : prev);
   }, []);
+
+  const { playedSide, rememberPlayedSide } = usePlayedSide({ gameMetadata, setGameMetadata, gameMode, movesPlayed: moveHistory.length });
 
   const appActions = useLazyActions(appActionsModule, (): AppActionsContext => ({
     setOrientation, t, locale, setGameMode, setWorkspaceMode, startEngineAnalysis, setMobileView,
@@ -1597,7 +1603,7 @@ function App() {
 
   const beginnerGuide = showBeginnerGuide ? (
     <LazyBeginnerGuide
-      compact={isMobile && viewportSize.height < 700}
+      compact={isMobile}
       letters={pieceStyle === 'letters'}
       onToggleLetters={() => setPieceStyle(style => style === 'letters' ? 'traditional' : 'letters')}
       onPlay={() => { setAiStrength(1); setAiSpeed('normal'); playFromHere(); }}
@@ -1684,7 +1690,7 @@ function App() {
     puzzleSession, drillAsking, askDrillMoment, startMistakeDrill, nextDrillMoment, canRetryDrillAnalysis,
     retryDrillAnalysis, drillCopy, drillVerdictKind, drillIsLast } = useMistakeDrill({
     t, notationStyle, setMobileView, candidatePickerOpen, currentNodeId, rootNodeId, treeNodes, jumpToNode,
-    engineEnabled, reviewStatus, reviewSummary, drillJudgeRef, rootBoardSnapshot, formatReviewMoveText, canDeepDive,
+    engineEnabled, reviewStatus, reviewSummary, playedSide, drillJudgeRef, rootBoardSnapshot, formatReviewMoveText, canDeepDive,
     runDeepDive
   });
 
@@ -1728,10 +1734,30 @@ function App() {
     return true;
   }, [clearFenError, closeNewGameMenu, gameMode, handleCancelReview, loadFen, resetReview, setFenError, setFenInput, stopAnalysis, setOrientation, translateRef]);
 
+  /** The rest of a game that waited behind an exercise; `restoreGame` puts back its moves. */
+  const applyParked = useCallback((game: ParkedGame) => {
+    stopAnalysis();
+    handleCancelReview();
+    hydrateReview(game.reviewSummary);
+    setReviewedLineNodeIds(game.reviewedLineNodeIds);
+    setAiMoveError(null);
+    setGameMode(game.gameMode);
+    setWorkspaceMode(game.workspaceMode);
+    setOrientation(game.orientation);
+    setEngineRequested(game.engineRequested);
+    setLoadedSavedStudy(game.loadedSavedStudy);
+    setDismissedGameOverKey(game.dismissedGameOverKey);
+    resumeGameClock(game.clock);
+    setMobileView(game.mobileView);
+  }, [handleCancelReview, hydrateReview, resumeGameClock, setEngineRequested, setMobileView, setOrientation, stopAnalysis]);
   const handleLoadFenRef = useRef<typeof handleLoadFen | null>(null);
   handleLoadFenRef.current = handleLoadFen;
   const { mistakeCards, mistakeSaveFailed, queueClock, dueMistakeCount, nextMistakeDueAt, startPuzzleSession,
-    nextPuzzleCard, puzzle, setPuzzle, startPuzzle, playClassicEndgame } = useTrainingQueue({
+    nextPuzzleCard, discardPuzzleCard, puzzle, setPuzzle, startPuzzle, playClassicEndgame, parked, leaveExercise, choosePlayedSide } = useTrainingQueue({
+    gameIdentity, playedSide, rememberPlayedSide, parking: {
+      workspaceMode, orientation, engineRequested, mobileView, loadedSavedStudy, reviewedLineNodeIds,
+      dismissedGameOverKey, captureGame, restoreGame, recoveryHoldRef, applyParked
+    },
     i18n, t, setOrientation, gameMode, setEngineRequested, startEngineAnalysis, setMobileView, leftPanelTab,
     setLeftPanelTab, treeNodes, rootFen, getNodeFen, reviewStatus, reviewSummary, sideTabState, setDrill,
     setPuzzleSession, drill, puzzleSession, handleLoadFen
@@ -1859,7 +1885,7 @@ function App() {
     autoSaveIssue, persistAutoSave, discardedAutoSave, setDiscardedAutoSave, discardedAutoSaveTimeout,
     dismissDiscardedAutoSave, dismissAutoSaveRecovery, undoDiscardedAutoSave, restoreAutoSavedGame } = useAutoSaveRecovery({
     t, setShowSettings, setShowNewGameMenu, setLoadedSavedStudy, setShareLinkNotice, resumeGameClock,
-    checkpointBeforeReplaceRef, readLibraryGames, recoveryCopy, currentGameSnapshot, handleLoadGame
+    checkpointBeforeReplaceRef, readLibraryGames, recoveryCopy, currentGameSnapshot, recoveryHoldRef, handleLoadGame
   });
   // The board's roving tab stop marks the square to focus.
   const focusBoard = useCallback(() => {
@@ -1882,7 +1908,9 @@ function App() {
     setDrill(null);
     setPuzzleSession(null);
     focusBoard();
-  }, [focusBoard, setDrill, setPuzzleSession]);
+    // A drill over saved mistakes borrowed the board; one over this game's review did not.
+    leaveExercise();
+  }, [focusBoard, leaveExercise, setDrill, setPuzzleSession]);
   const advanceDrill = drill?.source === 'queue' ? nextPuzzleCard : nextDrillMoment;
 
   const retryDrillMoment = useCallback(() => {
@@ -2405,9 +2433,12 @@ function App() {
             puzzle,
             props: {
               rootFen, currentNodeId, treeNodes, onPlay: applyUciMoveAtNode, onJump: jumpToNode, onStart: startPuzzle,
-              onClose: () => { setPuzzle(null); setDismissedGameOverKey(gameOverKey); },
+              onClose: () => { setPuzzle(null); setDismissedGameOverKey(gameOverKey); leaveExercise(); },
+              onReplaced: () => setPuzzle(null),
             },
           } : null}
+          onDiscardCard={drill?.source === 'queue' ? discardPuzzleCard : null}
+          onLeaveExercise={parked?.asGame && !puzzle && !drill ? leaveExercise : null}
           handlePlayPvLine={handlePlayPvLine}
           openPhoneEngineLines={openPhoneEngineLines}
           moveHistory={moveHistory}
@@ -2500,6 +2531,8 @@ function App() {
           pinActiveStudyLine={pinActiveStudyLine}
           openStudyMainLine={openStudyMainLine}
           unpinMainLine={unpinMainLine}
+          playedSide={playedSide}
+          onChoosePlayedSide={choosePlayedSide}
           gameMetadata={gameMetadata}
           setGameMetadata={setGameMetadata}
           selectedRecordedResult={selectedRecordedResult}

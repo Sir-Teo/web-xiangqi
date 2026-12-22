@@ -5,7 +5,7 @@ import { useI18n } from '../i18n/react';
 import './GameMetadataEditor.css';
 import '../i18n/messages/en/studyStartup';
 
-const labels: Record<keyof GameMetadata, MessageKey> = {
+const labels: Record<typeof GAME_METADATA_FIELDS[number], MessageKey> = {
   redPlayer: 'studyUi.metadata.redPlayer', blackPlayer: 'studyUi.metadata.blackPlayer', event: 'studyUi.metadata.event',
   site: 'studyUi.metadata.site', date: 'studyUi.metadata.date', round: 'studyUi.metadata.round',
   redRating: 'studyUi.metadata.redRating', blackRating: 'studyUi.metadata.blackRating',

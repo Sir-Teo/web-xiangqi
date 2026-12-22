@@ -145,7 +145,8 @@ function main() {
 
   const buildModes = new Map();
   for (const dir of SHIPPED_DIRS) {
-    checkAssetManifest(dir);
+    // dist is built on demand, so a fresh clone has none; one that holds any engine file is checked.
+    if (dir === 'public' || CORES.some(core => fs.existsSync(path.join(ROOT, dir, core.jsFile)))) checkAssetManifest(dir);
     const file = path.join(ROOT, dir, 'pikafish.js');
     if (fs.existsSync(file)) {
       const markers = [...fs.readFileSync(file, 'utf8').matchAll(/^ {2}const BUILD_HAS_SIMD = (true|false);$/gm)];

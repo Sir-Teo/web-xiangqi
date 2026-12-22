@@ -34,52 +34,13 @@ export interface MistakeCard {
     lapses: number;
 }
 
-export interface NewMistake {
-    fen: string;
-    side: 'red' | 'black';
-    bestMove: string;
-    playedMove: string;
-    quality: ReviewMoveQuality;
-    evalBefore: number;
-    source: string;
-}
-
 const QUALITIES: readonly ReviewMoveQuality[] = ['best', 'good', 'inaccuracy', 'mistake', 'blunder'];
-const UCI = /^[a-i][0-9][a-i][0-9]$/;
-const FEN = /^[1-9kabnrcpKABNRCP/]{17,90} [wb](?: [-\w]+ [-\w]+ \d+ \d+)?$/;
+export const UCI = /^[a-i][0-9][a-i][0-9]$/;
+export const FEN = /^[1-9kabnrcpKABNRCP/]{17,90} [wb](?: [-\w]+ [-\w]+ \d+ \d+)?$/;
 
 export function mistakeCardId(fen: string, bestMove: string): string {
     // The counters do not change the question.
     return `${fen.split(' ').slice(0, 2).join(' ')}|${bestMove}`;
-}
-
-/** Add a review's mistakes. A card already in the queue keeps its box. */
-export function addMistakes(cards: readonly MistakeCard[], mistakes: readonly NewMistake[], now: number): MistakeCard[] {
-    const byId = new Map(cards.map((card) => [card.id, card]));
-    for (const mistake of mistakes) {
-        if (!UCI.test(mistake.bestMove) || !UCI.test(mistake.playedMove) || mistake.bestMove === mistake.playedMove) continue;
-        if (!FEN.test(mistake.fen)) continue;
-        const id = mistakeCardId(mistake.fen, mistake.bestMove);
-        if (byId.has(id)) continue;
-        byId.set(id, {
-            id,
-            ...mistake,
-            addedAt: now,
-            box: 1,
-            dueAt: now,
-            reps: 0,
-            lapses: 0,
-        });
-    }
-    return trimQueue([...byId.values()]);
-}
-
-function trimQueue(cards: MistakeCard[]): MistakeCard[] {
-    if (cards.length <= MAX_MISTAKE_CARDS) return cards;
-    const excess = cards.length - MAX_MISTAKE_CARDS;
-    const dropOrder = [...cards].sort((a, b) => (b.box === LEITNER_BOXES ? 1 : 0) - (a.box === LEITNER_BOXES ? 1 : 0) || a.addedAt - b.addedAt);
-    const dropped = new Set(dropOrder.slice(0, excess).map((card) => card.id));
-    return cards.filter((card) => !dropped.has(card.id));
 }
 
 export function dueMistakes(cards: readonly MistakeCard[], now: number, limit = Infinity): MistakeCard[] {

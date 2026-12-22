@@ -16,7 +16,7 @@ import type { ComponentProps, Dispatch, MouseEvent, MutableRefObject, ReactNode,
 import { IconRefresh, IconLibrary, IconPlay, IconPause, IconMore, IconSkipBack, IconBot, IconChevronLeft, IconChevronRight, IconSkipForward } from '../icons';
 import { isComposingKey } from '../../utils/keyboard';
 import { LazyBoardActionMenu as BoardActionMenu } from '../LazyComponents';
-import { DeferredBoardClock, DeferredPhoneMoveStrip, DeferredPuzzleRunner } from '../DeferredAnalysisPanels';
+import { DeferredBoardClock, DeferredPhoneMoveStrip, DeferredPuzzleRunner, DeferredReturnToGame } from '../DeferredAnalysisPanels';
 import type { PuzzleStart } from '../Puzzles/puzzleStore';
 import type { GameClockView } from '../../hooks/useGameClock';
 import { formatMaterialValue, formatCapturedTrayLabel } from '../../utils/material';
@@ -142,6 +142,10 @@ export interface BoardStageProps {
   drillAsking: boolean;
   /** The puzzle being solved, from the Train tab; its runner drives the board. */
   puzzleRunner: { puzzle: PuzzleStart; props: Omit<ComponentProps<typeof DeferredPuzzleRunner>, 'puzzle'> } | null;
+  /** Set while an endgame has the board and the reader's own game waits. */
+  onLeaveExercise: (() => void) | null;
+  /** Set in a drill over saved mistakes: takes the card out of the queue. */
+  onDiscardCard: (() => void) | null;
   handlePlayPvLine: (moves: string[], count: number) => void;
   openPhoneEngineLines: () => void;
   /** The active line for the phone's move strip. */
@@ -276,6 +280,8 @@ export function BoardStage({
   showPhoneEngineStrip,
   drillAsking,
   puzzleRunner,
+  onLeaveExercise,
+  onDiscardCard,
   handlePlayPvLine,
   openPhoneEngineLines,
   moveHistory,
@@ -442,7 +448,7 @@ export function BoardStage({
         ) : null}
         {isMobile && beginnerGuide}
         <div className="mobile-board-center">
-          <div className={`board-workspace${drill || puzzleRunner ? ' board-workspace-drill' : ''}${isMobile && aiPlayActive && hintText ? ' board-workspace-hint' : ''}`}>
+          <div className={`board-workspace${drill || puzzleRunner || onLeaveExercise ? ' board-workspace-drill' : ''}${isMobile && aiPlayActive && hintText ? ' board-workspace-hint' : ''}`}>
             <div className="board-wrap" data-clocked={gameClock ? 'true' : undefined}>
               {/* Positioned against .board-wrap, which stays board-shaped, so the bar is board-height. */}
               {showEvalBar ? (
@@ -545,6 +551,9 @@ export function BoardStage({
                   >
                     {drillVerdictKind === 'finished' ? t('drill.close') : drillVerdictKind === 'asking' || drillVerdictKind === 'pending' || drillVerdictKind === 'unavailable' ? t('drill.skip') : drillIsLast ? t('drill.finish') : t('drill.next')}
                   </button>
+                  {onDiscardCard && drillVerdictKind !== 'finished' ? (
+                    <button type="button" className="chip-btn" onClick={onDiscardCard} title={t('drill.removeTitle')} data-testid="drill-remove-btn">{t('drill.remove')}</button>
+                  ) : null}
                   {drillVerdictKind !== 'finished' && (
                     <button type="button" className="chip-btn" onClick={stopMistakeDrill} aria-label={t('drill.stopLabel')} data-testid="drill-stop-btn">{t('drill.stop')}</button>
                   )}
@@ -553,6 +562,8 @@ export function BoardStage({
             ) : null}
 
             {puzzleRunner ? <DeferredPuzzleRunner puzzle={puzzleRunner.puzzle} {...puzzleRunner.props} /> : null}
+
+            {onLeaveExercise ? <DeferredReturnToGame onReturn={onLeaveExercise} /> : null}
 
             {/* The best line is the answer while a mistake is being asked. */}
             {showPhoneEngineStrip && !drillAsking ? (

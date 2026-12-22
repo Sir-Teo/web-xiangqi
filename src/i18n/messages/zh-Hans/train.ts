@@ -67,6 +67,8 @@ export const train: AreaTranslation<typeof source> = {
     'train.puzzle.piece.P': '兵',
     'train.puzzle.piece.unknown': '棋子',
     // Moved from the core catalogue: only this area's lazily loaded screens use them.
+    'train.waiting': '你的棋局仍在等你。',
+    'train.backToGame': '返回我的棋局',
     'train.mistakes': '你的失误',
     'train.empty': '复盘一盘棋后，其中的错着和败着会收集到这里。每道题都会反复出现，直到你找到更好的着法：答错很快再来，答对则隔一天、三天、一周后再来。',
     'train.saveFailed': '无法保存你的失误：浏览器存储空间已满或被阻止。已经保存的仍然保留。',

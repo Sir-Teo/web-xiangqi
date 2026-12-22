@@ -3,6 +3,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardE
 import { rovingIndexForKey, rovingTabStopIndex } from '../../utils/rovingFocus';
 import type { ReviewStatus } from '../../hooks/useGameReview';
 import type { PhaseAccuracySummary, ReviewKeyMoment, ReviewSide, ReviewSummary } from '../../utils/review';
+import type { PlayedSide } from '../../utils/playerSide';
 import { filterKeyMoments } from '../../utils/reviewArtifacts';
 import type { GamePhase } from '../../utils/gamePhase';
 import { narrativeTags as tagsForGame, narrativeTagText, narrativeTagToneClass, type NarrativeGameResult } from '../../utils/narrativeTags';
@@ -91,6 +92,9 @@ type Props = {
     /** Walk the key moments as questions; see `utils/mistakeDrill`. */
     onStartDrill?: () => void;
     drillAvailable?: boolean;
+    /** The side the reader played, null until known; their mistakes are saved under it. */
+    playedSide?: PlayedSide | null;
+    onChoosePlayedSide?: (side: PlayedSide) => void;
     /**
      * Formats a move of the reviewed line in the reader's notation; the caller holds the
      * tree needed for WXF/Chinese. Defaults to coordinates.
@@ -126,6 +130,8 @@ export const ReviewPanel = memo(function ReviewPanel({
     onPracticeMoment,
     onStartDrill,
     drillAvailable = false,
+    playedSide = null,
+    onChoosePlayedSide,
     formatMoveText = (_nodeId, uci) => formatUciMove(uci),
     formatLineText = (_nodeId, moves) => moves.map((uci) => formatUciMove(uci)).join(' '),
 }: Props) {
@@ -152,10 +158,10 @@ export const ReviewPanel = memo(function ReviewPanel({
     const [momentQualityFilter, setMomentQualityFilter] = useState<ReviewMomentQualityFilter>('all');
     const [momentPhaseFilter, setMomentPhaseFilter] = useState<GamePhase | 'all'>('all');
     useEffect(() => {
-        setMomentSideFilter('all');
+        setMomentSideFilter(playedSide === 'red' || playedSide === 'black' ? playedSide : 'all');
         setMomentQualityFilter('all');
         setMomentPhaseFilter('all');
-    }, [status, summary?.lineSignature, summary?.reviewedAt]);
+    }, [playedSide, status, summary?.lineSignature, summary?.reviewedAt]);
 
     const progressPercent = Math.max(0, Math.min(100, Math.round(progress * 100)));
     const progressDetail = reviewProgressDetailText(progressCompleted, progressTotal, t);
@@ -281,6 +287,21 @@ export const ReviewPanel = memo(function ReviewPanel({
                 </div>
             </div>
 
+            {onChoosePlayedSide && (canStart || status !== 'idle') ? (
+                <div className={`review-your-side${playedSide ? '' : ' review-your-side-ask'}`} role="group" aria-label={t('review.yourSide')} data-testid="review-your-side">
+                    <span>{t('review.yourSide')}</span>
+                    <div>
+                        {(['red', 'black', 'none'] as const).map((side) => (
+                            <button key={side} type="button" className={`chip-btn${playedSide === side ? ' chip-btn-primary' : ''}`}
+                                aria-pressed={playedSide === side} onClick={() => onChoosePlayedSide(side)} data-testid={`review-your-side-${side}`}>
+                                {side === 'none' ? t('review.yourSideNone') : t(`side.${side}`)}
+                            </button>
+                        ))}
+                    </div>
+                    {playedSide ? null : <small>{t('review.yourSideWhy')}</small>}
+                </div>
+            ) : null}
+
             {error && <p className="review-off-line" role="alert" data-testid="review-error">{error}</p>}
 
             {status === 'running' ? (
@@ -336,7 +357,7 @@ export const ReviewPanel = memo(function ReviewPanel({
                                 aria-label={sideAccuracyLabel(item)}
                                 title={sideAccuracyLabel(item)}
                             >
-                                <span>{item.label}</span>
+                                <span>{item.key === playedSide ? t('review.sideYou', { side: item.label }) : item.label}</span>
                                 <strong>{item.value}%</strong>
                                 {isFiniteNumber(item.loss) ? (
                                     <em>{t('review.sideLoss', { loss: formatLoss(item.loss, t) })}</em>

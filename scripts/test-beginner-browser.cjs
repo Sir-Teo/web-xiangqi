@@ -45,8 +45,8 @@ async function openSettings(page) {
       const board = await page.locator('.xiangqi-board-container').boundingBox();
       assert.ok(board.width > (height < 500 ? 140 : 220), `Board remains usable at ${width}x${height}: ${board.width}`);
       assert.ok(Math.abs(board.width / board.height - .9) < .03, 'Board retains its aspect ratio');
-      if (height < 700) {
-        if (touch) assert.ok((await guide.locator('summary').boundingBox()).height >= 44, 'The collapsed guide needs a touch target');
+      if (width < 900) {
+        assert.ok((await guide.locator('summary').boundingBox()).height >= 44, 'The collapsed guide needs a touch target');
         await guide.locator('summary').click();
       }
       if (touch) {
@@ -85,7 +85,7 @@ async function openSettings(page) {
       await page.evaluate(() => localStorage.removeItem('xiangqi:beginner-guide-dismissed:v1'));
       await page.reload();
       await guide.waitFor();
-      if (height < 700) await guide.locator('summary').click();
+      if (width < 900) await guide.locator('summary').click();
       await guide.getByRole('button', { name: 'Play Beginner' }).click();
       await guide.waitFor({ state: 'detached' });
       await page.waitForFunction(() => JSON.parse(localStorage.getItem('xiangqi:preferences:v1'))?.aiStrength === 1);

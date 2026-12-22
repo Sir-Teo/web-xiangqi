@@ -28,6 +28,10 @@ export const review: AreaTranslation<typeof source> = {
     'review.positionsMany': '{done} / {total} thế cờ',
     'review.offLine': 'Bàn cờ đã rời khỏi biến mà bản đánh giá này bao quát. Mọi thông tin bên dưới vẫn thuộc về ván đã đánh giá — hãy chạy lại đánh giá để chấm biến bạn đang xem. Lưu từ đây sẽ giữ các nước đi, không giữ bản đánh giá.',
 
+    'review.yourSide': 'Bạn chơi bên nào?',
+    'review.yourSideNone': 'Không bên nào',
+    'review.yourSideWhy': 'Chọn xong, các lỗi của chính bạn sẽ được lưu để luyện.',
+    'review.sideYou': '{side} · bạn',
     'review.accuracy': 'Độ chính xác',
     'review.accuracyTitle': 'Chất lượng nước đi ước lượng từ thay đổi ưu thế của engine, không phải xác suất thắng',
     'review.avgLoss': 'Mất điểm TB',

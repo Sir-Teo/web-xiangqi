@@ -23,6 +23,7 @@ const Train = lazy(() => import('./TrainPanel').then(module => ({ default: modul
 const PlayCard = lazy(() => import('./PlayOpponentCard').then(module => ({ default: module.PlayOpponentCard })));
 const Glyphs = lazy(() => import('./ImportedGlyphs').then(module => ({ default: module.ImportedGlyphs })));
 const Puzzle = lazy(() => import('./Puzzles/PuzzleRunner').then(module => ({ default: module.PuzzleRunner })));
+const ReturnBar = lazy(() => import('./ReturnToGame').then(module => ({ default: module.ReturnToGame })));
 const Clock = lazy(() => import('./BoardClock').then(module => ({ default: module.BoardClock })));
 const PhoneStrip = lazy(() => import('./Board/PhoneEngineStrip').then(module => ({ default: module.PhoneEngineStrip })));
 const LinesStrip = lazy(() => import('./Panels/EngineLinesStrip').then(module => ({ default: module.EngineLinesStrip })));
@@ -45,6 +46,9 @@ export function DeferredTrainPanel(props: TrainPanelProps) {
 }
 export function DeferredPuzzleRunner(props: PuzzleRunnerProps) {
   return <LazyPanelBoundary><Suspense fallback={null}><Puzzle {...props} /></Suspense></LazyPanelBoundary>;
+}
+export function DeferredReturnToGame(props: { onReturn: () => void }) {
+  return <LazyPanelBoundary><Suspense fallback={null}><ReturnBar {...props} /></Suspense></LazyPanelBoundary>;
 }
 export function DeferredPlayOpponentCard(props: PlayOpponentCardProps) {
   return <LazyPanelBoundary><Suspense fallback={<p role="status">…</p>}><PlayCard {...props} /></Suspense></LazyPanelBoundary>;

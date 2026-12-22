@@ -156,6 +156,8 @@ const core = {
     'drill.skip': 'Skip',
     'drill.finish': 'Finish',
     'drill.next': 'Next',
+    'drill.remove': 'Remove',
+    'drill.removeTitle': 'Take this card out of your saved mistakes, for example because the move was not yours',
     'drill.stop': 'Stop',
     'drill.stopLabel': 'Stop learning from mistakes',
     'drill.askQueue': '{side} to move. Find a better move than the one you played.',

@@ -1,5 +1,5 @@
 const path = require("path");
-const { loadPikafishNode } = require("./load-pikafish-node.cjs");
+const { engineDir, loadPikafishNode } = require("./load-pikafish-node.cjs");
 
 async function waitFor(engine, lines, predicate, timeoutMs, label) {
   for (const line of lines) {
@@ -44,7 +44,7 @@ function parseLatestScore(lines) {
 }
 
 async function initEngine(variant) {
-  const distDir = path.resolve(__dirname, "..", "dist");
+  const distDir = engineDir();
   const pikafish = loadPikafishNode(distDir, variant, `pikafish-review-${variant}`);
   const engine = await pikafish.createPikafish({
     basePath: distDir,

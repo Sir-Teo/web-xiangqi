@@ -47,6 +47,14 @@ function loadPikafishNode(distDir, requestedVariant, label = "pikafish-node") {
   };
 }
 
+/** The engine to check: `dist/` once something has built it, otherwise the copy checked in under `public/`. */
+function engineDir() {
+  const root = path.resolve(__dirname, "..");
+  const dist = path.join(root, "dist");
+  return fs.existsSync(path.join(dist, "engine-assets.json")) ? dist : path.join(root, "public");
+}
+
 module.exports = {
+  engineDir,
   loadPikafishNode,
 };

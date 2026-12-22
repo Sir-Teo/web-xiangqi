@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type React from 'react';
 import type { MistakeDrillState } from '../utils/appUiTypes';
+import type { PlayedSide } from '../utils/playerSide';
 import type { BoardState } from '../utils/xiangqi';
 import { formatUciMove } from '../utils/moveNotation';
 import { isDrillSuccess, judgeCompletedDrillAttempt, judgeDrillAttempt, orderDrillMoments } from '../utils/mistakeDrill';
@@ -24,6 +25,7 @@ export interface MistakeDrillDeps {
   engineEnabled: boolean;
   reviewStatus: ReviewStatus;
   reviewSummary: ReviewSummary | null;
+  playedSide: PlayedSide | null;
   drillJudgeRef: React.MutableRefObject<(evalScore: number | null, hasExactEvaluation: boolean) => void>;
   rootBoardSnapshot: BoardState;
   formatReviewMoveText: (nodeId: string, uci: string) => string;
@@ -34,7 +36,7 @@ export interface MistakeDrillDeps {
 /** Learn from mistakes: the drill over a finished review's key moments and its banner text. */
 export function useMistakeDrill(deps: MistakeDrillDeps) {
   const { t, notationStyle, setMobileView, candidatePickerOpen, currentNodeId, rootNodeId, treeNodes, jumpToNode,
-    engineEnabled, reviewStatus, reviewSummary, drillJudgeRef, rootBoardSnapshot, formatReviewMoveText, canDeepDive,
+    engineEnabled, reviewStatus, reviewSummary, playedSide, drillJudgeRef, rootBoardSnapshot, formatReviewMoveText, canDeepDive,
     runDeepDive } = deps;
   /**
    * Learn from mistakes: walk the key moments, put the position before each on the board
@@ -43,8 +45,11 @@ export function useMistakeDrill(deps: MistakeDrillDeps) {
    */
   const [drill, setDrill] = useState<MistakeDrillState | null>(null);
   const drillMoments = useMemo(
-    () => (reviewStatus === 'done' && reviewSummary ? orderDrillMoments(reviewSummary.keyMoments) : []),
-    [reviewStatus, reviewSummary]
+    // The reader's own moves, once it is known which they are.
+    () => (reviewStatus === 'done' && reviewSummary
+      ? orderDrillMoments(reviewSummary.keyMoments.filter((moment) => !playedSide || playedSide === 'none' || moment.side === playedSide))
+      : []),
+    [playedSide, reviewStatus, reviewSummary]
   );
   const canStartDrill = engineEnabled && drillMoments.length > 0;
   const drillMoment = drill && !drill.finished ? drill.moments[drill.index] ?? null : null;

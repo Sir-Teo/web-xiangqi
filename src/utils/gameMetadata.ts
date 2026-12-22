@@ -14,6 +14,8 @@ export interface GameMetadata {
   annotator?: string;
   /** PGN Termination: how the game ended when the moves don't say, e.g. "time forfeit". */
   termination?: string;
+  /** The side the reader played (`utils/playerSide`), not a tournament fact. */
+  yourSide?: 'red' | 'black' | 'none';
 }
 export const GAME_METADATA_FIELDS = ['redPlayer', 'blackPlayer', 'redRating', 'blackRating', 'event', 'site', 'date', 'round', 'timeControl', 'annotator', 'termination'] as const;
 export const MAX_METADATA_FIELD_LENGTH = 256;
@@ -29,5 +31,6 @@ export function normalizeGameMetadata(value: unknown): GameMetadata | undefined 
     const text = truncateText(record[field].replace(/[\u0000-\u001f\u007f]/g, ' ').trim(), MAX_METADATA_FIELD_LENGTH);
     if (text) metadata[field] = text;
   }
+  if (record.yourSide === 'red' || record.yourSide === 'black' || record.yourSide === 'none') metadata.yourSide = record.yourSide;
   return Object.keys(metadata).length ? metadata : undefined;
 }

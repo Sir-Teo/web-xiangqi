@@ -29,8 +29,28 @@ export interface AutoSaveRecoveryDeps {
   readLibraryGames: () => Promise<SavedGame[]>;
   recoveryCopy: StudyStorage['recoveryCopy'];
   currentGameSnapshot: StudyStorage['currentGameSnapshot'];
+  recoveryHoldRef: React.MutableRefObject<RecoveryHold>;
   handleLoadGame: (game: SavedGame, initialPly?: number, openPrimaryLine?: boolean, selectedMoves?: string[], selectedPath?: number[]) => boolean;
 }
+
+/**
+ * While a Train exercise borrows the board, the recovery copy stays that of the game waiting
+ * behind it (`held`); `useAutoSaveRecovery` fills in the functions.
+ */
+export interface RecoveryHold {
+  held: AutoSaveInput | null;
+  /** The exercise is itself a game worth keeping (an endgame against the engine). */
+  keepExercise: boolean;
+  /** The recovery copy of what is on the board now. */
+  capture: () => AutoSaveInput | null;
+  persist: (snapshot: AutoSaveInput) => void;
+  /** Keeps a copy among the recovery drafts, unless there is nothing worth keeping; false if it could not. */
+  checkpoint: (snapshot: AutoSaveInput) => boolean;
+}
+
+export const emptyRecoveryHold: RecoveryHold = {
+  held: null, keepExercise: false, capture: () => null, persist: () => undefined, checkpoint: () => true,
+};
 
 /** A draft set aside by "Start fresh", kept for the length of its undo toast. */
 export interface DiscardedAutoSave {
@@ -47,7 +67,8 @@ export interface DiscardedAutoSave {
  */
 export function useAutoSaveRecovery(deps: AutoSaveRecoveryDeps) {
   const { t, setShowSettings, setShowNewGameMenu, setLoadedSavedStudy, setShareLinkNotice, resumeGameClock,
-    checkpointBeforeReplaceRef, readLibraryGames, recoveryCopy, currentGameSnapshot, handleLoadGame } = deps;
+    checkpointBeforeReplaceRef, readLibraryGames, recoveryCopy, currentGameSnapshot, recoveryHoldRef,
+    handleLoadGame } = deps;
   // Auto-save: offer the last draft once, before the first write, so a fresh board
   // cannot overwrite it.
   const autoSaveCheckedRef = useRef(false);
@@ -77,7 +98,8 @@ export function useAutoSaveRecovery(deps: AutoSaveRecoveryDeps) {
   // Rewritten as the stored evaluations and opening settle; the live eval is excluded
   // (see the ref above).
   useEffect(() => {
-    if (!autoSaveChecked || autoSaveRecovery) return;
+    // An exercise is on the board: the copy stays the waiting game's.
+    if (!autoSaveChecked || autoSaveRecovery || recoveryHoldRef.current.held) return;
     const controller = new AbortController();
     const write = ({ prepareAutoSaveInWorker, shouldPrepareAutoSaveInWorker }: typeof AutoSaveWorker) => {
       const snapshot = recoveryCopy(currentGameSnapshot);
@@ -102,7 +124,7 @@ export function useAutoSaveRecovery(deps: AutoSaveRecoveryDeps) {
       controller.abort();
       if (autoSaveJobRef.current === controller) autoSaveJobRef.current = null;
     };
-  }, [autoSaveChecked, autoSaveRecovery, currentGameSnapshot, persistAutoSave, recoveryCopy]);
+  }, [autoSaveChecked, autoSaveRecovery, currentGameSnapshot, persistAutoSave, recoveryCopy, recoveryHoldRef]);
   const currentGameSnapshotRef = useRef(currentGameSnapshot);
   useLayoutEffect(() => {
     currentGameSnapshotRef.current = currentGameSnapshot;
@@ -114,10 +136,7 @@ export function useAutoSaveRecovery(deps: AutoSaveRecoveryDeps) {
   const recoverySnapshot = useCallback(() => recoveryCopy(currentGameSnapshotRef.current), [recoveryCopy]);
   const lastCheckpointRef = useRef<{ signature: string; id: string } | null>(null);
   useLayoutEffect(() => {
-    checkpointBeforeReplaceRef.current = () => {
-      autoSaveJobRef.current?.abort();
-      autoSaveJobRef.current = null;
-      const snapshot = recoverySnapshot();
+    const checkpoint = (snapshot: AutoSaveInput) => {
       if (!isWorthAutoSaving(snapshot)) return true;
       // The same game checkpointed twice is one copy, however its clock has moved.
       const { clock: _clock, ...game } = snapshot;
@@ -136,10 +155,17 @@ export function useAutoSaveRecovery(deps: AutoSaveRecoveryDeps) {
       setRecoveryState(state => ({ ...state, drafts }));
       return true;
     };
-  }, [recoverySnapshot, checkpointBeforeReplaceRef, setShowNewGameMenu, setShowSettings]);
+    checkpointBeforeReplaceRef.current = () => {
+      autoSaveJobRef.current?.abort();
+      autoSaveJobRef.current = null;
+      const { held, keepExercise } = recoveryHoldRef.current;
+      return (!held || checkpoint(held)) && ((held && !keepExercise) || checkpoint(recoverySnapshot()));
+    };
+    Object.assign(recoveryHoldRef.current, { capture: recoverySnapshot, persist: persistAutoSave, checkpoint });
+  }, [recoverySnapshot, checkpointBeforeReplaceRef, persistAutoSave, recoveryHoldRef, setShowNewGameMenu, setShowSettings]);
   useEffect(() => {
     if (!autoSaveChecked || autoSaveRecovery) return;
-    const flush = () => persistAutoSave(recoverySnapshot());
+    const flush = () => persistAutoSave(recoveryHoldRef.current.held ?? recoverySnapshot());
     const onHidden = () => {
       if (document.visibilityState === 'hidden') flush();
     };
@@ -149,7 +175,7 @@ export function useAutoSaveRecovery(deps: AutoSaveRecoveryDeps) {
       window.removeEventListener('pagehide', flush);
       document.removeEventListener('visibilitychange', onHidden);
     };
-  }, [autoSaveChecked, autoSaveRecovery, persistAutoSave, recoverySnapshot]);
+  }, [autoSaveChecked, autoSaveRecovery, persistAutoSave, recoveryHoldRef, recoverySnapshot]);
   /**
    * "Start fresh" discards the only copy of an unfinished game, so keep the snapshot for
    * the length of an undo toast.

@@ -28,6 +28,10 @@ export const review: AreaTranslation<typeof source> = {
     'review.positionsMany': '{done} / {total} 个局面',
     'review.offLine': '棋盘已离开本次复盘所覆盖的变例。下方内容仍属于已复盘的对局——如需为当前变例评分，请重新复盘。从这里保存只会保留着法，不会保留复盘结果。',
 
+    'review.yourSide': '你执哪一方？',
+    'review.yourSideNone': '都不是',
+    'review.yourSideWhy': '选好后，你自己的失误会存入练习。',
+    'review.sideYou': '{side} · 你',
     'review.accuracy': '准确率',
     'review.accuracyTitle': '根据引擎优势变化估算的着法质量，并非胜率',
     'review.avgLoss': '平均失分',
