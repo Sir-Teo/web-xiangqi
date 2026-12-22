@@ -13,13 +13,14 @@ export const deferredUiLoaders = {
 };
 
 let preloaded = false;
-/** Fetch every deferred part once the browser has nothing better to do. */
-export function preloadDeferredUi(): void {
+/** Fetch every deferred part once the browser has nothing better to do, and warm up the first tap. */
+export function preloadDeferredUi(renderAgain: () => void): void {
   if (preloaded || typeof window === 'undefined') return;
   preloaded = true;
   const run = () => {
     for (const load of Object.values(deferredUiLoaders)) void load().catch(() => undefined);
     for (const module of deferredUtilityModules) void module.load().catch(() => undefined);
+    void import('./firstTap').then(({ warmFirstTap }) => warmFirstTap(renderAgain), () => undefined);
   };
   if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 4000 });
   else globalThis.setTimeout(run, 1500);

@@ -7,6 +7,10 @@
  * move then has one clearly best move are rebuilt as puzzle lines
  * (scripts/puzzle-tools.cjs buildLine) and appended as JSON lines.
  *
+ * `--from candidates.jsonl` looks for mates in two or more only: each game starts where a mined
+ * line ended, with attacks under way, and at the `--sweep` share of its plies tries every move
+ * that could have been played there, not just one slip, for those that allow such a mate.
+ *
  *   node scripts/mine-puzzles.cjs --seed 1 --games 50 --out candidates.jsonl
  *
  * Deterministic for a seed: the engine is single-threaded with a fresh hash per
@@ -32,6 +36,12 @@ const probeRate = Number(args.probe || 0);
 const [slipMin, slipMax] = String(args["slip-depth"] || "1-3").split("-").map(Number);
 // Mate in one is the commonest find; a run can leave it to others.
 const skipMateInOne = args["skip-mate-in-one"] === "yes";
+
+// Lines to play on from, in place of the starting position.
+const bases = args.from ? fs.readFileSync(args.from, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)) : null;
+const sweepRate = bases ? Number(args.sweep || 0.5) : 0;
+// Two mates from one such game are at least this far apart, so they do not look alike.
+const minPlyGap = bases ? 12 : 4;
 
 const START = "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1";
 
@@ -65,13 +75,33 @@ async function shallowMove(engine, fen, legal, bestMove, random) {
   return options.length ? options[Math.floor(random() * options.length)].move : null;
 }
 
+// The moves that let the other side force mate in 2 to 4 with one clearly best start.
+async function sweepSlips(engine, position, legal, bestMove) {
+  const found = [];
+  for (const slip of legal) {
+    if (slip === bestMove) continue;
+    const after = tools.play(position, slip);
+    if (!after || tools.legalMoves(after).length < 2) continue;
+    const fen = tools.toFen(after);
+    const { lines: [best, second] } = await engine.search(fen, { depth: 6, lines: 2, fresh: false });
+    if (best?.score.kind !== "mate" || best.score.value < 2 || best.score.value > 4 || !second) continue;
+    if (tools.winChance(best.score) - tools.winChance(second.score) < buildGap) continue;
+    found.push({ fen, mateIn: best.score.value });
+  }
+  // Longest first; many turn out to have a second way on a later move, so a few are tried.
+  return found.sort((a, b) => b.mateIn - a.mateIn).slice(0, 4).map((slip) => slip.fen);
+}
+
 async function playGame(engine, random, gameIndex) {
-  let position = tools.parseFen(START);
+  const base = bases?.[gameIndex % bases.length];
+  let position = tools.parseFen(base?.fen ?? START);
+  for (const move of base?.moves ?? []) position = tools.play(position, move);
+  const firstPly = base ? base.ply + base.moves.length : 0;
   const seen = new Map();
   const candidates = [];
   let previousScore = null; // last search's score, from the side that moved
-  const openingPlies = 6 + Math.floor(random() * 8);
-  for (let ply = 0; ply < 220; ply++) {
+  const openingPlies = base ? 0 : 6 + Math.floor(random() * 8);
+  for (let ply = firstPly; ply < firstPly + 220; ply++) {
     const legal = tools.legalMoves(position);
     if (legal.length === 0) break;
     const positionKey = key(position);
@@ -94,6 +124,11 @@ async function playGame(engine, random, gameIndex) {
       const now = tools.winChance(best.score);
       const kind = chance(best, second, before);
       if (kind) candidates.push({ fen, ply, kind, before });
+      // Against a side already being mated every move allows a mate.
+      if (sweepRate > 0 && now > -0.95 && random() < sweepRate) {
+        const slips = await sweepSlips(engine, position, legal, best.move);
+        for (const slip of slips) candidates.push({ fen: slip, ply: ply + 1, kind: "mate", before: -now, probe: true });
+      }
       move = best.move;
       if (random() < slipRate) {
         const slip = await shallowMove(engine, fen, legal, best.move, random);
@@ -110,7 +145,7 @@ async function playGame(engine, random, gameIndex) {
         }
       }
       previousScore = best.score;
-      if (Math.abs(now) > 0.995 && ply > 60 && random() < 0.15) break;
+      if (!base && Math.abs(now) > 0.995 && ply > 60 && random() < 0.15) break;
     }
     const next = tools.play(position, move);
     if (!next) throw new Error(`game ${gameIndex}: illegal move ${move} in ${fen}`);
@@ -121,6 +156,8 @@ async function playGame(engine, random, gameIndex) {
 
 async function main() {
   const engine = await tools.createEngine({ hash: 32, label: `mine-${seed}` });
+  // A run made to find mates in two or more keeps nothing else.
+  const wanted = (line) => (bases ? line.goal.kind === "mate" && line.solverMoves > 1 : !(skipMateInOne && line.goal.kind === "mate" && line.solverMoves === 1));
   const seenFens = new Set();
   if (fs.existsSync(out)) {
     for (const line of fs.readFileSync(out, "utf8").split("\n")) {
@@ -145,12 +182,12 @@ async function main() {
     let tried = 0;
     let lastKeptPly = -100;
     for (const group of tries) {
-      if (kept >= 4) break;
+      if (kept >= (bases ? 2 : 4)) break;
       for (const candidate of group) {
-        if (seenFens.has(candidate.fen) || candidate.ply - lastKeptPly < 4) continue;
+        if (seenFens.has(candidate.fen) || candidate.ply - lastKeptPly < minPlyGap) continue;
         tried += 1;
         const line = await tools.buildLine(engine, candidate.fen, { depth: buildDepth, gap: buildGap });
-        if (line.ok && skipMateInOne && line.goal.kind === "mate" && line.solverMoves === 1) continue;
+        if (line.ok && !wanted(line)) continue;
         if (!line.ok) {
           if (process.env.MINE_VERBOSE) console.log(`  ply ${candidate.ply} ${candidate.kind}: ${line.reason}`);
           continue;

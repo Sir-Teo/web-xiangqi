@@ -15,7 +15,7 @@ import { writeStorage } from './utils/storage';
 import { DeferredNewGameDialog as NewGameDialog, DeferredSettingsDialog as SettingsDialog, DeferredRuleLessons as RuleLessons, DeferredBoardEditor as BoardEditor } from './components/DeferredDialogs';
 import { hasMoveTreeLine } from './utils/appendMoveTreeLine';
 import { BEGINNER_GUIDE_STORAGE_KEY } from './utils/storageKeys';
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import './App.css';
 import './theme-light.css';
 import { useEnginePrefetch } from './hooks/useEnginePrefetch';
@@ -689,7 +689,8 @@ function App() {
   }, [rightWidth]);
 
   // Notices, end-of-game and other on-demand parts load once the page is idle.
-  useEffect(() => { preloadDeferredUi(); }, []);
+  const [, renderAgain] = useReducer((count: number) => count + 1, 0);
+  useEffect(() => { preloadDeferredUi(renderAgain); }, []);
 
   // Enable the width transition (for dragging) only a frame after first paint.
   useLayoutEffect(() => {
@@ -909,9 +910,8 @@ function App() {
     ) {
       const record = treeNodes[currentNodeId]?.record;
       if (record) {
-        if (record.inCheck) { playCheckSound(); }
-        else if (record.captured) { playCaptureSound(); }
-        else { playMoveSound(); }
+        // After the move is on screen: building a sound takes a few frames on a slow phone.
+        window.setTimeout(record.inCheck ? playCheckSound : record.captured ? playCaptureSound : playMoveSound, 0);
       }
     }
   }, [currentMoveIndex, currentNodeId, treeNodes, soundEnabledRef]);

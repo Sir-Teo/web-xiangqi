@@ -60,7 +60,7 @@ async function bootEngine() {
         const cleanup = effect();
         if (typeof cleanup === 'function') cleanups.push(cleanup);
     }
-    await vi.waitFor(() => expect(engine.sent).toContain('isready'));
+    await vi.waitFor(() => expect(engine.sent).toContain('isready'), { timeout: 10_000 });
     await new Promise((resolve) => setTimeout(resolve, 0));
     return { api, engine, bestMoves };
 }

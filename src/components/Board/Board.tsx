@@ -1,7 +1,7 @@
 import { isComposingKey } from '../../utils/keyboard';
 import { boardFileLabel } from '../../utils/boardCoordinates';
 import type { XiangqiNotationStyle } from '../../utils/xiangqiNotation';
-import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import './Board.css';
 import { MOVE_ANIMATION_MS, needsThemeArt } from '../../utils/boardLook';
 import { BoardLookContext } from './boardLookContext';
@@ -272,9 +272,10 @@ export const Board = React.memo(function Board({
     useEffect(() => cancelTouchMarker, [cancelTouchMarker]);
 
     const handleHitboxFocus = useCallback((file: number, rank: number) => {
-        setRovingSquare((previous) => (
+        // Every tap focuses a square; the click after it must not wait for this render.
+        startTransition(() => setRovingSquare((previous) => (
             previous?.file === file && previous?.rank === rank ? previous : { file, rank }
-        ));
+        )));
     }, []);
 
     const handleHitboxClick = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
