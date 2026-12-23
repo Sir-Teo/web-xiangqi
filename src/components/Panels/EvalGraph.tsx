@@ -270,7 +270,8 @@ export const EvalGraph = React.memo(function EvalGraph({
         const indexes = [0];
         if (points.length > 1) indexes.push(points.length - 1);
         const addIfSeparated = (index: number) => {
-            if (indexes.every(other => Math.abs(index - other) >= xTickStep)) indexes.push(index);
+            // Both plies of a move share its number, so only one of them is labelled.
+            if (indexes.every(other => Math.abs(index - other) >= xTickStep && Math.ceil(index / 2) !== Math.ceil(other / 2))) indexes.push(index);
         };
         addIfSeparated(currentPointIndex);
         for (let index = xTickStep; index < points.length - 1; index += xTickStep) {
@@ -736,7 +737,7 @@ export const EvalGraph = React.memo(function EvalGraph({
             </div>
             <div className="graph-legend">
                 <span data-testid="graph-current-point">{currentPoint?.moveIndex === -1 ? t('panels.graph.startPosition') : t('panels.graph.pointPly', { point: formatPointLabel(currentPoint, t), move: pointMove(currentPoint) })}</span>
-                <strong title={currentPoint?.boundText}>{plain ? currentPlainNumber ?? t('panels.graph.notEvaluated') : currentPerspectiveDisplay}</strong>
+                <strong title={currentPoint?.boundText} data-empty={currentPoint?.eval == null || undefined}>{plain ? currentPlainNumber ?? t('panels.graph.notEvaluated') : currentPerspectiveDisplay}</strong>
             </div>
             {plain ? (
                 <details className="graph-summary-disclosure" data-testid="graph-summary-disclosure">

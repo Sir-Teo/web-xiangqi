@@ -1047,6 +1047,8 @@ body.resizing * {
   font-variant-numeric: tabular-nums;
 }
 
+.graph-legend strong[data-empty] { color: var(--text-secondary); }
+
 .graph-legend.wdl {
   justify-content: flex-start;
   gap: 0.9rem;
