@@ -32,7 +32,6 @@ export const book = {
     'book.linePlayLabel': 'Play the cloud line up to move {number}, {move}',
     'book.mastersHeading': 'Master games',
     'book.mastersRecord': 'Red {red}% · draw {draw}% · Black {black}%',
-    'book.mastersMoveLabel': 'Play {move}, {games}: {record}',
     'book.mastersAbout': 'From {games} master games, {first} to {last}. A position and its mirror image count as one.',
     'book.mastersFailed': 'The master games could not be loaded.',
     'book.mastersRetry': 'Try again',

@@ -32,7 +32,6 @@ export const book: AreaTranslation<typeof source> = {
     'book.linePlayLabel': '走雲庫主變至第 {number} 步，{move}',
     'book.mastersHeading': '大師對局',
     'book.mastersRecord': '紅勝 {red}% · 和 {draw}% · 黑勝 {black}%',
-    'book.mastersMoveLabel': '走 {move}，{games}：{record}',
     'book.mastersAbout': '來自 {first} 至 {last} 年的 {games} 盤大師對局。左右對稱的局面合併計算。',
     'book.mastersFailed': '無法載入大師對局。',
     'book.mastersRetry': '重試',

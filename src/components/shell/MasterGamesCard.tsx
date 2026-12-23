@@ -64,7 +64,6 @@ export function MasterGamesCard({ board, sideToMove, notationStyle, assistMode, 
                   onClick={() => onPlay(move.uci)}
                   disabled={playBlocked}
                   title={waitTitle ?? record}
-                  aria-label={t('book.mastersMoveLabel', { move: moveText, games, record })}
                   data-testid={`master-move-${move.uci}`}
                 >
                   <strong>{moveText}</strong>

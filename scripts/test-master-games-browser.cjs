@@ -35,7 +35,7 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5200/web-xiangqi/';
       assert.match(await page.getByTestId('master-games-total').innerText(), /^1\d\d,\d{3}$/);
       const moves = () => card.locator('[data-testid^="master-move-"]').evaluateAll(nodes => nodes.map(node => node.dataset.testid.slice(12)));
       assert.ok((await moves()).length >= 5);
-      const record = await page.getByTestId('master-move-h2e2').getAttribute('aria-label');
+      const record = await page.getByTestId('master-move-h2e2').innerText();
       const [red, draw, black] = record.match(/(\d+)%/g).map(text => parseInt(text, 10));
       assert.ok(Math.abs(red + draw + black - 100) <= 1 && red > black, record);
       if (process.env.QA_SHOT) await page.screenshot({ path: `${process.env.QA_SHOT}-${width}.png` });

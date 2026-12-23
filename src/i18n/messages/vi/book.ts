@@ -32,7 +32,6 @@ export const book: AreaTranslation<typeof source> = {
     'book.linePlayLabel': 'Đi diễn biến trực tuyến tới nước {number}, {move}',
     'book.mastersHeading': 'Ván đấu của danh thủ',
     'book.mastersRecord': 'Đỏ thắng {red}% · hòa {draw}% · Đen thắng {black}%',
-    'book.mastersMoveLabel': 'Đi {move}, {games}: {record}',
     'book.mastersAbout': 'Từ {games} ván của các danh thủ, {first} đến {last}. Thế cờ đối xứng trái phải được tính chung.',
     'book.mastersFailed': 'Không tải được ván đấu của danh thủ.',
     'book.mastersRetry': 'Thử lại',

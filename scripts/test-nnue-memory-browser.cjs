@@ -38,7 +38,7 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5199/web-xiangqi/';
           const write = filesystem.writeFile.bind(filesystem);
           filesystem.writeFile = (path, bytes, options) => {
             write(path, bytes, options);
-            if (path !== '/pikafish.nnue') return;
+            if (!/^\/pikafish\d*\.nnue$/.test(path)) return;
             stored = filesystem.lookupPath(path).node.contents;
             writes.push({ shared: stored.buffer === bytes.buffer, inputCapacity: bytes.buffer.byteLength,
               storedCapacity: stored.buffer.byteLength, length: stored.length,
@@ -56,7 +56,7 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5199/web-xiangqi/';
         const callerIsolated = stored[0] !== network[0];
         network[0] ^= 255;
         // The engine keeps its own unpacked copy, so the file must not stay.
-        const fileRemoved = !filesystem.readdir('/').includes('pikafish.nnue');
+        const fileRemoved = !filesystem.readdir('/').some(name => name.endsWith('.nnue'));
         await engine.uci(); await engine.isReady();
         const bestmove = engine.waitForLine(/^bestmove /, { timeoutMs: 30000 });
         engine.postMessage('position startpos'); engine.postMessage('go depth 1');
