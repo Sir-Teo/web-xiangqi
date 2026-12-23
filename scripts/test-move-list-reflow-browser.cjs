@@ -87,8 +87,8 @@ async function assertFits(page, label) {
         await page.getByTestId('uci-line-input').waitFor({ state: 'hidden' });
         await page.keyboard.press('t');
         assert.equal(await page.locator('.mtree-num').first().innerText(), '42...');
-        assert.equal(await page.locator('.mtree-row .mtree-side').first().textContent(), 'Black');
-        assert.equal(await page.locator('.mtree-row .mtree-side').nth(1).textContent(), 'Red');
+        assert.equal(await page.locator('.mtree-row .mtree-side').first().getAttribute('data-name'), 'Black');
+        assert.equal(await page.locator('.mtree-row .mtree-side').nth(1).getAttribute('data-name'), 'Red');
         for (const notation of ['WXF', 'Chinese', 'coordinates']) {
           await command(page, `Write moves in ${notation}`);
           await assertFits(page, `${browserType.name()} ${width}px black-start annotated variation ${notation}`);

@@ -14,7 +14,7 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5200/web-xiangqi/';
       page.setDefaultTimeout(12_000);
       const errors = []; page.on('pageerror', error => errors.push(error.message));
       // No game to offer back after a reload.
-      await page.addInitScript(() => localStorage.clear());
+      await page.addInitScript(() => { localStorage.clear(); localStorage.setItem('xiangqi:beginner-guide-dismissed:v1', 'true'); });
       const open = async query => {
         await page.goto(base + query);
         await page.locator('.xiangqi-board').waitFor();

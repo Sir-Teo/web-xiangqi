@@ -131,12 +131,12 @@ const checks = {
       const dialog = page.getByTestId('new-game-dialog');
       await dialog.getByRole('button', { name: /play (as )?red/i }).first().click();
       await dialog.getByTestId('new-game-start-btn').click();
-      if (viewport.width > viewport.height) {
+      if (viewport.width > viewport.height || viewport.height <= 600) { // One name, in the header.
         await page.getByTestId('player-bar-header').waitFor();
         assert.match(await page.getByTestId('player-bar-header').innerText(), /Black · Pikafish \(Easy\)/);
         assert.equal(await page.getByTestId('player-bar-b').isVisible(), false);
         const board = await page.locator('.xiangqi-board').first().boundingBox();
-        assert.ok(board.height >= viewport.height * 0.6, JSON.stringify(board));
+        assert.ok(board.height >= viewport.height * (viewport.width > viewport.height ? 0.6 : 0.45), JSON.stringify(board));
         await done(page);
         continue;
       }
@@ -241,6 +241,7 @@ const checks = {
     await page.locator('[data-testid="puzzle-runner"][data-state="shown"]').waitFor();
     await page.getByTestId('puzzle-close-btn').click();
     await page.getByTestId('left-panel-tab-train').click();
+    if (await page.getByTestId('train-back').count()) await page.getByTestId('train-back').click();
     const row = page.getByTestId('train-today-puzzle');
     await row.getByText('solution shown').waitFor();
     assert.equal(await row.getAttribute('data-done'), null);

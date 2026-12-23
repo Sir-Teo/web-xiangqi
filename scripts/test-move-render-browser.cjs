@@ -118,7 +118,7 @@ async function noteIs(page, note) {
         await page.waitForFunction(() => JSON.parse(localStorage.getItem('xiangqi:auto-saved-game:v1') || 'null')?.game.moves.length === 2);
         await page.evaluate(() => { window.__updateParent = true; });
         await first.click();
-        await page.waitForFunction(() => [...document.querySelectorAll('.mtree-chip')].find(node => node.textContent.includes('h9g7'))?.classList.contains('quality-best'));
+        await page.waitForFunction(() => [...document.querySelectorAll('.mtree-chip')].find(node => node.dataset.uci === 'h9g7')?.classList.contains('quality-best'));
         await page.locator('.mtree-variation .mtree-chip').click(); await noteIs(page, 'Other cannon');
         await command(page, 'Copy record');
         assert.equal(await page.evaluate(() => window.__copied), '1. C8=5');

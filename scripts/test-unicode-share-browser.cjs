@@ -50,7 +50,8 @@ async function command(page, label) {
           }).observe(document, { subtree: true, childList: true, attributes: true });
         });
         await recipient.goto(copied);
-        await recipient.getByRole('button', { name: "Keep the link's game", exact: true }).click();
+        await recipient.locator('.xiangqi-board').waitFor();
+        assert.equal(await recipient.getByRole('button', { name: "Keep the link's game", exact: true }).count(), 0, 'The study is in the library, so there is nothing unfinished to offer');
         assert.deepEqual(await recipient.evaluate(() => window.__fens), [fen], 'The board showed another position before the shared one');
         await recipient.keyboard.press('t');
         await recipient.waitForFunction(note => document.querySelector('[data-testid="move-comment-input"]')?.value === note, study[0].comment);

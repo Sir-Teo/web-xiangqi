@@ -33,7 +33,7 @@ async function openReviewed(browser, { names, pgn } = {}) {
   }, names);
   if (pgn) {
     await page.goto(base);
-    await page.getByRole('button', { name: 'New Game', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Start new game', exact: true }).click();
     await page.getByTestId('new-game-tab-import').click();
     await page.locator('#new-game-line-input').fill(pgn);
     await page.getByTestId('import-uci-line-btn').click();

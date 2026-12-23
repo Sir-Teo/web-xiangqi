@@ -76,7 +76,7 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:8196/web-xiangqi/';
         const parent = page.locator(`.mtree-row .mtree-chip[data-uci="h2e2"]`);
         const parentId = await parent.getAttribute('data-node-id');
         const currentId = await page.getByTestId('move-tree-active').getAttribute('data-node-id');
-        const variation = page.locator('.mtree-variation').filter({ hasText: 'b9c7' });
+        const variation = page.locator('.mtree-variation').filter({ has: page.locator('[data-uci="b9c7"]') });
         const removeNestedLine = variation.locator('.mtree-var-delete');
         await removeNestedLine.focus();
         await page.keyboard.press('Space');

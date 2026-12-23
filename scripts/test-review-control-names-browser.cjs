@@ -77,7 +77,7 @@ async function namedByCaption(scope, testId) {
           const quality = await moment.locator('.review-moment-topline > span').innerText();
           const note = await moment.locator('p').innerText();
           const best = await moment.locator(':scope > em').first().innerText();
-          const namedMoment = page.getByRole('button', { name: new RegExp('^' + escapeRegex(quality) + '.*\\bply\\s+3\\b.*' + escapeRegex(played) + '.*' + escapeRegex(note) + '.*' + escapeRegex(best), 'i') });
+          const namedMoment = page.getByRole('button', { name: new RegExp('^' + escapeRegex(quality) + '.*\\bmove\\s+2\\b.*' + escapeRegex(played) + '.*' + escapeRegex(note) + '.*' + escapeRegex(best), 'i') });
           assert.equal(await namedMoment.getAttribute('data-testid'), 'review-moment-2', 'The move name must include its visible move, note and best continuation');
           const explanations = await moment.locator('.review-moment-eval, .review-chance-loss').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')));
           assert.equal(explanations.length, 2);
@@ -103,8 +103,8 @@ async function namedByCaption(scope, testId) {
         await page.locator('.board-stage').waitFor({ state: 'visible' });
         const beforeMistake = 'rnbakab1r/9/1c4nc1/p1p1p1p1p/9/9/P1P1P1P1P/1C2C4/9/RNBAKABNR w';
         await page.waitForFunction(fen => document.querySelector('.bottombar-fen')?.getAttribute('title')?.startsWith(fen + ' '), beforeMistake);
-        await command(page, 'Settings');
-        assert.equal(await page.getByLabel('Game Mode', { exact: true }).inputValue(), 'PvAI-Black', 'Practice must let Red play from before the reviewed mistake');
+        await page.waitForFunction(() => JSON.parse(localStorage.getItem('xiangqi:auto-saved-game:v1') || 'null')?.game.gameMode === 'PvAI-Black', null, { timeout: 5000 }).catch(() => {});
+        assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('xiangqi:auto-saved-game:v1') || 'null')?.game.gameMode), 'PvAI-Black', 'Practice must let Red play from before the reviewed mistake');
         assert.equal(await page.evaluate(() => localStorage.getItem('xiangqi:library:v1')), savedBeforePractice, 'Starting practice must preserve the saved review');
         assert.deepEqual(errors, []);
         console.log(`${browserType.name()} ${width}px: review move names, score explanations, visible action captions and keyboard practice passed in all three notations`);

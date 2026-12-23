@@ -29,7 +29,7 @@ async function cloudLineFailures(browser, width) {
     if (width < 900) {
       await page.getByTestId('mobile-view-analysis').click();
       await page.getByTestId('mobile-analysis-tab-graph').click();
-    }
+    } else await page.getByRole('button', { name: 'Dismiss first-move guide' }).click(); // It hides the cards below.
     await page.getByTestId('cloud-book-enable').click();
     const status = page.getByTestId('cloud-pv-status');
     await status.waitFor();

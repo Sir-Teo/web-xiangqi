@@ -90,7 +90,7 @@ const command = async (page, label) => {
         // from a fresh document; the original dense study stays in the library.
         await page.reload(); await page.locator('.xiangqi-board').waitFor();
         await command(page, 'Library'); await page.getByTestId('load-saved-custom').click();
-        await page.waitForFunction(() => [...document.querySelectorAll('.mtree-chip')].some(node => node.textContent.includes('h7e7')));
+        await page.waitForFunction(() => [...document.querySelectorAll('.mtree-chip')].some(node => node.dataset.uci === 'h7e7'));
         await card.waitFor(); await card.locator('summary').first().click();
         assert.equal(await card.locator('code').textContent(), await page.evaluate(() => window.__customSource + ' moves h7e7'));
         await command(page, 'Go to start');

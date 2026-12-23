@@ -53,6 +53,7 @@ const games = [
         assert.deepEqual(await visibleIds(), ['alpha', 'beta'], 'Restored choices produce the same ordered results');
         assert.match(await page.getByTestId('library-pgn-export').textContent(), /Download 2 games as PGN/);
 
+        if (width < 900) await page.getByTestId('mobile-view-analysis').click();
         await page.getByTestId(width < 900 ? 'mobile-analysis-tab-graph' : 'left-panel-tab-graph').click();
         await page.getByTestId(width < 900 ? 'mobile-open-library-btn' : 'left-panel-tab-library').click();
         await search.waitFor(); assert.deepEqual(await values(), selected, 'Panel tabs retain the same choices');
@@ -128,6 +129,7 @@ const games = [
           target = page.locator('.board-stage .hitbox[data-file="1"][data-rank="0"]'); await target.focus();
         } else {
           target = libraryTab;
+          if (width < 900) await page.getByTestId('mobile-view-analysis').click();
           await page.getByTestId(width < 900 ? 'mobile-analysis-tab-moves' : 'left-panel-tab-graph').click();
         }
         release();

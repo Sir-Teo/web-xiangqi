@@ -37,4 +37,4 @@
   .beginner-guide:has(> details:not([open])) { padding-block: 0; }
 }
 /* The first visit asks one question: an empty graph, two databases and spare arrows wait until it is answered or closed. */
-[data-layout="three-column"]:has(.beginner-guide) .panel.left :is(.graph-wrap, .graph-jump-controls, .master-games-card, .cloud-book-card) { display: none; }
+[data-layout="three-column"]:has(.beginner-guide) .panel.left :is(.graph-wrap, .graph-jump-controls, .master-games-card, .cloud-book-card[data-status="off"]) { display: none; }

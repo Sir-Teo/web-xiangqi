@@ -40,6 +40,7 @@ async function command(page, label) {
         const legacy = await rawProgress();
         const save = async () => {
           const before = await rawLibrary();
+          if (width < 900) await page.getByTestId('mobile-view-board').click(); // Save and its state sit in the board header.
           await page.keyboard.press('ControlOrMeta+s');
           await page.waitForFunction(before => localStorage.getItem('xiangqi:library:v1') !== before, before);
           await page.waitForFunction(() => document.querySelector('[data-testid="study-save-status"]')?.textContent.includes('Saved study'));

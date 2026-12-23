@@ -33,7 +33,9 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
           const loading = header.getByRole('status', { name: 'Loading engine, 50% of the weights downloaded', exact: true });
           await loading.waitFor({ timeout: 5000 });
           assert.equal(await loading.innerText(), '50%');
-          assert.ok((await header.boundingBox()).height <= beforeHeight + 1, 'Download progress must not wrap the phone header');
+          // On its side the phone names the opponent in a second row, which is not the download's doing.
+          const names = await header.locator('.player-bar').isVisible() ? (await header.locator('.player-bar').boundingBox()).height : 0;
+          assert.ok((await header.boundingBox()).height - names <= beforeHeight + 1, 'Download progress must not wrap the phone header');
         } else {
           await page.getByRole('status', { name: /Loading engine ·/ }).waitFor();
         }

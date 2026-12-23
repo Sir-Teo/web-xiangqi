@@ -26,6 +26,7 @@
 
 .phone-play-btn span { min-width: 0; overflow-wrap: anywhere; }
 .phone-play-btn svg { flex: none; width: 15px; height: 15px; }
+@media (max-width: 340px) { .phone-play-btn { gap: 4px; padding-inline: 3px; font-size: var(--fs-xs); } }
 .phone-play-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .resign-asking {

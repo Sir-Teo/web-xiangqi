@@ -16,6 +16,7 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
       moves: ['a0a1', 'a9a8', 'a1a0', 'a8a9', 'a0a1', 'a9a8'],
     }])));
     await page.goto(base);
+    await page.getByRole('button', { name: 'Dismiss first-move guide' }).click(); // It hides the cards below.
     const continuation = page.getByTestId('library-continuation-a0a1');
     await continuation.waitFor();
     assert.match(await continuation.innerText(), /1 game/);

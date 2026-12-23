@@ -101,8 +101,8 @@ async function main() {
     const firstMoment = page.locator('.review-moment-card[data-testid^="review-moment-"]').first();
     const firstMomentLabel = await firstMoment.ariaSnapshot();
     const playedMove = await firstMoment.locator(".review-moment-main > span").textContent();
-    const ply = (await firstMoment.locator(".review-moment-topline > strong").innerText()).match(/\bply\s+(\d+)\b/i)?.[1];
-    const namedMoment = page.locator(".review-moment-list").getByRole("button", { name: new RegExp(`\\bply\\s+${ply}\\b.*${(playedMove || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i") });
+    const ply = (await firstMoment.locator(".review-moment-topline > strong").innerText()).match(/\bmove\s+(\d+)\b/i)?.[1];
+    const namedMoment = page.locator(".review-moment-list").getByRole("button", { name: new RegExp(`\\bmove\\s+${ply}\\b.*${(playedMove || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i") });
     if (!playedMove || !ply || await namedMoment.count() !== 1 || await namedMoment.getAttribute("data-testid") !== await firstMoment.getAttribute("data-testid")) {
       throw new Error(`Review moment did not expose an actionable label: ${firstMomentLabel}`);
     }
@@ -118,7 +118,7 @@ async function main() {
     }
 
     const graphPoint = await page.getByTestId("graph-current-point").textContent();
-    if (!graphPoint || !/Ply/i.test(graphPoint)) {
+    if (!graphPoint || !/Move \d+/i.test(graphPoint)) {
       throw new Error(`Graph did not sync to selected review moment. Current label: ${graphPoint}`);
     }
 
