@@ -39,7 +39,7 @@ describe('the eval bar reading', () => {
 describe('what a screen reader is told', () => {
     it('gives the reading and which way it leans', () => {
         expect(describeEvalBar(250, '+2.5'))
-            .toBe('Engine evaluation, Red POV +2.5, red advantage indicator 72 out of 100');
+            .toBe('Engine evaluation, Red’s view +2.5, red advantage indicator 72 out of 100');
     });
 
     it('says so plainly when there is nothing to report', () => {
@@ -49,9 +49,9 @@ describe('what a screen reader is told', () => {
 
     it('describes a bound without converting it into definite winning chances', () => {
         expect(describeEvalBar(250, '+2.5', 'Lower bound, not an exact score'))
-            .toBe('Engine evaluation, Red POV +2.5, Lower bound, not an exact score');
+            .toBe('Engine evaluation, Red’s view +2.5, Lower bound, not an exact score');
         expect(describeEvalBar(-29997, '-M3', 'Upper bound, not an exact score'))
-            .toBe('Engine evaluation, Red POV -M3, Upper bound, not an exact score');
+            .toBe('Engine evaluation, Red’s view -M3, Upper bound, not an exact score');
         expect(describeEvalBar(null, null, 'Bound, not an exact score'))
             .toBe('Engine evaluation unavailable');
     });

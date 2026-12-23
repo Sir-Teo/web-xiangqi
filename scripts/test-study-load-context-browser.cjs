@@ -94,11 +94,11 @@ const command = async (page, label) => {
         await card.waitFor(); await card.locator('summary').first().click();
         assert.equal(await card.locator('code').textContent(), await page.evaluate(() => window.__customSource + ' moves h7e7'));
         await command(page, 'Go to start');
-        await page.locator('.mtree-chip').filter({ hasText: 'a9a8' }).click();
+        await page.locator(`.mtree-chip[data-uci="a9a8"]`).click();
         await card.waitFor(); await card.locator('summary').first().click();
         assert.equal(await card.locator('code').textContent(), await page.evaluate(() => window.__customSource));
-        await page.locator('.mtree-chip').filter({ hasText: 'h7e7' }).click();
-        await page.locator('.mtree-chip').filter({ hasText: 'b0c2' }).click();
+        await page.locator(`.mtree-chip[data-uci="h7e7"]`).click();
+        await page.locator(`.mtree-chip[data-uci="b0c2"]`).click();
         assert.equal(await page.getByTestId('move-comment-input').inputValue(), 'Wrong branch reading');
         assert.equal(await card.count(), 0, 'A sibling branch must not supply another branch’s source context');
         assert.equal(await page.evaluate(() => localStorage.getItem('xiangqi:library:v1')), original);

@@ -195,7 +195,7 @@ function App() {
     setPieceStyle, boardLook, setBoardLook, timeControlChoice, setTimeControlChoice, soundEnabled, soundEnabledRef,
     handleSoundToggle, searchDepth, setSearchDepth, analysisEngineMode, setAnalysisEngineMode, engineHashMB,
     setEngineHashMB, engineThreads, setEngineThreads, enginePvLineCount, setEnginePvLineCount, deepSearchMode,
-    setDeepSearchMode, cloudBookEnabled, setCloudBookEnabled, aiSpeed, setAiSpeed, aiSpeedRef, handleSpeedChange,
+    setDeepSearchMode, cloudBookEnabled, setCloudBookEnabled, aiSpeed, setAiSpeed, handleSpeedChange,
     resetPreferences } = usePreferences();
   const [gameMode, setGameMode] = useState<GameMode>('PvP');
   const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>('analysis');
@@ -214,7 +214,7 @@ function App() {
   const [userHighlights, setUserHighlights] = useState<BoardSquare[]>([]);
   const [userArrows, setUserArrows] = useState<BoardArrow[]>([]);
   const [showSettings, setShowSettings] = useState(false);
-  const [showCommandPalette, setShowCommandPalette] = useState(false);
+  const [showCommandPalette, setShowCommandPalette] = useState<boolean | 'shortcuts'>(false);
   // The palette offers Copy PGN and the share commands: fetch the exporter while it is open.
   useEffect(() => { if (showCommandPalette) void gameExportModule.load().catch(() => undefined); }, [showCommandPalette]);
   const [showNewGameMenu, setShowNewGameMenu] = useState(false);
@@ -531,13 +531,17 @@ function App() {
   }, []);
 
   const wakeReviewQueue = useCallback(() => setReviewCodeLoads((count) => count + 1), []);
+  // The chosen pace is for watching two engines; against a person the computer keeps its usual one.
+  const aiPaceRef = useRef(aiSpeed);
+  aiPaceRef.current = gameMode === 'AIvAI' ? aiSpeed : 'normal';
+
   const engineOutput = useLazyActions(engineOutputActionsModule, (): EngineOutputContext => ({
     t, treeNodes, activeLineNodeIds, board, sideToMove, gameResult, currentMoveIndex, getNodeFen, applyUciMove,
     setCurrentNodeEval, setNodeReviewDataBulk, reviewStatus, cancelReview, completeReview, updateReviewProgress,
     reviewControllerRef, resetReviewController, reviewPolicy, reviewEngineSummary, setReviewedLineNodeIds,
     setAnalysisTab, setMobileAnalysisTab, analysisTab, currentPositionCommand, workspaceMode, engineEnabled,
     aiPlayActive, isAiTurn, setHintPending, setHintMove, setHintUnavailable, applyBestMoveRef, pausedRef,
-    stepPendingRef, aiSpeedRef, setPaused, setAiMoveError, pauseAiWithMoveError, candidateActiveKeyRef,
+    stepPendingRef, aiSpeedRef: aiPaceRef, setPaused, setAiMoveError, pauseAiWithMoveError, candidateActiveKeyRef,
     candidateRequestKeyRef, setCandidateSearch, setDeepDiveActive, currentAnalysisRequestKeyRef,
     activeAnalysisRequestRef, analysisStageRef, drillJudgeRef, liveAnalysisPolicy, engineRecoveryTimestampsRef,
     clearAnalysisDeepenTimer, setEngineNotice, setAnalysisEngineMode, setEngineSafetyBootLevel, restartEngine, wakeReviewQueue, queueSearch, isReady, isAiMode, stopAnalysis, human,
@@ -952,7 +956,7 @@ function App() {
 
   // Engine options for the view, live analysis and its deepening, and the computer's move.
   useEngineSearches({
-    aiStrength, aiSpeedRef, aiSpeed, isPageVisible, deepDiveActiveRef, setDeepDiveActive, threatActive,
+    aiStrength, aiSpeedRef: aiPaceRef, aiSpeed, isPageVisible, deepDiveActiveRef, setDeepDiveActive, threatActive,
     candidateSearch, paused, pausedRef, stepPendingRef, gameResult, currentPositionCommand, engineEnabled, isAiTurn,
     engineRequired, fitClockAiDelay, fitClockAiSearch, reviewStatus, applyBestMoveRef, analysisStageRef,
     analysisDeepenTimerRef, activeAnalysisRequestRef, currentAnalysisRequestKeyRef, hasCurrentDeepResult,
@@ -1539,9 +1543,9 @@ function App() {
 
   const beginnerGuide = showBeginnerGuide ? (
     <LazyBeginnerGuide
-      compact={isMobile}
-      letters={pieceStyle === 'letters'}
-      onToggleLetters={() => setPieceStyle(style => style === 'letters' ? 'traditional' : 'letters')}
+      compact={isMobile && window.innerHeight < 740}
+      pieceStyle={pieceStyle}
+      onPieceStyle={setPieceStyle}
       onPlay={() => { setAiStrength(1); setAiSpeed('normal'); playFromHere(); }}
       onImport={() => {
         openNewGameMenu();
@@ -1561,11 +1565,10 @@ function App() {
     openNewGameMenu();
   }, [closeNewGameMenu, openNewGameMenu, showNewGameMenu]);
 
-  const startNewGameFromMenu = useCallback(() => {
-    const mode = newGameForm.getSnapshot().pendingGameMode;
+  const startNewGameFromMenu = useCallback((mode: GameMode) => {
     if (applyMode(mode)) armForNewGame(mode === 'AIvAI' ? null : parseTimeControl(timeControlChoice));
     closeNewGameMenu();
-  }, [applyMode, armForNewGame, closeNewGameMenu, newGameForm, timeControlChoice]);
+  }, [applyMode, armForNewGame, closeNewGameMenu, timeControlChoice]);
 
   // The numbered record is formatted on Copy, not on every navigation step.
   const canCopyRecord = currentMoveIndex >= 0 && moveHistory.length > 0;
@@ -1773,12 +1776,21 @@ function App() {
     setGraphLoadSweepToken((token) => token + 1);
     return true;
   }, [restoreRecordedResult, rootNodeId, handleCancelReview, showSavedReview, loadMoves, loadMoveTree, resetReview, savedGames, setGameMetadata, setGameResult, stopAnalysis, validateMoveSequence, validateMoveTree, setAnalysisTab, setLeftPanelTab, setMobileAnalysisTab, setMobileView]);
+  const incomingLink = useMemo(() => {
+    if (typeof window === 'undefined') return null;
+    const params = readShareParams(window.location);
+    const rawMoves = params.get('moves') ?? '';
+    const hasLink = Boolean(rawMoves.trim() || params.get('tree') || params.get('fen') || params.get('note') || normalizeRecordedResult(params.get('rootResult')));
+    if (!hasLink) return null;
+    return { moveCount: extractUciMoveLine(rawMoves).length };
+  }, []);
   const { setRecoveryState, recoveryDrafts, recoveryProblems, recoveryError, setRecoveryError,
     setRecoveryDownloadFailed, recoveryDownloadFailed, autoSaveRecovery, setAutoSaveRecovery, autoSaveChecked,
     autoSaveIssue, persistAutoSave, discardedAutoSave, setDiscardedAutoSave, discardedAutoSaveTimeout,
     dismissDiscardedAutoSave, dismissAutoSaveRecovery, undoDiscardedAutoSave, restoreAutoSavedGame } = useAutoSaveRecovery({
     t, setShowSettings, setShowNewGameMenu, setLoadedSavedStudy, setShareLinkNotice, resumeGameClock,
-    checkpointBeforeReplaceRef, readLibraryGames, recoveryCopy, currentGameSnapshot, recoveryHoldRef, handleLoadGame
+    checkpointBeforeReplaceRef, readLibraryGames, recoveryCopy, currentGameSnapshot, recoveryHoldRef, handleLoadGame,
+    hasIncomingLink: Boolean(incomingLink)
   });
   // The board's roving tab stop marks the square to focus.
   const focusBoard = useCallback(() => {
@@ -1825,14 +1837,6 @@ function App() {
     focusBoard();
   }, [askDrillMoment, drill, drillMoment, focusBoard, setDrill]);
 
-  const incomingLink = useMemo(() => {
-    if (typeof window === 'undefined') return null;
-    const params = readShareParams(window.location);
-    const rawMoves = params.get('moves') ?? '';
-    const hasLink = Boolean(rawMoves.trim() || params.get('tree') || params.get('fen') || params.get('note') || normalizeRecordedResult(params.get('rootResult')));
-    if (!hasLink) return null;
-    return { moveCount: extractUciMoveLine(rawMoves).length };
-  }, []);
   /**
    * Dialogs that hold off the game's keyboard shortcuts; shared with WatchControls so the
    * two lists cannot diverge.
@@ -1903,7 +1907,7 @@ function App() {
     setOrientation, startEngineAnalysis, analysisTab, showMobileBoardActionMenu, openAnalysisPanel, loadedSavedStudy,
     deepDiveActive, threatActive, isReady, readySessionId, liveAnalysisRef, canPlayEngineMove: canPlayEngineMove && !answerHidden,
     canSaveCurrentPosition, stopThreat, canShowThreat, runThreatSearch, canDeepDive, stopDeepDive, runDeepDive,
-    canHint, runHint, handlePlayPvLine, handleSaveGame, handleUpdateSavedStudy, aDialogIsOpen
+    canHint, runHint, handlePlayPvLine, handleSaveGame, handleUpdateSavedStudy, aDialogIsOpen, setShowCommandPalette
   });
 
   // The review panel reads its story tags from these; the reading loads with the panel.
@@ -1978,6 +1982,7 @@ function App() {
 
   /** Built only while the palette is open; its commands load with the palette. */
   const paletteContext: PaletteHostContext | null = showCommandPalette ? {
+    shortcutsOnly: showCommandPalette === 'shortcuts', setShowCommandPalette, workspaceMode, setWorkspaceMode,
     board, sideToMove, currentNodeId, notationStyle, pieceStyle, showArrows, soundEnabled, cloudBookEnabled,
     engineEnabled, engineRequired, isReady, aiPlayActive, isAiTurn, loadedSavedStudy: !!loadedSavedStudy,
     savingWouldDropTheReview, canSaveCurrentPosition, canShareCurrentPosition, canExportCurrentLine, canCopyRecord,
@@ -2071,9 +2076,6 @@ function App() {
         theme={themeChoice ?? 'dark'}
         setTheme={setThemeChoice}
         closeSettings={closeSettings}
-        workspaceMode={workspaceMode}
-        startEngineAnalysis={startEngineAnalysis}
-        setWorkspaceMode={setWorkspaceMode}
         assistMode={assistMode}
         setAssistMode={setAssistMode}
         guideDismissed={guideDismissed}
@@ -2085,7 +2087,7 @@ function App() {
         boardLook={boardLook}
         setBoardLook={setBoardLook}
         gameMode={gameMode}
-        applyMode={applyMode}
+        phone={layoutMode === 'phone'}
         orientation={orientation}
         setOrientation={setOrientation}
         uiDensity={uiDensity}
@@ -2109,7 +2111,6 @@ function App() {
         soundEnabled={soundEnabled}
         handleSoundToggle={handleSoundToggle}
         resetPreferences={resetPreferences}
-        openNewGameMenu={openNewGameMenu}
       />}
 
       {/* New game menu */}
@@ -2412,6 +2413,8 @@ function App() {
           handleRightResizeKeyDown={handleRightResizeKeyDown}
           rightPanelOpen={rightPanelOpen}
           isMobile={isMobile}
+          graphElsewhere={isMobile || isTwoColumn}
+          jumpToMove={jumpToMove}
           handleTablistKeyDown={handleTablistKeyDown}
           analysisTab={analysisTab}
           setAnalysisTab={setAnalysisTab}
@@ -2546,7 +2549,6 @@ function App() {
           analysisMultiPv={analysisMultiPv}
           analysisWdlEnabled={analysisWdlEnabled}
           assistMode={assistMode}
-          liveAnalysisPolicy={liveAnalysisPolicy}
           recommendations={recommendations}
           analysisRequestKey={analysisRequestKey}
           engineEnabled={engineEnabled}

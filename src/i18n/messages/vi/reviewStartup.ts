@@ -30,9 +30,10 @@ export const reviewStartup: AreaTranslation<typeof source> = {
     'review.note.stillWinningLine': 'Vẫn đang thắng, nhưng đường của engine giữ được nhiều ưu thế hơn ({loss}).',
     'review.note.blunderBetter': 'Bỏ lỡ lớn. Nước của engine mạnh hơn {loss}.',
     'review.note.mistakeBetter': 'Bỏ lỡ một đường đi mạnh hơn. Nước của engine mạnh hơn {loss}.',
-    'review.note.inaccuracyBetter': 'Sơ suất nhỏ. Nước của engine mạnh hơn {loss}.',
+    'review.note.inaccuracyBetter': 'Chưa phải nước hay nhất. Nước của engine mạnh hơn {loss}.',
     'review.note.blunderSwing': 'Đánh giá dao động mạnh: {loss}.',
     'review.note.stillWinningDrop': 'Vẫn đang thắng, nhưng đánh giá giảm {loss}.',
     'review.note.mistakeDrop': 'Đánh giá giảm đáng kể {loss}.',
     'review.note.slip': 'Đánh giá giảm nhẹ {loss}.',
+    'review.pawns': '{pawns} tốt',
 };

@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const { setWorkspaceMode } = require('./workspace-mode.cjs');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
 
@@ -43,14 +44,10 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
         await page.getByTestId('restart-engine-btn').click();
         await page.waitForFunction(() => window.__boots === 2);
         assert.deepEqual(await page.evaluate(() => window.__aborted), [0], 'Restart did not cancel its pending predecessor');
-        await page.keyboard.press('ControlOrMeta+k');
-        await page.getByRole('combobox').fill('Settings');
-        await page.keyboard.press('Enter');
-        await page.locator('#settings-workspace-mode').selectOption('play');
+        await setWorkspaceMode(page, 'play');
         await page.waitForFunction(() => window.__aborted.includes(1));
         assert.equal(await page.evaluate(() => window.__boots), 2, 'Cancellation triggered an unwanted recovery');
-        await page.locator('#settings-workspace-mode').selectOption('analysis');
-        await page.getByRole('button', { name: 'Close settings', exact: true }).click();
+        await setWorkspaceMode(page, 'analysis');
         await page.keyboard.press('e');
         await page.getByTestId('engine-pv-0-move-0').waitFor();
         assert.deepEqual(await page.evaluate(() => window.__aborted), [0, 1]);

@@ -93,11 +93,11 @@ async function noteIs(page, note) {
         // Reuse node IDs with different moves: memoized labels must follow the loaded study.
         if (width < 900) await page.getByTestId('mobile-view-board').click();
         await page.getByRole('button', { name: width < 900 ? 'Open new game menu' : 'Start new game', exact: true }).click();
-        await page.getByTestId('uci-line-input').fill('h2e2 {[%eval -5.00] Cannon plan} (b2e2 {Other cannon}) h9g7 {[%eval 0.00]} *');
+        await page.getByTestId('new-game-tab-import').click(); await page.getByTestId('uci-line-input').fill('h2e2 {[%eval -5.00] Cannon plan} (b2e2 {Other cannon}) h9g7 {[%eval 0.00]} *');
         await page.getByTestId('import-uci-line-btn').click(); await page.getByTestId('uci-line-input').waitFor({ state: 'hidden' });
         await page.keyboard.press('t');
-        const first = page.locator('.mtree-chip').filter({ hasText: 'h2e2' });
-        const second = page.locator('.mtree-chip').filter({ hasText: 'h9g7' });
+        const first = page.locator(`.mtree-chip[data-uci="h2e2"]`);
+        const second = page.locator(`.mtree-chip[data-uci="h9g7"]`);
         await first.click(); await noteIs(page, 'Cannon plan');
         await command(page, 'Copy record');
         assert.equal(await page.evaluate(() => window.__copied), '1. C2=5');

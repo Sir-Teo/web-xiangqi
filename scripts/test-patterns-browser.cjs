@@ -6,6 +6,7 @@
  *   XIANGQI_QA_URL=http://127.0.0.1:5173/web-xiangqi/ node scripts/test-patterns-browser.cjs
  */
 const assert = require('node:assert/strict');
+const { openTrainPage } = require('./train-page.cjs');
 const { browserType } = require('./qa-browser.cjs');
 
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
@@ -46,6 +47,7 @@ const game = (id, metadata) => ({
       const openTrain = async () => {
         if (phone) await page.getByTestId('mobile-view-train').click();
         else await page.getByTestId('left-panel-tab-train').click();
+        await openTrainPage(page, 'patterns');
         await page.getByTestId('train-patterns').waitFor();
       };
       await openTrain();

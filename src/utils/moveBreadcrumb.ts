@@ -16,7 +16,7 @@ export function formatBreadcrumbLabel(
 ): string {
     if (isRoot) return t('studyUi.breadcrumb.start');
     if (!record) return t('studyUi.breadcrumb.node');
-    // Same numbering as the move list; the accessible title names the ply.
+    // Same numbering as the move list; the title names the piece and squares.
     const { label } = describeMoveNumber(rootFen, record.ply);
     return `${label} ${notationStyle === 'uci' ? formatMoveRecordLabel(record) : formatRecordInStyle(record, notationStyle)}`;
 }

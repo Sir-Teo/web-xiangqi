@@ -81,7 +81,7 @@ async function assertFits(page, label) {
         }
         if (width < 900) await page.getByTestId('mobile-view-board').click();
         await page.getByRole('button', { name: width < 900 ? 'Open new game menu' : 'Start new game', exact: true }).click();
-        await page.getByTestId('uci-line-input').fill('[FEN "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR b - - 0 42"]\n'
+        await page.getByTestId('new-game-tab-import').click(); await page.getByTestId('uci-line-input').fill('[FEN "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR b - - 0 42"]\n'
           + `42... h9g7 (b9c7 {${'Z'.repeat(500)}}) h2e2 b9c7 *`);
         await page.getByTestId('import-uci-line-btn').click();
         await page.getByTestId('uci-line-input').waitFor({ state: 'hidden' });

@@ -29,11 +29,11 @@ async function noteIs(page, text) {
           value: { writeText: async text => { window.__copied = text; } } }));
         await page.goto(base);
         await page.getByRole('button', { name: width < 900 ? 'Open new game menu' : 'Start new game', exact: true }).click();
-        await page.getByTestId('uci-line-input').fill(source);
+        await page.getByTestId('new-game-tab-import').click(); await page.getByTestId('uci-line-input').fill(source);
         await page.getByTestId('import-uci-line-btn').click();
         await page.getByTestId('uci-line-input').waitFor({ state: 'hidden' });
         await page.keyboard.press('t');
-        await page.locator('.mtree-chip').filter({ hasText: 'h2e2' }).click(); await noteIs(page, bounded);
+        await page.locator(`.mtree-chip[data-uci="h2e2"]`).click(); await noteIs(page, bounded);
         const summaries = await page.locator('.mtree-comment').allTextContents();
         assert.ok(summaries.includes(preview + '…'), JSON.stringify(summaries));
         await page.getByTestId('game-metadata').locator('summary').click();
@@ -64,12 +64,15 @@ async function noteIs(page, text) {
         recipient.on('pageerror', error => errors.push(error.message));
         try {
           await recipient.goto(url); await recipient.locator('.xiangqi-board').waitFor(); await recipient.keyboard.press('t'); await noteIs(recipient, bounded);
-          await recipient.locator('.mtree-chip').filter({ hasText: 'h2e2' }).click(); await noteIs(recipient, bounded);
-          await recipient.locator('.mtree-chip').filter({ hasText: 'h9g7' }).click(); await noteIs(recipient, preview + '🐎 develops');
+          await recipient.locator(`.mtree-chip[data-uci="h2e2"]`).click(); await noteIs(recipient, bounded);
+          await recipient.locator(`.mtree-chip[data-uci="h9g7"]`).click(); await noteIs(recipient, preview + '🐎 develops');
           assert.equal(await recipient.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
         } finally { await recipient.close(); }
         await page.waitForFunction(() => JSON.parse(localStorage.getItem('xiangqi:auto-saved-game:v1') || 'null')?.game.rootComment === '中'.repeat(499));
-        await page.reload(); await page.getByRole('button', { name: 'Restore', exact: true }).click();
+        await page.reload(); const restore = page.getByRole('button', { name: 'Restore', exact: true });
+        // A game the library already holds comes back without the question.
+        await page.waitForFunction(() => document.querySelector('.mtree-chip') || [...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Restore'));
+        if (await restore.count()) await restore.click();
         await page.keyboard.press('t'); await noteIs(page, bounded);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
         assert.deepEqual(errors, []);

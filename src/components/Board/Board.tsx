@@ -7,7 +7,7 @@ import { MOVE_ANIMATION_MS, needsThemeArt } from '../../utils/boardLook';
 import { BoardLookContext } from './boardLookContext';
 import type { BoardState } from '../../utils/xiangqi';
 import { nextPieceIdentityState, type PieceIdentityState } from '../../utils/pieceIdentity';
-import { pieceLabel, type PieceStyle } from '../../utils/pieceStyle';
+import { pieceCorner, pieceLabel, type PieceStyle } from '../../utils/pieceStyle';
 import { BoardArrows } from './BoardArrows';
 import { useI18n } from '../../i18n/react';
 import type { MessageKey, Translate } from '../../i18n/core';
@@ -679,6 +679,7 @@ export const Board = React.memo(function Board({
                                 className={`piece ${colorClass} ${styleClass} ${isSelected ? 'selected' : ''} ${isMoving ? 'moving' : ''} ${isDragging ? 'dragging' : ''}`}
                                 data-file={file}
                                 data-rank={rank}
+                                data-letter={pieceCorner(piece, pieceStyle)}
                                 style={{
                                     left: 0,
                                     top: 0,

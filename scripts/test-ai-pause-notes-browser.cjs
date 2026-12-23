@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const { setWorkspaceMode } = require('./workspace-mode.cjs');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5200/web-xiangqi/';
 const command = async (page, label) => {
@@ -47,9 +48,7 @@ const command = async (page, label) => {
         await page.locator('#study-notes-search').fill('Cannon plan');
         await page.locator('.study-note-result').waitFor();
         const setWorkspace = async mode => {
-          await command(page, 'Settings');
-          await page.locator('#settings-workspace-mode').selectOption(mode);
-          await page.getByRole('button', { name: 'Close settings', exact: true }).click();
+          await setWorkspaceMode(page, mode);
         };
         const paletteOption = async label => {
           await page.keyboard.press('ControlOrMeta+k');

@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const { setWorkspaceMode } = require('./workspace-mode.cjs');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5200/web-xiangqi/';
 const command = async (page, label) => {
@@ -79,9 +80,7 @@ const command = async (page, label) => {
         assert.equal(await page.getByTestId('play-status').innerText(), 'Play mode');
 
         // A threat search is another manual search tied to the old worker.
-        await command(page, 'Settings');
-        await page.locator('#settings-workspace-mode').selectOption('analysis');
-        await page.getByRole('button', { name: 'Close settings', exact: true }).click();
+        await setWorkspaceMode(page, 'analysis');
         await page.keyboard.press('e');
         const threat = page.getByTestId('show-threat-btn'); await threat.waitFor();
         await page.waitForFunction(() => document.querySelector('[data-testid="show-threat-btn"]')?.disabled === false);

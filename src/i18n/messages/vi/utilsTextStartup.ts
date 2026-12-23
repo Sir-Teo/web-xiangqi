@@ -201,4 +201,5 @@ export const utilsTextStartup: AreaTranslation<typeof source> = {
     'ut.fen.halfmove': 'Bộ đếm nửa nước phải là số nguyên từ {min} đến {max}.',
     'ut.fen.fullmove': 'Số nước đầy đủ phải là số nguyên từ {min} đến {max}.',
     'ut.import.fenFallback': 'FEN phải mô tả một thế cờ tướng hợp lệ, có cả hai tướng và bên đi.',
+    'ut.pieceStyle.both': 'Chữ Hán, kèm chữ cái dùng trong biên bản ở góc.',
 };

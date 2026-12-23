@@ -57,7 +57,7 @@ describe('text built in utils', () => {
         expect(formatEngineTelemetryDetail({ depth: 12, seldepth: 18, nodes: 1500, nps: 250_000, hashfull: 120, timeMs: 40 }, false, false, true))
             .toBe('Search D12/S18 · 1.5k nodes · 250k nps · hash 12% · 40ms');
         expect(describeMoveGlyphs([1, 14, 200])).toBe('Study annotations: ! (Good move), += (Red has a slight advantage), $200 (PGN annotation $200)');
-        expect(describeEvalBar(120, '+1.20')).toBe('Engine evaluation, Red POV +1.20, red advantage indicator 61 out of 100');
+        expect(describeEvalBar(120, '+1.20')).toBe('Engine evaluation, Red’s view +1.20, red advantage indicator 61 out of 100');
     });
 
     it('names every book opening in every language, English matching the book', () => {
@@ -107,7 +107,7 @@ describe('text built in utils', () => {
         expect(describeEvalBar(null, null, undefined, zh)).toBe('引擎评估不可用');
         expect(studyCapacityMessage('line-full', zh)).toContain('1024');
         expect(ruleLessonText(RULE_LESSONS[2], zh).title).toBe('炮：隔一子');
-        expect(attemptRuleLesson(RULE_LESSONS[0], 'a4a5', zh).message).toBe('这步棋合法。但本练习要求：用 a4 的车吃掉 a7 的黑马。');
+        expect(attemptRuleLesson(RULE_LESSONS[0], 'a4a5', zh).message).toBe('这步棋合法。但本练习要求：用车吃掉黑马。');
         expect(attemptRuleLesson(RULE_LESSONS[0], 'a4a7', zh).message).toBe('车走到马所在的点上，就吃掉了它。');
 
         const tags = narrativeTags([0, -50, -300, -600, -400, 0, 300, 600, 900, 1200], 'red-wins', zh);

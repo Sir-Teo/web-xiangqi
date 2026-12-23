@@ -88,7 +88,7 @@ const command = async (page, label) => {
         assert.equal(await page.getByTestId('move-comment-input').inputValue(), 'Shared preparation: Dragon trap 龙门');
         await page.getByTestId('saved-analysis-card').waitFor();
         assert.doesNotMatch(await page.getByTestId('move-tree-active').getAttribute('class'), /quality-mistake/);
-        assert.deepEqual(await page.locator('.mtree-row .move-uci').allTextContents(), ['b2e2', 'h9g7']);
+        assert.deepEqual(await page.locator('.mtree-row .mtree-chip').evaluateAll(chips => chips.map(chip => chip.dataset.uci)), ['b2e2', 'h9g7']);
         assert.equal(await page.locator('.game-over-modal').count(), 0, 'Saved-line win must not end the selected side line');
         // Search through metadata still finds the game but must not invent a single-move match.
         await command(page, 'Library'); await search.fill('Lin Dragon');
@@ -99,7 +99,7 @@ const command = async (page, label) => {
         assert.equal(await page.getByTestId('move-comment-input').inputValue(), 'Shared preparation: main road');
         assert.equal(await page.getByTestId('saved-analysis-card').count(), 0);
         assert.match(await page.getByTestId('move-tree-active').getAttribute('class'), /quality-mistake/);
-        assert.deepEqual(await page.locator('.mtree-row .move-uci').allTextContents(), ['h2e2', 'h9g7']);
+        assert.deepEqual(await page.locator('.mtree-row .mtree-chip').evaluateAll(chips => chips.map(chip => chip.dataset.uci)), ['h2e2', 'h9g7']);
         assert.match(await page.locator('body').innerText(), /Review belongs to the saved path/);
         await command(page, 'Library'); await search.fill('Training loop');
         const loop = page.getByTestId('study-matches-loop');
@@ -138,7 +138,7 @@ const command = async (page, label) => {
           await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
           await rootMatches.getByRole('button', { name: 'Open starting position', exact: true }).click();
           assert.equal((await page.getByTestId('move-comment-input').inputValue()).normalize('NFC'), note);
-          assert.equal(await page.locator('.mtree-row .move-uci').count(), moveCount, 'Opening the root must retain the saved continuation');
+          assert.equal(await page.locator('.mtree-row .mtree-chip').count(), moveCount, 'Opening the root must retain the saved continuation');
           assert.equal(await page.getByTestId('move-comment-input').getAttribute('aria-label'), 'Note on starting position');
           assert.equal(await page.locator('.game-over-modal').count(), 0, 'The saved endpoint result must not end the starting position');
           if (gameId === 'root-only') {

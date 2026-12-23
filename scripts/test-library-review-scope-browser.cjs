@@ -46,7 +46,7 @@ async function command(page, label) {
         assert.equal(await page.getByTestId('review-scope-saved-prefix').innerText(), 'Review: first move');
         for (const id of ['complete', 'selected-side']) assert.equal(await page.getByTestId(`review-scope-saved-${id}`).count(), 0);
         assert.equal(await card('side').locator('.lib-result').innerText(), 'Draw');
-        assert.match(await card('side').innerText(), /saved on variation at ply 2/);
+        assert.match(await card('side').innerText(), /saved on variation at move 2/);
         assert.match(await card('side').locator('.lib-eval').innerText(), /Saved position: \+0\.75/);
         assert.match(await card('prefix').locator('.lib-eval').innerText(), /Saved position: \+0\.42/);
         assert.equal(await card('complete').locator('.lib-eval').innerText(), '+0.15');
@@ -69,8 +69,8 @@ async function command(page, label) {
         await page.getByTestId('load-saved-side').click();
         await page.getByRole('dialog', { name: 'Black Wins', exact: true }).getByRole('button', { name: 'Review', exact: true }).click();
         await command(page, 'Move tree');
-        await page.locator('.mtree-row .move-uci').first().waitFor();
-        assert.deepEqual(await page.locator('.mtree-row .move-uci').allTextContents(), ['b2e2', 'h9i7']);
+        await page.locator('.mtree-row .mtree-chip').first().waitFor();
+        assert.deepEqual(await page.locator('.mtree-row .mtree-chip').evaluateAll(chips => chips.map(chip => chip.dataset.uci)), ['b2e2', 'h9i7']);
         assert.equal(await page.evaluate(() => localStorage.getItem('xiangqi:library:v1')), original);
         assert.deepEqual(errors, []);
         console.log(`${browserType.name()} ${width}px: variation/prefix review scope, saved-position evaluations, compact matching-line cards, search, text scaling and intact loading passed`);

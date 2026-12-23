@@ -17,7 +17,7 @@ async function command(page, label) {
       try {
         await page.goto(base);
         await page.getByRole('button', { name: width < 900 ? 'Open new game menu' : 'Start new game', exact: true }).click();
-        await page.getByTestId('uci-line-input').fill(fixture);
+        await page.getByTestId('new-game-tab-import').click(); await page.getByTestId('uci-line-input').fill(fixture);
         await page.getByTestId('import-uci-line-btn').click();
         await page.getByTestId('uci-line-input').waitFor({ state: 'hidden' });
         await command(page, 'Move tree');

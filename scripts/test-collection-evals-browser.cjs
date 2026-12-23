@@ -53,11 +53,11 @@ function checkTree(tree) {
         await page.getByTestId(`load-saved-${saved[0].id}`).click();
         const graph = async (move, label) => {
           await page.keyboard.press('t');
-          await page.locator('.mtree-chip').filter({ hasText: move }).click();
+          await page.locator(`.mtree-chip[data-uci="${move}"]`).click();
           const tabId = width < 900 ? 'mobile-analysis-tab-graph' : 'left-panel-tab-graph';
           await page.getByTestId(tabId).click();
           await page.waitForFunction(id => document.querySelector(`[data-testid="${id}"]`)?.getAttribute('aria-selected') === 'true', tabId);
-          await page.waitForFunction(label => document.querySelector('.graph-legend strong')?.textContent === 'Red POV ' + label, label);
+          await page.waitForFunction(label => document.querySelector('.graph-legend strong')?.textContent === 'Red’s view ' + label, label);
           await page.getByTestId('graph-load-sweep').waitFor({ state: 'hidden' });
           await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
           await page.evaluate(async () => {

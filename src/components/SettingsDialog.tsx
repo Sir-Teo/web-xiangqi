@@ -1,11 +1,12 @@
 import { useRef } from 'react';
 import { useDialogFocus } from '../hooks/useDialogFocus';
-import { GAME_MODES, type GameMode } from '../utils/gameModes';
+import type { GameMode } from '../utils/gameModes';
 import type { AnalysisEngineMode, AssistMode, ThemeChoice } from '../utils/preferences';
 import type { EngineBootConfig } from '../utils/analysisProfile';
 import type { AiSpeed } from './Controls/WatchControls';
 import type { BoardOrientation } from './Board/Board';
-import { PIECE_STYLES, PIECE_STYLE_LABELS, type PieceStyle } from '../utils/pieceStyle';
+import { PieceStylePicker } from './PieceStylePicker';
+import type { PieceStyle } from '../utils/pieceStyle';
 import { BOARD_THEMES, MOVE_ANIMATIONS, PIECE_SETS, type BoardLook, type BoardTheme, type PieceSet } from '../utils/boardLook';
 import { isLocale, LOCALES, type Locale, type MessageKey } from '../i18n/core';
 import { useI18n } from '../i18n/react';
@@ -51,6 +52,7 @@ const PIECE_SWATCHES: Record<PieceSet, string> = {
 };
 const prefersReducedMotion = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function'
   && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const SECTIONS = ['board', 'play', 'analysis', 'general'] as const;
 const THEMES = [['dark', 'settings.themeDark'], ['light', 'settings.themeLight'], ['system', 'settings.themeSystem']] as const;
 const THIRD_PARTY_NOTICES_HREF = `${import.meta.env.BASE_URL}THIRD_PARTY_NOTICES.md`;
 /** Where to report a wrong or awkward translation: the translations are machine-drafted. */
@@ -61,9 +63,6 @@ export interface SettingsDialogProps {
   setLocale: (locale: Locale) => void;
   theme: ThemeChoice;
   setTheme: (theme: ThemeChoice) => void;
-  workspaceMode: 'play' | 'analysis';
-  startEngineAnalysis: () => void;
-  setWorkspaceMode: (mode: 'play' | 'analysis') => void;
   assistMode: AssistMode;
   setAssistMode: (mode: AssistMode) => void;
   guideDismissed: boolean;
@@ -76,7 +75,8 @@ export interface SettingsDialogProps {
   boardLook: BoardLook;
   setBoardLook: (change: Partial<BoardLook>) => void;
   gameMode: GameMode;
-  applyMode: (mode: GameMode) => void;
+  /** A phone shows one panel at a time, so there are no side panels to turn on. */
+  phone: boolean;
   orientation: BoardOrientation;
   setOrientation: (orientation: BoardOrientation) => void;
   uiDensity: 'comfortable' | 'compact';
@@ -100,7 +100,6 @@ export interface SettingsDialogProps {
   soundEnabled: boolean;
   handleSoundToggle: (enabled: boolean) => void;
   resetPreferences: () => void;
-  openNewGameMenu: () => void;
 }
 
 export function SettingsDialog({
@@ -108,9 +107,6 @@ export function SettingsDialog({
   setLocale,
   theme,
   setTheme,
-  workspaceMode,
-  startEngineAnalysis,
-  setWorkspaceMode,
   assistMode,
   setAssistMode,
   guideDismissed,
@@ -122,7 +118,7 @@ export function SettingsDialog({
   boardLook,
   setBoardLook,
   gameMode,
-  applyMode,
+  phone,
   orientation,
   setOrientation,
   uiDensity,
@@ -145,8 +141,7 @@ export function SettingsDialog({
   handleSpeedChange,
   soundEnabled,
   handleSoundToggle,
-  resetPreferences,
-  openNewGameMenu
+  resetPreferences
 }: SettingsDialogProps) {
   const dialog = useRef<HTMLDivElement>(null);
   useDialogFocus(dialog);
@@ -178,6 +173,13 @@ export function SettingsDialog({
           >
             <IconX />
           </button>
+          <nav className="settings-sections" aria-label={t('dlg.settings.sections')}>
+            {SECTIONS.map(id => (
+              <button key={id} type="button" onClick={() => dialog.current?.querySelector(`#settings-section-${id}`)?.scrollIntoView({ block: 'start' })}>
+                {t(`dlg.settings.section.${id}`)}
+              </button>
+            ))}
+          </nav>
         </div>
 
         <div className="settings-group">
@@ -202,77 +204,8 @@ export function SettingsDialog({
           )}
         </div>
 
-        <div className="settings-group">
-          <span id="settings-theme-label" className="settings-label">{t('settings.theme')}</span>
-          <div className="settings-inline-toggles" role="group" aria-labelledby="settings-theme-label">
-            {THEMES.map(([value, key]) => (
-              <button
-                key={value}
-                type="button"
-                className={`pill-btn ${theme === value ? 'pill-btn-active' : ''}`}
-                onClick={() => setTheme(value)}
-                aria-pressed={theme === value}
-                data-testid={`settings-theme-${value}`}
-              >
-                {t(key)}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="settings-group">
-          <label htmlFor="settings-workspace-mode">{t('settings.workspace')}</label>
-          <select
-            id="settings-workspace-mode"
-            className="premium-select app-select"
-            value={workspaceMode}
-            onChange={(e) => e.target.value === 'analysis' ? startEngineAnalysis() : setWorkspaceMode('play')}
-          >
-            <option value="analysis">{t('mode.analysis')}</option>
-            <option value="play">{t('mode.play')}</option>
-          </select>
-        </div>
-
-        <div className="settings-group">
-          <span id="settings-interface-label" className="settings-label">{t('settings.interface')}</span>
-          <div className="settings-inline-toggles" role="group" aria-labelledby="settings-interface-label">
-            <button
-              type="button"
-              className={`pill-btn ${assistMode === 'coach' ? 'pill-btn-active' : ''}`}
-              onClick={() => setAssistMode('coach')}
-              aria-pressed={assistMode === 'coach'}
-              aria-label={t(ASSIST_MODE_COPY.coach.ariaLabel)}
-              title={t(ASSIST_MODE_COPY.coach.title)}
-            >
-              {t('dlg.settings.coach')}
-            </button>
-            <button
-              type="button"
-              className={`pill-btn ${assistMode === 'pro' ? 'pill-btn-active' : ''}`}
-              onClick={() => setAssistMode('pro')}
-              aria-pressed={assistMode === 'pro'}
-              aria-label={t(ASSIST_MODE_COPY.pro.ariaLabel)}
-              title={t(ASSIST_MODE_COPY.pro.title)}
-            >
-              {t('dlg.settings.pro')}
-            </button>
-          </div>
-          {/* Visible hint: "Coach" and "Optimized" need explaining, and `title` does not exist on touch. */}
-          <p className="settings-hint">{t(ASSIST_MODE_COPY[assistMode].title)}</p>
-          <button type="button" className={`chip-btn settings-guide-toggle ${!guideDismissed ? 'chip-btn-primary' : ''}`}
-            aria-pressed={!guideDismissed}
-            aria-describedby="settings-guide-hint"
-            onClick={() => {
-              const dismissed = !guideDismissed;
-              setGuideDismissed(dismissed);
-              writeStorage(BEGINNER_GUIDE_STORAGE_KEY, String(dismissed));
-            }}>
-            {!guideDismissed && <IconCheck aria-hidden="true" focusable="false" />}
-            {t('dlg.settings.guide')}
-          </button>
-          <p className="settings-hint" id="settings-guide-hint">{t('dlg.settings.guideHint')}</p>
-        </div>
-
+        <section id="settings-section-board" aria-labelledby="settings-heading-board">
+        <h3 className="settings-heading" id="settings-heading-board">{t('dlg.settings.section.board')}</h3>
         <div className="settings-group">
           <span id="settings-notation-label" className="settings-label">{t('settings.notation')}</span>
           <div className="settings-inline-toggles" role="group" aria-labelledby="settings-notation-label">
@@ -296,22 +229,7 @@ export function SettingsDialog({
 
         <div className="settings-group">
           <span id="settings-piece-style-label" className="settings-label">{t('settings.pieces')}</span>
-          <div className="settings-inline-toggles" role="group" aria-labelledby="settings-piece-style-label">
-            {PIECE_STYLES.map((style) => (
-              <button
-                key={style}
-                type="button"
-                className={`pill-btn ${pieceStyle === style ? 'pill-btn-active' : ''}`}
-                onClick={() => setPieceStyle(style)}
-                aria-pressed={pieceStyle === style}
-                aria-label={t(style === 'letters' ? 'dlg.settings.piecesLabelLetters' : 'dlg.settings.piecesLabelTraditional', { style: PIECE_STYLE_LABELS[style], description: t(`dlg.pieceStyle.${style}`) })}
-                title={t(`dlg.pieceStyle.${style}`)}
-                data-testid={`piece-style-${style}`}
-              >
-                {PIECE_STYLE_LABELS[style]}
-              </button>
-            ))}
-          </div>
+          <PieceStylePicker value={pieceStyle} onChange={setPieceStyle} label={t('settings.pieces')} />
           <p className="settings-hint">{t(`dlg.pieceStyle.${pieceStyle}`)}</p>
         </div>
 
@@ -374,23 +292,6 @@ export function SettingsDialog({
         </div>
 
         <div className="settings-group">
-          <label htmlFor="settings-game-mode">{t('settings.gameMode')}</label>
-          <select
-            id="settings-game-mode"
-            className="premium-select app-select"
-            value={gameMode}
-            onChange={(e) => {
-              applyMode(e.target.value as GameMode);
-              closeSettings();
-            }}
-          >
-            {GAME_MODES.map(({ mode }) => (
-              <option key={mode} value={mode}>{t(`gameModeLong.${mode}`)}</option>
-            ))}
-          </select>
-        </div>
-
-        <div className="settings-group">
           <span id="settings-orientation-label" className="settings-label">{t('dlg.settings.orientation')}</span>
           <div className="settings-inline-toggles" role="group" aria-labelledby="settings-orientation-label">
             <button
@@ -411,37 +312,80 @@ export function SettingsDialog({
             </button>
           </div>
         </div>
+        </section>
+
+        <section id="settings-section-play" aria-labelledby="settings-heading-play">
+        <h3 className="settings-heading" id="settings-heading-play">{t('dlg.settings.section.play')}</h3>
+        {gameMode === 'AIvAI' && (
+          <div className="settings-group">
+            <span id="settings-ai-speed-label" className="settings-label">{t('dlg.settings.aiSpeed')}</span>
+            <div className="settings-inline-toggles" role="group" aria-labelledby="settings-ai-speed-label">
+              {(['slow', 'normal', 'fast', 'step'] as AiSpeed[]).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  className={`pill-btn ${aiSpeed === s ? 'pill-btn-active' : ''}`}
+                  onClick={() => handleSpeedChange(s)}
+                  aria-pressed={aiSpeed === s}
+                >
+                  {t(`watch.${s}`)}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="settings-group">
-          <label htmlFor="settings-ui-density">{t('dlg.settings.density')}</label>
-          <select id="settings-ui-density" className="premium-select app-select" value={uiDensity}
-            onChange={event => setUiDensity(event.target.value as 'comfortable' | 'compact')}>
-            <option value="compact">{t('dlg.settings.compact')}</option>
-            <option value="comfortable">{t('dlg.settings.comfortable')}</option>
-          </select>
-          <p className="settings-hint">{t('dlg.settings.densityHint')}</p>
-        </div>
-
-        <div className="settings-group">
-          <span id="settings-layout-label" className="settings-label">{t('dlg.settings.layout')}</span>
-          <div className="settings-inline-toggles" role="group" aria-labelledby="settings-layout-label">
+          <span id="settings-sound-label" className="settings-label">{t('dlg.settings.sound')}</span>
+          <div className="settings-inline-toggles" role="group" aria-labelledby="settings-sound-label">
             <button
               type="button"
-              className={`pill-btn ${leftPanelOpen ? 'pill-btn-active' : ''}`}
-              onClick={onToggleLeftPanel}
-              aria-pressed={leftPanelOpen}
+              className={`pill-btn ${soundEnabled ? 'pill-btn-active' : ''}`}
+              onClick={() => handleSoundToggle(true)}
+              aria-pressed={soundEnabled}
             >
-              {t('dlg.settings.graphPanel')}
+              {t('dlg.settings.on')}
             </button>
             <button
               type="button"
-              className={`pill-btn ${rightPanelOpen ? 'pill-btn-active' : ''}`}
-              onClick={onToggleRightPanel}
-              aria-pressed={rightPanelOpen}
+              className={`pill-btn ${!soundEnabled ? 'pill-btn-active' : ''}`}
+              onClick={() => handleSoundToggle(false)}
+              aria-pressed={!soundEnabled}
             >
-              {t('dlg.settings.treePanel')}
+              {t('dlg.settings.off')}
             </button>
           </div>
+        </div>
+        </section>
+
+        <section id="settings-section-analysis" aria-labelledby="settings-heading-analysis">
+        <h3 className="settings-heading" id="settings-heading-analysis">{t('dlg.settings.section.analysis')}</h3>
+        <div className="settings-group">
+          <span id="settings-interface-label" className="settings-label">{t('settings.interface')}</span>
+          <div className="settings-inline-toggles" role="group" aria-labelledby="settings-interface-label">
+            <button
+              type="button"
+              className={`pill-btn ${assistMode === 'coach' ? 'pill-btn-active' : ''}`}
+              onClick={() => setAssistMode('coach')}
+              aria-pressed={assistMode === 'coach'}
+              aria-label={t(ASSIST_MODE_COPY.coach.ariaLabel)}
+              title={t(ASSIST_MODE_COPY.coach.title)}
+            >
+              {t('dlg.settings.coach')}
+            </button>
+            <button
+              type="button"
+              className={`pill-btn ${assistMode === 'pro' ? 'pill-btn-active' : ''}`}
+              onClick={() => setAssistMode('pro')}
+              aria-pressed={assistMode === 'pro'}
+              aria-label={t(ASSIST_MODE_COPY.pro.ariaLabel)}
+              title={t(ASSIST_MODE_COPY.pro.title)}
+            >
+              {t('dlg.settings.pro')}
+            </button>
+          </div>
+          {/* Visible hint: "Coach" and "Optimized" need explaining, and `title` does not exist on touch. */}
+          <p className="settings-hint">{t(ASSIST_MODE_COPY[assistMode].title)}</p>
         </div>
 
         <details className="engine-advanced settings-engine-advanced" data-testid="advanced-engine-settings">
@@ -574,46 +518,75 @@ export function SettingsDialog({
         </div>
 
         </details>
+        </section>
 
-        {gameMode !== 'PvP' && (
-          <div className="settings-group">
-            <span id="settings-ai-speed-label" className="settings-label">{t('dlg.settings.aiSpeed')}</span>
-            <div className="settings-inline-toggles" role="group" aria-labelledby="settings-ai-speed-label">
-              {(['slow', 'normal', 'fast', 'step'] as AiSpeed[]).map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  className={`pill-btn ${aiSpeed === s ? 'pill-btn-active' : ''}`}
-                  onClick={() => handleSpeedChange(s)}
-                  aria-pressed={aiSpeed === s}
-                >
-                  {t(`watch.${s}`)}
-                </button>
-              ))}
-            </div>
+        <section id="settings-section-general" aria-labelledby="settings-heading-general">
+        <h3 className="settings-heading" id="settings-heading-general">{t('dlg.settings.section.general')}</h3>
+        <div className="settings-group">
+          <span id="settings-theme-label" className="settings-label">{t('settings.theme')}</span>
+          <div className="settings-inline-toggles" role="group" aria-labelledby="settings-theme-label">
+            {THEMES.map(([value, key]) => (
+              <button
+                key={value}
+                type="button"
+                className={`pill-btn ${theme === value ? 'pill-btn-active' : ''}`}
+                onClick={() => setTheme(value)}
+                aria-pressed={theme === value}
+                data-testid={`settings-theme-${value}`}
+              >
+                {t(key)}
+              </button>
+            ))}
           </div>
+        </div>
+
+        <div className="settings-group">
+          <label htmlFor="settings-ui-density">{t('dlg.settings.density')}</label>
+          <select id="settings-ui-density" className="premium-select app-select" value={uiDensity}
+            onChange={event => setUiDensity(event.target.value as 'comfortable' | 'compact')}>
+            <option value="compact">{t('dlg.settings.compact')}</option>
+            <option value="comfortable">{t('dlg.settings.comfortable')}</option>
+          </select>
+          <p className="settings-hint">{t('dlg.settings.densityHint')}</p>
+        </div>
+
+        {phone ? null : (
+        <div className="settings-group">
+          <span id="settings-layout-label" className="settings-label">{t('dlg.settings.layout')}</span>
+          <div className="settings-inline-toggles" role="group" aria-labelledby="settings-layout-label">
+            <button
+              type="button"
+              className={`pill-btn ${leftPanelOpen ? 'pill-btn-active' : ''}`}
+              onClick={onToggleLeftPanel}
+              aria-pressed={leftPanelOpen}
+            >
+              {t('dlg.settings.graphPanel')}
+            </button>
+            <button
+              type="button"
+              className={`pill-btn ${rightPanelOpen ? 'pill-btn-active' : ''}`}
+              onClick={onToggleRightPanel}
+              aria-pressed={rightPanelOpen}
+            >
+              {t('dlg.settings.treePanel')}
+            </button>
+          </div>
+        </div>
         )}
 
         <div className="settings-group">
-          <span id="settings-sound-label" className="settings-label">{t('dlg.settings.sound')}</span>
-          <div className="settings-inline-toggles" role="group" aria-labelledby="settings-sound-label">
-            <button
-              type="button"
-              className={`pill-btn ${soundEnabled ? 'pill-btn-active' : ''}`}
-              onClick={() => handleSoundToggle(true)}
-              aria-pressed={soundEnabled}
-            >
-              {t('dlg.settings.on')}
-            </button>
-            <button
-              type="button"
-              className={`pill-btn ${!soundEnabled ? 'pill-btn-active' : ''}`}
-              onClick={() => handleSoundToggle(false)}
-              aria-pressed={!soundEnabled}
-            >
-              {t('dlg.settings.off')}
-            </button>
-          </div>
+          <button type="button" className={`chip-btn settings-guide-toggle ${!guideDismissed ? 'chip-btn-primary' : ''}`}
+            aria-pressed={!guideDismissed}
+            aria-describedby="settings-guide-hint"
+            onClick={() => {
+              const dismissed = !guideDismissed;
+              setGuideDismissed(dismissed);
+              writeStorage(BEGINNER_GUIDE_STORAGE_KEY, String(dismissed));
+            }}>
+            {!guideDismissed && <IconCheck aria-hidden="true" focusable="false" />}
+            {t('dlg.settings.guide')}
+          </button>
+          <p className="settings-hint" id="settings-guide-hint">{t('dlg.settings.guideHint')}</p>
         </div>
 
         <div className="settings-group">
@@ -633,15 +606,8 @@ export function SettingsDialog({
           >
             <IconRefresh /> {t('dlg.settings.reset')}
           </button>
-          <button
-            type="button"
-            className="gc-btn settings-reset-btn"
-            onClick={openNewGameMenu}
-            data-testid="settings-new-game-btn"
-          >
-            <IconRefresh /> {t('game.newGame')}
-          </button>
         </div>
+        </section>
       </div>
     </>
   );

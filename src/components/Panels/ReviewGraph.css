@@ -1,0 +1,35 @@
+/* The small graph at the top of Review, where the full one is on another tab. */
+.review-graph {
+  position: relative;
+  height: 6rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  overflow: hidden;
+  cursor: pointer;
+  /* A sideways drag moves through the game; an upward one still scrolls the panel. */
+  touch-action: pan-y;
+}
+
+.review-graph > svg { display: block; width: 100%; height: 100%; }
+.review-graph path { fill: none; vector-effect: non-scaling-stroke; }
+.review-graph .review-graph-area { fill: var(--text-muted); opacity: 0.16; }
+.review-graph .review-graph-middle { stroke: var(--border-default); stroke-dasharray: 4 4; }
+.review-graph .review-graph-line { stroke: var(--text-primary); stroke-width: 2; }
+.review-graph .review-graph-cursor { stroke: #f59e0b; stroke-width: 2; }
+
+.review-graph > span {
+  position: absolute;
+  left: 0.5rem;
+  top: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+
+.review-graph > span:last-child { top: auto; bottom: 0.25rem; }
+
+@media (forced-colors: active) {
+  .review-graph .review-graph-line { stroke: CanvasText; }
+  .review-graph .review-graph-cursor { stroke: Highlight; }
+}

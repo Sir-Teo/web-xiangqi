@@ -6,8 +6,8 @@ async function command(page, label) {
   await page.getByRole('combobox', { name: 'Search commands' }).fill(label);
   await page.keyboard.press('Enter');
 }
-const mainLine = page => page.locator('.mtree-row .move-uci').allTextContents();
-const move = (page, uci) => page.locator('.mtree-chip').filter({ has: page.locator('.move-uci', { hasText: uci }) });
+const mainLine = page => page.locator('.mtree-row .mtree-chip').evaluateAll(chips => chips.map(chip => chip.dataset.uci));
+const move = (page, uci) => page.locator(`.mtree-chip[data-uci="${uci}"]`);
 (async () => {
   const browser = await browserType.launch();
   try {
@@ -28,7 +28,7 @@ const move = (page, uci) => page.locator('.mtree-chip').filter({ has: page.locat
           };` }));
         await page.goto(base);
         await page.getByRole('button', { name: width < 900 ? 'Open new game menu' : 'Start new game', exact: true }).click();
-        await page.getByTestId('uci-line-input').fill('1.h2e2 {Main cannon} h9g7 (1...b9c7 {Other horse}) 2.h0g2 {Main red horse} (2.b0c2 {Other red horse}) *');
+        await page.getByTestId('new-game-tab-import').click(); await page.getByTestId('uci-line-input').fill('1.h2e2 {Main cannon} h9g7 (1...b9c7 {Other horse}) 2.h0g2 {Main red horse} (2.b0c2 {Other red horse}) *');
         await page.getByTestId('import-uci-line-btn').click();
         await page.getByTestId('uci-line-input').waitFor({ state: 'hidden' });
         await page.keyboard.press('t');

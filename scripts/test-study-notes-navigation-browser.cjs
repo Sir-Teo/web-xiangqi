@@ -22,7 +22,7 @@ async function command(page, label) {
         const longNote = 'A quiet plan with room to improve. '.repeat(12) + 'Needle at the very end. 中炮 🐎';
         const cycle = ['a0a1', 'a9a8', 'a1a0', 'a8a9'];
         const moves = Array.from({ length: 26 }, (_, index) => `${cycle[index % 4]} {Plan ${index + 1}}`).join(' ');
-        await page.getByTestId('uci-line-input').fill(`{${longNote}} ${moves} *`);
+        await page.getByTestId('new-game-tab-import').click(); await page.getByTestId('uci-line-input').fill(`{${longNote}} ${moves} *`);
         await page.getByTestId('import-uci-line-btn').click();
         await page.getByTestId('uci-line-input').waitFor({ state: 'hidden' });
         await command(page, 'Find study notes');

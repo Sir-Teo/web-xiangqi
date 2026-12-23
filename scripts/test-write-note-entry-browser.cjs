@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const { setWorkspaceMode } = require('./workspace-mode.cjs');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
 async function command(page, text) {
@@ -56,9 +57,7 @@ async function installEngine(page) {
         });
         await page.goto(base); await page.locator('.xiangqi-board').waitFor();
         await command(page, 'Library'); await page.getByTestId('load-saved-write-note').click();
-        await command(page, 'Settings');
-        await page.locator('#settings-workspace-mode').selectOption('play');
-        await page.getByRole('button', { name: 'Close settings', exact: true }).click();
+        await setWorkspaceMode(page, 'play');
         await page.waitForFunction(() => window.__goCount > 0);
         // While the game is played the note editor waits; the entry points say why.
         const input = page.getByTestId('move-comment-input');
@@ -79,9 +78,7 @@ async function installEngine(page) {
         }
         // Analysis opens the notes; an answer the engine sends late must not move the board.
         const fen = await page.locator('.bottombar-fen').getAttribute('title');
-        await command(page, 'Settings');
-        await page.locator('#settings-workspace-mode').selectOption('analysis');
-        await page.getByRole('button', { name: 'Close settings', exact: true }).click();
+        await setWorkspaceMode(page, 'analysis');
         await page.evaluate(() => window.__finishMove());
         await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         assert.equal(await page.locator('.bottombar-fen').getAttribute('title'), fen, 'A late AI answer must not move the board in Analysis');

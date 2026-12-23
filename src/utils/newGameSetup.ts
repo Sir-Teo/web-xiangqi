@@ -15,9 +15,9 @@ export function workspaceForNewGame(nextMode: GameMode, previousMode: GameMode):
   return isAiGameModeValue(previousMode) ? 'analysis' : null;
 }
 
-/** Board orientation facing the human player; null when there is no single human side. */
+/** Red at the bottom, unless a person plays Black; null keeps the board as it is, for two people at it. */
 export function orientationForHuman(mode: GameMode): BoardOrientation | null {
-  if (mode === 'PvAI-Black') return 'red';
+  if (mode === 'PvAI-Black' || mode === 'AIvAI') return 'red';
   if (mode === 'PvAI-Red') return 'black';
   return null;
 }

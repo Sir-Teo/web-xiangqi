@@ -18,13 +18,13 @@ async function copyPgn(page, expected) {
   assert.ok(pgn.trimEnd().endsWith(expected), pgn);
   return pgn;
 }
-const move = (page, uci) => page.locator('.mtree-chip').filter({ has: page.locator('.move-uci', { hasText: uci }) });
+const move = (page, uci) => page.locator(`.mtree-chip[data-uci="${uci}"]`);
 async function importPgn(page, text) {
   await dismissResult(page);
   const mobile = page.viewportSize().width < 900;
   if (mobile) await page.getByTestId('mobile-view-board').click();
   await page.getByRole('button', { name: mobile ? 'Open new game menu' : 'Start new game', exact: true }).click();
-  await page.getByTestId('uci-line-input').fill(text);
+  await page.getByTestId('new-game-tab-import').click(); await page.getByTestId('uci-line-input').fill(text);
   await page.getByTestId('import-uci-line-btn').click();
   await page.getByTestId('uci-line-input').waitFor({ state: 'hidden' });
   await page.keyboard.press('t');

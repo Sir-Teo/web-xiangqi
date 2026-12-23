@@ -22,3 +22,78 @@
     forced-color-adjust: none;
   }
 }
+
+/* Settings stand beside the board on wide screens and below it on phones, so a new look shows at once. */
+.settings-backdrop {
+  background: rgba(0, 0, 0, 0.18);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.settings-body {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: auto;
+  transform: none;
+  width: min(340px, calc(100vw - 16px));
+  max-height: none;
+  border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+  scroll-padding-top: calc(max(44px, 1.5rem) + 5rem);
+  animation: settings-in 160ms ease-out;
+}
+
+@keyframes settings-in {
+  from { opacity: 0; }
+}
+
+.settings-header {
+  flex-wrap: wrap;
+}
+
+.settings-sections {
+  display: flex;
+  flex: 1 0 100%;
+  gap: 0.25rem;
+  overflow-x: auto;
+}
+
+.settings-sections button {
+  flex: 1 0 auto;
+  min-height: 2.25rem;
+  padding: 0 0.6rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.settings-sections button:hover {
+  color: var(--text-primary);
+}
+
+.settings-heading {
+  margin: 1.5rem 0 0.9rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-default);
+  font-size: 1rem;
+  scroll-margin-top: calc(max(44px, 1.5rem) + 3.5rem);
+}
+
+@media (max-width: 900px) and (orientation: portrait) {
+  .settings-body {
+    top: auto;
+    left: 0;
+    width: auto;
+    height: 55dvh;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .settings-sections button {
+    min-height: 44px;
+  }
+}

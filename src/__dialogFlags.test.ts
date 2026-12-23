@@ -50,8 +50,8 @@ describe('the dialog flag list', () => {
     });
 
     it('covers every modal dialog the app can show', () => {
-        // Count real render sites to catch a dialog with no flag. Nine dialogs, eight flags:
-        // DeferredDialogs' notice renders only inside dialogs that already have one.
-        expect(modalRenderSites()).toBe(flagsIn(openMatch![1]).length + 1);
+        // Count real render sites to catch a dialog with no flag. Two share a
+        // flag: DeferredDialogs' notice, and the shortcut sheet, which is the palette's other view.
+        expect(modalRenderSites()).toBe(flagsIn(openMatch![1]).length + 2);
     });
 });

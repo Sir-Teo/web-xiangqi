@@ -11,6 +11,7 @@ async function command(page, label) {
 async function openImport(page, width, source, file = false) {
   if (width < 900) await page.getByTestId('mobile-view-board').click();
   await page.getByRole('button', { name: width < 900 ? 'Open new game menu' : 'Start new game', exact: true }).click();
+  await page.getByTestId('new-game-tab-import').click();
   if (file) {
     await page.getByTestId('uci-line-file-input').setInputFiles({ name: 'Preparation.pgn', mimeType: 'application/x-chess-pgn', buffer: Buffer.from(source) });
     await page.waitForFunction(source => document.querySelector('[data-testid="uci-line-input"]')?.value === source.replace(/\r\n?/g, '\n'), source);

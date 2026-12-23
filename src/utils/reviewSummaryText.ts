@@ -92,6 +92,12 @@ function reviewNotePatterns() {
     return notePatterns;
 }
 
+/** "240cp", as notes store a loss, in pawns; "+" marks a capped one. */
+function lossText(loss: string, t: Translate): string {
+    const parts = /^(\d+)(\+?)cp$/.exec(loss);
+    return parts ? t('review.pawns', { pawns: (Number(parts[1]) / 100).toFixed(1) + parts[2] }) : loss;
+}
+
 /**
  * A key moment's note in the reader's language: older note shapes are rewritten first
  * (`formatReviewNoteForDisplay`), then a note written by `buildReviewNote` is translated.
@@ -101,7 +107,7 @@ export function reviewNoteText(note: string, bestMove?: string, t: Translate = e
     const display = formatReviewNoteForDisplay(note, bestMove);
     for (const { key, pattern } of reviewNotePatterns()) {
         const match = pattern.exec(display);
-        if (match) return t(key, match[1] === undefined ? undefined : { loss: match[1] });
+        if (match) return t(key, match[1] === undefined ? undefined : { loss: lossText(match[1], t) });
     }
     return display;
 }

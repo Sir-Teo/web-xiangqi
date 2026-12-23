@@ -2,23 +2,17 @@
 // cloud book or library explorer cards, and no position sent to the cloud book. Analysis
 // keeps all of it.
 const assert = require('node:assert/strict');
+const { setWorkspaceMode } = require('./workspace-mode.cjs');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
 
-async function command(page, label) {
-  await page.keyboard.press('ControlOrMeta+k');
-  const search = page.getByRole('combobox', { name: 'Search commands' });
-  await search.fill(label); await page.keyboard.press('Enter'); await search.waitFor({ state: 'hidden' });
-}
 async function move(page, uci) {
   const square = (file, rank) => page.locator(`.hitbox[data-file="${file}"][data-rank="${rank}"]`);
   await square(uci.charCodeAt(0) - 97, Number(uci[1])).click();
   await square(uci.charCodeAt(2) - 97, Number(uci[3])).click();
 }
 async function setWorkspace(page, mode) {
-  await command(page, 'Settings');
-  await page.locator('#settings-workspace-mode').selectOption(mode);
-  await page.getByRole('button', { name: 'Close settings', exact: true }).click();
+  await setWorkspaceMode(page, mode);
 }
 const cloudRequests = page => page.evaluate(() => window.cloudRequests.length);
 const settle = page => page.evaluate(() => new Promise(resolve => setTimeout(resolve, 700)));

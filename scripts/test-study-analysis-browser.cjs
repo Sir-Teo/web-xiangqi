@@ -74,7 +74,7 @@ async function check(browser, width) {
     await page.keyboard.press('t');
     const card = page.getByTestId('saved-analysis-card');
     await card.waitFor();
-    assert.match(await card.locator('summary').first().innerText(), /\+0.75 Red POV · D18/);
+    assert.match(await card.locator('summary').first().innerText(), /\+0.75 Red’s view · D18/);
     await card.locator('summary').first().click();
     assert.match(await card.innerText(), /Pikafish QA 2026/);
     assert.match(await card.innerText(), /single-simd · 1 thread/);
@@ -123,7 +123,7 @@ async function check(browser, width) {
     await page.keyboard.press('e');
     await keep.click();
     await page.keyboard.press('t');
-    assert.match(await card.locator('summary').first().innerText(), /\+1.00 Red POV · D26/);
+    assert.match(await card.locator('summary').first().innerText(), /\+1.00 Red’s view · D26/);
     assert.equal(await page.locator('.mtree-chip').count(), 3, 'Updating analysis duplicated moves');
     {
       const before = await page.evaluate(() => localStorage.getItem('xiangqi:library:v1'));
@@ -156,7 +156,9 @@ async function check(browser, width) {
     const recipient = await context.newPage();
     recipient.on('pageerror', error => errors.push(error.message));
     await recipient.goto(url);
-    await recipient.getByRole('button', { name: "Keep the link's game", exact: true }).click();
+    // The sender's game is in the library as it stands, so there is nothing to ask about.
+    await recipient.locator('.xiangqi-board').waitFor();
+    assert.equal(await recipient.getByRole('button', { name: "Keep the link's game", exact: true }).count(), 0);
     await command(recipient, 'Go to start');
     await recipient.keyboard.press('t');
     assert.match(await recipient.getByTestId('saved-analysis-card').innerText(), /D26/);
@@ -172,7 +174,7 @@ async function check(browser, width) {
     assert.ok(pgn.includes('[%xqanalysis '));
     if (width < 900) await page.getByTestId('mobile-view-board').click();
     await page.getByRole('button', { name: width < 900 ? 'Open new game menu' : 'Start new game', exact: true }).click();
-    await page.getByTestId('uci-line-input').fill(pgn);
+    await page.getByTestId('new-game-tab-import').click(); await page.getByTestId('uci-line-input').fill(pgn);
     await page.getByTestId('import-uci-line-btn').click();
     await page.getByTestId('uci-line-input').waitFor({ state: 'hidden' });
     await command(page, 'Go to start');

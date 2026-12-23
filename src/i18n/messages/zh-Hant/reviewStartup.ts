@@ -30,9 +30,10 @@ export const reviewStartup: AreaTranslation<typeof source> = {
     'review.note.stillWinningLine': '仍是勝勢，但引擎著法能保留更多優勢（{loss}）。',
     'review.note.blunderBetter': '嚴重漏著。引擎著法強 {loss}。',
     'review.note.mistakeBetter': '錯過了更強的續著。引擎著法強 {loss}。',
-    'review.note.inaccuracyBetter': '小疏忽。引擎著法強 {loss}。',
+    'review.note.inaccuracyBetter': '不是最佳著法。引擎著法強 {loss}。',
     'review.note.blunderSwing': '評估大幅波動：{loss}。',
     'review.note.stillWinningDrop': '仍是勝勢，但評估下降了 {loss}。',
     'review.note.mistakeDrop': '評估明顯下降 {loss}。',
     'review.note.slip': '評估下滑 {loss}。',
+    'review.pawns': '{pawns} 個兵',
 };

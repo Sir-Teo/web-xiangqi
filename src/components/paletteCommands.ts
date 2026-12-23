@@ -10,11 +10,13 @@ import '../i18n/messages/en/utilsTextStartup';
 import type { BoardOrientation } from './Board/Board';
 import type { LibrarySearchFocusRequest } from './Library/LibraryPanel';
 import { saveStudyShortcutLabel, type Command } from '../utils/commandPalette';
+import { ENGINE_DOWNLOAD_MB } from '../utils/engineAssetProgress';
+import { RULE_LESSONS } from '../utils/ruleLessons';
 import { CLOUD_BOOK_SITE_NAME } from '../utils/cloudBook';
 import type { BoardImageRequest } from '../utils/boardImageCommand';
 import { boardImageCommands } from '../utils/boardImagePalette';
 import type { GameMode } from '../utils/gameModes';
-import { pieceStyleDescription, type PieceStyle } from '../utils/pieceStyle';
+import { PIECE_STYLES, pieceStyleDescription, type PieceStyle } from '../utils/pieceStyle';
 import type { BoardState, Side } from '../utils/xiangqi';
 import { NOTATION_STYLES, NOTATION_STYLE_LABELS, formatLineInStyle, notationChoiceOf, type NotationChoice, type XiangqiNotationStyle } from '../utils/xiangqiNotation';
 
@@ -136,6 +138,11 @@ export interface PaletteContext {
   clearBoardMarkers: () => void;
   setNotationStyle: (style: XiangqiNotationStyle) => void;
   setPieceStyle: Dispatch<SetStateAction<PieceStyle>>;
+  workspaceMode: 'play' | 'analysis';
+  setWorkspaceMode: (mode: 'play' | 'analysis') => void;
+  /** "?" lists the keys instead of the commands. */
+  shortcutsOnly: boolean;
+  setShowCommandPalette: (open: boolean | 'shortcuts') => void;
   handleSoundToggle: (enabled: boolean) => void;
   handleCopyFen: () => Promise<unknown> | void;
   handleRestartEngine: () => void;
@@ -174,10 +181,13 @@ export function buildPaletteCommands(c: PaletteContext, t: Translate): Command[]
   const otherSide = t(c.sideToMove === 'w' ? 'side.black' : 'side.red');
   const sideToMove = t(c.sideToMove === 'w' ? 'side.red' : 'side.black');
   const topMoves = c.topAnalysisMoves;
+  const nextPieceStyle = PIECE_STYLES[(PIECE_STYLES.indexOf(c.pieceStyle) + 1) % PIECE_STYLES.length];
   const studyShortcut = saveStudyShortcutLabel();
   return [
     { id: 'start-engine-analysis', label: t('palette.startEngine'), keywords: ['download', 'pikafish', 'activate'],
-      hint: t('palette.startEngineHint'), disabled: c.engineEnabled, run: c.startEngineAnalysis },
+      hint: t('palette.startEngineHint', { size: ENGINE_DOWNLOAD_MB }), disabled: c.engineEnabled, run: c.startEngineAnalysis },
+    { id: 'play-mode', label: t('palette.playMode'), hint: t('palette.playModeHint'), keywords: ['workspace', 'hide', 'analysis'],
+      disabled: c.workspaceMode === 'play', run: () => c.setWorkspaceMode('play') },
     { id: 'new-game', label: t('palette.newGame'), keywords: ['restart', 'start', 'opponent', 'clock'], run: c.openNewGameMenu },
     { id: 'reset-board', label: t('palette.resetBoard'), hint: t('palette.resetBoardHint'), keywords: ['clear', 'restart', 'fresh'], run: () => { c.resetGame(); } },
     { id: 'library', label: t('palette.library'), hint: t('palette.libraryHint'), keywords: ['open', 'load'], run: c.openLibraryPanel },
@@ -245,7 +255,7 @@ export function buildPaletteCommands(c: PaletteContext, t: Translate): Command[]
       run: () => { c.setShowSettings(false); c.setEditorGameMode(null); c.setShowBoardEditor(true); },
     },
     {
-      id: 'learn-rules', label: t('palette.learnRules'), hint: t('palette.learnRulesHint'),
+      id: 'learn-rules', label: t('palette.learnRules'), hint: t('palette.learnRulesHint', { count: RULE_LESSONS.length }),
       keywords: ['beginner', 'lesson', 'practice', 'learn', 'tutorial'],
       run: () => { c.setShowSettings(false); c.setShowRuleLessons(true); },
     },
@@ -437,10 +447,10 @@ export function buildPaletteCommands(c: PaletteContext, t: Translate): Command[]
     }),
     {
       id: 'piece-style',
-      label: t(c.pieceStyle === 'letters' ? 'palette.piecesAsCharacters' : 'palette.piecesAsLetters'),
-      hint: pieceStyleDescription(c.pieceStyle === 'letters' ? 'traditional' : 'letters', t),
+      label: t(`palette.piecesAs.${nextPieceStyle}`),
+      hint: pieceStyleDescription(nextPieceStyle, t),
       keywords: ['pieces', 'glyph', 'chinese', 'wxf', 'beginner', 'set', 'style'],
-      run: () => c.setPieceStyle((style) => (style === 'letters' ? 'traditional' : 'letters')),
+      run: () => c.setPieceStyle(nextPieceStyle),
     },
     {
       id: 'toggle-sound',
@@ -489,13 +499,14 @@ export function buildPaletteCommands(c: PaletteContext, t: Translate): Command[]
       run: () => c.openAnalysisPanel('review'),
     },
     {
-      id: 'tab-engine', label: t('palette.tabEngine'), hint: c.engineEnabled ? undefined : t('palette.tabEngineHint'),
+      id: 'tab-engine', label: t('palette.tabEngine'), hint: c.engineEnabled ? undefined : t('palette.tabEngineHint', { size: ENGINE_DOWNLOAD_MB }),
       keywords: ['pikafish', 'depth', 'pv'], shortcut: 'E',
       run: () => { c.startEngineAnalysis(); c.openAnalysisPanel('engine'); },
     },
     { id: 'panel-graph', label: t('palette.graph'), keywords: ['chart', 'swing'], run: c.openGraphPanel },
     { id: 'go-first', label: t('palette.goFirst'), keywords: ['first', 'beginning'], shortcut: '↑', run: c.goToFirstMove },
     { id: 'go-last', label: t('palette.goLast'), keywords: ['end', 'last'], shortcut: '↓', run: c.goToLatestMove },
+    { id: 'shortcuts', label: t('palette.shortcuts'), keywords: ['keyboard', 'keys', 'help'], shortcut: '?', run: () => c.setShowCommandPalette('shortcuts') },
     { id: 'settings', label: t('palette.settings'), keywords: ['preferences', 'engine', 'options'], run: () => c.setShowSettings(true) },
   ];
 }

@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const { setWorkspaceMode } = require('./workspace-mode.cjs');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5199/web-xiangqi/';
 const setup = async page => {
@@ -229,12 +230,11 @@ const isPracticeChunk = url => /\/StudyPractice(?:-[^/]+\.js|\.tsx)$/.test(new U
     await ai.getByTestId('start-engine-analysis').click();
     await ai.getByRole('button', { name: 'Open game library' }).waitFor();
     await ai.keyboard.press('ControlOrMeta+k');
-    await ai.getByRole('combobox', { name: 'Search commands' }).fill('Settings'); await ai.keyboard.press('Enter');
+    await ai.keyboard.press('Escape');
     // Let the analysis search start first, or its late `go` is mistaken for the AI's.
     await ai.waitForFunction(() => window.__goCount > 0);
     await ai.evaluate(() => { window.__goCount = 0; });
-    await ai.locator('#settings-workspace-mode').selectOption('play');
-    await ai.getByRole('button', { name: 'Close settings', exact: true }).click();
+    await setWorkspaceMode(ai, 'play');
     await ai.waitForFunction(() => window.__goCount > 0);
     const beforeAi = await ai.locator('.board-stage .hitbox').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')));
     await openLibrary(ai, 1440); await ai.getByTestId('practice-saved-repertoire').click();

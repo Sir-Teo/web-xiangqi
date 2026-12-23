@@ -1,12 +1,16 @@
 import './BeginnerGuide.css';
-import { IconCheck, IconX } from './icons';
+import { IconX } from './icons';
+import { PieceStylePicker } from './PieceStylePicker';
+import type { PieceStyle } from '../utils/pieceStyle';
 import { useI18n } from '../i18n/react';
 import '../i18n/messages/en/dialogs';
 
-export function BeginnerGuide({ letters, compact, onToggleLetters, onPlay, onImport, onLibrary, onLearn, onDismiss }: {
-  letters: boolean;
+/** The first visit: one way to start a game, three smaller ways in, and how the pieces look. */
+export function BeginnerGuide({ pieceStyle, compact, onPieceStyle, onPlay, onImport, onLibrary, onLearn, onDismiss }: {
+  pieceStyle: PieceStyle;
+  /** Folded behind its title, where the board needs the height. */
   compact: boolean;
-  onToggleLetters: () => void;
+  onPieceStyle: (style: PieceStyle) => void;
   onPlay: () => void;
   onImport: () => void;
   onLibrary: () => void;
@@ -20,15 +24,13 @@ export function BeginnerGuide({ letters, compact, onToggleLetters, onPlay, onImp
         <strong>{t('guide.title')}</strong>
         <button type="button" onClick={onDismiss} aria-label={t('guide.dismiss')}><IconX width={18} height={18} /></button>
       </div>
-      <p>{t('guide.intro')}</p>
       <div className="beginner-guide-actions">
-
-        <button type="button" className="chip-btn" onClick={onPlay}>{t('guide.playBeginner')}</button>
+        <button type="button" className="chip-btn chip-btn-primary beginner-guide-play" onClick={onPlay}>{t('guide.playBeginner')}</button>
+        <button type="button" className="chip-btn" onClick={event => { event.currentTarget.focus(); onLearn(); }}>{t('guide.learn')}</button>
         <button type="button" className="chip-btn" onClick={onImport}>{t('guide.import')}</button>
         <button type="button" className="chip-btn" onClick={onLibrary}>{t('guide.library')}</button>
-        <button type="button" className="chip-btn" onClick={event => { event.currentTarget.focus(); onLearn(); }}>{t('guide.learn')}</button>
-        <button type="button" className="chip-btn letter-pieces-toggle" onClick={onToggleLetters} aria-pressed={letters}><IconCheck className="letter-pieces-check" />{t('guide.letters')}</button>
       </div>
+      <PieceStylePicker value={pieceStyle} onChange={onPieceStyle} label={t('guide.pieces')} id="guide-piece-style" />
       <p>{t('guide.howTo')}</p>
     </>
   );

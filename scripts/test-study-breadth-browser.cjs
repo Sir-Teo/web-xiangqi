@@ -48,7 +48,7 @@ const command = async (page, label) => {
         await page.waitForFunction(() => document.querySelector('.mtree-scroll')?.scrollTop < 2);
         // A distant branch is deliberately absent from the virtual DOM. Walk
         // the scroll window as a reader does, including variable-height rows.
-        const branch = page.locator('.mtree-chip').filter({ hasText: roots[15] });
+        const branch = page.locator(`.mtree-chip[data-uci="${roots[15]}"]`);
         const scroll = page.locator('.mtree-scroll');
         await scroll.dispatchEvent('wheel', { deltaY: 1 });
         for (let step = 0; step < 400 && !(await branch.count()); step++) {

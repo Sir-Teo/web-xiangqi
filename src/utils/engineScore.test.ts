@@ -51,7 +51,7 @@ describe('reading the side to move out of a FEN', () => {
   });
 });
 
-describe('an evaluation crossing to Red POV', () => {
+describe('an evaluation crossing to Red’s view', () => {
   it('leaves a score alone when Red is the one to move', () => {
     expect(normalizeEvalForSide(120, 'w')).toBe(120);
     expect(normalizeEvalForSide(-120, 'w')).toBe(-120);
@@ -74,7 +74,7 @@ describe('an evaluation crossing to Red POV', () => {
   });
 });
 
-describe('a win/draw/loss split crossing to Red POV', () => {
+describe('a win/draw/loss split crossing to Red’s view', () => {
   const stats = { win: 700, draw: 200, loss: 100 };
 
   it('is untouched when Red is to move', () => {

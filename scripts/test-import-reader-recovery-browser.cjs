@@ -41,7 +41,7 @@ async function startDirectRead(page, start) {
         await page.waitForFunction(() => / b - - 1 1$/.test(document.querySelector('.bottombar-fen')?.title || ''));
         const original = await page.locator('.bottombar-fen').getAttribute('title');
         await command(page, 'Import a game record');
-        await page.getByTestId('uci-line-input').fill('h2e2 h9g7');
+        await page.getByTestId('new-game-tab-import').click(); await page.getByTestId('uci-line-input').fill('h2e2 h9g7');
         await page.waitForFunction(() => window.__dialogFocusRetries.length > 0);
         const importButton = page.getByTestId('import-uci-line-btn');
         for (const data of [null, {}, { kind: 'text', text: 'Unexpected file response' },
@@ -71,7 +71,7 @@ async function startDirectRead(page, start) {
         assert.equal(await otherControl.evaluate(node => node === document.activeElement), true, 'Completing a read must leave another focused control alone');
         const fileTrigger = page.getByTestId('load-uci-file-btn'); await fileTrigger.focus();
         const fileWorkerCount = await page.evaluate(() => window.__readerWorkers.direct.length);
-        await page.getByTestId('uci-line-file-input').setInputFiles({ name: 'Direct.pgn', mimeType: 'text/plain', buffer: Buffer.from('h2e2 h9g7') });
+        await page.getByTestId('new-game-tab-import').click(); await page.getByTestId('uci-line-file-input').setInputFiles({ name: 'Direct.pgn', mimeType: 'text/plain', buffer: Buffer.from('h2e2 h9g7') });
         await page.getByRole('button', { name: 'Cancel reading', exact: true }).focus();
         await page.waitForFunction(count => window.__readerWorkers.direct.length === count + 1, fileWorkerCount);
         await page.evaluate(() => window.__readerWorkers.direct.at(-1).onmessage({ data: { kind: 'text', text: 'h2e2 h9g7' } }));

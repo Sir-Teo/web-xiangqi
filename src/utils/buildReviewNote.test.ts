@@ -25,7 +25,7 @@ describe('the note under a reviewed move', () => {
     it('scales its language with the severity', () => {
         expect(note({ quality: 'blunder', swing: 600, bestMove: 'b0c2' })).toMatch(/^Big miss\./);
         expect(note({ quality: 'mistake', swing: 240, bestMove: 'b0c2' })).toMatch(/^Missed a stronger/);
-        expect(note({ quality: 'inaccuracy', swing: 90, bestMove: 'b0c2' })).toMatch(/^Small slip\./);
+        expect(note({ quality: 'inaccuracy', swing: 90, bestMove: 'b0c2' })).toMatch(/^Not the best move\./);
     });
 
     it('does not name a move that is the one just played', () => {

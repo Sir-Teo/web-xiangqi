@@ -31,6 +31,7 @@ export interface AppShortcutsDeps {
   handleSaveGame: () => Promise<void>;
   handleUpdateSavedStudy: () => Promise<void>;
   aDialogIsOpen: boolean;
+  setShowCommandPalette: (open: 'shortcuts') => void;
 }
 
 /**
@@ -41,7 +42,7 @@ export function useAppShortcuts(deps: AppShortcutsDeps) {
   const { setOrientation, startEngineAnalysis, analysisTab, showMobileBoardActionMenu, openAnalysisPanel,
     loadedSavedStudy, deepDiveActive, threatActive, isReady, readySessionId, liveAnalysisRef, canPlayEngineMove,
     canSaveCurrentPosition, stopThreat, canShowThreat, runThreatSearch, canDeepDive, stopDeepDive, runDeepDive,
-    canHint, runHint, handlePlayPvLine, handleSaveGame, handleUpdateSavedStudy, aDialogIsOpen } = deps;
+    canHint, runHint, handlePlayPvLine, handleSaveGame, handleUpdateSavedStudy, aDialogIsOpen, setShowCommandPalette } = deps;
   useEffect(() => {
     const onSaveShortcut = (event: KeyboardEvent) => {
       if (event.defaultPrevented || isComposingKey(event) || aDialogIsOpen
@@ -64,7 +65,7 @@ export function useAppShortcuts(deps: AppShortcutsDeps) {
   useLayoutEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (isComposingKey(event)) return;
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || (event.shiftKey && event.key !== '?')) return;
       if (aDialogIsOpen || showMobileBoardActionMenu) return;
       const target = event.target instanceof HTMLElement ? event.target : null;
       const tag = target?.tagName;
@@ -121,6 +122,9 @@ export function useAppShortcuts(deps: AppShortcutsDeps) {
           handlePlayPvLine(top.moves, 1);
           break;
         }
+        case '?':
+          setShowCommandPalette('shortcuts');
+          break;
         case 'e':
           startEngineAnalysis();
           openEnginePanel();
@@ -141,7 +145,7 @@ export function useAppShortcuts(deps: AppShortcutsDeps) {
   }, [
     startEngineAnalysis, openAnalysisPanel, aDialogIsOpen, showMobileBoardActionMenu, analysisTab, canDeepDive, canHint, canPlayEngineMove, canShowThreat, deepDiveActive,
     handlePlayPvLine, runDeepDive, runHint, runThreatSearch, stopDeepDive,
-    stopThreat, threatActive, setOrientation, liveAnalysisRef,
+    stopThreat, threatActive, setOrientation, setShowCommandPalette, liveAnalysisRef,
   ]);
 
   useEffect(() => {

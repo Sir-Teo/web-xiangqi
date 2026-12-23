@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const { setWorkspaceMode } = require('./workspace-mode.cjs');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
 
@@ -65,14 +66,10 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
         assert.equal(await page.evaluate(() => window.__boots), 3, 'Pending recovery replaced the manually restarted engine');
 
         await page.evaluate(() => window.__crash());
-        await page.keyboard.press('ControlOrMeta+k');
-        await page.getByRole('combobox').fill('Settings');
-        await page.keyboard.press('Enter');
-        await page.locator('#settings-workspace-mode').selectOption('play');
+        await setWorkspaceMode(page, 'play');
         await page.clock.runFor(1000);
         assert.equal(await page.evaluate(() => window.__boots), 3, 'Disabled analysis still recovered in the background');
-        await page.locator('#settings-workspace-mode').selectOption('analysis');
-        await page.getByRole('button', { name: 'Close settings', exact: true }).click();
+        await setWorkspaceMode(page, 'analysis');
         await page.keyboard.press('e');
         await page.waitForFunction(() => window.__boots === 4);
         await page.clock.runFor(1000);

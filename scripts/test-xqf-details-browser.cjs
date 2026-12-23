@@ -23,7 +23,7 @@ async function copy(page){await command(page,'Copy PGN');return page.evaluate(()
    for(const [kind,result,expected] of [['complete',3,'1/2-1/2'],['complete',1,'1-0'],['complete',2,'0-1'],['refused-main',3,'*'],['missing-next',3,'*'],['replaced-main',3,'*'],['refused-side',3,'1/2-1/2'],['diagram',3,'1/2-1/2'],['complete',0,'*']]){
     if(width<900)await page.getByTestId('mobile-view-board').click();
     await page.getByRole('button',{name:width<900?'Open new game menu':'Start new game',exact:true}).click();
-    await page.getByTestId('uci-line-file-input').setInputFiles({name:'Study.xqf',mimeType:'application/octet-stream',buffer:file(kind,result,result!==0)});
+    await page.getByTestId('new-game-tab-import').click(); await page.getByTestId('uci-line-file-input').setInputFiles({name:'Study.xqf',mimeType:'application/octet-stream',buffer:file(kind,result,result!==0)});
     await page.getByTestId('uci-line-input').waitFor({state:'hidden'});
     if(['refused-main','missing-next','replaced-main'].includes(kind))assert.equal(await page.getByText('Incomplete XQF main line',{exact:true}).filter({visible:true}).count(),1);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
@@ -54,7 +54,7 @@ async function copy(page){await command(page,'Copy PGN');return page.evaluate(()
     if((kind==='complete' && result===3)||kind==='diagram'){
      if(width<900)await page.getByTestId('mobile-view-board').click();
      await page.getByRole('button',{name:width<900?'Open new game menu':'Start new game',exact:true}).click();
-     await page.getByTestId('uci-line-input').fill(exported);await page.getByTestId('import-uci-line-btn').click();
+     await page.getByTestId('new-game-tab-import').click(); await page.getByTestId('uci-line-input').fill(exported);await page.getByTestId('import-uci-line-btn').click();
      await page.getByTestId('uci-line-input').waitFor({state:'hidden'});
      const imported=await copy(page);assert.ok(imported.includes('[White "Red Player"]') && imported.includes('[Result "1/2-1/2"]'));
     }

@@ -104,7 +104,7 @@ async function compare(browser, width, real = false) {
     }
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     if (!real) {
-      assert.match(await panel.innerText(), /-100\.0 Red POV/);
+      assert.match(await panel.innerText(), /-100\.0 Red’s view/);
       assert.match(await page.getByTestId('candidate-line-a9a8').locator('.candidate-heading').innerText(), /Not exact/, 'A bounded candidate must identify its uncertainty');
       assert.doesNotMatch(await page.getByTestId('candidate-line-i9i8').locator('.candidate-heading').innerText(), /Not exact/, 'An exact candidate must not inherit another line’s bound');
       if (width < 900) await page.getByTestId('mobile-view-board').click();
@@ -114,9 +114,9 @@ async function compare(browser, width, real = false) {
       await page.getByRole('combobox', { name: 'Search commands' }).fill('Evaluation graph');
       await page.keyboard.press('Enter');
       await page.locator('.graph-wrap').waitFor();
-      // Coach mode shows the bare number under the graph; the position card keeps the Red POV reading in its title.
+      // Coach mode shows the bare number under the graph; the position card keeps the Red’s view reading in its title.
       assert.equal(await page.locator('.graph-legend strong').textContent(), '-0.30', 'Restricted score changed historical evaluation');
-      assert.equal(await page.getByTestId('graph-plain-position').locator('strong').getAttribute('title'), 'Red POV -0.30', 'Restricted score changed historical evaluation');
+      assert.equal(await page.getByTestId('graph-plain-position').locator('strong').getAttribute('title'), 'Red’s view -0.30', 'Restricted score changed historical evaluation');
       await page.keyboard.press('e');
       for (const size of [16, 32, 16]) {
         await page.evaluate(size => { document.documentElement.style.fontSize = size + 'px'; }, size);

@@ -30,11 +30,12 @@ export const reviewStartup = {
     'review.note.stillWinningLine': 'Still winning, but the engine line kept more of the advantage ({loss}).',
     'review.note.blunderBetter': 'Big miss. The engine move was stronger by {loss}.',
     'review.note.mistakeBetter': 'Missed a stronger continuation. The engine move was stronger by {loss}.',
-    'review.note.inaccuracyBetter': 'Small slip. The engine move was stronger by {loss}.',
+    'review.note.inaccuracyBetter': 'Not the best move. The engine move was stronger by {loss}.',
     'review.note.blunderSwing': 'Major evaluation swing: {loss}.',
     'review.note.stillWinningDrop': 'Still winning, but evaluation dropped by {loss}.',
     'review.note.mistakeDrop': 'Noticeable drop of {loss}.',
     'review.note.slip': 'Evaluation slipped by {loss}.',
+    'review.pawns': '{pawns} pawns',
 } as const;
 
 registerEnglish(reviewStartup);

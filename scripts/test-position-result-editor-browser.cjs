@@ -22,7 +22,7 @@ async function copyPgn(page, tag) {
   assert.ok(text.trimEnd().endsWith(tag), text);
   return text;
 }
-const move = (page, uci) => page.locator('.mtree-chip').filter({ has: page.locator('.move-uci', { hasText: uci }) });
+const move = (page, uci) => page.locator(`.mtree-chip[data-uci="${uci}"]`);
 (async () => {
   const browser = await browserType.launch();
   try {

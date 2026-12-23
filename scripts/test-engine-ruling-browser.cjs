@@ -4,6 +4,7 @@
 // last `position` it was sent, as Pikafish does, and counts rulings asked during a search,
 // which the real engine answers wrongly.
 const assert = require('node:assert/strict');
+const { setWorkspaceMode } = require('./workspace-mode.cjs');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5200/web-xiangqi/';
 
@@ -115,9 +116,7 @@ async function pgnText(page) {
         // Play: Black repeats the position a third time and the ruling ends the game before the
         // computer (Red) can move.
         await load('chase-play');
-        await command(page, 'Settings');
-        await page.locator('#settings-workspace-mode').selectOption('play');
-        await page.getByRole('button', { name: 'Close settings', exact: true }).click();
+        await setWorkspaceMode(page, 'play');
         if (mobile) await page.getByTestId('mobile-view-board').click();
         await page.waitForFunction(() => !window.__searching);
         const searches = await page.evaluate(() => window.__go);

@@ -1,0 +1,54 @@
+.piece-style-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.piece-style-picker > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding-block: 0.25rem;
+}
+
+@media (pointer: coarse) {
+  .piece-style-picker > button {
+    min-height: 44px;
+  }
+}
+
+.piece-style-sample {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid #8c6e28;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fdf8e6 0%, #edd898 45%, #c8a850 100%);
+  color: #a51e21;
+  font-family: var(--font-cjk-serif);
+  font-size: 1rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.piece-style-sample[data-style="letters"] {
+  font-family: var(--font-heading);
+}
+
+.piece-style-sample[data-letter]::before {
+  content: attr(data-letter);
+  position: absolute;
+  right: -0.2rem;
+  bottom: -0.2rem;
+  display: grid;
+  place-items: center;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  background: #a51e21;
+  color: #fff;
+  font: 700 0.6rem/1 var(--font-heading);
+}

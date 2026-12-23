@@ -10,6 +10,9 @@ import { lazy, Suspense, type ComponentProps } from 'react';
 import type { NoticeStackProps } from './shell/NoticeStack';
 import { LazyPanelBoundary } from './LazyPanelBoundary';
 import { deferredUiLoaders as loaders } from './deferredUi';
+import { useI18n } from '../i18n/react';
+import './GameMetadataEditor.css';
+import '../i18n/messages/en/studyStartup';
 
 const Notices = lazy(() => loaders.notices().then(module => ({ default: module.NoticeStack })));
 const GameOver = lazy(() => loaders.gameOver().then(module => ({ default: module.GameOverModal })));
@@ -18,6 +21,8 @@ const Guide = lazy(() => loaders.guide().then(module => ({ default: module.Begin
 const MainLine = lazy(() => loaders.mainLine().then(module => ({ default: module.StudyMainLineControls })));
 const StudyAnalysis = lazy(() => loaders.studyAnalysis().then(module => ({ default: module.StudyAnalysisCard })));
 const Notes = lazy(() => loaders.studyNotes().then(module => ({ default: module.StudyNotes })));
+const GameDetails = lazy(() => loaders.gameDetails().then(module => ({ default: module.GameMetadataEditor })));
+const PositionResult = lazy(() => loaders.positionResult().then(module => ({ default: module.PositionResultEditor })));
 const ActionMenu = lazy(() => loaders.actionMenu().then(module => ({ default: module.BoardActionMenu })));
 
 /** The stack's row stays in the layout; its notices load the first time one is raised. */
@@ -44,6 +49,17 @@ export function LazyBoardActionMenu(props: ComponentProps<typeof ActionMenu>) {
 
 export function LazyBeginnerGuide(props: ComponentProps<typeof Guide>) {
   return <LazyPanelBoundary><Suspense fallback={props.compact ? <div className="beginner-guide-loading" aria-hidden="true" /> : null}><Guide {...props} /></Suspense></LazyPanelBoundary>;
+}
+
+/** Its closed heading is on screen from the start, so the placeholder is that heading. */
+export function LazyGameMetadataEditor(props: ComponentProps<typeof GameDetails>) {
+  const { t } = useI18n();
+  const closed = <details className="game-metadata"><summary>{t('studyUi.metadata.summary')}</summary></details>;
+  return <LazyPanelBoundary fallback={closed}><Suspense fallback={closed}><GameDetails {...props} /></Suspense></LazyPanelBoundary>;
+}
+
+export function LazyPositionResultEditor(props: ComponentProps<typeof PositionResult>) {
+  return <LazyPanelBoundary><Suspense fallback={null}><PositionResult {...props} /></Suspense></LazyPanelBoundary>;
 }
 
 export function LazyStudyMainLineControls(props: ComponentProps<typeof MainLine>) {

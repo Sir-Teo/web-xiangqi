@@ -83,9 +83,6 @@ async function measure(page, target, label, width) {
     await page.getByRole('button',{name:'Close rule lessons',exact:true}).click();
     await command(page,'Settings');
     await measure(page,page.locator('.premium-select'),'settings',width);
-    await page.locator('#settings-workspace-mode').selectOption('play');
-    assert.equal(await page.locator('#settings-workspace-mode').inputValue(),'play');
-    await page.locator('#settings-workspace-mode').selectOption('analysis');
     await page.getByRole('button',{name:'Close settings',exact:true}).click();
     await command(page,'Library');
     await measure(page,page.locator('.lib-filter-select'),'library',width);
@@ -96,6 +93,7 @@ async function measure(page, target, label, width) {
     await page.getByRole('combobox',{name:'Practice as'}).selectOption('b');
     assert.equal(await page.getByRole('combobox',{name:'Practice as'}).inputValue(),'b');
     await page.getByRole('button',{name:'Close study practice',exact:true}).click();
+    await command(page,'Start engine analysis');
     await command(page,'Compare candidate moves');
     await page.locator('#candidate-move').selectOption('h2e2');
     assert.equal(await page.locator('#candidate-choice-description').innerText(), await page.locator('#candidate-move option:checked').innerText());
@@ -105,7 +103,7 @@ async function measure(page, target, label, width) {
     await command(page,'Move tree');
     if(width<900) await page.getByTestId('mobile-view-board').click();
     await page.getByRole('button',{name:width<900?'Open new game menu':'Start new game',exact:true}).click();
-    await page.getByTestId('uci-line-input').fill('h2e2 h9g7'); await page.getByTestId('import-uci-line-btn').click();
+    await page.getByTestId('new-game-tab-import').click(); await page.getByTestId('uci-line-input').fill('h2e2 h9g7'); await page.getByTestId('import-uci-line-btn').click();
     await page.getByTestId('uci-line-input').waitFor({state:'hidden'});
     await page.keyboard.press('r'); await page.locator('.review-panel [data-testid="start-review-btn"]').click();
     await measure(page,page.locator('.review-moment-filter'),'review filters',width);

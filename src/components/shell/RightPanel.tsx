@@ -21,8 +21,7 @@ import { IconTree, IconBarChart, IconBot, IconX, IconCheck, IconCopy } from '../
 import { TreeBreadcrumb } from '../Controls/TreeBreadcrumb';
 import { MoveListTree } from '../Controls/MoveListTree';
 import { RESULT_TAG } from '../../utils/recordedResult';
-import { GameMetadataEditor } from '../GameMetadataEditor';
-import { PositionResultEditor } from '../PositionResultEditor';
+import { LazyGameMetadataEditor as GameMetadataEditor, LazyPositionResultEditor as PositionResultEditor } from '../LazyComponents';
 import { DeferredImportedGlyphs as ImportedGlyphs, DeferredEnginePanel as EnginePanel, DeferredEngineLinesStrip } from '../DeferredAnalysisPanels';
 import { LazyStudyAnalysisCard as StudyAnalysisCard, LazyStudyMainLineControls as StudyMainLineControls, LazyStudyNotes as StudyNotes } from '../LazyComponents';
 import { isComposingKey } from '../../utils/keyboard';
@@ -30,7 +29,7 @@ import { MAX_MOVE_COMMENT_LENGTH } from '../../utils/moveComment';
 import { NOTATION_STYLE_LABELS } from '../../utils/xiangqiNotation';
 import type { PlayedSide } from '../../utils/playerSide';
 import { DeferredReviewPanel } from '../Panels/DeferredReviewPanel';
-import type { MoveTreeNode } from '../../hooks/useXiangqi';
+import type { MoveRecord, MoveTreeNode } from '../../hooks/useXiangqi';
 import type { MoveTreeStructure } from '../../hooks/useXiangqi';
 import type { RecordedResult } from '../../utils/recordedResult';
 import type { GameMetadata } from '../../utils/gameMetadata';
@@ -44,7 +43,6 @@ import type { GamePhase } from '../../utils/gamePhase';
 import type { EngineBootConfig } from '../../utils/analysisProfile';
 import type { EngineSearchStats } from '../../hooks/useEngine';
 import type { AnalysisActivity } from '../../utils/analysisActivity';
-import type { LiveAnalysisPolicy } from '../../utils/analysisProfile';
 import type { PvLine } from '../../hooks/useEngine';
 import type { StoreUpdate } from '../../utils/selectorStore';
 import { useI18n } from '../../i18n/react';
@@ -58,6 +56,9 @@ export interface RightPanelProps {
   handleRightResizeKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
   rightPanelOpen: boolean;
   isMobile: boolean;
+  /** The full graph is on another tab, so Review shows a small one. */
+  graphElsewhere: boolean;
+  jumpToMove: (index: number) => void;
   handleTablistKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
   analysisTab: "tree" | "review" | "engine";
   setAnalysisTab: Dispatch<SetStateAction<"tree" | "review" | "engine">>;
@@ -194,7 +195,6 @@ export interface RightPanelProps {
   analysisMultiPv: PvLineCount;
   analysisWdlEnabled: boolean;
   assistMode: AssistMode;
-  liveAnalysisPolicy: LiveAnalysisPolicy;
   recommendations: { getSnapshot: () => PvLine[]; subscribe(listener: () => void): () => void; set(update: StoreUpdate<PvLine[]>): void; };
   analysisRequestKey: string;
   engineEnabled: boolean;
@@ -204,6 +204,11 @@ export interface RightPanelProps {
   engineTabDisabled: boolean;
 }
 
+/** The moves of the line on the board, in order. */
+function lineRecords(ids: string[], nodes: Record<string, MoveTreeNode>): MoveRecord[] {
+  return ids.flatMap(id => nodes[id]?.record ?? []);
+}
+
 export function RightPanel({
   startRightResize,
   rightWidth,
@@ -211,6 +216,8 @@ export function RightPanel({
   handleRightResizeKeyDown,
   rightPanelOpen,
   isMobile,
+  graphElsewhere,
+  jumpToMove,
   handleTablistKeyDown,
   analysisTab,
   setAnalysisTab,
@@ -345,7 +352,6 @@ export function RightPanel({
   analysisMultiPv,
   analysisWdlEnabled,
   assistMode,
-  liveAnalysisPolicy,
   recommendations,
   analysisRequestKey,
   engineEnabled,
@@ -584,6 +590,9 @@ export function RightPanel({
                 onNavigateNode={jumpToNode}
                 onPlayBestMove={handlePlayReviewBestMove}
                 onPracticeMoment={handlePracticeReviewMoment}
+                graph={graphElsewhere && reviewMatchesActiveLine ? {
+                  moves: lineRecords(activeLineNodeIds, treeNodes), currentMoveIndex, onJump: jumpToMove,
+                } : null}
                 playedSide={playedSide}
                 onChoosePlayedSide={onChoosePlayedSide}
                 onStartDrill={startMistakeDrill}
@@ -658,7 +667,6 @@ export function RightPanel({
                 analysisMultiPv={analysisMultiPv}
                 analysisWdlEnabled={analysisWdlEnabled}
                 assistMode={assistMode}
-                liveAnalysisPolicy={liveAnalysisPolicy}
                 recommendations={recommendations}
                 analysisRequestKey={analysisRequestKey}
                 engineEnabled={engineEnabled}

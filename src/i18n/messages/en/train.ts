@@ -135,7 +135,7 @@ export const train = {
     'train.today.start': 'Start today\'s practice',
     'train.today.finished': 'Done for today',
     'train.mistakes': 'Your mistakes',
-    'train.empty': 'Review a game and its mistakes and blunders land here. Each comes back until you find the better move: soon if you miss it, a day, then three, then a week later as you keep finding it.',
+    'train.empty': 'Review a game and its mistakes land here, to practise until you find the better move.',
     'train.saveFailed': 'Could not save your mistakes: browser storage is full or blocked. The ones already saved are kept.',
     'train.dueCount': '{count} due',
     'train.ofSaved': 'of {total} saved',
@@ -154,6 +154,15 @@ export const train = {
     'time.minutes': '{n} min',
     'time.hours': '{n} h',
     'time.days': '{n} days',
+    'train.home.back': 'All training',
+    'train.home.mistakesEmpty': 'Review a game to collect them',
+    'train.home.openingsEmpty': 'Save the lines you want to remember',
+    'train.home.patterns': 'Where your moves go wrong',
+    'train.home.endgames': '{count} positions against the engine',
+    'train.puzzle.level': 'Difficulty',
+    'train.puzzle.level.easier': 'Easier',
+    'train.puzzle.level.mine': 'My level',
+    'train.puzzle.level.harder': 'Harder',
 } as const;
 
 registerEnglish(train);

@@ -39,7 +39,7 @@ async function play(page, move) {
       };
       await page.goto(`${base}?moves=b2e2+b9c7`);
       await openTrain();
-      await page.locator('[data-testid="train-daily-puzzle"][data-state="open"]').waitFor();
+      await page.getByTestId('train-open-puzzles').waitFor();
       assert.match(await page.getByTestId('train-today-mistakes').innerText(), /1 due/);
       assert.match(await page.getByTestId('train-today-openings').innerText(), /1 due/);
       assert.match(await page.getByTestId('train-today-puzzle').innerText(), /waiting/);

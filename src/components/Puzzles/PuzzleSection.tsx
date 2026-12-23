@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { dailyPuzzle, localDateKey, matchesFilter, mateLength, PUZZLE_FILTERS, type PuzzleFilter, type PuzzleSet } from '../../utils/puzzles';
 import { dailyRecordFor, puzzleStats } from '../../utils/puzzleProgress';
-import { choosePuzzle, loadPuzzleSet, setPuzzleFilter, usePuzzleFilter, usePuzzleProgress, type PuzzleStart } from './puzzleStore';
+import { choosePuzzle, loadPuzzleSet, PUZZLE_LEVELS, setPuzzleFilter, setPuzzleLevel, usePuzzleFilter, usePuzzleLevel, usePuzzleProgress, type PuzzleStart } from './puzzleStore';
 import { PUZZLE_FILTER_KEYS, puzzleDailyText, puzzleStreakText, puzzleSummaryText } from './puzzleText';
 import { useI18n } from '../../i18n/react';
 import '../../i18n/messages/en/train';
@@ -17,6 +17,7 @@ export function PuzzleSection({ now, onStart }: { now: number; onStart: (puzzle:
     const [failed, setFailed] = useState(false);
     const progress = usePuzzleProgress();
     const filter = usePuzzleFilter();
+    const level = usePuzzleLevel();
     const filterId = useId();
     useEffect(() => {
         let live = true;
@@ -64,6 +65,12 @@ export function PuzzleSection({ now, onStart }: { now: number; onStart: (puzzle:
                             {stats.bestStreak > 0 ? t('train.puzzle.bestStreak', { count: stats.bestStreak }) : null}
                             {' · '}{t('train.puzzle.stats', { solved: stats.solved, total: set.puzzles.length, clean: stats.clean })}
                         </p>
+                        <div className="train-puzzle-level" role="group" aria-label={t('train.puzzle.level')}>
+                            {PUZZLE_LEVELS.map((name) => (
+                                <button key={name} type="button" className={`chip-btn${level === name ? ' chip-btn-active' : ''}`} aria-pressed={level === name}
+                                    onClick={() => setPuzzleLevel(name)} data-testid={`train-puzzle-level-${name}`}>{t(`train.puzzle.level.${name}`)}</button>
+                            ))}
+                        </div>
                         <div className="train-puzzle-practice">
                             <label htmlFor={filterId}>{t('train.puzzle.theme')}</label>
                             <select

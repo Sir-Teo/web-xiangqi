@@ -35,3 +35,15 @@
 .puzzle-banner .chip-btn:disabled {
   opacity: 0.55;
 }
+
+.train-puzzle-level {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+
+@media (pointer: coarse) {
+    .train-puzzle-level > button {
+        min-height: 44px;
+    }
+}

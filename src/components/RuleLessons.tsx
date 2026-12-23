@@ -82,8 +82,8 @@ export function RuleLessons({ onClose, pieceStyle = 'traditional' }: { onClose: 
                     <p>{text.rule}</p><p className="rule-lessons-task">{text.task}</p>
                 </div>
                 <div className="rule-lessons-board"><Board key={lesson.id} board={board} selected={selected} validTargets={validTargets} onSquareClick={clickSquare}
-                    draggableSide={solved ? null : 'w'} pieceStyle={letters ? 'letters' : 'traditional'}
-                    highlights={hint && !solved ? [uciToSquare(lesson.solution.slice(2))!] : []} /></div>
+                    draggableSide={solved ? null : 'w'} pieceStyle={letters ? 'letters' : pieceStyle === 'both' ? 'both' : 'traditional'}
+                    highlights={(hint || lesson.goal === 'move') && !solved ? [uciToSquare(lesson.solution.slice(2))!] : []} /></div>
                 <section className="rule-lessons-content" aria-label={t('dlg.lessons.feedback')}>
                     <p className="rule-lessons-feedback" id={feedbackId} role="status" aria-atomic="true" data-solved={solved} data-testid="lesson-feedback" ref={feedback}>
                         {message || t('dlg.lessons.ready')}

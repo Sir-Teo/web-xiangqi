@@ -114,7 +114,7 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5174/web-xiangqi/';
           await line.screenshot({ path: `/tmp/xiangqi-pv-standing-${browserType.name()}-${width}-${blackToMove ? 'black' : 'red'}.png` });
           assert.equal(await standing.textContent(), '0.3 ahead');
           assert.deepEqual(errors, []);
-          console.log(`${browserType.name()}: cp/mate distinction, mate zero, bounds, relative gaps and Red POV passed at ${width}px (${blackToMove ? 'Black' : 'Red'} to move)`);
+          console.log(`${browserType.name()}: cp/mate distinction, mate zero, bounds, relative gaps and Red’s view passed at ${width}px (${blackToMove ? 'Black' : 'Red'} to move)`);
         } finally { await page.close(); }
       }
     }

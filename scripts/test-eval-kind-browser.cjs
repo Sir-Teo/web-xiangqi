@@ -47,7 +47,7 @@ async function command(page, label) {
           };` }));
         await page.goto(base);
         await page.getByRole('button', { name: width < 900 ? 'Open new game menu' : 'Start new game', exact: true }).click();
-        await page.getByTestId('uci-line-input').fill('h2e2 {[%eval 200.00,18]} h9g7 {[%eval #10000,18]} (b9c7 {[%eval -300.00,20] Numeric alternative}) *');
+        await page.getByTestId('new-game-tab-import').click(); await page.getByTestId('uci-line-input').fill('h2e2 {[%eval 200.00,18]} h9g7 {[%eval #10000,18]} (b9c7 {[%eval -300.00,20] Numeric alternative}) *');
         await page.getByTestId('import-uci-line-btn').click();
         await page.getByTestId('uci-line-input').waitFor({ state: 'hidden' });
         await command(page, 'Save game');
@@ -64,7 +64,7 @@ async function command(page, label) {
         for (const score of ['200.00,18', '#10000,18', '-300.00,20']) assert.ok(pgn.includes(`[%eval ${score}]`), `PGN changed ${score}`);
         const selectMove = async move => {
           await page.keyboard.press('t');
-          await page.locator('.mtree-chip').filter({ hasText: move }).click();
+          await page.locator(`.mtree-chip[data-uci="${move}"]`).click();
         };
         const expectGraph = async label => {
           await page.getByTestId(width < 900 ? 'mobile-analysis-tab-graph' : 'left-panel-tab-graph').click();
@@ -76,7 +76,7 @@ async function command(page, label) {
             const animations = document.querySelector('.mobile-analysis-tabs')?.getAnimations({ subtree: true }) ?? [];
             await Promise.all(animations.map(animation => animation.finished.catch(() => {})));
           });
-          await page.waitForFunction(label => document.querySelector('.graph-legend strong')?.textContent === 'Red POV ' + label, label);
+          await page.waitForFunction(label => document.querySelector('.graph-legend strong')?.textContent === 'Red’s view ' + label, label);
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
         };
         await selectMove('h2e2'); await expectGraph('+200.00');

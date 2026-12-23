@@ -31,7 +31,7 @@ export interface TopBarProps {
   toggleNewGameMenu: () => void;
   showNewGameMenu: boolean;
   openLibraryPanel: () => void;
-  setShowCommandPalette: Dispatch<SetStateAction<boolean>>;
+  setShowCommandPalette: (open: boolean) => void;
   toggleSettings: () => void;
   showSettings: boolean;
   setTopPanelOpen: Dispatch<SetStateAction<boolean>>;

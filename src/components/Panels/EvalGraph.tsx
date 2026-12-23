@@ -9,6 +9,7 @@ import {
     isCriticalReviewQuality,
     isFiniteNumber,
     type ReviewMoveQuality,
+    moveNumberOf,
 } from '../../utils/review';
 import { useI18n } from '../../i18n/react';
 import type { Translate } from '../../i18n/core';
@@ -616,7 +617,7 @@ export const EvalGraph = React.memo(function EvalGraph({
                                                 y2={chartHeight - PADDING.bottom + 6}
                                             />
                                             <text className="graph-axis-text" x={pt.x} y={chartHeight - PADDING.bottom + 18} textAnchor="middle">
-                                                {pt.moveIndex === -1 ? t('panels.graph.start') : pt.ply}
+                                                {pt.moveIndex === -1 ? t('panels.graph.start') : pointMove(pt)}
                                             </text>
                                         </g>
                                     );
@@ -711,7 +712,7 @@ export const EvalGraph = React.memo(function EvalGraph({
                             {tooltipPoint?.quality ? (
                                 <em className={`graph-tooltip-quality ${tooltipQualityClass}`}>
                                     {formatQuality(tooltipPoint.quality, t)}
-                                    {typeof tooltipPoint.swing === 'number' ? ` · ${Math.round(tooltipPoint.swing)}cp` : ''}
+                                    {typeof tooltipPoint.swing === 'number' ? ` · −${(tooltipPoint.swing / 100).toFixed(1)}` : ''}
                                 </em>
                             ) : null}
                             {typeof tooltipPoint?.winPercentLoss === 'number' && tooltipPoint.mover !== 'start' ? (
@@ -734,7 +735,7 @@ export const EvalGraph = React.memo(function EvalGraph({
                 </div>
             </div>
             <div className="graph-legend">
-                <span data-testid="graph-current-point">{currentPoint?.moveIndex === -1 ? t('panels.graph.startPosition') : t('panels.graph.pointPly', { point: formatPointLabel(currentPoint, t), ply: currentPoint?.ply ?? 0 })}</span>
+                <span data-testid="graph-current-point">{currentPoint?.moveIndex === -1 ? t('panels.graph.startPosition') : t('panels.graph.pointPly', { point: formatPointLabel(currentPoint, t), move: pointMove(currentPoint) })}</span>
                 <strong title={currentPoint?.boundText}>{plain ? currentPlainNumber ?? t('panels.graph.notEvaluated') : currentPerspectiveDisplay}</strong>
             </div>
             {plain ? (
@@ -784,6 +785,11 @@ function formatChanceDrop(loss: number, mover: 'red' | 'black', t: Translate): s
     });
 }
 
+/** The move number, counting a move of each side as one, as the move list does. */
+function pointMove(point: EvalPoint): number {
+    return point.mover === 'start' ? 0 : moveNumberOf(point.ply, point.mover);
+}
+
 function formatPointLabel(point: EvalPoint, t: Translate): string {
     if (point.moveIndex === -1) return t('panels.graph.start');
     const side = t(point.mover === 'red' ? 'side.red' : 'side.black');
@@ -793,7 +799,7 @@ function formatPointLabel(point: EvalPoint, t: Translate): string {
 
 function formatGraphValueText(point: EvalPoint, t: Translate): string {
     const parts = [
-        point.moveIndex === -1 ? t('panels.graph.startPositionLower') : t('panels.graph.pointPlyValue', { point: formatPointLabel(point, t), ply: point.ply }),
+        point.moveIndex === -1 ? t('panels.graph.startPositionLower') : t('panels.graph.pointPlyValue', { point: formatPointLabel(point, t), move: pointMove(point) }),
         point.eval === null ? t('panels.graph.notEvaluated') : t('panels.graph.redPovEvaluation', { eval: formatEval(point.eval, t, point.evalKind) }),
         point.boundText ?? '',
         point.quality ? formatQuality(point.quality, t) : '',

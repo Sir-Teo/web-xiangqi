@@ -15,7 +15,7 @@ export function evaluationSearchText(score: number | undefined, kind?: Evaluatio
 
 function savedAnalysisSearchText(analysis: StudyAnalysis): string {
     const parts = [
-        'saved analysis', evaluationSearchText(analysis.score, analysis.scoreKind), 'Red POV',
+        'saved analysis', evaluationSearchText(analysis.score, analysis.scoreKind), 'Red’s view',
         analysis.bounded
             ? analysis.bound ? `${analysis.bound} bound ${analysis.bound}bound not exact` : 'bound not exact'
             : 'exact search score',

@@ -93,7 +93,7 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:8196/web-xiangqi/';
         assert.equal(await page.evaluate(() => window.__rowModel === window.__beforeRowModel && window.__navigationModel === window.__beforeNavigationModel), true, 'A note edit rebuilt the structural row/navigation model');
         // Delegated navigation must use the latest tree, including after a
         // score update, and accept clicks on the notation span inside a chip.
-        await page.locator('.mtree-chip[data-node-id="n1023"] .move-uci').click();
+        await page.locator('.mtree-chip[data-node-id="n1023"]').click();
         await page.waitForFunction(() => document.querySelector('[data-testid="move-tree-active"]')?.dataset.nodeId === 'n1023');
         await page.locator('.tree-breadcrumb-chip[data-breadcrumb-index="1022"] .tree-breadcrumb-sep').click();
         await page.waitForFunction(() => document.querySelector('[data-testid="move-tree-active"]')?.dataset.nodeId === 'n1022');

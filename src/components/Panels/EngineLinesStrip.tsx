@@ -1,7 +1,10 @@
+import { useEffect } from 'react';
 import type { PvLine } from '../../hooks/useEngine';
 import { useStoreSelector } from '../../hooks/useStoreSelector';
 import { useI18n } from '../../i18n/react';
 import { ENGINE_STRIP_MAX_LINES, ENGINE_STRIP_MOVES, readEngineStripLines, sameEngineStripLines } from '../../utils/engineLineStrip';
+import { parseAnalysisTag } from '../../utils/engineTags';
+import { keepLines } from '../../utils/keptLines';
 import { describeStandingPlain } from '../../utils/plainEval';
 import type { AssistMode } from '../../utils/preferences';
 import { localizePvStanding } from '../../utils/pvStanding';
@@ -50,6 +53,7 @@ export function EngineLinesStrip({
         (value) => readEngineStripLines(value, analysisRequestKey, sideToMove, ENGINE_STRIP_MAX_LINES),
         sameEngineStripLines,
     );
+    useEffect(() => { keepLines(analysisRequestKey, recommendations.getSnapshot().filter((pv) => parseAnalysisTag(pv.searchTag)?.requestKey === analysisRequestKey)); });
     return (
         <section className="engine-lines-strip" aria-label={t('panels.lines.label')} data-testid="engine-lines-strip">
             {lines.length === 0 ? (

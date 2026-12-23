@@ -20,7 +20,7 @@ async function openImport(page, width) {
 }
 async function importPgn(page, width, text) {
   await openImport(page, width);
-  await page.getByTestId('uci-line-input').fill(text);
+  await page.getByTestId('new-game-tab-import').click(); await page.getByTestId('uci-line-input').fill(text);
   await page.getByTestId('import-uci-line-btn').click();
   await page.getByTestId('uci-line-input').waitFor({ state: 'hidden' });
   await page.keyboard.press('t');
@@ -72,7 +72,7 @@ function xqf(diagram = false) {
         const recipient = await browser.newPage({ viewport: { width, height: 900 } });
         await recipient.goto(url); await recipient.locator('.xiangqi-board').waitFor(); await recipient.keyboard.press('t'); await noteIs(recipient, rootNote); await recipient.close();
         await importPgn(page, width, `{${rootNote}} 1.h2e2 {Central cannon} (1.b2e2 {Other cannon}) h9g7 *`);
-        await page.locator('.mtree-chip').filter({ hasText: 'h2e2' }).click(); await noteIs(page, 'Central cannon');
+        await page.locator(`.mtree-chip[data-uci="h2e2"]`).click(); await noteIs(page, 'Central cannon');
         await atRoot(page); await noteIs(page, rootNote);
         const treePgn = await copied(page, 'Copy PGN');
         assert.ok(treePgn.indexOf(rootNote) < treePgn.indexOf('h2e2'));
@@ -105,7 +105,7 @@ function xqf(diagram = false) {
         // File import must keep an XQF root note distinct even when no moves follow it.
         for (const diagram of [false, true]) {
           await openImport(page, width);
-          await page.getByTestId('uci-line-file-input').setInputFiles({ name: 'Opening.xqf', mimeType: 'application/octet-stream', buffer: xqf(diagram) });
+          await page.getByTestId('new-game-tab-import').click(); await page.getByTestId('uci-line-file-input').setInputFiles({ name: 'Opening.xqf', mimeType: 'application/octet-stream', buffer: xqf(diagram) });
           await page.getByTestId('uci-line-input').waitFor({ state: 'hidden' });
           await page.keyboard.press('t');
           if (!diagram) { await noteIs(page, 'XQF move note'); await atRoot(page); }

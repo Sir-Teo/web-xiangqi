@@ -10,7 +10,7 @@ async function command(page, label) {
 async function importPgn(page, width, source) {
   if (width < 900) await page.getByTestId('mobile-view-board').click();
   await page.getByRole('button', { name: width < 900 ? 'Open new game menu' : 'Start new game', exact: true }).click();
-  await page.getByTestId('uci-line-input').fill(source);
+  await page.getByTestId('new-game-tab-import').click(); await page.getByTestId('uci-line-input').fill(source);
   await page.getByTestId('import-uci-line-btn').click();
   await page.getByTestId('uci-line-input').waitFor({ state: 'hidden' });
 }

@@ -7,6 +7,7 @@
  *   XIANGQI_QA_URL=http://127.0.0.1:5173/web-xiangqi/ node scripts/test-your-game-browser.cjs
  */
 const assert = require('node:assert/strict');
+const { openTrainPage } = require('./train-page.cjs');
 const { browserType } = require('./qa-browser.cjs');
 
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
@@ -33,6 +34,7 @@ async function openReviewed(browser, { names, pgn } = {}) {
   if (pgn) {
     await page.goto(base);
     await page.getByRole('button', { name: 'New Game', exact: true }).first().click();
+    await page.getByTestId('new-game-tab-import').click();
     await page.locator('#new-game-line-input').fill(pgn);
     await page.getByTestId('import-uci-line-btn').click();
   } else {
@@ -82,6 +84,7 @@ async function assertRestored(page, position, what) {
     const position = await fen(page);
 
     await page.getByTestId('left-panel-tab-train').click();
+    await openTrainPage(page, 'puzzles');
     await page.getByTestId('train-daily-btn').click();
     await page.getByTestId('puzzle-runner').waitFor();
     assert.notEqual(await fen(page), position);
@@ -90,8 +93,10 @@ async function assertRestored(page, position, what) {
     await assertRestored(page, position, 'After a puzzle');
 
     // One exercise after another still goes back to the game, not to the first exercise.
+    await openTrainPage(page, 'puzzles');
     await page.getByTestId('train-daily-btn').click();
     await page.getByTestId('puzzle-runner').waitFor();
+    await openTrainPage(page, 'mistakes');
     await page.getByTestId('train-practise-btn').click();
     await page.getByTestId('drill-stop-btn').waitFor();
     const before = (await queue(page)).length;
@@ -102,6 +107,7 @@ async function assertRestored(page, position, what) {
     await assertRestored(page, position, 'After a drill');
 
     await page.getByTestId('left-panel-tab-train').click();
+    await openTrainPage(page, 'endgames');
     await page.getByTestId('train-endgame-rook-vs-horse').click();
     await page.getByTestId('return-to-game-btn').click();
     await page.getByTestId('return-to-game').waitFor({ state: 'detached' });
@@ -109,6 +115,7 @@ async function assertRestored(page, position, what) {
 
     // A new game during an exercise keeps the waiting one among the recovery drafts, and nothing of the puzzle.
     await page.getByTestId('left-panel-tab-train').click();
+    await openTrainPage(page, 'puzzles');
     await page.getByTestId('train-daily-btn').click();
     await page.getByTestId('puzzle-runner').waitFor();
     await page.waitForTimeout(1000); // Past the autosave's delay.

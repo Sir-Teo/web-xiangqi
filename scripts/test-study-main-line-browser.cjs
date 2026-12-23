@@ -9,8 +9,8 @@ async function command(page, label) {
   await page.keyboard.press('Enter');
   if (savedCount !== null) await page.waitForFunction(count => JSON.parse(localStorage.getItem('xiangqi:library:v1') || '[]').length === count + 1, savedCount);
 }
-const move = (page, uci) => page.locator('.mtree-chip').filter({ has: page.locator('.move-uci', { hasText: uci }) });
-const line = page => page.locator('.mtree-row .move-uci').allTextContents();
+const move = (page, uci) => page.locator(`.mtree-chip[data-uci="${uci}"]`);
+const line = page => page.locator('.mtree-row .mtree-chip').evaluateAll(chips => chips.map(chip => chip.dataset.uci));
 async function expand(page) {
   const panel = page.getByTestId('study-main-line');
   if (!await panel.evaluate(el => el.open)) await panel.locator('summary').click();
@@ -46,7 +46,7 @@ async function activateMainLineAction(page, testId) {
 async function importPgn(page, width, text) {
   if (width < 900) await page.getByTestId('mobile-view-board').click();
   await page.getByRole('button', { name: width < 900 ? 'Open new game menu' : 'Start new game', exact: true }).click();
-  await page.getByTestId('uci-line-input').fill(text);
+  await page.getByTestId('new-game-tab-import').click(); await page.getByTestId('uci-line-input').fill(text);
   await page.getByTestId('import-uci-line-btn').click();
   await page.getByTestId('uci-line-input').waitFor({ state: 'hidden' });
   await page.keyboard.press('t');

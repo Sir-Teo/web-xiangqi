@@ -14,7 +14,7 @@ const focused = locator => locator.evaluate(node => node === document.activeElem
       try {
         await page.goto(base); await page.locator('.xiangqi-board').waitFor();
         await page.getByRole('button', { name: 'Open new game menu', exact: true }).click();
-        await page.getByTestId('uci-line-input').fill('h2e2 h9g7 b0c2 b9c7 *');
+        await page.getByTestId('new-game-tab-import').click(); await page.getByTestId('uci-line-input').fill('h2e2 h9g7 b0c2 b9c7 *');
         await page.getByTestId('import-uci-line-btn').click();
         await page.getByTestId('uci-line-input').waitFor({ state: 'hidden' });
         const fen = await page.locator('.bottombar-fen').getAttribute('title');

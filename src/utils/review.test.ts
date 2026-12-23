@@ -185,8 +185,8 @@ describe('review formatting', () => {
     });
 
     it('rounds average centipawn loss and refuses to print a non-number', () => {
-        expect(formatAverageCentipawnLoss(42.6)).toBe('43cp');
-        expect(formatAverageCentipawnLoss(-5)).toBe('0cp');
+        expect(formatAverageCentipawnLoss(42.6)).toBe('0.43');
+        expect(formatAverageCentipawnLoss(-5)).toBe('0.00');
         expect(formatAverageCentipawnLoss(Number.NaN)).toBe('n/a');
     });
 });

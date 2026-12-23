@@ -52,7 +52,7 @@ async function command(page, label) {
           await page.evaluate(wire => window.__emitScore(wire), wire);
           const explanation = `${direction} bound, not an exact score`;
           await page.waitForFunction(explanation => document.querySelector('.winrate-graph')?.getAttribute('aria-valuetext')?.includes(explanation), explanation);
-          assert.equal(await graph.locator('.graph-legend strong').innerText(), `Red POV ${label} · Bound`);
+          assert.equal(await graph.locator('.graph-legend strong').innerText(), `Red’s view ${label} · Bound`);
           assert.match(await graph.locator('.graph-tooltip').innerText(), new RegExp(explanation));
           assert.equal(await graph.locator('.graph-point-bound').count(), 1);
           assert.equal(await graph.locator('.graph-summary-card').nth(2).locator('strong').innerText(), 'n/a', 'An uncertain score must not define the game swing');
@@ -73,7 +73,7 @@ async function command(page, label) {
         }
         const exactLabel = black ? '-1.50' : '+1.50';
         await page.evaluate(() => window.__emitScore('cp 150'));
-        await page.waitForFunction(label => document.querySelector('.graph-legend strong')?.textContent === `Red POV ${label}`, exactLabel);
+        await page.waitForFunction(label => document.querySelector('.graph-legend strong')?.textContent === `Red’s view ${label}`, exactLabel);
         assert.equal(await graph.locator('.graph-point-bound').count(), 0);
         assert.equal(await graph.getByTestId('graph-bound-note').count(), 0);
         assert.doesNotMatch(await navigator.getAttribute('aria-valuetext'), /bound/);
@@ -86,7 +86,7 @@ async function command(page, label) {
         await page.getByTestId('deep-dive-btn').click();
         await page.waitForFunction(() => document.querySelector('[data-testid="engine-pv-line-0"] .pv-line-standing')?.textContent === 'Not exact');
         await command(page, 'Evaluation graph');
-        assert.equal(await graph.locator('.graph-legend strong').innerText(), `Red POV ${exactLabel}`, 'A live bound must not displace a stored exact graph score');
+        assert.equal(await graph.locator('.graph-legend strong').innerText(), `Red’s view ${exactLabel}`, 'A live bound must not displace a stored exact graph score');
         assert.equal(await graph.locator('.graph-point-bound').count(), 0);
         await page.evaluate(() => { window.__wire = ''; });
         await navigator.focus();
@@ -94,7 +94,7 @@ async function command(page, label) {
         await page.waitForFunction(() => document.querySelector('.winrate-graph')?.getAttribute('aria-valuetext') === 'Start position, Not evaluated');
         assert.equal(await graph.getByTestId('graph-bound-note').count(), 0, 'A bound must not follow the cursor to another position');
         await page.keyboard.press('End');
-        await page.waitForFunction(label => document.querySelector('.graph-legend strong')?.textContent === `Red POV ${label}`, exactLabel);
+        await page.waitForFunction(label => document.querySelector('.graph-legend strong')?.textContent === `Red’s view ${label}`, exactLabel);
         assert.deepEqual(errors, []);
         console.log(`${browserType.name()} ${width}x${height}/${black ? 'Black' : 'Red'}: graph bounds, exact-only summaries, same-score direction changes, exact recovery and navigation passed`);
       } finally { await page.close(); }

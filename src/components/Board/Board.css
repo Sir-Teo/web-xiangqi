@@ -563,3 +563,24 @@
         outline: 2px solid #000;
     }
 }
+
+/* Characters with the WXF letter in a corner, for readers still learning the characters. */
+.piece[data-letter]::before {
+    content: attr(data-letter);
+    position: absolute;
+    right: -4%;
+    bottom: -4%;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 40%;
+    height: 40%;
+    border-radius: 50%;
+    background: #22252b;
+    color: #fff;
+    font: 700 0.42em/1 var(--font-heading);
+}
+
+.piece.red[data-letter]::before {
+    background: #a51e21;
+}

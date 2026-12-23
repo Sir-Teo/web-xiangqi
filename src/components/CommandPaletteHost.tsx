@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useI18n } from '../i18n/react';
 import { useLiveAnalysis } from '../hooks/useLiveAnalysis';
 import { CommandPaletteModal } from './CommandPaletteModal';
+import { ShortcutSheet } from './ShortcutSheet';
 import { buildPaletteCommands, type PaletteContext, type PaletteEngineFields, type PaletteHostContext } from './paletteCommands';
 
 type EngineCommandState = Pick<PaletteContext, PaletteEngineFields>;
@@ -27,5 +28,6 @@ export function CommandPaletteHost({ context, onClose }: { context: PaletteHostC
     };
   }, sameEngineCommandState);
   const commands = useMemo(() => buildPaletteCommands({ ...context, ...engine }, t), [context, engine, t]);
+  if (context.shortcutsOnly) return <ShortcutSheet commands={commands} onClose={onClose} />;
   return <CommandPaletteModal open commands={commands} onClose={onClose} />;
 }

@@ -9,6 +9,8 @@ export const deferredUiLoaders = {
   guide: () => import('./BeginnerGuide'),
   mainLine: () => import('./Controls/StudyMainLineControls'),
   studyAnalysis: () => import('./StudyAnalysisCard'),
+  gameDetails: () => import('./GameMetadataEditor'),
+  positionResult: () => import('./PositionResultEditor'),
   studyNotes: () => import('./StudyNotes'),
 };
 

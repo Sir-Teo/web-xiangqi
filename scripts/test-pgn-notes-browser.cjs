@@ -12,6 +12,7 @@ async function command(page, label) {
 async function importPgn(page, width, source, fromFile = false) {
   if (width < 900) await page.getByTestId('mobile-view-board').click();
   await page.getByRole('button', { name: width < 900 ? 'Open new game menu' : 'Start new game', exact: true }).click();
+  await page.getByTestId('new-game-tab-import').click();
   if (fromFile) {
     await page.getByTestId('uci-line-file-input').setInputFiles({ name: 'Annotated study.pgn', mimeType: 'application/x-chess-pgn', buffer: Buffer.from(source) });
     await page.waitForFunction(source => document.querySelector('[data-testid="uci-line-input"]')?.value === source, source);
@@ -91,12 +92,12 @@ async function importPgn(page, width, source, fromFile = false) {
         const lastTree = () => page.evaluate(() => JSON.parse(localStorage.getItem('xiangqi:library:v1')).at(-1).moveTree);
         assert.deepEqual(await lastTree(), expected, 'Paste import lost or reassigned a branch note');
         await page.keyboard.press('t');
-        await page.locator('.mtree-chip').filter({ hasText: 'i9i8' }).click();
+        await page.locator(`.mtree-chip[data-uci="i9i8"]`).click();
         await page.waitForFunction(() => document.querySelector('[data-testid="move-comment-input"]')?.value === 'Nested rook Keep this alternative');
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
         await page.screenshot({ path: `/tmp/xiangqi-pgn-branch-notes-${browserType.name()}-${width}.png` });
         // Export with the original main line selected, then import that file.
-        await page.locator('.mtree-chip').filter({ hasText: 'h9g7' }).click();
+        await page.locator(`.mtree-chip[data-uci="h9g7"]`).click();
         const downloadReady = page.waitForEvent('download');
         await command(page, 'Download PGN');
         const chunks = [];
@@ -165,7 +166,7 @@ async function importPgn(page, width, source, fromFile = false) {
         assert.equal(await page.locator('.mtree-chip.quality-inaccuracy').count(), 1);
         await page.getByText('Saved PGN quality marks may use different criteria.', { exact: true }).waitFor();
         await page.screenshot({ path: `/tmp/xiangqi-pgn-evaluations-${browserType.name()}-${width}.png` });
-        await page.locator('.mtree-chip').filter({ hasText: 'h2e2' }).click();
+        await page.locator(`.mtree-chip[data-uci="h2e2"]`).click();
         await page.evaluate(() => { window.__evaluationLine = 'info depth 12 multipv 1 score cp -42 pv h9g7'; });
         await page.keyboard.press('e');
         await page.getByTestId('deep-dive-btn').click();

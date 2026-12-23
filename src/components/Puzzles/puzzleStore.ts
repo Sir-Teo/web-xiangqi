@@ -10,6 +10,7 @@ import {
     serializePuzzleProgress, type PuzzleOutcome, type PuzzleProgress,
 } from '../../utils/puzzleProgress';
 import { readStorage, writeStorage } from '../../utils/storage';
+import { PUZZLE_LEVEL_STORAGE_KEY } from '../../utils/storageKeys';
 
 /** A puzzle as started: `daily` is the local date it is the daily puzzle for. */
 export type PuzzleStart = Puzzle & { daily?: string };
@@ -31,6 +32,12 @@ type Listener = () => void;
 const listeners = new Set<Listener>();
 let progress: PuzzleProgress | null = null;
 let filter: PuzzleFilter = 'all';
+
+export const PUZZLE_LEVELS = ['easier', 'mine', 'harder'] as const;
+export type PuzzleLevel = typeof PUZZLE_LEVELS[number];
+/** How far from the reader's own level to look. */
+const LEVEL_STEP: Record<PuzzleLevel, number> = { easier: -300, mine: 0, harder: 300 };
+let level: PuzzleLevel = PUZZLE_LEVELS.find((name) => name === readStorage(PUZZLE_LEVEL_STORAGE_KEY)) ?? 'mine';
 
 function emit() {
     for (const listener of listeners) listener();
@@ -95,6 +102,16 @@ export function usePuzzleFilter(): PuzzleFilter {
     return useSyncExternalStore(subscribe, getPuzzleFilter, getPuzzleFilter);
 }
 
+export function setPuzzleLevel(next: PuzzleLevel) {
+    level = next;
+    writeStorage(PUZZLE_LEVEL_STORAGE_KEY, next);
+    emit();
+}
+
+export function usePuzzleLevel(): PuzzleLevel {
+    return useSyncExternalStore(subscribe, () => level, () => level);
+}
+
 /** The mean rating of the last ten solves, where practice starts from; 1200 for a newcomer. */
 function practiceLevel(progress: PuzzleProgress): number {
     const recent = progress.results.filter((result) => result.solved).slice(-10);
@@ -107,7 +124,7 @@ export async function choosePuzzle(theme: PuzzleFilter, exclude?: string): Promi
     const progress = getPuzzleProgress();
     const options = {
         solved: new Set(progress.results.filter((result) => result.solved).map((result) => result.id)),
-        level: practiceLevel(progress), exclude, seed: Date.now() % 1_000_003,
+        level: practiceLevel(progress) + LEVEL_STEP[level], exclude, seed: Date.now() % 1_000_003,
     };
     return nextPuzzle(puzzles, { ...options, filter: theme }) ?? nextPuzzle(puzzles, { ...options, filter: 'all' });
 }

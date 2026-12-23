@@ -1,5 +1,5 @@
 import { boardFileLabel } from './boardCoordinates';
-import { pieceLabel, type PieceStyle } from './pieceStyle';
+import { pieceCorner, pieceLabel, type PieceStyle } from './pieceStyle';
 import { parseFenBoard } from './xiangqi';
 import type { XiangqiNotationStyle } from './xiangqiNotation';
 
@@ -34,6 +34,8 @@ export type Segment = { from: Point; to: Point };
 export type Rect = { x: number; y: number; width: number; height: number };
 
 export interface ImagePiece extends Point {
+    /** The small letter, in the style that shows both. */
+    corner?: string;
     label: string;
     side: 'red' | 'black';
 }
@@ -135,6 +137,7 @@ export function boardImageLayout({ fen, orientation, pieceStyle, notation, lastM
             pieces.push({
                 ...imagePoint({ file, rank }, orientation),
                 label: pieceLabel(piece, pieceStyle),
+                corner: pieceCorner(piece, pieceStyle),
                 side: piece === piece.toUpperCase() ? 'red' : 'black',
             });
         }

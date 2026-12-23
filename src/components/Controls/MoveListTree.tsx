@@ -198,7 +198,8 @@ export const MoveListTree = memo(function MoveListTree({
             const box = entry.boundingClientRect;
             if (box.top < viewport.top) container.scrollTop -= viewport.top - box.top;
             else if (box.bottom > viewport.bottom) container.scrollTop += box.bottom - viewport.bottom;
-        }, { root: container, threshold: 1 });
+        // Leaves out the strip under the sticky column names.
+        }, { root: container, rootMargin: '-26px 0px 0px', threshold: 1 });
         observer.observe(active);
         return () => observer.disconnect();
     }, [currentNodeId, visibleSignature, virtualOffsets]);
@@ -267,6 +268,8 @@ export const MoveListTree = memo(function MoveListTree({
             role="group"
             aria-label={t('studyUi.tree.listLabel')}
         >
+            {/* Names the columns; a list too narrow for two names the side on each move instead. */}
+            <div className="mtree-head" aria-hidden="true"><span>{t('side.red')}</span><span>{t('side.black')}</span></div>
             {virtual.indices.map((index, position) => {
                 const previous = virtual.indices[position - 1];
                 const gap = virtual.offsets[index] - (previous === undefined ? 0 : virtual.offsets[previous + 1]);
@@ -283,7 +286,7 @@ export const MoveListTree = memo(function MoveListTree({
                         {(['best', 'good', 'inaccuracy', 'mistake'] as const).map((quality) => (
                             <span key={quality} className={`legend-item quality-${quality}`}>
                                 <span className="mtree-quality-dot" /> {t(`quality.${quality}`)}{' '}
-                                <em>≤{REVIEW_THRESHOLDS[quality]}cp / {REVIEW_WIN_PERCENT_LOSS_THRESHOLDS[quality]}%</em>
+                                <em>≤{(REVIEW_THRESHOLDS[quality] / 100).toFixed(1)} / {REVIEW_WIN_PERCENT_LOSS_THRESHOLDS[quality]}%</em>
                             </span>
                         ))}
                         <span className="legend-item quality-blunder"><span className="mtree-quality-dot" /> {t('quality.blunder')} <em>{t('studyUi.tree.legendLarger')}</em></span>
@@ -323,10 +326,11 @@ const MoveChip = memo(function MoveChip({ nodeId, record, quality, compact, isCu
     const isBadMove = record.quality ? isCriticalReviewQuality(record.quality) : qualityClass === 'quality-mistake' || qualityClass === 'quality-blunder';
     const comment = record.comment ? summarizeMoveComment(record.comment) : null;
     return (
-        <span className="mtree-chip-wrap">
-            {!compact ? <span className="mtree-side" aria-hidden="true">{t(record.sideToMove === 'b' ? 'sideShort.red' : 'sideShort.black')}</span> : null}
+        <span className="mtree-chip-wrap" data-side={record.sideToMove === 'b' ? 'red' : 'black'}>
+            {!compact ? <span className="mtree-side" aria-hidden="true" data-name={t(record.sideToMove === 'b' ? 'sideShort.red' : 'sideShort.black')} /> : null}
             <button
                 data-node-id={nodeId}
+                data-uci={record.uci}
                 data-testid={isCurrent ? 'move-tree-active' : undefined}
                 type="button"
                 className={[
@@ -343,14 +347,10 @@ const MoveChip = memo(function MoveChip({ nodeId, record, quality, compact, isCu
                 aria-label={formatMoveAriaLabel(record, isCurrent, coachMove, notationStyle, quality, t)}
                 aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home End"
             >
-                {/* The move in the chosen notation, then raw UCI (skipped in UCI mode). */}
                 {formatMoveLabel(record, notationStyle)}
                 {record.nags?.length ? <span className="mtree-glyphs" aria-hidden="true">
                     {record.nags.slice(0, 3).map(glyphSymbol).join(' ')}{record.nags.length > 3 ? ` +${record.nags.length - 3}` : ''}
                 </span> : null}
-                {notationStyle === 'uci'
-                    ? null
-                    : <>{' '}<span className="move-uci">{record.uci}</span></>}
                 {qualityClass !== 'quality-pending' ? <span className="mtree-quality-dot" /> : null}
             </button>
             {record.reviewLabel ? (

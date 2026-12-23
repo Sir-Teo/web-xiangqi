@@ -7,7 +7,7 @@ import {
     commandPaletteShortcutLabel,
     isApplePlatform,
 } from './commandPalette';
-import { rankCommands, readRecentCommandIds, rememberCommandId } from './commandRanking';
+import { groupCommands, rankCommands, readRecentCommandIds, rememberCommandId } from './commandRanking';
 import { MAX_SEARCH_QUERY_LENGTH } from './searchTerms';
 
 const noop = () => {};
@@ -50,14 +50,16 @@ describe('ranking commands', () => {
         expect(rankCommands(COMMANDS, 're')[0]?.id).toBe('review');
     });
 
-    it('keeps declaration order inside a band, so grouping survives', () => {
-        expect(rankCommands(COMMANDS, '').map((c) => c.id))
-            .toEqual(['new', 'library', 'link', 'review', 'pgn']);
+    it('groups the open list: recent, by subject in declaration order, then what cannot run', () => {
+        const commands = [make('settings', 'Settings'), make('copy-pgn', 'Copy PGN', { disabled: true }), make('copy-link', 'Copy link'),
+            make('flip-board', 'Flip'), make('new-game', 'New game')];
+        expect(groupCommands(commands, ['flip-board', 'copy-pgn']).map(({ command, group }) => `${group}:${command.id}`))
+            .toEqual(['recent:flip-board', 'game:new-game', 'share:copy-link', 'view:settings', 'unavailable:copy-pgn']);
     });
 
     it('leads with recently used commands on an empty query', () => {
         expect(rankCommands(COMMANDS, '', ['pgn', 'link']).map((c) => c.id))
-            .toEqual(['pgn', 'link', 'new', 'library', 'review']);
+            .toEqual(['pgn', 'link', 'library', 'new', 'review']);
     });
 
     it('ignores a recent id that is no longer a command', () => {

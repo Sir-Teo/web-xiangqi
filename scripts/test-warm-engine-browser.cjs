@@ -1,11 +1,7 @@
 const assert = require('node:assert/strict');
+const { setWorkspaceMode } = require('./workspace-mode.cjs');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
-async function settings(page) {
-  await page.keyboard.press('ControlOrMeta+k');
-  await page.getByRole('combobox', { name: 'Search commands' }).fill('Settings'); await page.keyboard.press('Enter');
-  await page.getByTestId('settings-dialog').waitFor();
-}
 (async () => {
   const browser = await browserType.launch();
   try {
@@ -28,20 +24,19 @@ async function settings(page) {
         };` }));
       await page.goto(base); await page.getByTestId('start-engine-analysis').click();
       await page.waitForFunction(() => window.__boots === 1);
-      await settings(page);
       const warm = width === 1440 && memory === 8;
       for (let round = 0; round < 3; round++) {
-        await page.locator('#settings-workspace-mode').selectOption('play');
+        await setWorkspaceMode(page, 'play');
         await page.waitForFunction(warm => window.__terminated === (warm ? 0 : window.__boots), warm);
-        await page.locator('#settings-workspace-mode').selectOption('analysis');
+        await setWorkspaceMode(page, 'analysis');
         await page.waitForFunction(expected => window.__boots === expected, warm ? 1 : round + 2);
       }
       assert.equal(await page.evaluate(() => window.__instances.at(-1).size), 1, 'Old subscriptions leaked on reuse');
       if (warm) {
-        await page.locator('#settings-workspace-mode').selectOption('play');
+        await setWorkspaceMode(page, 'play');
         await page.clock.fastForward(15_100);
         await page.waitForFunction(() => window.__terminated === 1);
-        await page.locator('#settings-workspace-mode').selectOption('analysis');
+        await setWorkspaceMode(page, 'analysis');
         await page.waitForFunction(() => window.__boots === 2);
       }
       await page.close();

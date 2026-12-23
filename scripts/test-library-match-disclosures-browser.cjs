@@ -32,7 +32,7 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5199/web-xiangqi/';
         await search.fill('Training loop');
         const expanded = results.locator('.lib-study-match').filter({ has: page.locator('details[open]') });
         assert.equal(await expanded.count(), 1);
-        assert.match(await expanded.getByRole('button').innerText(), /ply 2$/,
+        assert.match(await expanded.getByRole('button').innerText(), /move 2$/,
           'A retained move keeps its own expansion when its position in the list changes');
         const moveResults = results.locator('[data-library-action="open-match"]');
         for (const [count, firstNew] of [[20, 10], [26, 20]]) {

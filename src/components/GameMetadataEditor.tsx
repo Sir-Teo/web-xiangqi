@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { MessageKey } from '../i18n/core';
 import { useI18n } from '../i18n/react';
 import './GameMetadataEditor.css';
+import '../i18n/messages/en/study';
 import '../i18n/messages/en/studyStartup';
 
 const labels: Record<typeof GAME_METADATA_FIELDS[number], MessageKey> = {

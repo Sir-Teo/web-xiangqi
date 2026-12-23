@@ -15,6 +15,9 @@ export interface EngineAssetProgress {
     done: boolean;
 }
 
+/** The network's size as the progress counter shows it; a test checks it against the file. */
+export const ENGINE_DOWNLOAD_MB = 48;
+
 /** Mebibytes, labelled MB as browsers and file managers do. */
 const BYTES_PER_MB = 1024 * 1024;
 

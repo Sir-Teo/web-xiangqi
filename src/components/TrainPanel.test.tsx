@@ -22,8 +22,16 @@ function render(overrides: Partial<Parameters<typeof TrainPanel>[0]> = {}) {
 }
 
 describe('TrainPanel', () => {
+    it('opens on a list of what there is to practise, each with where it stands', () => {
+        const html = render({ dueCount: 2, mistakeCards: cards(5) });
+        expect(html).toMatch(/data-testid="train-open-mistakes" data-due="true"><strong>Your mistakes<\/strong> <span>2 due/);
+        expect(html).toContain(`${CLASSIC_ENDGAMES.length} positions against the engine`);
+        expect(html).not.toContain('train-practise-btn');
+        expect(render()).toContain('Review a game to collect them');
+    });
+
     it('explains where saved mistakes come from before there are any', () => {
-        const html = render();
+        const html = render({ initialPage: 'mistakes' });
         expect(html).toContain('Review a game');
         expect(html).not.toContain('data-testid="train-due-summary"');
         expect(html).toMatch(/data-testid="train-practise-btn"[^>]*>Nothing due/);
@@ -31,20 +39,20 @@ describe('TrainPanel', () => {
     });
 
     it('offers the due cards and counts them', () => {
-        const html = render({ dueCount: 3, mistakeCards: cards(7) });
+        const html = render({ initialPage: 'mistakes', dueCount: 3, mistakeCards: cards(7) });
         expect(html).toContain('<strong>3 due</strong> of 7 saved');
         expect(html).toContain('Practise 3');
         expect(html).toContain('chip-btn-primary');
     });
 
     it('says when the next card comes due when none is due now', () => {
-        expect(render({ mistakeCards: cards(4), nextDueAt: NOW + 10 * 60_000 })).toContain('next in 10 min');
-        expect(render({ mistakeCards: cards(4), nextDueAt: NOW + 26 * 3_600_000 })).toContain('next in 26 h');
-        expect(render({ mistakeCards: cards(4), nextDueAt: NOW + 3 * 86_400_000 })).toContain('next in 3 days');
+        expect(render({ initialPage: 'mistakes', mistakeCards: cards(4), nextDueAt: NOW + 10 * 60_000 })).toContain('next in 10 min');
+        expect(render({ initialPage: 'mistakes', mistakeCards: cards(4), nextDueAt: NOW + 26 * 3_600_000 })).toContain('next in 26 h');
+        expect(render({ initialPage: 'mistakes', mistakeCards: cards(4), nextDueAt: NOW + 3 * 86_400_000 })).toContain('next in 3 days');
     });
 
     it('lists every classic endgame with its goal', () => {
-        const html = render();
+        const html = render({ initialPage: 'endgames' });
         for (const endgame of CLASSIC_ENDGAMES) {
             expect(html).toContain(`data-testid="train-endgame-${endgame.id}"`);
             expect(html).toContain(endgame.chinese);

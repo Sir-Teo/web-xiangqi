@@ -92,10 +92,8 @@ export function usePreferences() {
   /** Off until asked: the cloud book sends the position to chessdb.cn. */
   const [cloudBookEnabled, setCloudBookEnabled] = useState(storedPreferences.cloudBookEnabled ?? false);
   const [aiSpeed, setAiSpeed] = useState<AiSpeed>(initialAiSpeed);
-  const aiSpeedRef = useRef<AiSpeed>(initialAiSpeed);
   const handleSpeedChange = useCallback((s: AiSpeed) => {
     setAiSpeed(s);
-    aiSpeedRef.current = s;
   }, []);
   const applyPreferences = useCallback((preferences: StoredPreferences) => {
     setUiDensity(preferences.uiDensity ?? 'compact');
@@ -196,6 +194,6 @@ export function usePreferences() {
     setPieceStyle, boardLook, setBoardLook, timeControlChoice, setTimeControlChoice, soundEnabled, soundEnabledRef,
     handleSoundToggle, searchDepth, setSearchDepth, analysisEngineMode, setAnalysisEngineMode, engineHashMB,
     setEngineHashMB, engineThreads, setEngineThreads, enginePvLineCount, setEnginePvLineCount, deepSearchMode,
-    setDeepSearchMode, cloudBookEnabled, setCloudBookEnabled, aiSpeed, setAiSpeed, aiSpeedRef, handleSpeedChange,
+    setDeepSearchMode, cloudBookEnabled, setCloudBookEnabled, aiSpeed, setAiSpeed, handleSpeedChange,
     resetPreferences };
 }

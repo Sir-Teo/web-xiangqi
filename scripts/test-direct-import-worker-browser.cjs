@@ -20,7 +20,7 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
     await page.clock.install();
     await page.goto(base);
     await page.getByRole('button', { name: 'Start new game', exact: true }).click();
-    await page.getByTestId('uci-line-input').fill('h2e2 h9g7');
+    await page.getByTestId('new-game-tab-import').click(); await page.getByTestId('uci-line-input').fill('h2e2 h9g7');
     // The reader's client loads on idle, so wait for each read's worker before acting on it.
     await page.getByTestId('import-uci-line-btn').click();
     await page.waitForFunction(() => window.importWorkers.length === 1);

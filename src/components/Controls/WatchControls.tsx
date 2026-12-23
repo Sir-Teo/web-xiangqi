@@ -58,7 +58,7 @@ export const WatchControls = memo(function WatchControls({
 }: Props) {
     const { t } = useI18n();
     const aiActive = gameMode !== 'PvP';
-    const stepMode = aiSpeed === 'step';
+    const stepMode = gameMode === 'AIvAI' && aiSpeed === 'step';
     const totalMoveCount = Math.max(0, totalMoves);
     const currentPly = Math.max(0, Math.min(currentMoveIndex + 1, totalMoveCount));
     const scrubberValue = currentPly;
@@ -183,8 +183,8 @@ export const WatchControls = memo(function WatchControls({
                 </div>
             )}
 
-            {/* Speed selector (AI modes only) */}
-            {aiActive && (
+            {/* Speed selector: only for watching, since against a person the engine keeps its own pace. */}
+            {gameMode === 'AIvAI' && (
                 <div className="wc-speed" role="group" aria-labelledby="watch-speed-label">
                     <span className="wc-speed-label" id="watch-speed-label">{t('watch.speed')}</span>
                     {SPEEDS.map(({ id, label }) => (

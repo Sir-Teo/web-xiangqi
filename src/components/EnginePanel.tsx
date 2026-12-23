@@ -1,4 +1,5 @@
 import type React from 'react';
+import { useEffect } from 'react';
 import { IconPieceValues } from './lazyIcons';
 import { IconPause, IconSearch, IconTarget, IconBarChart, IconRefresh, IconCheck, IconPlay, IconX, IconCopy, IconSave } from './icons';
 import { DeferredCandidatePanel as CandidatePanel } from './DeferredAnalysisPanels';
@@ -14,6 +15,7 @@ import { describeAnalysisActivity, formatAnalysisActivity } from '../utils/analy
 import { type CandidateSearch } from '../utils/candidateSearch';
 import { type AnalysisEngineMode, type AssistMode, type DeepSearchMode, type PvLineCount } from '../utils/preferences';
 import type { EngineNotice, EngineHashFeedback, ExportFailureKey } from '../utils/appUiTypes';
+import { keepLines, keptLinesFor } from '../utils/keptLines';
 import type { EngineTelemetryStore } from '../utils/engineTelemetryStore';
 import type { SelectorStore } from '../utils/selectorStore';
 import type { PvLine } from '../hooks/useEngine';
@@ -113,7 +115,6 @@ export interface EnginePanelProps {
   analysisMultiPv: PvLineCount;
   analysisWdlEnabled: boolean;
   assistMode: AssistMode;
-  liveAnalysisPolicy: import("../utils/analysisProfile").LiveAnalysisPolicy;
   recommendations: SelectorStore<PvLine[]>;
   analysisRequestKey: string;
   engineEnabled: boolean;
@@ -184,19 +185,19 @@ export function EnginePanel({
   analysisMultiPv,
   analysisWdlEnabled,
   assistMode,
-  liveAnalysisPolicy,
   recommendations,
   analysisRequestKey,
   engineEnabled
 }: EnginePanelProps) {
   const { t } = useI18n();
   const lines = useStoreSelector(recommendations, value => value);
-  const currentAnalysisPvLines = engineEnabled ? lines.filter(pv => parseAnalysisTag(pv.searchTag)?.requestKey === analysisRequestKey) : [];
+  const freshPvLines = engineEnabled ? lines.filter(pv => parseAnalysisTag(pv.searchTag)?.requestKey === analysisRequestKey) : [];
+  useEffect(() => { keepLines(analysisRequestKey, freshPvLines); });
+  // Changing how a position is searched restarts it; its last lines stay, dimmed, until new ones come.
+  const pvLinesAreOld = engineEnabled && freshPvLines.length === 0;
+  const currentAnalysisPvLines = pvLinesAreOld ? keptLinesFor(analysisRequestKey) : freshPvLines;
   const candidatePvLines = candidateActive && candidateSearch ? lines.filter(pv => parseCandidateTag(pv.searchTag) === candidateSearch.key && candidateSearch.moves.includes(pv.moves[0])) : [];
   const threatPv = threatActive ? lines.find(pv => parseThreatTag(pv.searchTag)?.requestKey === analysisRequestKey) ?? null : null;
-  const topAnalysisPv = currentAnalysisPvLines[0] ?? null;
-  const coachBestMoveText = topAnalysisPv?.moves[0] ? formatLineInStyle(board, [topAnalysisPv.moves[0]], notationStyle, 1) : t(isSearchQueued || isSearching ? 'panels.engine.waitingForEngine' : 'panels.engine.noEngineMove');
-  const coachLineText = topAnalysisPv?.moves.length ? formatLineInStyle(board, topAnalysisPv.moves, notationStyle, 5) : t(isSearchQueued || isSearching ? 'panels.engine.waitingForLine' : 'panels.engine.noEngineLine');
   const deepSeconds = Math.round(deepDiveBudget.moveTimeMs / 1000);
   const recoveryHint = engineRecoveryHint;
   // The side that moves in the threat search: the opponent of the side to move.
@@ -377,7 +378,7 @@ export function EnginePanel({
                           <span className="pv-line-rank">
                             {t('panels.engine.threatIfMoved', { side: passSide })}
                           </span>
-                          {/* Red POV and labelled, since it scores a position not on screen; the opponent is to move
+                          {/* Red’s view and labelled, since it scores a position not on screen; the opponent is to move
                              in the searched position. */}
                           {threatPv ? (
                             <span
@@ -404,7 +405,7 @@ export function EnginePanel({
                       </div>
                     </div>
                   ) : (
-                  <div className="pv-lines-container">
+                  <div className="pv-lines-container" data-old={pvLinesAreOld && currentAnalysisPvLines.length > 0 ? 'true' : undefined}>
                     {currentAnalysisPvLines.length === 0 ? (
                       <div className="pv-empty">{t('panels.engine.noPv')}</div>
                     ) : currentAnalysisPvLines.map((pv, i) => {
@@ -533,7 +534,8 @@ export function EnginePanel({
                               type="button"
                               className="pv-action-btn"
                               onClick={() => handleKeepPvLine(pv.moves)}
-                              disabled={!isReady || lineKept || !pv.moves.length || Boolean(gameResult) || isAiTurn || reviewStatus === 'running'}
+                              // Lines of the last search no longer have the reading that keeping would store.
+                              disabled={!isReady || pvLinesAreOld || lineKept || !pv.moves.length || Boolean(gameResult) || isAiTurn || reviewStatus === 'running'}
                               title={t(lineKept ? 'panels.engine.keptTitle' : 'panels.engine.keepTitle')}
                               aria-label={t(lineKept ? 'panels.engine.keptLabel' : lineExists ? 'panels.engine.updateLabel' : 'panels.engine.keepLabel', { n: i + 1 })}
                               data-testid={`keep-engine-pv-${i}`}
@@ -574,24 +576,7 @@ export function EnginePanel({
                     </div>
                   </div>
                   </EngineDiagnosticsFrame>
-                  {assistMode === 'pro' ? (
-                    <EngineOutput store={telemetry} />
-                  ) : candidateActive ? null : (
-                    <div className="engine-coach-summary">
-                      <div className="engine-coach-item">
-                        <span>{t('panels.engine.coachBest')}</span>
-                        <strong>{coachBestMoveText}</strong>
-                      </div>
-                      <div className="engine-coach-item">
-                        <span>{t('panels.engine.coachDepth')}</span>
-                        <strong>{!isReady ? '—' : topAnalysisPv?.depth ? `D${topAnalysisPv.depth}` : isSearchQueued ? t('panels.engine.queued') : isSearching ? t('panels.engine.pending') : `D${liveAnalysisPolicy.primary.depth}`}</strong>
-                      </div>
-                      <div className="engine-coach-item engine-coach-line">
-                        <span>{t('panels.engine.coachLine')}</span>
-                        <strong>{coachLineText}</strong>
-                      </div>
-                    </div>
-                  )}
+                  {assistMode === 'pro' ? <EngineOutput store={telemetry} /> : null}
                 </>
   );
 }

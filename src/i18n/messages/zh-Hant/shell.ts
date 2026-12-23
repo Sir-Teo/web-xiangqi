@@ -28,7 +28,7 @@ export const shell: AreaTranslation<typeof source> = {
     'shell.expandLeft': '展開左側走勢圖和棋譜庫面板',
     'shell.resizeTitle': '拖曳以調整寬度。按方向鍵微調，按 Home 收合，按 End 還原。',
     'shell.expandLeftTitle': '點擊，或按 Enter 或 End，展開左側面板。',
-    'shell.activePly': '目前步數：',
+    'shell.activePly': '當前步數：',
     'shell.resizeRight': '調整右側分析面板，目前寬 {width} 像素',
     'shell.expandRight': '展開右側分析面板',
     'shell.expandRightTitle': '點擊，或按 Enter 或 End，展開右側面板。',

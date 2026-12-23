@@ -8,6 +8,7 @@
  *   XIANGQI_QA_URL=http://127.0.0.1:5173/web-xiangqi/ node scripts/test-puzzles-browser.cjs
  */
 const assert = require('node:assert/strict');
+const { openTrainPage } = require('./train-page.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const { browserType } = require('./qa-browser.cjs');
@@ -48,6 +49,7 @@ async function openTrain(page, mobile = false) {
   } else {
     await page.getByTestId('left-panel-tab-train').click();
   }
+  await openTrainPage(page, 'puzzles');
   await page.getByTestId('train-daily-puzzle').waitFor();
 }
 

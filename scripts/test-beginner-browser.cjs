@@ -46,8 +46,12 @@ async function openSettings(page) {
       assert.ok(board.width > (height < 500 ? 140 : 220), `Board remains usable at ${width}x${height}: ${board.width}`);
       assert.ok(Math.abs(board.width / board.height - .9) < .03, 'Board retains its aspect ratio');
       if (width < 900) {
-        assert.ok((await guide.locator('summary').boundingBox()).height >= 44, 'The collapsed guide needs a touch target');
-        await guide.locator('summary').click();
+        // Only a short screen folds the guide; a tall phone has room for it above the board.
+        assert.equal(await guide.locator('summary').count(), height < 740 ? 1 : 0);
+        if (height < 740) {
+          assert.ok((await guide.locator('summary').boundingBox()).height >= 44, 'The collapsed guide needs a touch target');
+          await guide.locator('summary').click();
+        }
       }
       if (touch) {
         for (const button of await guide.getByRole('button').all()) {
@@ -66,8 +70,8 @@ async function openSettings(page) {
         await page.getByTestId('mobile-analysis-tab-library').waitFor();
         await page.getByTestId('mobile-view-board').click();
       }
-      await guide.getByRole('button', { name: 'Letter pieces' }).click();
-      assert.equal(await guide.getByRole('button', { name: 'Letter pieces' }).getAttribute('aria-pressed'), 'true');
+      await guide.getByRole('button', { name: 'Letters', exact: true }).click();
+      assert.equal(await guide.getByRole('button', { name: 'Letters', exact: true }).getAttribute('aria-pressed'), 'true');
       assert.ok(await page.locator('.piece').filter({ hasText: /^K$/ }).count());
       await page.screenshot({ path: `/tmp/xiangqi-beginner-${browserType.name()}-${width}.png` });
       const lastSquare = page.locator('.xiangqi-board .hitbox[data-file="8"][data-rank="0"]');
@@ -85,7 +89,7 @@ async function openSettings(page) {
       await page.evaluate(() => localStorage.removeItem('xiangqi:beginner-guide-dismissed:v1'));
       await page.reload();
       await guide.waitFor();
-      if (width < 900) await guide.locator('summary').click();
+      if (width < 900 && height < 740) await guide.locator('summary').click();
       await guide.getByRole('button', { name: 'Play Beginner' }).click();
       await guide.waitFor({ state: 'detached' });
       await page.waitForFunction(() => JSON.parse(localStorage.getItem('xiangqi:preferences:v1'))?.aiStrength === 1);

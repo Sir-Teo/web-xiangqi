@@ -25,7 +25,7 @@ export const BreadcrumbChip = memo(function BreadcrumbChip({ nodeId, index, reco
     const { t } = useI18n();
     const label = formatBreadcrumbLabel(record, rootFen, notationStyle, isRoot, t);
     const title = isRoot ? t('studyUi.startPosition') : record
-        ? t('studyUi.breadcrumb.plyTitle', { ply: record.ply, move: describeMoveWithCheck(record) }) : t('studyUi.breadcrumb.moveNode');
+        ? describeMoveWithCheck(record) : t('studyUi.breadcrumb.moveNode');
     return <button
         type="button"
         className={`tree-breadcrumb-chip ${isCurrent ? 'tree-breadcrumb-chip-active' : ''}`}

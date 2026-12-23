@@ -31,7 +31,7 @@ export const shell = {
     'shell.expandLeft': 'Expand left graph and library panel',
     'shell.resizeTitle': 'Drag to resize. Press arrow keys to adjust, Home to collapse, End to restore.',
     'shell.expandLeftTitle': 'Click, press Enter, or press End to expand the left panel.',
-    'shell.activePly': 'Active ply:',
+    'shell.activePly': 'Move:',
     'shell.resizeRight': 'Resize right analysis panel, {width} pixels wide',
     'shell.expandRight': 'Expand right analysis panel',
     'shell.expandRightTitle': 'Click, press Enter, or press End to expand the right panel.',

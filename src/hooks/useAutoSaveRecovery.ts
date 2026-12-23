@@ -8,6 +8,7 @@ import { isWorthAutoSaving, type AutoSavedGame, type AutoSaveInput, type AutoSav
 import { clearAutoSaveDraft, commitPreparedAutoSaveDraft, currentDraftId, readRecoveryState, readAutoSaveDrafts, writeAutoSaveDraft, type RecoveryDraft } from '../utils/autoSaveDrafts';
 import { librarySource, resolveLibrarySource } from '../utils/librarySource';
 import { useUndoTimeout } from './useUndoTimeout';
+import { studyContent } from '../utils/studyContent';
 import type { SavedGame } from '../utils/savedGameFormat';
 import { createSavedGameId } from '../utils/savedGameId';
 import type { Translate } from '../i18n/core';
@@ -26,6 +27,8 @@ export interface AutoSaveRecoveryDeps {
   setShareLinkNotice: React.Dispatch<React.SetStateAction<ShareLinkNotice>>;
   resumeGameClock: ReturnType<typeof useGameClock>['resumeForNewGame'];
   checkpointBeforeReplaceRef: React.MutableRefObject<() => boolean>;
+  /** A shared link is on the board; a study that needs no question then stays in the library. */
+  hasIncomingLink: boolean;
   readLibraryGames: () => Promise<SavedGame[]>;
   recoveryCopy: StudyStorage['recoveryCopy'];
   currentGameSnapshot: StudyStorage['currentGameSnapshot'];
@@ -68,7 +71,7 @@ export interface DiscardedAutoSave {
 export function useAutoSaveRecovery(deps: AutoSaveRecoveryDeps) {
   const { t, setShowSettings, setShowNewGameMenu, setLoadedSavedStudy, setShareLinkNotice, resumeGameClock,
     checkpointBeforeReplaceRef, readLibraryGames, recoveryCopy, currentGameSnapshot, recoveryHoldRef,
-    handleLoadGame } = deps;
+    handleLoadGame, hasIncomingLink } = deps;
   // Auto-save: offer the last draft once, before the first write, so a fresh board
   // cannot overwrite it.
   const autoSaveCheckedRef = useRef(false);
@@ -83,9 +86,17 @@ export function useAutoSaveRecovery(deps: AutoSaveRecoveryDeps) {
     autoSaveCheckedRef.current = true;
     // Credentialless previews keep drafts only for the parent page's lifetime.
     const isolatedPreview = (window as Window & { credentialless?: boolean }).credentialless === true;
-    if (recoveryDrafts.length && !isolatedPreview) setAutoSaveRecovery(recoveryDrafts[0]);
-    setAutoSaveChecked(true);
-  }, [recoveryDrafts]);
+    const draft = isolatedPreview ? undefined : recoveryDrafts[0];
+    const ask = () => { if (draft) setAutoSaveRecovery(draft); setAutoSaveChecked(true); };
+    if (!draft?.sourceLibrary || draft.clock || recoveryDrafts.length > 1) { ask(); return; }
+    // A study the library already holds word for word needs no question: it just reopens.
+    void readLibraryGames().then(async games => {
+      const source = resolveLibrarySource(draft.sourceLibrary, games);
+      if (!source || studyContent(source) !== studyContent(draft.game)) { ask(); return; }
+      if (!hasIncomingLink) await restoreDraftRef.current(draft);
+      setAutoSaveChecked(true);
+    }).catch(ask);
+  }, [hasIncomingLink, readLibraryGames, recoveryDrafts]);
   useEffect(() => { void autoSaveWorkerModule.load().catch(() => undefined); }, []);
   const [autoSaveIssue, setAutoSaveIssue] = useState<'failed' | 'too-large' | null>(null);
   const autoSaveJobRef = useRef<AbortController | null>(null);
@@ -221,29 +232,33 @@ export function useAutoSaveRecovery(deps: AutoSaveRecoveryDeps) {
     const sourceLibrary = discardedAutoSave.snapshot.sourceLibrary;
     void readLibraryGames().then(games => setLoadedSavedStudy(resolveLibrarySource(sourceLibrary, games)));
   }, [discardedAutoSave, discardedAutoSaveTimeout, dismissDiscardedAutoSave, handleLoadGame, persistAutoSave, readLibraryGames, resumeGameClock, setLoadedSavedStudy]);
-  const restoreAutoSavedGame = useCallback(async () => {
-    if (!autoSaveRecovery) return;
+  const restoreDraft = useCallback(async (draft: RecoveryDraft) => {
     // Read before loading the game, so the source is resolved against the library as it is.
     const games = await readLibraryGames();
-    const restored = handleLoadGame(autoSaveRecovery.game);
+    const restored = handleLoadGame(draft.game);
     if (!restored) {
       setRecoveryError(t('app.recoveryLoadFailed'));
       return;
     }
     setRecoveryError(null);
     // A timed game comes back with the time each side had, stopped until play resumes.
-    resumeGameClock(autoSaveRecovery.clock ?? null);
-    const source = resolveLibrarySource(autoSaveRecovery.sourceLibrary, games);
+    resumeGameClock(draft.clock ?? null);
+    const source = resolveLibrarySource(draft.sourceLibrary, games);
     setLoadedSavedStudy(source);
-    if (autoSaveRecovery.sourceLibrary && !source) {
+    if (draft.sourceLibrary && !source) {
       setShareLinkNotice({ tone: 'warning', text: t('app.recoveredSeparate'), detail: t('app.recoveredSeparateDetail') });
     }
-    if (restored && writeAutoSaveDraft({ ...autoSaveRecovery.game, sourceLibrary: source ? librarySource(source) : undefined, clock: autoSaveRecovery.clock }) === 'saved') {
-      clearAutoSaveDraft(autoSaveRecovery.draftId);
-      setRecoveryState(state => ({ ...state, drafts: state.drafts.filter(draft => draft.draftId !== autoSaveRecovery.draftId) }));
+    if (restored && writeAutoSaveDraft({ ...draft.game, sourceLibrary: source ? librarySource(source) : undefined, clock: draft.clock }) === 'saved') {
+      clearAutoSaveDraft(draft.draftId);
+      setRecoveryState(state => ({ ...state, drafts: state.drafts.filter(other => other.draftId !== draft.draftId) }));
     }
     setAutoSaveRecovery(null);
-  }, [autoSaveRecovery, handleLoadGame, readLibraryGames, resumeGameClock, t, setLoadedSavedStudy, setShareLinkNotice]);
+  }, [handleLoadGame, readLibraryGames, resumeGameClock, t, setLoadedSavedStudy, setShareLinkNotice]);
+  const restoreDraftRef = useRef(restoreDraft);
+  useLayoutEffect(() => { restoreDraftRef.current = restoreDraft; }, [restoreDraft]);
+  const restoreAutoSavedGame = useCallback(async () => {
+    if (autoSaveRecovery) await restoreDraft(autoSaveRecovery);
+  }, [autoSaveRecovery, restoreDraft]);
   return { setRecoveryState, recoveryDrafts, recoveryProblems, recoveryError, setRecoveryError,
     setRecoveryDownloadFailed, recoveryDownloadFailed, autoSaveRecovery, setAutoSaveRecovery, autoSaveChecked,
     autoSaveIssue, persistAutoSave, discardedAutoSave, setDiscardedAutoSave, discardedAutoSaveTimeout,

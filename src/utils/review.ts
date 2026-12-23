@@ -313,9 +313,15 @@ export function formatReviewQualityCount(quality: ReviewMoveQuality, count: numb
     }
 }
 
+/** The full-move number of a half-move, also when Black moves first. */
+export function moveNumberOf(ply: number, side: ReviewSide): number {
+    const redFirst = (side === 'red') === (ply % 2 === 1);
+    return side === 'red' && !redFirst ? ply / 2 + 1 : Math.ceil(ply / 2);
+}
+
 export function formatAverageCentipawnLoss(value: number): string {
     if (!Number.isFinite(value)) return 'n/a';
-    return `${Math.max(0, Math.round(value))}cp`;
+    return (Math.max(0, value) / 100).toFixed(2);
 }
 
 export function formatReviewEngineMoveTime(moveTimeMs: number): string {
@@ -387,6 +393,8 @@ export function makeReviewLineSignature(
 
 /** Rewrites two older note shapes that embedded the coordinate move, which is now shown separately. */
 export function formatReviewNoteForDisplay(note: string, bestMove?: string): string {
+    // Reviews saved before this wording called even a large loss a small slip.
+    note = note.replace(/^Small slip\. /, 'Not the best move. ');
     if (!bestMove || !/^[a-i][0-9][a-i][0-9]$/i.test(bestMove)) return note;
     const from = bestMove.slice(0, 2);
     const to = bestMove.slice(2, 4);

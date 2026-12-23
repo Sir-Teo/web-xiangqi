@@ -129,11 +129,11 @@ describe('MoveListTree', () => {
             expect(html).toContain('+20');
         });
 
-        it('counts in plies, and says so where a reader can find out', () => {
+        it('counts in moves, and says so where a reader can find out', () => {
             const { treeNodes, activeLineNodeIds } = treeWithVariationOfLength(81);
             const html = render({ treeNodes, activeLineNodeIds });
             expect(html).toContain('+1');
-            expect(html).toContain('1 more ply in this line');
+            expect(html).toContain('1 more move in this line');
         });
 
         it('stays quiet when the whole line fits', () => {

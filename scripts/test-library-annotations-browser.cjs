@@ -44,7 +44,7 @@ const games = [
         const before = await page.evaluate(() => localStorage.getItem('xiangqi:library:v1'));
         await page.getByTestId('load-saved-notes').click();
         await page.keyboard.press('t');
-        await page.locator('.mtree-chip').filter({ hasText: 'b9c7' }).click();
+        await page.locator(`.mtree-chip[data-uci="b9c7"]`).click();
         await page.waitForFunction(() => [...document.querySelectorAll('textarea')].some(node => node.value === 'Dragon trap 龙门'));
         assert.equal(await page.evaluate(() => localStorage.getItem('xiangqi:library:v1')), before, 'Searching or opening a result mutated the saved study');
         assert.deepEqual(errors, []);

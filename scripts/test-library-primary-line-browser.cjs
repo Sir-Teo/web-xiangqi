@@ -65,7 +65,7 @@ async function install(page, game) {
           assert.match(pgn, /\[Result "1\/2-1\/2"\]/);
           assert.match(pgn, /Side resignation/);
           // The other line's annotations and declaration survive match loading.
-          await page.locator('.mtree-chip').filter({ has: page.locator('.move-uci', { hasText: 'b2e2' }) }).click();
+          await page.locator(`.mtree-chip[data-uci="b2e2"]`).click();
           assert.match(await page.getByTestId('recorded-line-result').innerText(), /Black wins/i);
           await page.waitForFunction(() => document.querySelector('[data-testid="move-comment-input"]')?.value === 'Side resignation');
           {

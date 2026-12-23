@@ -2,28 +2,24 @@ import type { Translate } from '../i18n/core';
 import { englishTranslate } from '../i18n/english';
 import '../i18n/messages/en/utilsTextStartup';
 
-/** Pieces drawn as traditional characters or as WXF letters (matching the move list). */
-export type PieceStyle = 'traditional' | 'letters';
+/** Pieces drawn as traditional characters, as WXF letters (matching the move list), or as characters with the letter in a corner. */
+export type PieceStyle = 'traditional' | 'both' | 'letters';
 
-export const PIECE_STYLES: PieceStyle[] = ['traditional', 'letters'];
+export const PIECE_STYLES: PieceStyle[] = ['traditional', 'both', 'letters'];
 
 export function isPieceStyle(value: unknown): value is PieceStyle {
-    return value === 'traditional' || value === 'letters';
+    return PIECE_STYLES.includes(value as PieceStyle);
 }
-
-export const PIECE_STYLE_LABELS: Record<PieceStyle, string> = {
-    traditional: '帥 將',
-    letters: 'K A E',
-};
 
 /** What each style looks like, in the reader's language. */
 export function pieceStyleDescription(style: PieceStyle, t: Translate = englishTranslate): string {
-    return t(style === 'letters' ? 'ut.pieceStyle.letters' : 'ut.pieceStyle.traditional');
+    return t(`ut.pieceStyle.${style}`);
 }
 
 /** English descriptions; prefer `pieceStyleDescription(style, t)` for text on screen. */
 export const PIECE_STYLE_DESCRIPTIONS: Record<PieceStyle, string> = {
     traditional: pieceStyleDescription('traditional'),
+    both: pieceStyleDescription('both'),
     letters: pieceStyleDescription('letters'),
 };
 
@@ -45,4 +41,9 @@ const LETTERS: Record<string, string> = {
 export function pieceLabel(piece: string, style: PieceStyle): string {
     if (style === 'letters') return LETTERS[piece.toUpperCase()] ?? piece;
     return TRADITIONAL[piece] ?? piece;
+}
+
+/** The small letter beside the character, in the style that shows both. */
+export function pieceCorner(piece: string, style: PieceStyle): string | undefined {
+    return style === 'both' ? LETTERS[piece.toUpperCase()] : undefined;
 }

@@ -28,7 +28,7 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5174/web-xiangqi/';
    // Import a fresh PGN through the user-facing dialog.
    if (width < 900) await page.getByTestId('mobile-view-board').click();
    await page.getByRole('button', { name: width < 900 ? 'Open new game menu' : 'Start new game', exact:true }).click();
-   await page.getByTestId('uci-line-input').fill('[White "Alice"]\n[Black "Bob"]\n[Event "Open Cup"]\n[Date "2020.??.??"]\n[Round "2"]\n[Site "Paris"]\n\n1. h2e2 h9g7 *');
+   await page.getByTestId('new-game-tab-import').click(); await page.getByTestId('uci-line-input').fill('[White "Alice"]\n[Black "Bob"]\n[Event "Open Cup"]\n[Date "2020.??.??"]\n[Round "2"]\n[Site "Paris"]\n\n1. h2e2 h9g7 *');
    await page.getByTestId('import-uci-line-btn').click();
    await page.getByTestId('uci-line-input').waitFor({ state: 'hidden' });
    if (width < 900) {
@@ -77,7 +77,7 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5174/web-xiangqi/';
    if (width < 900) await page.getByTestId('mobile-view-board').click();
    // Importing a headerless game must clear facts from the previous game.
    await page.getByRole('button', { name: width < 900 ? 'Open new game menu' : 'Start new game', exact:true }).click();
-   await page.getByTestId('uci-line-input').fill('1. h2e2 *');
+   await page.getByTestId('new-game-tab-import').click(); await page.getByTestId('uci-line-input').fill('1. h2e2 *');
    await page.getByTestId('import-uci-line-btn').click();
    await page.getByTestId('uci-line-input').waitFor({ state: 'hidden' });
    if (width < 900) {

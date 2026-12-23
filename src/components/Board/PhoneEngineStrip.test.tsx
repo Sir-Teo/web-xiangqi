@@ -33,7 +33,7 @@ describe('PhoneEngineStrip', () => {
     it('fills the bar with red\'s share and says so to a screen reader', () => {
         const html = render();
         expect(html).toMatch(/scaleX\(0\.5\d+\)/);
-        expect(html).toContain('Engine evaluation, Red POV +0.3');
+        expect(html).toContain('Engine evaluation, Red’s view +0.3');
     });
 
     it('caps the line and counts the rest', () => {

@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const { setWorkspaceMode } = require('./workspace-mode.cjs');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5200/web-xiangqi/';
 const cases = [
@@ -107,13 +108,11 @@ async function setup(page) {
         await page.goto(base + '?moves=h2e2&mode=PvAI-Black');
         await page.getByTestId('start-engine-analysis').click();
         await page.locator('.board-stage .hitbox[tabindex="0"]').first().focus();
-        await open(page, 'Settings');
         // Count only searches started after switching to Play; wait for the analysis `go` first so it
 // isn't mistaken for the AI's.
         await page.waitForFunction(() => window.__goCount > 0);
         await page.evaluate(() => { window.__goCount = 0; });
-        await page.locator('#settings-workspace-mode').selectOption('play');
-        await page.getByRole('button', { name: 'Close settings', exact: true }).click();
+        await setWorkspaceMode(page, 'play');
         await page.waitForFunction(() => window.__goCount > 0);
         const before = await page.locator('.bottombar-fen').getAttribute('title');
         await open(page, 'Set up a position'); await page.getByTestId('dialog-load').waitFor();

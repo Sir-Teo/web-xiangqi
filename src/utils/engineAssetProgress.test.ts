@@ -1,5 +1,7 @@
+import { statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+    ENGINE_DOWNLOAD_MB,
     ASSET_PROGRESS_STEP_BYTES,
     engineDownloadPercent,
     formatEngineDownload,
@@ -12,6 +14,12 @@ const at = (loadedMb: number, totalMb = 53, done = false) => ({
     loaded: loadedMb * MB,
     total: totalMb * MB,
     done,
+});
+
+describe('the size named before a download', () => {
+    it('is the size of the network the app ships', () => {
+        expect(ENGINE_DOWNLOAD_MB).toBe(Math.round(statSync('public/pikafish.nnue').size / MB));
+    });
 });
 
 describe('shouldPublishAssetProgress', () => {

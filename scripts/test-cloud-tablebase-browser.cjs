@@ -37,7 +37,7 @@ const PV = 'score:29991,depth:9,pv:a0d0|e9e8|d0d4|f9e9|d4e4|e9f9|e4e8|f9f8|f0e0'
       assert.match(text, /\+M5/);
       assert.doesNotMatch(text, /299|W-M-/, 'the raw score or code leaked through');
       assert.match(await page.getByTestId('cloud-book-move-f0f1').innerText(), /Red mates in 6[\s\S]*\+M6/);
-      assert.match(await best.getAttribute('aria-label'), /score \+M5 Red POV, Tablebase: Red mates in 5/);
+      assert.match(await best.getAttribute('aria-label'), /score \+M5 Red’s view, Tablebase: Red mates in 5/);
       await page.getByTestId('cloud-pv').waitFor();
       assert.match(await page.getByTestId('cloud-pv').innerText(), /depth 9 · \+M5/);
       assert.deepEqual(errors, []);

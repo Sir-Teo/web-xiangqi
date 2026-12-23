@@ -45,28 +45,28 @@ async function newGameImportKeyboard(browser, viewport, size) {
    assert.equal(await control.evaluate(el=>el===document.activeElement),true,label+' keyboard reaches control');
    await assertVisibleFocus(modal,label);
    const state=await control.evaluate(el=>{
-    const box=el.getBoundingClientRect(), footer=document.querySelector('.new-game-menu-footer').getBoundingClientRect();
+    const box=el.getBoundingClientRect(), end=document.querySelector('.new-game-menu').getBoundingClientRect().bottom;
     const top=document.elementFromPoint(box.x+box.width/2,box.y+box.height/2);
-    return {aboveFooter:box.bottom<=footer.top+1,receivesPointer:el.contains(top),top:box.top,bottom:box.bottom,footerTop:footer.top};
+    return {inside:box.bottom<=end+1,receivesPointer:el.contains(top),top:box.top,bottom:box.bottom,end};
    });
-   assert.ok(state.aboveFooter && state.receivesPointer,`${label}: focused input/action must remain above the footer: ${JSON.stringify(state)}`);
+   assert.ok(state.inside && state.receivesPointer,`${label}: focused input/action must remain inside the dialog: ${JSON.stringify(state)}`);
   };
-  const field=page.getByTestId('uci-line-input');await reach(field);
+  await page.getByTestId('new-game-tab-import').click(); const field=page.getByTestId('uci-line-input');await reach(field);
   assert.equal(await closeIsReachable(),true,label+' Close must remain reachable while editing');
   await field.fill('h2e2');
   if(viewport.width===320)await page.screenshot({path:`/tmp/xiangqi-new-game-import-focus-${browserType.name()}-${size}.png`});
   const importButton=page.getByTestId('import-uci-line-btn');await reach(importButton);
   assert.equal(await closeIsReachable(),true,label+' Close must remain reachable at the end of the form');
-  await tab();await tab();
+  await tab();
   assert.equal(await close.evaluate(el=>el===document.activeElement),true,label+' Tab wraps to the fixed Close action');
-  await tab(true);await tab(true);
+  await tab(true);
   assert.equal(await importButton.evaluate(el=>el===document.activeElement),true,label+' Reverse Tab returns to Import');
   assert.equal(await modal.evaluate(el=>[el,...el.querySelectorAll('.new-game-menu-content')]
    .some(node=>node.scrollWidth>node.clientWidth+1)),false,label+' must not scroll sideways');
   await page.keyboard.press('Enter');
   await modal.waitFor({state:'hidden'});
   await page.waitForFunction(()=>/ b - - 1 1$/.test(document.querySelector('.bottombar-fen')?.title||''));
-  assert.deepEqual(errors,[]);console.log(label+': keyboard import stays visible above the footer and loads the requested game');
+  assert.deepEqual(errors,[]);console.log(label+': keyboard import stays visible and loads the requested game');
  }finally{await page.close();}
 }
 (async()=>{

@@ -6,6 +6,7 @@
  *   XIANGQI_QA_URL=http://127.0.0.1:5173/web-xiangqi/ node scripts/test-openings-browser.cjs
  */
 const assert = require('node:assert/strict');
+const { openTrainPage } = require('./train-page.cjs');
 const { browserType } = require('./qa-browser.cjs');
 
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
@@ -39,6 +40,7 @@ const step = (page, value) => page.locator(`[data-testid="opening-runner"][data-
         if (phone) {
           await page.getByTestId('mobile-view-train').click();
         } else await page.getByTestId('left-panel-tab-train').click();
+        await openTrainPage(page, 'openings');
         await page.getByTestId('train-openings').waitFor();
       };
       await page.goto(`${base}?moves=${LINE.join('+')}`);

@@ -109,7 +109,7 @@ export interface BoardStageProps {
   showArrows: boolean;
   setShowArrows: Dispatch<SetStateAction<boolean>>;
   setOrientation: Dispatch<SetStateAction<BoardOrientation>>;
-  setShowCommandPalette: Dispatch<SetStateAction<boolean>>;
+  setShowCommandPalette: (open: boolean) => void;
   toggleSettings: () => void;
   showSettings: boolean;
   beginnerGuide: ReactNode | null;

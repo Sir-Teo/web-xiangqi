@@ -53,8 +53,8 @@ describe('review notes in the reader’s language', () => {
         expect(new Set(NOTES).size).toBe(NOTES.length);
     });
 
-    it('leaves English notes exactly as stored', () => {
-        for (const note of NOTES) expect(reviewNoteText(note)).toBe(note);
+    it('keeps the English words, with losses in pawns', () => {
+        for (const note of NOTES) expect(reviewNoteText(note)).toBe(note.replace(/(\d+)(\+?)cp/, (_, loss, more) => `${(loss / 100).toFixed(1)}${more} pawns`));
     });
 
     it('translates every note, keeping its figure', () => {
@@ -62,16 +62,16 @@ describe('review notes in the reader’s language', () => {
             for (const note of NOTES) {
                 const text = reviewNoteText(note, undefined, t);
                 expect(text, note).not.toBe(note);
-                const figure = note.match(/\d+\+?cp/)?.[0];
-                if (figure) expect(text, note).toContain(figure);
+                const figure = note.match(/(\d+)\+?cp/)?.[1];
+                if (figure) expect(text, note).toContain((Number(figure) / 100).toFixed(1));
             }
         }
         expect(reviewNoteText('Big miss. The engine move was stronger by 1000+cp.', undefined, zh))
-            .toBe('严重漏着。引擎着法强 1000+cp。');
+            .toBe('严重漏着。引擎着法强 10.0+ 个兵。');
     });
 
     it('rewrites an older note that named the move, then translates it', () => {
-        expect(reviewNoteText('Small slip. b0c2 was stronger by 45cp.', 'b0c2', zh)).toBe('小疏忽。引擎着法强 45cp。');
+        expect(reviewNoteText('Small slip. b0c2 was stronger by 45cp.', 'b0c2', zh)).toBe('不是最佳着法。引擎着法强 0.5 个兵。');
     });
 
     it('shows any other note as written', () => {

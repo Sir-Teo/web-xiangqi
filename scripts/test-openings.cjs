@@ -97,7 +97,7 @@ try {
   );
 
   const pawnOpening = openings.matchOpening(["c3c4"]);
-  assert(pawnOpening?.name === "Pawn Opening", "c3c4 should identify the pawn opening.");
+  assert(pawnOpening?.name === "Soldier Opening", "c3c4 should identify the pawn opening.");
 
   const startingCandidates = openings.getOpeningCandidates([]);
   assert(startingCandidates.length > 0, "Starting position should expose book candidates.");
@@ -118,13 +118,13 @@ try {
 
   const pawnCannonReply = openings.matchOpening(["c3c4", "h7e7"]);
   assert(
-    pawnCannonReply?.name === "Pawn Opening — Cannon Reply",
+    pawnCannonReply?.name === "Soldier Opening — Cannon Reply",
     "c3c4 h7e7 should identify the pawn opening cannon reply."
   );
 
   const centralCannonPawnCounter = openings.matchOpening(["h2e2", "c6c5"]);
   assert(
-    centralCannonPawnCounter?.name === "Central Cannon — Pawn Counter",
+    centralCannonPawnCounter?.name === "Central Cannon — Soldier Counter",
     "h2e2 c6c5 should identify the central cannon pawn counter."
   );
 

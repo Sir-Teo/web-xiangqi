@@ -25,6 +25,7 @@ import type { useXiangqi } from './useXiangqi';
 import type { useGameReview } from './useGameReview';
 import type { usePanelLayout } from './usePanelLayout';
 import type { usePreferences } from './usePreferences';
+import type { AiSpeed } from '../components/Controls/WatchControls';
 
 /**
  * What the engine's answers do to the app: a finished search (review step, hint, computer
@@ -94,7 +95,7 @@ export interface EngineOutputContext {
   applyBestMoveRef: React.MutableRefObject<boolean>;
   pausedRef: React.MutableRefObject<boolean>;
   stepPendingRef: React.MutableRefObject<boolean>;
-  aiSpeedRef: ReturnType<typeof usePreferences>['aiSpeedRef'];
+  aiSpeedRef: React.MutableRefObject<AiSpeed>;
   setPaused: React.Dispatch<React.SetStateAction<boolean>>;
   human: HumanAnswer | null;
   setAiMoveError: React.Dispatch<React.SetStateAction<string | null>>;

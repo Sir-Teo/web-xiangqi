@@ -13,7 +13,7 @@ async function command(page, label) {
 async function importPgn(page, width, pgn) {
   if (width < 900) await page.getByTestId('mobile-view-board').click();
   await page.getByRole('button', { name: width < 900 ? 'Open new game menu' : 'Start new game', exact: true }).click();
-  await page.getByTestId('uci-line-input').fill(pgn);
+  await page.getByTestId('new-game-tab-import').click(); await page.getByTestId('uci-line-input').fill(pgn);
   await page.getByTestId('import-uci-line-btn').click();
   await page.getByTestId('uci-line-input').waitFor({ state: 'hidden' });
 }
@@ -53,7 +53,7 @@ async function assertFits(page) {
         await page.goto(base);
         await importPgn(page, width, 'h2e2 {[%eval .42,18]} (b2e2 $255 {Side note}) h9g7 *');
         await command(page, 'Move tree');
-        await page.locator('.mtree-chip').filter({ hasText: 'h2e2' }).click();
+        await page.locator(`.mtree-chip[data-uci="h2e2"]`).click();
         const details = page.getByTestId('imported-glyphs');
         const openAnnotations = async () => { if (await details.getAttribute('open') === null) await details.locator(':scope > summary').click(); };
         await openAnnotations();
@@ -102,7 +102,7 @@ async function assertFits(page) {
           if (font === 32) await page.screenshot({ path: `/tmp/xiangqi-edit-glyphs-${browserType.name()}-${width}.png` });
         }
         await numeric.fill('200'); await choose().selectOption('3');
-        await page.locator('.mtree-chip').filter({ hasText: 'b2e2' }).click();
+        await page.locator(`.mtree-chip[data-uci="b2e2"]`).click();
         assert.notEqual(await details.getAttribute('open'), null, 'Annotation tools should stay open when selecting another move');
         assert.notEqual(await details.locator('.glyph-code-editor').getAttribute('open'), null, 'The numeric editor should stay open between moves');
         assert.equal(await numeric.inputValue(), '', 'A numeric draft must not carry to another move');

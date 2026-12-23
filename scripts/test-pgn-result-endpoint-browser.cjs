@@ -66,7 +66,7 @@ async function install(page, game) {
           // Importing the exported study must not attach a result to the extension.
           if (width < 900) await page.getByTestId('mobile-view-board').click();
           await page.getByRole('button', { name: width < 900 ? 'Open new game menu' : 'Start new game', exact: true }).click();
-          await page.getByTestId('uci-line-input').fill(libraryPgn);
+          await page.getByTestId('new-game-tab-import').click(); await page.getByTestId('uci-line-input').fill(libraryPgn);
           await page.getByTestId('import-uci-line-btn').click();
           await page.getByTestId('uci-line-input').waitFor({ state: 'hidden' });
           if (await modal.count()) await modal.getByRole('button', { name: 'Review', exact: true }).click();
@@ -75,7 +75,7 @@ async function install(page, game) {
           if (expected === '*') assert.equal(await page.getByTestId('recorded-line-result').count(), 0);
           if (scenario === 'legacy-prefix') {
             await page.screenshot({ path: `/tmp/xiangqi-pgn-endpoint-${browserType.name()}-${width}.png` });
-            await page.locator('.mtree-chip').filter({ has: page.locator('.move-uci', { hasText: 'h2e2' }) }).click();
+            await page.locator(`.mtree-chip[data-uci="h2e2"]`).click();
             const previous = await page.evaluate(() => localStorage.getItem('xiangqi:library:v1'));
             await command(page, 'Save game');
             await page.waitForFunction(previous => localStorage.getItem('xiangqi:library:v1') !== previous, previous);

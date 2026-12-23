@@ -201,4 +201,5 @@ export const utilsTextStartup: AreaTranslation<typeof source> = {
     'ut.fen.halfmove': '半回合計數必須是 {min} 到 {max} 之間的整數。',
     'ut.fen.fullmove': '回合數必須是 {min} 到 {max} 之間的整數。',
     'ut.import.fenFallback': 'FEN 必須描述一個合法的象棋局面，包含雙方將帥和走子方。',
+    'ut.pieceStyle.both': '顯示漢字，角上附有著法記錄所用的字母。',
 };

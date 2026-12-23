@@ -59,7 +59,7 @@ async function openCommand(page) {
             await page.waitForFunction(() => document.querySelector('[data-testid="lesson-feedback"]')?.textContent.includes('Hint:'));
             assert.equal(await hintButton.getAttribute('aria-expanded'), 'true');
             assert.equal(await hintButton.getAttribute('aria-controls'), await feedback.getAttribute('id'));
-            assert.match(await feedback.innerText(), /The first step toward g5 is f4/, 'Revealed hints must update the live feedback region');
+            assert.match(await feedback.innerText(), /right side is clear/, 'Revealed hints must update the live feedback region');
             assert.match(await square('g5').getAttribute('aria-label'), /highlighted/);
             await dialog.getByRole('button', { name: 'Letter pieces' }).click();
             assert.ok(await dialog.locator('.piece').filter({ hasText: /^H$/ }).count());
@@ -89,7 +89,7 @@ async function openCommand(page) {
             assert.equal(await select.evaluate(node => node === document.activeElement), true, 'Next lesson must retain useful keyboard focus');
           }
         }
-        assert.match(await feedback.textContent(), /Checkmate\. The cannon attacks along the e-file/);
+        assert.match(await feedback.textContent(), /Checkmate\. The cannon attacks over the horse/);
         await dialog.getByRole('button', { name: 'Try again' }).click();
         assert.equal(await feedback.getAttribute('data-solved'), 'false');
         assert.equal(await dialog.getByTestId('lesson-progress').textContent(), `${solutions.length} of ${solutions.length} completed`);
@@ -131,9 +131,13 @@ async function openCommand(page) {
         await dialog.getByRole('button', { name: 'Next lesson' }).click(); await square('g5').click();
         assert.equal(await dialog.getByTestId('lesson-progress').textContent(), `2 of ${solutions.length} completed`);
         await page.keyboard.press('Escape');
-        await page.keyboard.press('ControlOrMeta+k');
-        await page.getByRole('combobox', { name: 'Search commands' }).fill('Draw the pieces as letters');
-        await page.keyboard.press('Enter');
+        // Characters, then characters with letters, then letters.
+        for (const style of ['Draw the pieces as characters with letters', 'Draw the pieces as letters']) {
+          await page.keyboard.press('ControlOrMeta+k');
+          await page.getByRole('combobox', { name: 'Search commands' }).fill(style);
+          await page.keyboard.press('Enter');
+          if (style.endsWith('with letters')) assert.equal(await page.locator('.xiangqi-board').first().locator('.piece[data-letter]').count(), 32);
+        }
         const mainBoard = page.locator('.xiangqi-board').first();
         assert.equal(await mainBoard.locator('.piece-letter').count(), 32);
         await openCommand(page); await dialog.waitFor();

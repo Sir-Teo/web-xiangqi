@@ -44,7 +44,7 @@ async function command(page, name) {
         await page.getByRole('button', { name: 'Update analysis for engine line 1', exact: true }).click();
         await kept.waitFor(); assert.equal(await kept.isDisabled(), true);
         await command(page, 'Import a game record');
-        await page.getByTestId('uci-line-input').fill('{Opening plan} h2e2 {Main cannon} (b2e2 {Side cannon} a9a8) h9g7 *');
+        await page.getByTestId('new-game-tab-import').click(); await page.getByTestId('uci-line-input').fill('{Opening plan} h2e2 {Main cannon} (b2e2 {Side cannon} a9a8) h9g7 *');
         await page.getByTestId('import-uci-line-btn').click();
         await page.getByTestId('uci-line-input').waitFor({ state: 'hidden' });
         await page.keyboard.press('t');

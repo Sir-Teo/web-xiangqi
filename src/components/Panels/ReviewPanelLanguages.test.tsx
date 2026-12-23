@@ -72,7 +72,7 @@ describe('the review panel in other languages', () => {
     for (const [locale, catalogue] of [['zh-Hans', zhHans], ['zh-Hant', zhHant]] as const) {
         it(`leaves no English words in ${locale}`, () => {
             for (const html of [render(locale, catalogue), render(locale, catalogue, 'running'), render(locale, catalogue, 'idle'), render(locale, catalogue, 'done', false)]) {
-                // Moves are coordinates ("h2-e2"), figures carry "cp", "D10" and "s".
+                // Moves are coordinates ("h2-e2"), figures carry "D10" and "s".
                 const english = readable(html).filter((part) => /[A-Za-z]{3,}/.test(part.replace(/\bD\d+\/[\d.]+m?s\b/g, '')));
                 expect(english).toEqual([]);
             }
@@ -84,7 +84,7 @@ describe('the review panel in other languages', () => {
         expect(html).toContain('Độ chính xác');
         expect(html).toContain('Thời điểm quyết định');
         expect(html).toContain('Từ thế thắng chuyển sang thế cân bằng');
-        expect(html).toContain('Sơ suất nhỏ. Nước của engine mạnh hơn 60cp.');
+        expect(html).toContain('Chưa phải nước hay nhất. Nước của engine mạnh hơn 0.6 tốt.');
         expect(html).toContain('Lội ngược dòng');
         for (const english of ['Accuracy', 'Key moments', 'Study focus', 'Chance', 'POV', 'Try best', 'Practice position', 'Comeback', 'Small slip']) {
             expect(html).not.toContain(english);
@@ -93,11 +93,11 @@ describe('the review panel in other languages', () => {
 
     it('keeps English as it was', () => {
         const html = render('en', { messages: {} as Catalogue['messages'], endgames: {} });
-        expect(html).toContain('Blunder · Missed win at ply 3');
+        expect(html).toContain('Blunder · Missed win by Red, move 2');
         expect(html).toContain('Goes from winning to level;');
-        expect(html).toContain('Small slip. The engine move was stronger by 60cp.');
-        expect(html).toContain('Red accuracy 66%, average centipawn loss 120cp');
-        expect(html).toContain('red · ply 3');
+        expect(html).toContain('Not the best move. The engine move was stronger by 0.6 pawns.');
+        expect(html).toContain('Red accuracy 66%, average loss per move 1.20 pawns');
+        expect(html).toContain('red · move 2');
         expect(html).toContain('Comeback');
     });
 });

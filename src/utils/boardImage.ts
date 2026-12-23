@@ -215,6 +215,16 @@ function drawPieces(context: CanvasRenderingContext2D, layout: BoardImageLayout,
         context.fillText(piece.label, x, y + 1);
         context.fillStyle = piece.side === 'red' ? PIECE.red : PIECE.black;
         context.fillText(piece.label, x, y);
+        if (piece.corner) {
+            context.beginPath();
+            context.arc(x + radius * 0.68, y + radius * 0.68, radius * 0.4, 0, 2 * Math.PI);
+            context.fill();
+            context.save();
+            context.font = `700 ${Math.round(layout.pieceFontSize * 0.42)}px ${fonts.heading}`;
+            context.fillStyle = '#fff';
+            context.fillText(piece.corner, x + radius * 0.68, y + radius * 0.68);
+            context.restore();
+        }
     }
 }
 

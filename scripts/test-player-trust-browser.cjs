@@ -7,6 +7,7 @@
  *   XIANGQI_QA_URL=http://127.0.0.1:5173/web-xiangqi/ node scripts/test-player-trust-browser.cjs [check...]
  */
 const assert = require('node:assert/strict');
+const { openTrainPage } = require('./train-page.cjs');
 const { browserType } = require('./qa-browser.cjs');
 
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
@@ -41,6 +42,7 @@ async function command(page, label) {
 }
 const openDaily = async (page) => {
   await page.getByTestId(phone(page) ? 'mobile-view-train' : 'left-panel-tab-train').click();
+  await openTrainPage(page, 'puzzles');
   await page.getByTestId('train-daily-btn').click();
   await page.getByTestId('puzzle-runner').waitFor();
 };
@@ -191,13 +193,6 @@ const checks = {
     await command(page, 'New game');
     await dialog.waitFor();
     assert.equal(await fen(), position, 'The command replaced the board');
-    await page.keyboard.press('Escape');
-    await dialog.waitFor({ state: 'hidden' });
-    await page.locator('[aria-controls="settings-dialog"]').first().click();
-    await page.getByTestId('settings-new-game-btn').click();
-    await dialog.waitFor();
-    assert.equal(await fen(), position, 'Settings replaced the board');
-    assert.equal(await page.getByTestId('settings-new-game-btn').count(), 0, 'Settings stayed open behind the dialog');
     await page.keyboard.press('Escape');
     await command(page, 'Reset board');
     await page.waitForFunction((was) => document.querySelector('.bottombar-fen')?.getAttribute('title') !== was, position);

@@ -116,7 +116,7 @@ const command = async (page, label) => {
         });
         await command(page, 'Go to start');
         await page.waitForFunction(() => document.querySelector('.mtree-scroll')?.scrollTop < 2);
-        const branch = page.locator('.mtree-chip').filter({ has: page.locator('.move-uci', { hasText: 'h2h6' }) });
+        const branch = page.locator(`.mtree-chip[data-uci="h2h6"]`);
         const scroll = page.locator('.mtree-scroll');
         await scroll.dispatchEvent('wheel', { deltaY: 1 });
         for (let step = 0; step < 400 && !(await branch.count()); step++) {

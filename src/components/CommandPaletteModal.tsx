@@ -1,7 +1,7 @@
 import { isComposingKey } from '../utils/keyboard';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { type Command } from '../utils/commandPalette';
-import { rankCommands, readRecentCommandIds, rememberCommandId } from '../utils/commandRanking';
+import { groupCommands, rankCommands, readRecentCommandIds, rememberCommandId } from '../utils/commandRanking';
 import { MAX_SEARCH_QUERY_LENGTH } from '../utils/searchTerms';
 import { keepTabWithin } from '../utils/focusTrap';
 import { useI18n } from '../i18n/react';
@@ -59,6 +59,8 @@ export function CommandPaletteModal({ open, commands, onClose }: CommandPaletteM
     }, [open, onClose]);
 
     const ranked = useMemo(() => rankCommands(commands, query, recentIds), [commands, query, recentIds]);
+
+    const groups = useMemo(() => (query.trim() ? null : groupCommands(ranked, recentIds)), [query, ranked, recentIds]);
 
     // The query changing can leave the highlight past the end of a shorter list.
     useEffect(() => {
@@ -159,8 +161,11 @@ export function CommandPaletteModal({ open, commands, onClose }: CommandPaletteM
                     {ranked.length > 0 && (
                         <ul className="command-palette-list" id="command-palette-list" role="listbox" tabIndex={-1} ref={listRef}>
                             {ranked.map((command, index) => (
+                                <Fragment key={command.id}>
+                                {groups && groups[index].group !== groups[index - 1]?.group && (
+                                    <li role="presentation" className="command-palette-heading">{t(`dlg.palette.group.${groups[index].group}`)}</li>
+                                )}
                                 <li
-                                    key={command.id}
                                     role="presentation"
                                     data-active={index === activeIndex}
                                     data-command-id={command.id}
@@ -189,6 +194,7 @@ export function CommandPaletteModal({ open, commands, onClose }: CommandPaletteM
                                         {command.shortcut && <kbd className="command-palette-key">{command.shortcut}</kbd>}
                                     </button>
                                 </li>
+                                </Fragment>
                             ))}
                         </ul>
                     )}

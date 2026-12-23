@@ -72,7 +72,7 @@ async function openNewGame(page, width) {
 
         // A .cbr game opens on the board with its details, variation and notes.
         await openNewGame(page, width);
-        await page.getByTestId('uci-line-file-input').setInputFiles({ name: 'Round one.cbr', mimeType: 'application/octet-stream', buffer: game });
+        await page.getByTestId('new-game-tab-import').click(); await page.getByTestId('uci-line-file-input').setInputFiles({ name: 'Round one.cbr', mimeType: 'application/octet-stream', buffer: game });
         await page.getByTestId('uci-line-input').waitFor({ state: 'hidden' });
         const pgn = await copyPgn(page);
         for (const text of ['[White "红方甲"]', '[Black "黑方乙"]', '[Event "龙化杯"]', '[Site "柳州市"]', '[Date "1989年6月3日"]', '[Result "1/2-1/2"]', '{ 开局前的说明。 }']) {
@@ -82,11 +82,11 @@ async function openNewGame(page, width) {
 
         // Black to move survives, and a damaged file explains itself instead of loading.
         await openNewGame(page, width);
-        await page.getByTestId('uci-line-file-input').setInputFiles({ name: 'Endgame.cbr', mimeType: 'application/octet-stream', buffer: blackToMove });
+        await page.getByTestId('new-game-tab-import').click(); await page.getByTestId('uci-line-file-input').setInputFiles({ name: 'Endgame.cbr', mimeType: 'application/octet-stream', buffer: blackToMove });
         await page.getByTestId('uci-line-input').waitFor({ state: 'hidden' });
         assert.match(await copyPgn(page), /\[FEN "4k4\/9\/9\/9\/9\/9\/9\/9\/4r4\/3K5 b - - 0 1"\][\s\S]*1\.\.\. e1e0 2\. d0d1/);
         await openNewGame(page, width);
-        await page.getByTestId('uci-line-file-input').setInputFiles({ name: 'Broken.cbr', mimeType: 'application/octet-stream', buffer: game.subarray(0, game.length - 3) });
+        await page.getByTestId('new-game-tab-import').click(); await page.getByTestId('uci-line-file-input').setInputFiles({ name: 'Broken.cbr', mimeType: 'application/octet-stream', buffer: game.subarray(0, game.length - 3) });
         await page.locator('#new-game-line-error').filter({ hasText: 'A note in the CCBridge move list runs past the end of the record' }).waitFor();
         await page.keyboard.press('Escape');
 
@@ -129,7 +129,7 @@ async function openNewGame(page, width) {
     try {
       await page.goto(base);
       await page.getByRole('button', { name: '开始新对局', exact: true }).click();
-      await page.getByTestId('uci-line-file-input').setInputFiles({ name: 'Broken.cbr', mimeType: 'application/octet-stream', buffer: game.subarray(0, game.length - 3) });
+      await page.getByTestId('new-game-tab-import').click(); await page.getByTestId('uci-line-file-input').setInputFiles({ name: 'Broken.cbr', mimeType: 'application/octet-stream', buffer: game.subarray(0, game.length - 3) });
       await page.locator('#new-game-line-error').filter({ hasText: '象棋桥着法列表中有一条注释超出了棋谱末尾' }).waitFor();
       await page.keyboard.press('Escape');
       await page.keyboard.press('ControlOrMeta+k');

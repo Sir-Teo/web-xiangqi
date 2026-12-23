@@ -5,6 +5,7 @@
  *   XIANGQI_QA_URL=http://127.0.0.1:5173/web-xiangqi/ node scripts/test-train-browser.cjs
  */
 const assert = require('node:assert/strict');
+const { openTrainPage } = require('./train-page.cjs');
 const { browserType } = require('./qa-browser.cjs');
 
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
@@ -48,6 +49,7 @@ const stored = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(
       const page = await openWithQueue(browser, [card(), card({ bestMove: 'b2e2', dueAt: Date.now() + DAY })]);
       await page.getByTestId('left-panel-tab-train').click();
       assert.match(await page.getByTestId('left-panel-tab-train').innerText(), /Train\s*1/, 'The tab counts due cards only');
+      await openTrainPage(page, 'mistakes');
       assert.match(await page.getByTestId('train-due-summary').innerText(), /1 due of 2 saved/);
       await page.getByTestId('train-practise-btn').click();
       const banner = page.locator('.drill-banner');
@@ -112,6 +114,7 @@ const stored = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(
       await page.getByTestId('train-practise-btn').click();
       await page.locator('.drill-banner').waitFor();
       await page.getByTestId('left-panel-tab-train').click();
+      await openTrainPage(page, 'endgames');
       await page.getByTestId('train-endgame-rook-vs-horse').click();
       await page.locator('.drill-banner').waitFor({ state: 'detached' });
       assert.equal((await stored(page))[0].reps, 0, 'An unanswered card is not graded');

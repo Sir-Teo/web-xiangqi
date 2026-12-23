@@ -646,7 +646,7 @@ async function assertAnOpenDialogHidesThePageBehindIt(browser) {
   await page.evaluate(() => [...document.querySelectorAll("button")]
     .find((b) => /Start new game/.test(b.getAttribute("aria-label") || ""))?.click());
   await page.waitForTimeout(300);
-  await page.getByTestId("open-board-editor-btn").click();
+  await page.getByTestId('new-game-tab-setup').click(); await page.getByTestId("open-board-editor-btn").click();
   await page.waitForSelector('[data-testid="board-editor"]', { timeout: 15000 });
   await page.waitForTimeout(400);
   const editor = await behind();
@@ -1830,14 +1830,13 @@ async function assertPlayedMovesAreNumberedFromOne(page) {
 
   const plies = await page.evaluate(() =>
     [...document.querySelectorAll(".tree-breadcrumb-chip")]
-      .map((chip) => chip.getAttribute("title") || "")
-      .filter((label) => /^Ply /.test(label))
-      .map((label) => label.split(":")[0])
+      .map((chip) => /^\d+\.+/.exec(chip.textContent.trim())?.[0])
+      .filter(Boolean)
   );
 
-  if (plies.join(", ") !== "Ply 1, Ply 2") {
+  if (plies.join(", ") !== "1., 1...") {
     throw new Error(
-      `Two played moves were numbered "${plies.join(", ")}" rather than "Ply 1, Ply 2". ` +
+      `Two played moves were numbered "${plies.join(", ")}" rather than "1., 1...". ` +
       `Ply is what numbers the game and sorts its moves into opening, middlegame ` +
       `and endgame, so this shifts both by one.`
     );
@@ -2016,6 +2015,7 @@ async function assertTheFenBoxRefusesImpossiblePositions(page) {
   await page.getByRole("button", { name: "Start new game" }).click();
   await page.waitForTimeout(400);
 
+  await page.getByTestId("new-game-tab-setup").click();
   const fenBox = page.getByLabel("FEN string");
   const submit = async () => {
     // The form's own submit, so this goes through the same path the reader's
@@ -2390,7 +2390,7 @@ async function assertOpeningBookArrowsGuideBoard(page) {
     bookReplyCount: document.querySelectorAll(".board-arrow-book").length,
     screenHorseReply: Boolean(document.querySelector('.board-arrow-book[data-from="7:9"][data-to="6:7"]')),
     variationRows: Array.from(document.querySelectorAll(".mtree-row"))
-      .map((el) => el.textContent?.replace(/\s+/g, " ").trim() || "")
+      .map((el) => window.mtreeText(el).replace(/\s+/g, " ").trim())
       .join(" "),
     overflowX: document.body.scrollWidth - document.body.clientWidth,
   }));
@@ -2722,7 +2722,7 @@ async function assertPausedAiTurnBlocksManualMove(page) {
 
   await page.getByRole("button", { name: "Start new game" }).click();
   await page.getByRole("button", { name: /You play Red/i }).click();
-  await page.getByLabel("FEN string").fill("rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR b - - 0 1");
+  await page.getByTestId('new-game-tab-setup').click(); await page.getByLabel("FEN string").fill("rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR b - - 0 1");
   await page.getByRole("button", { name: "Load" }).click();
   await page.getByRole("button", { name: "Pause AI game" }).click();
 
@@ -2924,7 +2924,7 @@ async function assertAiPlayModeShowsEngineStatus(page) {
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await page.getByRole("button", { name: "Start new game" }).click();
   await page.getByRole("button", { name: /You play Red/i }).click();
-  await page.getByRole("button", { name: "Start Fresh Board", exact: true }).click();
+  await page.getByTestId("new-game-start-btn").click();
   await page.locator(".new-game-menu").waitFor({ state: "detached", timeout: 5000 });
   await page.waitForFunction(() => {
     return /Engine ready/i.test(document.querySelector(".top-engine-state")?.getAttribute("aria-label") || "");
@@ -2955,6 +2955,12 @@ async function assertAiPlayModeShowsEngineStatus(page) {
     throw new Error(`AI Play mode introduced horizontal overflow: ${state.overflowX}`);
   }
 
+  // Against a person the computer keeps its own pace; the speeds are for watching two engines.
+  if (await page.locator(".wc-speed").count()) throw new Error("A game against the computer offered playback speeds.");
+  await page.getByRole("button", { name: "Start new game" }).click();
+  await page.getByRole("button", { name: /AI exhibition/i }).click();
+  await page.getByTestId("new-game-start-btn").click();
+  await page.locator(".wc-speed").waitFor({ timeout: 5000 });
   const fastSpeedButton = page.getByRole("button", { name: "Set speed to Fast", exact: true });
   const fastSpeedCount = await fastSpeedButton.count();
   if (fastSpeedCount !== 1) {
@@ -3056,7 +3062,7 @@ async function assertTakeBackRemovesTheExchange(browser) {
     await page.goto("http://127.0.0.1:8192/web-xiangqi/");
     await page.getByRole("button", { name: "Start new game" }).click();
     await page.getByRole("button", { name: /You play Red/i }).click();
-    await page.getByRole("button", { name: "Start Fresh Board", exact: true }).click();
+    await page.getByTestId("new-game-start-btn").click();
     await page.locator(".new-game-menu").waitFor({ state: "detached" });
     await page.waitForFunction(() => document.body.innerText.includes("Engine ready"));
     const takeBack = page.getByTestId("take-back-btn");
@@ -3093,7 +3099,7 @@ async function assertAiNewGameSwitchesToPlayWorkspace(page) {
 
   await page.getByRole("button", { name: "Start new game" }).click();
   await page.getByRole("button", { name: /You play Black/i }).click();
-  await page.getByRole("button", { name: "Start Fresh Board", exact: true }).click();
+  await page.getByTestId("new-game-start-btn").click();
   await page.locator(".new-game-menu").waitFor({ state: "detached", timeout: 5000 });
 
   const state = await page.evaluate(() => ({
@@ -3144,7 +3150,7 @@ async function assertARefusedFenSaysWhichThingIsWrong(page) {
   ];
   for (const [fen, expected] of cases) {
     await page.getByRole("button", { name: "Start new game" }).click();
-    await page.waitForSelector(".new-game-fen-input", { timeout: 10000 });
+    await page.getByTestId('new-game-tab-setup').click(); await page.waitForSelector(".new-game-fen-input", { timeout: 10000 });
     await field.fill(fen);
     await page.locator(".new-game-fen-form button[type=submit]").click();
     const refused = await read();
@@ -3163,7 +3169,7 @@ async function assertARefusedFenSaysWhichThingIsWrong(page) {
 
   // And the message persists.
   await page.getByRole("button", { name: "Start new game" }).click();
-  await page.waitForSelector(".new-game-fen-input", { timeout: 10000 });
+  await page.getByTestId('new-game-tab-setup').click(); await page.waitForSelector(".new-game-fen-input", { timeout: 10000 });
   await field.fill("3k5/9/9/9/9/9/1P7/9/9/4K4 w - - 0 1");
   await page.locator(".new-game-fen-form button[type=submit]").click();
   await page.waitForTimeout(2600);
@@ -3209,7 +3215,7 @@ async function assertLocalNewGameReturnsTheWorkspaceAiTook(page) {
   const startNewGame = async (modeName) => {
     await page.getByRole("button", { name: "Start new game" }).click();
     await page.getByRole("button", { name: modeName }).click();
-    await page.getByRole("button", { name: "Start Fresh Board", exact: true }).click();
+    await page.getByTestId("new-game-start-btn").click();
     await page.locator(".new-game-menu").waitFor({ state: "detached", timeout: 5000 });
   };
 
@@ -3272,16 +3278,16 @@ async function assertBeginnerAiUsesCandidatePv(browser) {
     await page.getByRole("button", { name: "Start new game" }).click();
     await page.getByRole("button", { name: /You play Black/i }).click();
     await page.getByRole("button", { name: /Beginner:.*depth 2/i }).click();
-    await page.getByRole("button", { name: "Start Fresh Board", exact: true }).click();
+    await page.getByTestId("new-game-start-btn").click();
     await page.locator(".new-game-menu").waitFor({ state: "detached", timeout: 5000 });
     await page.waitForFunction(() => {
-      const text = document.querySelector(".mtree-row")?.textContent || "";
+      const text = window.mtreeText(document.querySelector(".mtree-row")) || "";
       return text.includes("b0c2");
     }, null, { timeout: 10000 });
 
     const state = await page.evaluate(() => ({
       commands: window.__engineCommands || [],
-      firstMove: document.querySelector(".mtree-row")?.textContent?.trim() || "",
+      firstMove: window.mtreeText(document.querySelector(".mtree-row")).trim() || "",
       fen: document.querySelector(".bottombar-fen")?.getAttribute("title") || "",
       overflowX: document.body.scrollWidth - document.body.clientWidth,
     }));
@@ -3437,7 +3443,7 @@ async function assertEngineReadyTimeoutShowsNotice(browser) {
     }
 
     await page.getByRole("button", { name: "Start new game" }).click();
-    await page.getByTestId("uci-line-input").fill('[Variant "Xiangqi"]\n1. b2e2');
+    await page.getByTestId('new-game-tab-import').click(); await page.getByTestId("uci-line-input").fill('[Variant "Xiangqi"]\n1. b2e2');
     await page.getByTestId("import-uci-line-btn").click();
     await page.getByTestId("start-review-bottom-btn").waitFor({ timeout: 5000 });
 
@@ -3531,13 +3537,10 @@ async function assertAnalysisResumesAfterVisibilityReturn(browser) {
     const hiddenState = await page.evaluate(() => ({
       pvLineCount: document.querySelectorAll('[data-testid^="play-engine-pv-"]').length,
       emptyText: document.querySelector(".pv-lines-container")?.textContent?.trim() || "",
-      coachText: document.querySelector(".engine-coach-summary")?.textContent?.replace(/\s+/g, " ").trim() || "",
     }));
     if (
       hiddenState.pvLineCount !== 0 ||
-      !hiddenState.emptyText.includes("No PV available yet") ||
-      !hiddenState.coachText.includes("BestNo engine move yet") ||
-      !hiddenState.coachText.includes("LineNo engine line yet")
+      !hiddenState.emptyText.includes("No engine line yet")
     ) {
       throw new Error(`Hidden analysis unexpectedly searched before visibility returned: ${JSON.stringify(hiddenState)}`);
     }
@@ -3583,7 +3586,7 @@ async function assertAiPlayPausesWhileHidden(browser) {
     await page.getByRole("button", { name: "Play", exact: true }).click();
     await page.getByRole("button", { name: "Start new game" }).click();
     await page.getByRole("button", { name: /You play Black/i }).click();
-    await page.getByRole("button", { name: "Start Fresh Board", exact: true }).click();
+    await page.getByTestId("new-game-start-btn").click();
     await page.locator(".new-game-menu").waitFor({ state: "detached", timeout: 5000 });
     await page.waitForFunction(() => {
       const text = document.querySelector(".top-engine-state")?.textContent?.trim() || "";
@@ -3986,13 +3989,13 @@ async function assertEngineTelemetryDashboard(browser) {
       !telemetry.searchDetail.includes("123k nodes") ||
       !telemetry.searchDetail.includes("156ms") ||
       !/Engine line 1, Best/.test(telemetry.firstLineLabel) ||
-      !telemetry.firstLineLabel.includes("Red POV score +0.4") ||
-      telemetry.firstScoreLabel !== "Red POV score +0.4" ||
-      telemetry.firstScoreTitle !== "Red POV score +0.4" ||
+      !telemetry.firstLineLabel.includes("Red’s view score +0.4") ||
+      telemetry.firstScoreLabel !== "Red’s view score +0.4" ||
+      telemetry.firstScoreTitle !== "Red’s view score +0.4" ||
       // One decimal, so a half-pawn edge is distinguishable from level.
-      telemetry.firstScoreText !== "+0.4Red POV" ||
+      telemetry.firstScoreText !== "+0.4Red’s view" ||
       !telemetry.evalBarPainted ||
-      telemetry.evalBarLabel !== "Engine evaluation, Red POV +0.4, red advantage indicator 54 out of 100" ||
+      telemetry.evalBarLabel !== "Engine evaluation, Red’s view +0.4, red advantage indicator 54 out of 100" ||
       !telemetry.firstLineLabel.includes("depth 8") ||
       !telemetry.firstLineLabel.includes("moves C8=5 H8+7") ||
       telemetry.firstLineActionsLabel !== "Actions for engine line 1, depth 8, moves C8=5 H8+7" ||
@@ -4052,7 +4055,7 @@ async function assertEngineTelemetryDashboard(browser) {
       return (window.__goCount || 0) >= 2 &&
         fen.includes(" b ") &&
         !fen.includes("1C5C1/9/RNBAKABNR w ") &&
-        pvText.includes("No PV available yet") &&
+        pvText.includes("No engine line yet") &&
         /Queued|Pending/.test(searchCard) &&
         /Queued|Analyzing/.test(bottomStatus) &&
         clearTitle.includes("current search") &&
@@ -4106,7 +4109,7 @@ async function assertEngineTelemetryDashboard(browser) {
     if (
       !cleared.fen.includes(" b ") ||
       cleared.fen.includes("1C5C1/9/RNBAKABNR w ") ||
-      !cleared.pvText.includes("No PV available yet") ||
+      !cleared.pvText.includes("No engine line yet") ||
       !/Queued|Pending/.test(cleared.searchCard) ||
       !/Queued|Analyzing/.test(cleared.bottomStatus) ||
       !/queued|waiting for data/.test(cleared.searchCard) ||
@@ -4431,7 +4434,7 @@ async function assertSteppingBackAndReloadingKeepsTheRestOfTheGame(browser) {
 
     const back = await page.evaluate(() => ({
       chips: [...document.querySelectorAll(".mtree-chip")].map((c) => c.textContent.trim()),
-      active: document.querySelector('[data-testid="move-tree-active"]')?.textContent?.trim() || null,
+      active: document.querySelector('[data-testid="move-tree-active"]')?.getAttribute("data-uci") || null,
       canGoForward: [...document.querySelectorAll('button[aria-label="Go to next move"]')].some((b) => !b.disabled),
     }));
     if (back.chips.length !== 3) {
@@ -5028,7 +5031,7 @@ async function assertEngineMateScoresRenderAsMate(browser) {
   try {
     const { context, page } = desktop;
     await installFakePikafish(page, { variant: "fake-mate-telemetry" });
-    // Swing, peaks and the Red POV card are Pro-mode only. Added after the fake engine's init
+    // Swing, peaks and the Red’s view card are Pro-mode only. Added after the fake engine's init
 // script, which clears preferences.
     await page.addInitScript(() => {
       localStorage.setItem("xiangqi:preferences:v1", JSON.stringify({ assistMode: "pro" }));
@@ -5043,7 +5046,7 @@ async function assertEngineMateScoresRenderAsMate(browser) {
     await page.getByTestId("analysis-tab-engine").click();
     await page.waitForFunction(() => {
       return document.querySelector('[data-testid="engine-pv-score-0"]')?.textContent?.includes("+M3") &&
-        document.querySelector('[data-testid="eval-bar"]')?.getAttribute("aria-label")?.includes("Red POV +M3");
+        document.querySelector('[data-testid="eval-bar"]')?.getAttribute("aria-label")?.includes("Red’s view +M3");
     }, null, { timeout: 15000 });
     // The graph renders from deferred props and may lag a render behind.
     await page.waitForFunction(() => /M3/.test(document.querySelector(".graph-legend strong")?.textContent || ""), null, { timeout: 5000 }).catch(() => {});
@@ -5075,12 +5078,12 @@ async function assertEngineMateScoresRenderAsMate(browser) {
     });
 
     if (
-      !state.firstLineLabel.includes("Red POV score +M3") ||
-      state.firstScoreLabel !== "Red POV score +M3" ||
-      state.firstScoreTitle !== "Red POV score +M3" ||
-      state.firstScoreText !== "+M3Red POV" ||
+      !state.firstLineLabel.includes("Red’s view score +M3") ||
+      state.firstScoreLabel !== "Red’s view score +M3" ||
+      state.firstScoreTitle !== "Red’s view score +M3" ||
+      state.firstScoreText !== "+M3Red’s view" ||
       !state.evalBarPainted ||
-      state.evalBarLabel !== "Engine evaluation, Red POV +M3, red advantage indicator 100 out of 100" ||
+      state.evalBarLabel !== "Engine evaluation, Red’s view +M3, red advantage indicator 100 out of 100" ||
       state.overflowX > 2
     ) {
       throw new Error(`Engine mate score did not render as mate on desktop: ${JSON.stringify(state)}`);
@@ -5088,8 +5091,8 @@ async function assertEngineMateScoresRenderAsMate(browser) {
 
     // Mate scores must read as mate, not as a huge pawn value; Swing alone stays numeric.
     if (
-      state.graphCurrent !== "Red POV +M3" ||
-      state.graphLegend !== "Red POV +M3" ||
+      state.graphCurrent !== "Red’s view +M3" ||
+      state.graphLegend !== "Red’s view +M3" ||
       state.graphPeakRed !== "Peak Red +M3" ||
       !/^[+-]?\d+\.\d\d$/.test(state.graphSwing)
     ) {
@@ -5129,7 +5132,7 @@ async function assertEngineMateScoresRenderAsMate(browser) {
     if (
       state.turnText !== "Black" ||
       state.evalText !== "-M3" ||
-      state.evalLabel !== "Live engine evaluation, Red POV -M3" ||
+      state.evalLabel !== "Live engine evaluation, Red’s view -M3" ||
       state.evalTitle !== state.evalLabel ||
       !state.evalClass.includes("eval-negative") ||
       state.overflowX > 2
@@ -5288,14 +5291,14 @@ async function assertPlayedEnginePvDoesNotStoreRootEval(browser) {
     await page.getByTestId("play-engine-pv-0").waitFor({ timeout: 15000 });
     await page.getByTestId("play-engine-pv-0").click();
     await page.waitForFunction(() => {
-      const row = document.querySelector(".mtree-row")?.textContent || "";
+      const row = window.mtreeText(document.querySelector(".mtree-row")) || "";
       return row.includes("b0c2");
     }, null, { timeout: 5000 });
 
     const state = await page.evaluate(() => ({
       graphPoint: document.querySelector('[data-testid="graph-current-point"]')?.textContent?.replace(/\s+/g, " ").trim() || "",
       graphEval: document.querySelector(".graph-legend strong")?.textContent?.trim() || "",
-      rows: [...document.querySelectorAll(".mtree-row")].map((el) => el.textContent?.replace(/\s+/g, " ").trim() || "").join(" "),
+      rows: [...document.querySelectorAll(".mtree-row")].map((el) => window.mtreeText(el).replace(/\s+/g, " ").trim() || "").join(" "),
       goCount: window.__goCount,
       overflowX: document.body.scrollWidth - document.body.clientWidth,
     }));
@@ -5384,8 +5387,6 @@ async function assertPreferencePersistence(page) {
       const optimizedMeta = buttonMeta("Optimized");
       const noticeLink = root.querySelector(".settings-link");
       return {
-        workspaceLabel: labelTextFor("settings-workspace-mode"),
-        gameModeLabel: labelTextFor("settings-game-mode"),
         searchDepthLabel: labelTextFor("settings-search-depth"),
         interfaceGroup: groupLabel("settings-interface-label"),
         orientationGroup: groupLabel("settings-orientation-label"),
@@ -5417,8 +5418,6 @@ async function assertPreferencePersistence(page) {
       };
     });
     if (
-      settingsA11y.workspaceLabel !== "Workspace" ||
-      settingsA11y.gameModeLabel !== "Game Mode" ||
       !settingsA11y.searchDepthLabel.startsWith("Search Depth") ||
       !settingsA11y.interfaceGroup.includes("Coach") ||
       !settingsA11y.orientationGroup.includes("Red at bottom") ||
@@ -5621,9 +5620,11 @@ async function assertBottomNewGameMenuResetsDraft(page) {
   });
   await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
 
+  // Only a game that was started is remembered, not a choice in a closed dialog.
+  await page.evaluate(() => localStorage.removeItem("xiangqi:last-opponent:v1"));
   await page.getByRole("button", { name: "Start new game" }).click();
   await page.getByRole("button", { name: /You play Black/i }).click();
-  await page.getByLabel("FEN string").fill("stale draft fen");
+  await page.getByTestId('new-game-tab-setup').click(); await page.getByLabel("FEN string").fill("stale draft fen");
   await page.locator(".new-game-menu").getByRole("button", { name: "Close" }).click();
   await page.locator(".new-game-menu").waitFor({ state: "detached", timeout: 5000 });
 
@@ -5656,7 +5657,7 @@ async function assertARefusedFenMarksTheLoadButtonUntilAnswered(page) {
     throw new Error("The FEN button should read Load before anything is refused.");
   }
 
-  await page.getByLabel("FEN string").fill("not a legal fen");
+  await page.getByTestId('new-game-tab-setup').click(); await page.getByLabel("FEN string").fill("not a legal fen");
   await loadButton.click();
   await page.waitForFunction(
     () => document.querySelector(".new-game-fen-form button")?.textContent?.trim() === "Invalid FEN",
@@ -5676,7 +5677,7 @@ async function assertARefusedFenMarksTheLoadButtonUntilAnswered(page) {
   }
 
   // The keystroke that answers it takes both down.
-  await page.getByLabel("FEN string").click();
+  await page.getByTestId('new-game-tab-setup').click(); await page.getByLabel("FEN string").click();
   await page.keyboard.press("End");
   await page.keyboard.type("x");
   const answered = await page.evaluate(() => ({
@@ -5696,6 +5697,7 @@ async function assertARefusedFenMarksTheLoadButtonUntilAnswered(page) {
   await page.keyboard.press("Escape");
   await page.locator(".new-game-menu").waitFor({ state: "detached", timeout: 5000 });
   await page.getByRole("button", { name: "Start new game" }).click();
+  await page.getByTestId("new-game-tab-setup").click();
   await page.waitForSelector(".new-game-fen-form", { timeout: 5000 });
   const reopened = await page.evaluate(() => ({
     button: document.querySelector(".new-game-fen-form button")?.textContent?.trim() || "",
@@ -5731,6 +5733,7 @@ async function assertDisabledControlsLookInactive(page) {
   await page.getByRole("button", { name: "Start new game" }).click();
   // The dialog is a lazy chunk; read it once it is there, not on the frame
   // after the click.
+  await page.getByTestId("new-game-tab-setup").click();
   await page.waitForSelector(".new-game-fen-form button[type='submit']", { timeout: 5000 });
   const dialogDisabledStyles = await page.evaluate(() => {
     const fenLoad = document.querySelector(".new-game-fen-form button[type='submit']");
@@ -6010,7 +6013,7 @@ async function assertLibraryLoadsAnalysisWorkspace(page) {
       analysisPressed: analysis?.getAttribute("aria-pressed") || "",
       treeSelected: document.querySelector('[data-testid="analysis-tab-tree"]')?.getAttribute("aria-selected") || "",
       engineTabVisible: Boolean(document.querySelector('[data-testid="analysis-tab-engine"]')),
-      rowText: document.querySelector(".mtree-row")?.textContent?.replace(/\s+/g, " ").trim() || "",
+      rowText: window.mtreeText(document.querySelector(".mtree-row")).replace(/\s+/g, " ").trim() || "",
       aiPlaybackControls: Boolean(document.querySelector(".wc-play")),
       modeBadge: document.querySelector(".game-mode-badge")?.textContent?.replace(/\s+/g, " ").trim() || "",
       overflowX: document.body.scrollWidth - document.body.clientWidth,
@@ -6136,7 +6139,7 @@ async function assertMobileNewGameStartButtonVisible(page) {
     throw new Error(`Scrolling New Game hid its start action: ${JSON.stringify(afterScroll)}`);
   }
 
-  await page.getByRole("button", { name: "Start Fresh Board", exact: true }).click();
+  await page.getByTestId("new-game-start-btn").click();
   await page.locator(".new-game-menu").waitFor({ state: "detached", timeout: 5000 });
 }
 
@@ -6149,7 +6152,7 @@ async function assertBlackToMoveTreeNumbering(page) {
   await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
 
   await page.getByRole("button", { name: "Start new game" }).click();
-  await page.getByLabel("FEN string").fill("rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR b - - 0 17");
+  await page.getByTestId('new-game-tab-setup').click(); await page.getByLabel("FEN string").fill("rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR b - - 0 17");
   await page.getByRole("button", { name: "Load" }).click();
 
   await page.locator('.hitbox[data-file="0"][data-rank="6"]').click();
@@ -6174,7 +6177,7 @@ async function assertBlackToMoveTreeNumbering(page) {
     throw new Error(`Custom black-to-move tree labels were wrong: ${normalizedLabels.join(" | ")}`);
   }
 
-  const firstRowText = await page.locator(".mtree-row").first().textContent();
+  const firstRowText = await page.locator(".mtree-row").first().evaluate((el) => window.mtreeText(el));
   if (!String(firstRowText || "").includes("a6a5")) {
     throw new Error(`Custom black-to-move first move was not rendered in the first tree row: ${String(firstRowText || "").trim()}`);
   }
@@ -6189,7 +6192,7 @@ async function assertMoveLineImport(page) {
   await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
 
   await page.getByRole("button", { name: "Start new game" }).click();
-  await page.getByTestId("uci-line-input").fill('[Variant "Xiangqi"]\n1. B2-E2 h9→g7 2. b0->c2');
+  await page.getByTestId('new-game-tab-import').click(); await page.getByTestId("uci-line-input").fill('[Variant "Xiangqi"]\n1. B2-E2 h9→g7 2. b0->c2');
   await page.getByTestId("import-uci-line-btn").click();
   await page.getByTestId("move-tree-row-label-1").waitFor({ timeout: 5000 });
 
@@ -6222,8 +6225,8 @@ async function assertANotationRecordCanStartFromAGivenPosition(page) {
   await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
 
   await page.getByRole("button", { name: "Start new game" }).click();
-  await page.getByLabel("FEN string").fill(handicap);
-  await page.getByTestId("uci-line-input").fill("炮二平五 马8进7 马二进三");
+  await page.getByTestId('new-game-tab-setup').click(); await page.getByLabel("FEN string").fill(handicap);
+  await page.getByTestId('new-game-tab-import').click(); await page.getByTestId("uci-line-input").fill("炮二平五 马8进7 马二进三");
   await page.getByTestId("import-uci-line-btn").click();
   await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
 
@@ -6264,7 +6267,7 @@ async function assertNotationImportSaysWhatItCouldNotRead(page) {
   // Nothing readable: R5=9 is shaped like a move and names none, because Red
   // has no chariot on its file 5.
   await page.getByRole("button", { name: "Start new game" }).click();
-  await page.getByTestId("uci-line-input").fill("R5=9");
+  await page.getByTestId('new-game-tab-import').click(); await page.getByTestId("uci-line-input").fill("R5=9");
   await page.getByTestId("import-uci-line-btn").click();
   // Wait for and read the message in one evaluation; it is briefly empty and can be cleared between trips.
   const errorText = String(
@@ -6288,7 +6291,7 @@ async function assertNotationImportSaysWhatItCouldNotRead(page) {
   }
 
   // R5=9 is illegal; H2+3 after it would be legal, so only the true prefix may import.
-  await page.getByTestId("uci-line-input").fill("C2=5 H8+7 R5=9 H2+3");
+  await page.getByTestId('new-game-tab-import').click(); await page.getByTestId("uci-line-input").fill("C2=5 H8+7 R5=9 H2+3");
   await page.getByTestId("import-uci-line-btn").click();
   await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
   const notice = await page.waitForFunction(
@@ -6391,12 +6394,12 @@ async function assertAnXqfFileImports(page) {
     record("h0g2", false, false),
     record("h7e7", false, false),
   ]);
-  await page.getByTestId("uci-line-file-input").setInputFiles({ name: "game.xqf", mimeType: "application/octet-stream", buffer: file });
+  await page.getByTestId("new-game-tab-import").click(); await page.getByTestId("uci-line-file-input").setInputFiles({ name: "game.xqf", mimeType: "application/octet-stream", buffer: file });
   await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
   const state = await page.evaluate(() => ({
     meta: document.querySelector(".wc-meta strong")?.textContent?.trim() ?? "",
     fen: document.querySelector(".bottombar-fen")?.getAttribute("title") ?? "",
-    variations: [...document.querySelectorAll(".mtree-variation")].map((el) => el.textContent?.replace(/\s+/g, " ").trim() ?? ""),
+    variations: [...document.querySelectorAll(".mtree-variation")].map((el) => window.mtreeText(el).replace(/\s+/g, " ").trim() ?? ""),
     comments: [...document.querySelectorAll(".mtree-comment")].map((el) => el.getAttribute("title") ?? ""),
     dialogOpen: Boolean(document.querySelector(".new-game-menu")),
   }));
@@ -6420,7 +6423,7 @@ async function assertMoveLineImportPreservesVariations(page) {
   await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
 
   await page.getByRole("button", { name: "Start new game" }).click();
-  await page.getByTestId("uci-line-input").fill('[Variant "Xiangqi"]\n1. b2e2 (1. b0c2 {side line}) h9g7');
+  await page.getByTestId('new-game-tab-import').click(); await page.getByTestId("uci-line-input").fill('[Variant "Xiangqi"]\n1. b2e2 (1. b0c2 {side line}) h9g7');
   await page.getByTestId("import-uci-line-btn").click();
   await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
 
@@ -6449,7 +6452,7 @@ async function assertMoveLineImportRecoversUnclosedVariation(page) {
   await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
 
   await page.getByRole("button", { name: "Start new game" }).click();
-  await page.getByTestId("uci-line-input").fill('[Variant "Xiangqi"]\n1. b2e2 h9g7 (1... b9c7');
+  await page.getByTestId('new-game-tab-import').click(); await page.getByTestId("uci-line-input").fill('[Variant "Xiangqi"]\n1. b2e2 h9g7 (1... b9c7');
   await page.getByTestId("import-uci-line-btn").click();
   await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
 
@@ -6479,6 +6482,7 @@ async function assertMoveLineImportRejectsInvalidVariation(page) {
   await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
 
   await page.getByRole("button", { name: "Start new game" }).click();
+  await page.getByTestId("new-game-tab-import").click();
   const input = page.getByTestId("uci-line-input");
   await input.fill('[Variant "Xiangqi"]\n1. b2e2 (1. a0a9) h9g7');
   await page.getByTestId("import-uci-line-btn").click();
@@ -6692,7 +6696,7 @@ async function measureReviewInProgress(page) {
   await startLayoutAnalysis(page);
 
   await page.getByRole("button", { name: "Start new game" }).click();
-  await page.getByTestId("uci-line-input").fill('[Variant "Xiangqi"]\n1. b2e2 h9g7 2. h0g2');
+  await page.getByTestId('new-game-tab-import').click(); await page.getByTestId("uci-line-input").fill('[Variant "Xiangqi"]\n1. b2e2 h9g7 2. h0g2');
   await page.getByTestId("import-uci-line-btn").click();
   await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
   await page.getByTestId("analysis-tab-review").click();
@@ -7208,18 +7212,18 @@ async function assertReviewBestMoveBranchAction(page) {
   }));
   if (
     !libraryReviewMeta.metaText.includes("42% accuracy") ||
-    !libraryReviewMeta.metaText.includes("Avg loss 130cp") ||
+    !libraryReviewMeta.metaText.includes("1.30 lost per move") ||
     !libraryReviewMeta.metaText.includes("Red 39%") ||
     !libraryReviewMeta.metaText.includes("Black 93%") ||
     !libraryReviewMeta.metaLabel.includes("Red 39%") ||
     !libraryReviewMeta.metaLabel.includes("Black 93%") ||
-    !libraryReviewMeta.metaLabel.includes("Avg loss 130cp") ||
+    !libraryReviewMeta.metaLabel.includes("1.30 lost per move") ||
     libraryReviewMeta.redAccuracyText !== "Red 39%" ||
     libraryReviewMeta.redAccuracyLabel !== "Red review accuracy 39%" ||
     libraryReviewMeta.blackAccuracyText !== "Black 93%" ||
     libraryReviewMeta.blackAccuracyLabel !== "Black review accuracy 93%" ||
-    libraryReviewMeta.averageLossText !== "Avg loss 130cp" ||
-    libraryReviewMeta.averageLossLabel !== "Average centipawn loss 130cp" ||
+    libraryReviewMeta.averageLossText !== "1.30 lost per move" ||
+    libraryReviewMeta.averageLossLabel !== "Average loss per move: 1.30 pawns" ||
     libraryReviewMeta.blunderText !== "0 blunders" ||
     libraryReviewMeta.mistakeText !== "1 mistake" ||
     libraryReviewMeta.inaccuracyText !== "0 inaccuracies" ||
@@ -7323,31 +7327,31 @@ async function assertReviewBestMoveBranchAction(page) {
   reviewReadout.momentLabel = await page.getByTestId("review-moment-0").ariaSnapshot();
   if (
     !reviewReadout.focus.includes("Study focus") ||
-    !reviewReadout.focus.includes("Mistake at ply 1") ||
+    !reviewReadout.focus.includes("Mistake by Red, move 1") ||
     !reviewReadout.focus.includes("H8+7") ||
     !reviewReadout.focusEval.includes("0.00") ||
     !reviewReadout.focusEval.includes("-2.40") ||
     reviewReadout.focusEvalLabel !== "Red evaluation changed from 0.00 to -2.40" ||
-    reviewReadout.focusEvalTitle !== "Red POV: 0.00 → -2.40" ||
-    reviewReadout.focusChance !== "Chance-21%" ||
+    reviewReadout.focusEvalTitle !== "Red’s view: 0.00 → -2.40" ||
+    reviewReadout.focusChance !== "Winning chances-21%" ||
     reviewReadout.focusChanceLabel !== "Red advantage indicator dropped by 21 percentage points" ||
     reviewReadout.focusChanceColour === reviewReadout.accentColour ||
     reviewReadout.focusChanceColour !== reviewReadout.evalTransitionColour ||
     reviewReadout.tooltipChanceColour === reviewReadout.accentColour ||
     reviewReadout.tooltipChanceColour !== reviewReadout.tooltipSecondaryColour ||
-    reviewReadout.redAccuracy !== "Red39%240cp loss" ||
-    reviewReadout.redAccuracyLabel !== "Red accuracy 39%, average centipawn loss 240cp" ||
-    reviewReadout.blackAccuracy !== "Black93%20cp loss" ||
-    reviewReadout.blackAccuracyLabel !== "Black accuracy 93%, average centipawn loss 20cp" ||
-    reviewReadout.averageLoss !== "Avg loss130cp" ||
-    reviewReadout.averageLossLabel !== "Average centipawn loss 130cp" ||
+    reviewReadout.redAccuracy !== "Red39%2.40 lost per move" ||
+    reviewReadout.redAccuracyLabel !== "Red accuracy 39%, average loss per move 2.40 pawns" ||
+    reviewReadout.blackAccuracy !== "Black93%0.20 lost per move" ||
+    reviewReadout.blackAccuracyLabel !== "Black accuracy 93%, average loss per move 0.20 pawns" ||
+    reviewReadout.averageLoss !== "Lost per move1.30" ||
+    reviewReadout.averageLossLabel !== "Average loss per move: 1.30 pawns" ||
     reviewReadout.momentCount !== "1/1" ||
     reviewReadout.momentSideFilter !== "all" ||
     reviewReadout.momentQualityFilter !== "all" ||
     !reviewReadout.momentEval.includes("0.00") ||
     !reviewReadout.momentEval.includes("-2.40") ||
     reviewReadout.momentEvalLabel !== "Red evaluation changed from 0.00 to -2.40" ||
-    reviewReadout.momentChance !== "Chance-21%" ||
+    reviewReadout.momentChance !== "Winning chances-21%" ||
     reviewReadout.momentChanceLabel !== "Red advantage indicator dropped by 21 percentage points" ||
     !reviewReadout.momentLabel.includes("Red advantage indicator dropped by 21 percentage points") ||
     !reviewReadout.momentLabel.includes("Red evaluation changed from 0.00 to -2.40") ||
@@ -7372,22 +7376,22 @@ async function assertReviewBestMoveBranchAction(page) {
     reviewReadout.clearReviewTitle !== "Clear completed game review" ||
     // 42, not the plain mean 66: the game figure is weighted by volatility (utils/accuracyAggregate).
     !reviewReadout.bottomSummaryText.includes("42% accuracy") ||
-    !reviewReadout.bottomSummaryText.includes("Avg loss 130cp") ||
+    !reviewReadout.bottomSummaryText.includes("1.30 lost per move") ||
     !reviewReadout.bottomSummaryText.includes("Red 39%") ||
     !reviewReadout.bottomSummaryText.includes("Black 93%") ||
     !reviewReadout.bottomSummaryText.includes("0 blunders") ||
     !reviewReadout.bottomSummaryText.includes("1 mistake") ||
     !reviewReadout.bottomSummaryText.includes("0 inaccuracies") ||
     !reviewReadout.bottomSummaryLabel.includes("Review summary: 42% accuracy") ||
-    !reviewReadout.bottomSummaryLabel.includes("average centipawn loss 130cp") ||
+    !reviewReadout.bottomSummaryLabel.includes("average loss per move 1.30 pawns") ||
     !reviewReadout.bottomSummaryLabel.includes("Red 39% accuracy") ||
     !reviewReadout.bottomSummaryLabel.includes("Black 93% accuracy") ||
     reviewReadout.bottomRedAccuracy !== "Red 39%" ||
     reviewReadout.bottomRedAccuracyLabel !== "Red accuracy 39%" ||
     reviewReadout.bottomBlackAccuracy !== "Black 93%" ||
     reviewReadout.bottomBlackAccuracyLabel !== "Black accuracy 93%" ||
-    reviewReadout.bottomAverageLoss !== "Avg loss 130cp" ||
-    reviewReadout.bottomAverageLossLabel !== "Average centipawn loss 130cp" ||
+    reviewReadout.bottomAverageLoss !== "1.30 lost per move" ||
+    reviewReadout.bottomAverageLossLabel !== "Average loss per move: 1.30 pawns" ||
     !reviewReadout.bottomSummaryLabel.includes("1 mistake") ||
     !reviewReadout.bottomSummaryLabel.includes("Engine: high tier engine") ||
     reviewReadout.bottomViewLabel !== "View completed game review" ||
@@ -7520,7 +7524,7 @@ async function assertReviewBestMoveBranchAction(page) {
   await page.getByTestId("move-tree-active").waitFor({ timeout: 5000 });
   const state = await page.evaluate(() => ({
     active: document.querySelector('[data-testid="move-tree-active"]')?.textContent?.trim() || "",
-    variations: [...document.querySelectorAll(".mtree-variation")].map((el) => el.textContent?.trim() || "").join(" "),
+    variations: [...document.querySelectorAll(".mtree-variation")].map((el) => window.mtreeText(el).trim() || "").join(" "),
     selectedTab: document.querySelector('[data-testid="analysis-tab-tree"]')?.getAttribute("aria-selected") || "",
     overflowX: document.body.scrollWidth - document.body.clientWidth,
     // The review and its quality dots survive trying the engine's move.
@@ -7738,7 +7742,7 @@ async function assertRunningReviewCancelsOnLineChange(browser) {
     await startLayoutAnalysis(page);
 
     await page.getByRole("button", { name: "Start new game" }).click();
-    await page.getByTestId("uci-line-input").fill('[Variant "Xiangqi"]\n1. b2e2');
+    await page.getByTestId('new-game-tab-import').click(); await page.getByTestId("uci-line-input").fill('[Variant "Xiangqi"]\n1. b2e2');
     await page.getByTestId("import-uci-line-btn").click();
     await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
     await page.getByTestId("analysis-tab-review").click();
@@ -7810,7 +7814,7 @@ async function assertARunningReviewSurvivesAHiddenTab(browser) {
     await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
     await startLayoutAnalysis(page);
     await page.getByRole("button", { name: "Start new game" }).click();
-    await page.getByTestId("uci-line-input").fill('[Variant "Xiangqi"]\n1. b2e2');
+    await page.getByTestId('new-game-tab-import').click(); await page.getByTestId("uci-line-input").fill('[Variant "Xiangqi"]\n1. b2e2');
     await page.getByTestId("import-uci-line-btn").click();
     await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
     await page.getByTestId("analysis-tab-review").click();
@@ -7979,17 +7983,17 @@ async function assertReviewMomentFiltersResetOnLoad(browser) {
       state.qualityFilter !== "all" ||
       !state.momentText.includes("Blunder") ||
       !state.momentText.includes("H8+7") ||
-      !state.momentText.includes("Black POV") ||
-      !state.momentEvalText.includes("Black POV") ||
+      !state.momentText.includes("Black’s view") ||
+      !state.momentEvalText.includes("Black’s view") ||
       !state.momentEvalText.includes("+2.40") ||
       !state.momentEvalText.includes("-2.60") ||
       state.momentEvalLabel !== "Black evaluation changed from +2.40 to -2.60" ||
-      state.momentEvalTitle !== "Black POV: +2.40 → -2.60" ||
+      state.momentEvalTitle !== "Black’s view: +2.40 → -2.60" ||
       !state.momentLabel.includes("Black evaluation changed from +2.40 to -2.60") ||
-      !state.focusText.includes("Blunder at ply 2") ||
-      !state.focusEvalText.includes("Black POV") ||
+      !state.focusText.includes("Blunder by Black, move 1") ||
+      !state.focusEvalText.includes("Black’s view") ||
       state.focusEvalLabel !== "Black evaluation changed from +2.40 to -2.60" ||
-      state.focusEvalTitle !== "Black POV: +2.40 → -2.60" ||
+      state.focusEvalTitle !== "Black’s view: +2.40 → -2.60" ||
       state.overflowX > 2
     ) {
       throw new Error(`Review filters did not reset after loading another review: ${JSON.stringify(state)}`);
@@ -8015,7 +8019,7 @@ async function assertReviewSuggestsTheBestMoveOfItsOneSearch(browser) {
     await startLayoutAnalysis(page);
 
     await page.getByRole("button", { name: "Start new game" }).click();
-    await page.getByTestId("uci-line-input").fill('[Variant "Xiangqi"]\n1. b2e2 h9g7');
+    await page.getByTestId('new-game-tab-import').click(); await page.getByTestId("uci-line-input").fill('[Variant "Xiangqi"]\n1. b2e2 h9g7');
     await page.getByTestId("import-uci-line-btn").click();
     await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
     await page.getByTestId("analysis-tab-review").click();
@@ -8075,7 +8079,7 @@ async function assertReviewRevisitIgnoresGoodScoreSwings(browser) {
     await startLayoutAnalysis(page);
 
     await page.getByRole("button", { name: "Start new game" }).click();
-    await page.getByTestId("uci-line-input").fill('[Variant "Xiangqi"]\n1. b2e2 h9g7');
+    await page.getByTestId('new-game-tab-import').click(); await page.getByTestId("uci-line-input").fill('[Variant "Xiangqi"]\n1. b2e2 h9g7');
     await page.getByTestId("import-uci-line-btn").click();
     await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
     await page.getByTestId("analysis-tab-review").click();
@@ -8196,6 +8200,7 @@ async function assertMoveLineImportErrorAccessibility(page) {
   await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
 
   await page.getByRole("button", { name: "Start new game" }).click();
+  await page.getByTestId("new-game-tab-import").click();
   const input = page.getByTestId("uci-line-input");
   await input.fill("this is not a move");
   await page.getByTestId("import-uci-line-btn").click();
@@ -8251,7 +8256,7 @@ async function assertRootMoveVariationsVisible(page) {
   await page.locator('.hitbox[data-file="2"][data-rank="2"]').click();
   await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
 
-  const activeRowText = await page.locator(".mtree-row").first().textContent();
+  const activeRowText = await page.locator(".mtree-row").first().evaluate((el) => window.mtreeText(el));
   const variationText = await page.locator(".mtree-variation").allTextContents();
   const combinedVariationText = variationText.join(" ");
   if (!String(activeRowText || "").includes("b0c2")) {
@@ -8276,7 +8281,7 @@ async function assertReplayingAMoveKeepsItsEvaluation(page) {
   await page.waitForTimeout(600);
 
   await page.getByRole("button", { name: "Start new game" }).click();
-  await page.getByTestId("uci-line-input").fill(
+  await page.getByTestId('new-game-tab-import').click(); await page.getByTestId("uci-line-input").fill(
     '[Variant "Xiangqi"]\n\n1. b2e2 {[%eval 0.30]} h9g7 {[%eval -0.20]} 2. b0c2 {[%eval 0.45]} *'
   );
   await page.getByTestId("import-uci-line-btn").click();
@@ -8391,8 +8396,8 @@ async function assertReplayedMoveKeepsChosenContinuation(page) {
   await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
 
   const state = await page.evaluate(() => ({
-    rows: [...document.querySelectorAll(".mtree-row")].map((el) => el.textContent?.trim() || "").join(" "),
-    variations: [...document.querySelectorAll(".mtree-variation")].map((el) => el.textContent?.trim() || "").join(" "),
+    rows: [...document.querySelectorAll(".mtree-row")].map((el) => window.mtreeText(el).trim() || "").join(" "),
+    variations: [...document.querySelectorAll(".mtree-variation")].map((el) => window.mtreeText(el).trim() || "").join(" "),
     active: document.querySelector('[data-testid="move-tree-active"]')?.textContent?.trim() || "",
     activeCurrent: document.querySelector('[data-testid="move-tree-active"]')?.getAttribute("aria-current") || "",
     activeLabel: document.querySelector('[data-testid="move-tree-active"]')?.getAttribute("aria-label") || "",
@@ -8528,8 +8533,8 @@ async function assertPgnTreeVariationExport(page) {
   const exported = await page.evaluate(() => ({
     pgn: window.__treePgnWrites?.[0] ?? "",
     overflowX: document.body.scrollWidth - document.body.clientWidth,
-    activeRow: document.querySelector(".mtree-row")?.textContent?.trim() || "",
-    variations: [...document.querySelectorAll(".mtree-variation")].map((el) => el.textContent?.trim() || "").join(" "),
+    activeRow: window.mtreeText(document.querySelector(".mtree-row")).trim() || "",
+    variations: [...document.querySelectorAll(".mtree-variation")].map((el) => window.mtreeText(el).trim() || "").join(" "),
   }));
   if (!exported.pgn.includes('[Variant "Xiangqi"]')) {
     throw new Error(`Tree PGN export omitted the variant tag:\n${exported.pgn}`);
@@ -8556,7 +8561,7 @@ async function assertCurrentPgnDownload(page) {
   }
 
   await page.getByRole("button", { name: "Start new game" }).click();
-  await page.getByTestId("uci-line-input").fill('[Variant "Xiangqi"]\n1. b2e2 h9g7');
+  await page.getByTestId('new-game-tab-import').click(); await page.getByTestId("uci-line-input").fill('[Variant "Xiangqi"]\n1. b2e2 h9g7');
   await page.getByTestId("import-uci-line-btn").click();
   await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
 
@@ -8599,7 +8604,7 @@ async function assertMainExportFailureFeedback(page) {
   await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
 
   await page.getByRole("button", { name: "Start new game" }).click();
-  await page.getByTestId("uci-line-input").fill('[Variant "Xiangqi"]\n1. b2e2 h9g7');
+  await page.getByTestId('new-game-tab-import').click(); await page.getByTestId("uci-line-input").fill('[Variant "Xiangqi"]\n1. b2e2 h9g7');
   await page.getByTestId("import-uci-line-btn").click();
   await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
   await page.evaluate(() => {
@@ -8677,7 +8682,7 @@ async function assertShareLinkRoundTrip(page) {
   }
 
   await page.getByRole("button", { name: "Start new game" }).click();
-  await page.getByTestId("uci-line-input").fill('[Variant "Xiangqi"]\n1. b2e2 h9g7');
+  await page.getByTestId('new-game-tab-import').click(); await page.getByTestId("uci-line-input").fill('[Variant "Xiangqi"]\n1. b2e2 h9g7');
   await page.getByTestId("import-uci-line-btn").click();
   await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
 
@@ -8751,8 +8756,8 @@ async function assertShareTreeRoundTrip(page) {
   await page.goto(copiedUrl, { waitUntil: "domcontentloaded", timeout: 60000 });
   await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
   const loaded = await page.evaluate(() => ({
-    activeRow: document.querySelector(".mtree-row")?.textContent?.trim() || "",
-    variations: [...document.querySelectorAll(".mtree-variation")].map((el) => el.textContent?.trim() || "").join(" "),
+    activeRow: window.mtreeText(document.querySelector(".mtree-row")).trim() || "",
+    variations: [...document.querySelectorAll(".mtree-variation")].map((el) => window.mtreeText(el).trim() || "").join(" "),
     overflowX: document.body.scrollWidth - document.body.clientWidth,
   }));
   if (!loaded.activeRow.includes("b0c2") || !loaded.variations.includes("b2e2") || !loaded.variations.includes("h9g7") || loaded.overflowX > 2) {
@@ -8858,7 +8863,7 @@ async function assertRootStudyTreeShareExportSave(page) {
   }, exported.saved.id);
   if (
     !librarySummary.meta.includes("2 main-line moves") ||
-    !librarySummary.meta.includes("saved at ply 0") ||
+    !librarySummary.meta.includes("saved at move 0") ||
     !librarySummary.meta.includes("2 study lines") ||
     librarySummary.overflowX > 2
   ) {
@@ -8872,8 +8877,8 @@ async function assertRootStudyTreeShareExportSave(page) {
   );
   const loadedSaved = await page.evaluate(() => ({
     activeMove: Boolean(document.querySelector('[data-testid="move-tree-active"]')),
-    rowText: [...document.querySelectorAll(".mtree-row")].map((el) => el.textContent?.trim() || "").join(" "),
-    variations: [...document.querySelectorAll(".mtree-variation")].map((el) => el.textContent?.trim() || "").join(" "),
+    rowText: [...document.querySelectorAll(".mtree-row")].map((el) => window.mtreeText(el).trim() || "").join(" "),
+    variations: [...document.querySelectorAll(".mtree-variation")].map((el) => window.mtreeText(el).trim() || "").join(" "),
     fen: document.querySelector(".bottombar-fen")?.getAttribute("title") || "",
     overflowX: document.body.scrollWidth - document.body.clientWidth,
   }));
@@ -8895,8 +8900,8 @@ async function assertRootStudyTreeShareExportSave(page) {
   const loadedShare = await page.evaluate(() => ({
     activeMove: Boolean(document.querySelector('[data-testid="move-tree-active"]')),
     currentPoint: document.querySelector('[data-testid="graph-current-point"]')?.textContent?.replace(/\s+/g, " ").trim() || "",
-    rowText: [...document.querySelectorAll(".mtree-row")].map((el) => el.textContent?.trim() || "").join(" "),
-    variations: [...document.querySelectorAll(".mtree-variation")].map((el) => el.textContent?.trim() || "").join(" "),
+    rowText: [...document.querySelectorAll(".mtree-row")].map((el) => window.mtreeText(el).trim() || "").join(" "),
+    variations: [...document.querySelectorAll(".mtree-variation")].map((el) => window.mtreeText(el).trim() || "").join(" "),
     fen: document.querySelector(".bottombar-fen")?.getAttribute("title") || "",
     overflowX: document.body.scrollWidth - document.body.clientWidth,
   }));
@@ -8956,7 +8961,7 @@ async function assertOversizedShareTreeWarning(page) {
   await page.getByText("Oversized share tree QA").waitFor({ timeout: 10000 });
   await page.getByTestId("load-saved-qa-oversized-share-tree").click();
   await page.waitForFunction(
-    () => document.querySelector('[data-testid="graph-current-point"]')?.textContent?.includes("Ply 4"),
+    () => document.querySelector('[data-testid="graph-current-point"]')?.textContent?.includes("Move 2"),
     null,
     { timeout: 5000 }
   );
@@ -9046,8 +9051,8 @@ async function assertLongShareVariationVisible(page) {
   });
   await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
   const loaded = await page.evaluate(() => ({
-    activeRow: document.querySelector(".mtree-row")?.textContent?.trim() || "",
-    variations: [...document.querySelectorAll(".mtree-variation")].map((el) => el.textContent?.trim() || "").join(" "),
+    activeRow: window.mtreeText(document.querySelector(".mtree-row")).trim() || "",
+    variations: [...document.querySelectorAll(".mtree-variation")].map((el) => window.mtreeText(el).trim() || "").join(" "),
     overflowX: document.body.scrollWidth - document.body.clientWidth,
   }));
   if (!loaded.activeRow.includes("b0c2") || !loaded.variations.includes("h0g2") || !loaded.variations.includes("g6g5") || loaded.overflowX > 2) {
@@ -9072,8 +9077,8 @@ async function assertInvalidShareTreeFallsBackToMainline(page) {
   await page.getByTestId("graph-current-point").waitFor({ state: "attached", timeout: 10000 });
   const loaded = await page.evaluate(() => ({
     warning: document.querySelector('[data-testid="share-link-warning"]')?.textContent?.trim() || "",
-    rows: [...document.querySelectorAll(".mtree-row")].map((el) => el.textContent?.trim() || "").join(" "),
-    variations: [...document.querySelectorAll(".mtree-variation")].map((el) => el.textContent?.trim() || "").join(" "),
+    rows: [...document.querySelectorAll(".mtree-row")].map((el) => window.mtreeText(el).trim() || "").join(" "),
+    variations: [...document.querySelectorAll(".mtree-variation")].map((el) => window.mtreeText(el).trim() || "").join(" "),
     activePoint: document.querySelector('[data-testid="graph-current-point"]')?.textContent?.trim() || "",
     overflowX: document.body.scrollWidth - document.body.clientWidth,
   }));
@@ -9105,8 +9110,8 @@ async function assertMismatchedShareTreeFallsBackToMainline(page) {
   await page.getByTestId("graph-current-point").waitFor({ state: "attached", timeout: 10000 });
   const loaded = await page.evaluate(() => ({
     warning: document.querySelector('[data-testid="share-link-warning"]')?.textContent?.trim() || "",
-    rows: [...document.querySelectorAll(".mtree-row")].map((el) => el.textContent?.trim() || "").join(" "),
-    variations: [...document.querySelectorAll(".mtree-variation")].map((el) => el.textContent?.trim() || "").join(" "),
+    rows: [...document.querySelectorAll(".mtree-row")].map((el) => window.mtreeText(el).trim() || "").join(" "),
+    variations: [...document.querySelectorAll(".mtree-variation")].map((el) => window.mtreeText(el).trim() || "").join(" "),
     activePoint: document.querySelector('[data-testid="graph-current-point"]')?.textContent?.trim() || "",
     overflowX: document.body.scrollWidth - document.body.clientWidth,
   }));
@@ -9219,7 +9224,7 @@ async function assertMoveLineFileImport(page) {
     await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
 
     await page.getByRole("button", { name: "Start new game" }).click();
-    await page.getByTestId("uci-line-file-input").setInputFiles(importPath);
+    await page.getByTestId("new-game-tab-import").click(); await page.getByTestId("uci-line-file-input").setInputFiles(importPath);
 
     await page.waitForFunction(() => {
       const input = document.querySelector('[data-testid="uci-line-input"]');
@@ -10668,7 +10673,7 @@ async function assertOversizedMoveLineFileRejected(page) {
     await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
 
     await page.getByRole("button", { name: "Start new game" }).click();
-    await page.getByTestId("uci-line-file-input").setInputFiles(importPath);
+    await page.getByTestId("new-game-tab-import").click(); await page.getByTestId("uci-line-file-input").setInputFiles(importPath);
     await page.getByText("File is too large").waitFor({ timeout: 5000 });
 
     const state = await page.evaluate(() => {
@@ -10709,7 +10714,7 @@ async function assertOversizedMoveLinePasteRejected(page) {
   await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
 
   await page.getByRole("button", { name: "Start new game" }).click();
-  await page.getByTestId("uci-line-input").fill("b2e2 ".repeat(42000));
+  await page.getByTestId('new-game-tab-import').click(); await page.getByTestId("uci-line-input").fill("b2e2 ".repeat(42000));
   await page.getByText("Move line is too large").waitFor({ timeout: 5000 });
 
   const state = await page.evaluate(() => {
@@ -10745,7 +10750,7 @@ async function assertFenTaggedMoveLineImport(page) {
   await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
 
   await page.getByRole("button", { name: "Start new game" }).click();
-  await page.getByTestId("uci-line-input").fill([
+  await page.getByTestId('new-game-tab-import').click(); await page.getByTestId("uci-line-input").fill([
     '[Variant "Xiangqi"]',
     '[FEN "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR b - - 0 17"]',
     "",
@@ -10776,11 +10781,11 @@ async function assertDialogsBlockMoveShortcuts(page) {
   await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
 
   await page.getByRole("button", { name: "Start new game" }).click();
-  await page.getByTestId("uci-line-input").fill('[Variant "Xiangqi"]\n1. B2E2 h9g7 2. b0c2');
+  await page.getByTestId('new-game-tab-import').click(); await page.getByTestId("uci-line-input").fill('[Variant "Xiangqi"]\n1. B2E2 h9g7 2. b0c2');
   await page.getByTestId("import-uci-line-btn").click();
   await page.getByTestId("move-tree-row-label-1").waitFor({ timeout: 5000 });
   const beforePoint = (await graphCurrentPoint(page, "Ply 3")).trim();
-  if (!beforePoint.includes("Ply 3")) {
+  if (!beforePoint.includes("Move 2")) {
     throw new Error(`Shortcut guard setup did not land on ply 3: ${beforePoint}`);
   }
 
@@ -10814,8 +10819,8 @@ async function assertAnOpenDialogHoldsTheMoveShortcuts(page) {
   const point = async () =>
     String((await page.getByTestId("graph-current-point").textContent()) || "").trim();
 
-  const atLatest = (await graphCurrentPoint(page, "Ply 4")).trim();
-  if (!/Ply 4/.test(atLatest)) throw new Error(`Setup did not land on ply 4: ${atLatest}`);
+  const atLatest = (await graphCurrentPoint(page, "Move 2")).trim();
+  if (!/Black .*Move 2$/.test(atLatest)) throw new Error(`Setup did not land on ply 4: ${atLatest}`);
 
   // With nothing open the shortcut must work, or the rest of this proves nothing.
   await page.keyboard.press("ArrowUp");
@@ -10823,7 +10828,7 @@ async function assertAnOpenDialogHoldsTheMoveShortcuts(page) {
     document.querySelector('[data-testid="graph-current-point"]')?.textContent || ""
   ), null, { timeout: 5000 });
   await page.keyboard.press("ArrowDown");
-  await page.waitForFunction(() => /Ply 4/.test(
+  await page.waitForFunction(() => /Black .*Move 2$/.test(
     document.querySelector('[data-testid="graph-current-point"]')?.textContent || ""
   ), null, { timeout: 5000 });
 
@@ -10889,7 +10894,7 @@ async function assertARefusedFenCanBeFixedByHand(page) {
   const editorButton = page.getByTestId("open-board-editor-btn");
   const openDialog = async () => {
     await page.getByRole("button", { name: "Start new game" }).click();
-    await page.waitForSelector(".new-game-fen-input", { timeout: 10000 });
+    await page.getByTestId('new-game-tab-setup').click(); await page.waitForSelector(".new-game-fen-input", { timeout: 10000 });
   };
 
   // Nothing refused: the button means what it always meant.
@@ -10902,7 +10907,7 @@ async function assertARefusedFenCanBeFixedByHand(page) {
 
   // A layout that draws no board is still a dead end, and must not pretend.
   await openDialog();
-  await page.locator(".new-game-fen-input").fill("not a position at all");
+  await page.getByTestId('new-game-tab-setup').click(); await page.locator(".new-game-fen-input").fill("not a position at all");
   await page.locator(".new-game-fen-form button[type=submit]").click();
   await page.waitForSelector("#new-game-fen-error", { timeout: 5000 });
   if (String(await editorButton.textContent() || "").trim() !== "Set up the board by hand") {
@@ -10913,7 +10918,7 @@ async function assertARefusedFenCanBeFixedByHand(page) {
 
   // A board that breaks a rule: two generals on the d-file, facing.
   await openDialog();
-  await page.locator(".new-game-fen-input").fill("3k5/9/9/9/9/9/9/9/9/3K5 w - - 0 1");
+  await page.getByTestId('new-game-tab-setup').click(); await page.locator(".new-game-fen-input").fill("3k5/9/9/9/9/9/9/9/9/3K5 w - - 0 1");
   await page.locator(".new-game-fen-form button[type=submit]").click();
   await page.waitForSelector("#new-game-fen-error", { timeout: 5000 });
   if (String(await editorButton.textContent() || "").trim() !== "Fix this position by hand") {
@@ -10978,7 +10983,7 @@ async function assertARefusedFenCanBeFixedByHand(page) {
 
   // Same again for a refusal that was carried in and then abandoned.
   await openDialog();
-  await page.locator(".new-game-fen-input").fill("4k4/9/9/9/9/9/9/9/9/4KR3 w - - 0 1");
+  await page.getByTestId('new-game-tab-setup').click(); await page.locator(".new-game-fen-input").fill("4k4/9/9/9/9/9/9/9/9/4KR3 w - - 0 1");
   await page.locator(".new-game-fen-form button[type=submit]").click();
   await page.waitForSelector("#new-game-fen-error", { timeout: 5000 });
   await editorButton.click();
@@ -10998,7 +11003,7 @@ async function assertTheBoardEditorTakesAndGivesAFen(page) {
   await page.goto("http://127.0.0.1:8192/web-xiangqi/", { waitUntil: "domcontentloaded", timeout: 60000 });
   await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
   await page.getByRole("button", { name: "Start new game" }).click();
-  await page.getByTestId("open-board-editor-btn").click();
+  await page.getByTestId('new-game-tab-setup').click(); await page.getByTestId("open-board-editor-btn").click();
   await page.waitForSelector('[data-testid="board-editor"]', { timeout: 5000 });
 
   const field = page.getByTestId("editor-fen");
@@ -11086,7 +11091,7 @@ async function assertTheBoardEditorFenFieldSurvivesLargeText(browser) {
     // The top bar is display:none below 900px, so the phone route in is the
     // board-actions button rather than the toolbar's.
     await page.getByRole("button", { name: "Open new game menu" }).click();
-    await page.getByTestId("open-board-editor-btn").click();
+    await page.getByTestId('new-game-tab-setup').click(); await page.getByTestId("open-board-editor-btn").click();
     await page.waitForSelector('[data-testid="editor-fen"]', { timeout: 15000 });
     await page.waitForTimeout(300);
 
@@ -11163,10 +11168,11 @@ async function assertThumbSizedTextFields(browser) {
       // new-game dialog is the board's own action row.
       page = await fresh();
       await page.getByRole("button", { name: "Open new game menu" }).click();
-      await page.waitForSelector(".new-game-fen-input", { timeout: 20000 });
+      await page.getByTestId('new-game-tab-setup').click(); await page.waitForSelector(".new-game-fen-input", { timeout: 20000 });
       found.push(["new-game FEN", await measure(page, ".new-game-fen-input")]);
+      await page.getByTestId("new-game-tab-import").click();
       found.push(["new-game move line", await measure(page, ".new-game-line-input")]);
-      await page.getByTestId("open-board-editor-btn").click();
+      await page.getByTestId('new-game-tab-setup').click(); await page.getByTestId("open-board-editor-btn").click();
       await page.waitForSelector('[data-testid="editor-fen"]', { timeout: 25000 });
       await page.waitForTimeout(300);
       found.push(["editor FEN", await measure(page, '[data-testid="editor-fen"]')]);
@@ -11213,7 +11219,7 @@ async function assertTheBoardEditorStandsAloneAndKeepsTheChosenMode(page) {
 
   await page.getByRole("button", { name: "Start new game" }).click();
   await page.getByRole("button", { name: /^You play Red\b/ }).click();
-  await page.getByTestId("open-board-editor-btn").click();
+  await page.getByTestId('new-game-tab-setup').click(); await page.getByTestId("open-board-editor-btn").click();
   await page.waitForSelector("[data-testid=\"board-editor\"]", { timeout: 5000 });
 
   const modals = await page.$$eval('[aria-modal="true"]', (nodes) =>
@@ -11993,10 +11999,10 @@ async function assertLibrarySavedGameSorting(page) {
       !state.summaryLabel.includes(expectedSummary) ||
       !state.summaryText.includes("3 reviewed") ||
       !state.summaryText.includes("68% avg") ||
-      !state.summaryText.includes("109cp loss") ||
+      !state.summaryText.includes("1.09 lost per move") ||
       !state.summaryLabel.includes("3 reviewed games") ||
       !state.summaryLabel.includes("average accuracy 68%") ||
-      !state.summaryLabel.includes("average centipawn loss 109cp") ||
+      !state.summaryLabel.includes("average loss per move 1.09 pawns") ||
       state.overflowX > 2
     ) {
       throw new Error(`Saved-game sort ${sortValue} produced the wrong order: ${JSON.stringify(state)}`);
@@ -12359,10 +12365,10 @@ async function assertSavedStudyTreeRoundTrip(page) {
   }
 
   await page.getByTestId(`load-saved-${saved.id}`).click();
-  await page.waitForFunction(() => document.querySelector(".mtree-row")?.textContent?.includes("b0c2"), null, { timeout: 5000 });
+  await page.waitForFunction(() => window.mtreeText(document.querySelector(".mtree-row")).includes("b0c2"), null, { timeout: 5000 });
   const loaded = await page.evaluate(() => ({
-    activeRow: document.querySelector(".mtree-row")?.textContent?.trim() || "",
-    variations: [...document.querySelectorAll(".mtree-variation")].map((el) => el.textContent?.trim() || "").join(" "),
+    activeRow: window.mtreeText(document.querySelector(".mtree-row")).trim() || "",
+    variations: [...document.querySelectorAll(".mtree-variation")].map((el) => window.mtreeText(el).trim() || "").join(" "),
     overflowX: document.body.scrollWidth - document.body.clientWidth,
   }));
   if (!loaded.activeRow.includes("b0c2") || !loaded.variations.includes("b2e2") || !loaded.variations.includes("h9g7") || loaded.overflowX > 2) {
@@ -12395,11 +12401,11 @@ async function assertVariationPreviewMatchesNavigation(page) {
   await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 });
   await page.locator('button[aria-label="Open game library"]').click();
   await page.getByTestId("load-saved-qa-variation-preview").click();
-  await page.waitForFunction(() => document.querySelector(".mtree-row")?.textContent?.includes("h2e2"), null, { timeout: 5000 });
+  await page.waitForFunction(() => window.mtreeText(document.querySelector(".mtree-row")).includes("h2e2"), null, { timeout: 5000 });
 
   const preview = await page.evaluate(() => ({
-    activeRow: document.querySelector(".mtree-row")?.textContent?.replace(/\s+/g, " ").trim() || "",
-    variationText: [...document.querySelectorAll(".mtree-variation")].map((el) => el.textContent?.replace(/\s+/g, " ").trim() || "").join(" "),
+    activeRow: window.mtreeText(document.querySelector(".mtree-row")).replace(/\s+/g, " ").trim() || "",
+    variationText: [...document.querySelectorAll(".mtree-variation")].map((el) => window.mtreeText(el).replace(/\s+/g, " ").trim() || "").join(" "),
     overflowX: document.body.scrollWidth - document.body.clientWidth,
   }));
   if (
@@ -12418,12 +12424,12 @@ async function assertVariationPreviewMatchesNavigation(page) {
     branch?.click();
   });
   await page.waitForFunction(
-    () => [...document.querySelectorAll(".mtree-row")].some((el) => el.textContent?.includes("b0c2") && el.textContent?.includes("h9g7")),
+    () => [...document.querySelectorAll(".mtree-row")].some((el) => window.mtreeText(el).includes("b0c2") && window.mtreeText(el).includes("h9g7")),
     null,
     { timeout: 5000 }
   );
   const navigated = await page.evaluate(() => ({
-    rows: [...document.querySelectorAll(".mtree-row")].map((el) => el.textContent?.replace(/\s+/g, " ").trim() || "").join(" "),
+    rows: [...document.querySelectorAll(".mtree-row")].map((el) => window.mtreeText(el).replace(/\s+/g, " ").trim() || "").join(" "),
     active: document.querySelector('[data-testid="move-tree-active"]')?.textContent?.replace(/\s+/g, " ").trim() || "",
     overflowX: document.body.scrollWidth - document.body.clientWidth,
   }));
@@ -12903,7 +12909,7 @@ async function assertMobileSaveLibraryActions(page) {
   await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
   const loadedState = await page.evaluate(() => ({
     activeMobileTab: document.querySelector(".mobile-tab-btn.active")?.textContent?.replace(/\s+/g, " ").trim() || "",
-    rowText: document.querySelector(".mtree-row")?.textContent?.replace(/\s+/g, " ").trim() || "",
+    rowText: window.mtreeText(document.querySelector(".mtree-row")).replace(/\s+/g, " ").trim() || "",
     rightPanelVisible: getComputedStyle(document.querySelector(".panel.right")).display !== "none",
     leftPanelHidden: getComputedStyle(document.querySelector(".panel.left")).display === "none",
     overflowX: document.body.scrollWidth - document.body.clientWidth,
@@ -13031,7 +13037,7 @@ async function assertDenseEvalGraphLimitsPointMarkers(page) {
   });
   await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
   await page.waitForFunction(
-    () => document.querySelector('[data-testid="graph-current-point"]')?.textContent?.includes("Ply 256"),
+    () => document.querySelector('[data-testid="graph-current-point"]')?.textContent?.includes("Move 128"),
     null,
     { timeout: 10000 }
   );
@@ -13086,7 +13092,7 @@ async function assertDenseEvalGraphLimitsPointMarkers(page) {
     initial.pointNodes !== initial.renderedPoints ||
     initial.activePoints !== 1 ||
     initial.valueMax !== "256" ||
-    !initial.activePoint.includes("Ply 256") ||
+    !initial.activePoint.includes("Move 128") ||
     !initial.activeMove.includes("c7b9") ||
     !initial.activeMoveVisible ||
     !(initial.moveTreeScrollTop > 0) ||
@@ -13111,7 +13117,7 @@ async function assertDenseEvalGraphLimitsPointMarkers(page) {
   );
   await page.keyboard.press("End");
   await page.waitForFunction(
-    () => document.querySelector('[data-testid="graph-current-point"]')?.textContent?.includes("Ply 256"),
+    () => document.querySelector('[data-testid="graph-current-point"]')?.textContent?.includes("Move 128"),
     null,
     { timeout: 5000 }
   );
@@ -13147,7 +13153,7 @@ async function assertDenseEvalGraphLimitsPointMarkers(page) {
     };
   });
   if (
-    !navigated.activePoint.includes("Ply 256") ||
+    !navigated.activePoint.includes("Move 128") ||
     navigated.activePoints !== 1 ||
     !navigated.activeMove.includes("c7b9") ||
     !navigated.activeBreadcrumbText.includes("H3-2") ||
@@ -13200,7 +13206,7 @@ async function assertGameOverReviewPreservesResult(page) {
 
   const terminalFen = "R3k4/R8/9/9/9/9/9/9/9/3K5 b - - 0 1";
   await page.getByRole("button", { name: "Start new game" }).click();
-  await page.getByLabel("FEN string").fill(terminalFen);
+  await page.getByTestId('new-game-tab-setup').click(); await page.getByLabel("FEN string").fill(terminalFen);
   await page.getByRole("button", { name: "Load" }).click();
 
   // By heading role: the live region also says "Red wins.", which breaks strict text matching.
@@ -13293,6 +13299,12 @@ async function assertMobileGameOverReviewOpensReviewTab(page) {
 /** Clears the auto-save before every navigation so the recovery modal doesn't block later layout tests. */
 async function clearAutoSaveBetweenNavigations(page) {
   await page.addInitScript(() => {
+    /** The moves as shown, each followed by its coordinates, so a check can name a move exactly. */
+    window.mtreeText = (node) => {
+      const copy = node?.cloneNode(true);
+      for (const chip of copy?.querySelectorAll(".mtree-chip") ?? []) chip.append(chip.dataset.uci);
+      return copy?.textContent ?? "";
+    };
     try {
       window.localStorage.removeItem("xiangqi:auto-saved-game:v1");
       for (const key of Object.keys(localStorage)) {

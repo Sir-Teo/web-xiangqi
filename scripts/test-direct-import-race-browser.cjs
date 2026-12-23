@@ -53,10 +53,11 @@ async function checkDrops(browser, width) {
     };
     await open();
     await page.evaluate(async () => { document.documentElement.style.fontSize = '32px'; await document.fonts.ready; });
+    await page.getByTestId('new-game-tab-import').click(); 
     const field = page.getByTestId('uci-line-input');
     const undo = page.getByRole('button', { name: 'Undo file load', exact: true });
     const pick = async (name, text) => {
-      await page.getByTestId('uci-line-file-input').setInputFiles({ name, mimeType: 'text/plain', buffer: Buffer.from(text) });
+      await page.getByTestId('new-game-tab-import').click(); await page.getByTestId('uci-line-file-input').setInputFiles({ name, mimeType: 'text/plain', buffer: Buffer.from(text) });
       await page.waitForFunction(({ name, text }) => document.getElementById('new-game-line-input')?.value === text
         && document.querySelector('.new-game-file-name')?.getAttribute('title') === name
         && !document.querySelector('[data-testid="import-uci-line-btn"]:disabled'), { name, text });
@@ -79,7 +80,7 @@ async function checkDrops(browser, width) {
     assert.equal(await page.evaluate(() => window.readFiles.includes('large.pgn') || window.readFiles.includes('one.pgn')), false, 'Rejected files must not be read');
     for (const [name, text] of [['empty.pgn', ''], ['whitespace.pgn', ' \n\t '], ['bom.pgn', '\uFEFF']]) {
       for (const method of ['picker', 'drop']) {
-        if (method === 'picker') await page.getByTestId('uci-line-file-input').setInputFiles({ name, mimeType: 'text/plain', buffer: Buffer.from(text) });
+        await page.getByTestId('new-game-tab-import').click(); if (method === 'picker') await page.getByTestId('uci-line-file-input').setInputFiles({ name, mimeType: 'text/plain', buffer: Buffer.from(text) });
         else await dropFiles(page, [{ name, text }]);
         await page.waitForFunction(() => /empty/i.test(document.getElementById('new-game-line-error')?.textContent || '') && !document.querySelector('.new-game-line-actions button:disabled'));
         assert.equal(await field.inputValue(), 'b0c2', `${method}: ${name} must preserve the current draft`);
@@ -199,6 +200,7 @@ async function checkDrops(browser, width) {
     const open = () => page.getByRole('button', { name: 'Start new game', exact: true }).click();
     await open();
     const file = name => ({ name, mimeType: 'text/plain', buffer: Buffer.from(name === 'new.pgn' ? 'b2e2' : 'h2e2') });
+    await page.getByTestId('new-game-tab-import').click();
     const input = page.locator('input[type=file]').first();
     await input.setInputFiles(file('old.pgn'));
     await dropFiles(page, [{ name: 'new.pgn', text: 'b2e2' }]);
@@ -217,8 +219,9 @@ async function checkDrops(browser, width) {
     await open();
     assert.equal(await page.getByTestId('uci-line-input').inputValue(), '');
     assert.equal(await page.locator('#new-game-line-error').count(), 0);
+    await page.getByTestId('new-game-tab-import').click();
     await dropFiles(page, [{ name: 'typing.pgn', text: 'h2e2' }]);
-    await page.getByTestId('uci-line-input').fill('b0c2');
+    await page.getByTestId('new-game-tab-import').click(); await page.getByTestId('uci-line-input').fill('b0c2');
     await page.evaluate(() => window.pendingFiles['typing.pgn']());
     await page.waitForTimeout(100);
     assert.equal(await page.getByTestId('uci-line-input').inputValue(), 'b0c2');

@@ -1,0 +1,145 @@
+.train-panel {
+  display: grid;
+  gap: 1rem;
+}
+
+.train-section {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+
+.train-section h3 {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.train-copy {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--text-tertiary);
+}
+
+.train-copy strong {
+  color: var(--text-primary);
+}
+
+/* The saved mistakes could not be written; theme-aware, like other danger text. */
+.train-save-error {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.train-endgames-level {
+  margin: 0.5rem 0 0;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.train-endgames {
+  display: grid;
+  gap: 0.35rem;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.train-endgame {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+}
+
+.train-endgame-copy {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.train-endgame-copy strong {
+  font-size: 0.84rem;
+  color: var(--text-primary);
+}
+
+.train-endgame-copy span {
+  font-size: 0.74rem;
+  line-height: 1.35;
+  color: var(--text-tertiary);
+}
+
+.train-endgame > .chip-btn {
+  flex: 0 0 auto;
+}
+
+.train-home {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.train-home button {
+  display: grid;
+  gap: 0.15rem;
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.6rem 2rem 0.6rem 0.8rem;
+  position: relative;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.train-home button::after {
+  content: '›';
+  position: absolute;
+  inset: 0 0.8rem 0 auto;
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
+  font-size: 1.2rem;
+}
+
+.train-home button:hover {
+  border-color: var(--border-default);
+}
+
+.train-home strong {
+  font-size: 0.9rem;
+}
+
+.train-home span {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
+.train-home [data-due] span {
+  color: var(--accent);
+}
+
+.train-back {
+  justify-self: start;
+  align-self: flex-start;
+}
+
+@media (pointer: coarse) {
+  .train-back {
+    min-height: 44px;
+  }
+}

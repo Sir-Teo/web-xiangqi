@@ -2,6 +2,7 @@
 // when a clock runs, a flag losing the game, rematch, the PGN tags, and the engine fitting
 // its think time to its clock. Time is Playwright's fake clock, so a minute takes no time.
 const assert = require('node:assert/strict');
+const { setWorkspaceMode } = require('./workspace-mode.cjs');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
 
@@ -186,9 +187,7 @@ async function pgnText(page) {
         assert.ok(before.w <= 55 && before.b < 60, `Both sides must have used time: ${JSON.stringify(before)}`);
         await page.reload();
         await page.getByRole('button', { name: 'Restore', exact: true }).click();
-        await command(page, 'Settings');
-        await page.locator('#settings-workspace-mode').selectOption('play');
-        await page.getByRole('button', { name: 'Close settings', exact: true }).click();
+        await setWorkspaceMode(page, 'play');
         // A restored game opens on its moves; on a phone the clocks are on the board view.
         if (mobile) await page.getByTestId('mobile-view-board').click();
         await clock(page, 'w').waitFor();
