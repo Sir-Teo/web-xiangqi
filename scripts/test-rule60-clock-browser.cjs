@@ -95,7 +95,7 @@ async function engineFens() {
               await page.evaluate(size => { document.documentElement.style.fontSize = size + 'px'; }, size);
               const explanation = notice.locator('em');
               await explanation.waitFor({ state: 'visible' });
-              await page.waitForFunction(size => Math.abs(parseFloat(getComputedStyle(document.querySelector('[data-testid="capture-free-notice"] em')).fontSize) - size * .54) < .1, size);
+              await page.waitForFunction(size => Math.abs(parseFloat(getComputedStyle(document.querySelector('[data-testid="capture-free-notice"] em')).fontSize) - size * .75) < .1, size);
               await explanation.evaluate(node => node.scrollIntoView({ block: 'center' }));
               await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
               await explanation.evaluate(node => node.scrollIntoView({ block: 'center' }));

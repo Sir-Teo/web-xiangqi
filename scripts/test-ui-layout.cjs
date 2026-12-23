@@ -11178,7 +11178,7 @@ async function assertThumbSizedTextFields(browser) {
       const found = [];
 
       let page = await fresh();
-      await page.getByRole("button", { name: "Open game library" }).click();
+      await page.getByTestId("mobile-open-library-btn").click();
       await page.waitForSelector(".lib-search", { timeout: 20000 });
       found.push(["library search", await measure(page, ".lib-search")]);
       await page.close();
@@ -12920,7 +12920,7 @@ async function assertMobileSaveLibraryActions(page) {
   await libraryButton.click();
   await page.getByText("My Games").waitFor({ timeout: 5000 });
   await page.getByTestId(`load-saved-${savedGameId}`).waitFor({ timeout: 5000 });
-  const activeMobileTab = await page.locator(".mobile-tab-btn.active").textContent();
+  const activeMobileTab = await page.locator(".mobile-tab-bar-btn.active").textContent();
   if (!String(activeMobileTab || "").includes("Library")) {
     throw new Error(`Mobile library opened under the wrong analysis tab: ${String(activeMobileTab || "").trim()}`);
   }

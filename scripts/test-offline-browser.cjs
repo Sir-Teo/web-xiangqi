@@ -13,6 +13,7 @@
  *
  *   npm run build:react && node scripts/test-offline-browser.cjs
  */
+const { openTrainPage } = require("./train-page.cjs");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const http = require("node:http");
@@ -181,6 +182,7 @@ async function openEveryLazyPart(page) {
 
   // A classic endgame is a game against the engine, which shows the Play card.
   await page.getByTestId("left-panel-tab-train").click();
+  await openTrainPage(page, "endgames");
   await page.locator("[data-testid^=train-endgame-]").first().click();
   await page.getByTestId("play-opponent-card").waitFor({ timeout: 10000 }).catch(() => assert.fail("offline, the Play card did not open"));
   await expectNoLoadFailure(page, "the Play card");
