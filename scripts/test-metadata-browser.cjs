@@ -1,4 +1,5 @@
 const { savedMenu } = require('./saved-menu.cjs');
+const { openShare } = require('./share-menu.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { chromium } = require('playwright');
@@ -61,7 +62,7 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5174/web-xiangqi/';
    assert.equal(await editor.getByLabel('Red player',{exact:true}).inputValue(), 'Alice Smith');
    assert.equal(await editor.getByLabel('Event',{exact:true}).inputValue(), 'Autumn Invitational');
    if (width < 900) await page.getByTestId('mobile-view-board').click();
-   if (width < 900) await page.getByTestId('mobile-more-actions-btn').click();
+   if (width < 900) await page.getByTestId('mobile-more-actions-btn').click(); else await openShare(page);
    const currentDownload = page.waitForEvent('download');
    await page.getByTestId(width < 900 ? 'mobile-download-pgn-btn' : 'download-pgn-btn').click();
    const currentPgn = fs.readFileSync(await (await currentDownload).path(),'utf8');

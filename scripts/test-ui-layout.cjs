@@ -3,6 +3,7 @@
  * page.evaluate closures cannot capture Node values. Rename them together.
  */
 const { savedMenu } = require('./saved-menu.cjs');
+const { openShare } = require("./share-menu.cjs");
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const http = require("node:http");
@@ -1750,7 +1751,7 @@ async function assertShowThreatIsSeparateFromTheAnalysis(page) {
     const button = page.getByTestId("show-threat-btn");
     await button.waitFor({ timeout: 20000 });
     const onScreen = await page.evaluate(() =>
-      (document.body.innerText.match(/FEN:\s*(\S+)/) || [])[1] ?? "");
+      (document.querySelector(".bottombar-fen")?.title ?? "").split(" ")[0]);
     if (!onScreen.startsWith(fen.split(" ")[0])) {
       throw new Error(
         `The position did not load: asked for ${fen.split(" ")[0]}, board shows ` +
@@ -2036,7 +2037,7 @@ async function assertTheFenBoxRefusesImpossiblePositions(page) {
   }
 
   await page.getByRole("button", { name: "Start new game" }).click();
-  await page.waitForTimeout(300);
+  await page.getByTestId("new-game-tab-setup").click();
 
   for (const [name, fen] of ILLEGAL_POSITIONS) {
     await fenBox.fill(fen);
@@ -5629,7 +5630,7 @@ async function assertBottomNewGameMenuResetsDraft(page) {
   await page.locator(".new-game-menu").getByRole("button", { name: "Close" }).click();
   await page.locator(".new-game-menu").waitFor({ state: "detached", timeout: 5000 });
 
-  await page.locator(".game-controls").getByRole("button", { name: "New Game" }).click();
+  await page.getByRole("button", { name: "Start new game" }).click();
   await page.locator(".new-game-menu").waitFor({ timeout: 5000 });
 
   const selectedMode = await page.locator(".new-game-selection strong").textContent();
@@ -5717,6 +5718,7 @@ async function assertDisabledControlsLookInactive(page) {
   });
   await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
 
+  await openShare(page);
   const bottomExportStyle = await page.evaluate(() => {
     const button = document.querySelector('[data-testid="download-pgn-btn"]');
     if (!button) return null;
@@ -8530,6 +8532,7 @@ async function assertPgnTreeVariationExport(page) {
   await page.locator('.hitbox[data-file="2"][data-rank="2"]').click();
   await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
 
+  await openShare(page);
   await page.getByTestId("copy-pgn-btn").click();
   await page.getByTestId("copy-pgn-btn").getByText("Copied").waitFor({ timeout: 5000 });
 
@@ -8558,6 +8561,7 @@ async function assertCurrentPgnDownload(page) {
   });
   await page.waitForSelector(".xiangqi-board", { timeout: 30000 });
 
+  await openShare(page);
   const downloadButton = page.getByTestId("download-pgn-btn");
   if (!(await downloadButton.isDisabled())) {
     throw new Error("Current-line PGN download should be disabled before any move.");
@@ -8567,6 +8571,7 @@ async function assertCurrentPgnDownload(page) {
   await page.getByTestId('new-game-tab-import').click(); await page.getByTestId("uci-line-input").fill('[Variant "Xiangqi"]\n1. b2e2 h9g7');
   await page.getByTestId("import-uci-line-btn").click();
   await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
+  await openShare(page);
 
   if (await downloadButton.isDisabled()) {
     throw new Error("Current-line PGN download stayed disabled after importing moves.");
@@ -8642,6 +8647,7 @@ async function assertMainExportFailureFeedback(page) {
     }
   };
 
+  await openShare(page);
   await page.getByTestId("copy-pgn-btn").click();
   await assertFailedButton("copy-pgn-btn", "Copy Failed", "Could not copy", "gc-btn-warning");
 
@@ -8649,7 +8655,7 @@ async function assertMainExportFailureFeedback(page) {
   await assertFailedButton("copy-share-link-btn", "Copy Failed", "Could not copy", "gc-btn-warning");
 
   await page.getByTestId("copy-fen-btn").click();
-  await assertFailedButton("copy-fen-btn", "Failed", "Could not copy", "bottombar-fen-copy-warning");
+  await assertFailedButton("copy-fen-btn", "Failed", "Could not copy", "gc-btn-warning");
 
   await page.getByTestId("download-pgn-btn").click();
   await assertFailedButton("download-pgn-btn", "Export Failed", "Could not export", "gc-btn-warning");
@@ -8679,6 +8685,7 @@ async function assertShareLinkRoundTrip(page) {
     });
   });
 
+  await openShare(page);
   const shareButton = page.getByTestId("copy-share-link-btn");
   if (!(await shareButton.isDisabled())) {
     throw new Error("Share link should be disabled before a line or custom root exists.");
@@ -8689,6 +8696,7 @@ async function assertShareLinkRoundTrip(page) {
   await page.getByTestId("import-uci-line-btn").click();
   await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
 
+  await openShare(page);
   if (await shareButton.isDisabled()) {
     throw new Error("Share link stayed disabled after importing a line.");
   }
@@ -8747,6 +8755,7 @@ async function assertShareTreeRoundTrip(page) {
   await page.locator('.hitbox[data-file="2"][data-rank="2"]').click();
   await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
 
+  await openShare(page);
   await page.getByTestId("copy-share-link-btn").click();
   await page.getByTestId("copy-share-link-btn").getByText("Copied").waitFor({ timeout: 5000 });
 
@@ -8803,6 +8812,7 @@ async function assertRootStudyTreeShareExportSave(page) {
     { timeout: 5000 }
   );
 
+  await openShare(page);
   const rootActionState = await page.evaluate(() => ({
     shareDisabled: Boolean(document.querySelector('[data-testid="copy-share-link-btn"]')?.disabled),
     copyPgnDisabled: Boolean(document.querySelector('[data-testid="copy-pgn-btn"]')?.disabled),
@@ -8822,6 +8832,7 @@ async function assertRootStudyTreeShareExportSave(page) {
     throw new Error(`Root study actions were not available while staying at Start: ${JSON.stringify(rootActionState)}`);
   }
 
+  await openShare(page);
   await page.getByTestId("copy-share-link-btn").click();
   await page.getByTestId("copy-share-link-btn").getByText("Copied").waitFor({ timeout: 5000 });
   await page.getByTestId("copy-pgn-btn").click();
@@ -8969,6 +8980,7 @@ async function assertOversizedShareTreeWarning(page) {
     { timeout: 5000 }
   );
 
+  await openShare(page);
   await page.getByTestId("copy-share-link-btn").click();
   await page.getByTestId("copy-share-link-btn").getByText("Copied").waitFor({ timeout: 5000 });
   await page.getByTestId("share-link-warning").getByText("Variations omitted").waitFor({ timeout: 5000 });

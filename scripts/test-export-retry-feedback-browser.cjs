@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const { openShare } = require('./share-menu.cjs');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
 (async () => {
@@ -39,6 +40,7 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
     await page.waitForFunction(() => / b - - 1 1$/.test(document.querySelector('.bottombar-fen')?.title || ''));
     const original = await page.evaluate(() => ({ fen: document.querySelector('.bottombar-fen').title, library: localStorage.getItem('xiangqi:library:v1') }));
     await page.keyboard.press('e'); await page.getByTestId('copy-engine-pv-0').waitFor();
+    await openShare(page);
     // Freeze the two-second success badges so this tests the state transitions,
     // independently of machine speed. DOM activation avoids paused-frame actionability.
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));

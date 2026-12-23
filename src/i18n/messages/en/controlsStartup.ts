@@ -9,11 +9,6 @@ export const controlsStartup = {
     'bar.saveTitle': 'Save current game or custom position to library',
     'bar.saveWithoutReviewTitle': 'Save current game or custom position to library. The review covers a different line, so the moves are saved without it.',
     'bar.saveFailedTitle': 'Could not save to local storage',
-    'bar.copyPgnFailedTitle': 'Could not copy PGN to clipboard',
-    'bar.exportPgnTitle': 'Download current line as a PGN file',
-    'bar.exportPgnFailedTitle': 'Could not export PGN file',
-    'bar.copyLinkTitle': 'Copy a link to this position',
-    'bar.copyLinkFailedTitle': 'Could not copy share link',
     'bar.playFromHereTitle': 'Keep this position and play on against the engine as {side}',
     'bar.playFromHereLabel': 'Play from here against the engine as {side}',
     'bar.hintTitle': 'Ask the engine what it would play for you (H)',
@@ -30,12 +25,7 @@ export const controlsStartup = {
     'bar.check': 'CHECK',
     'bar.engineNotStarted': 'Engine not started',
     'bar.playMode': 'Play mode',
-    'bar.copyFen': 'Copy current FEN',
-    'bar.fenCopied': 'FEN copied',
-    'bar.fenCopyFailed': 'FEN copy failed',
-    'bar.fenCopyFailedTitle': 'Could not copy FEN',
     'bar.failed': 'Failed',
-    'bar.copy': 'Copy',
 } as const;
 
 registerEnglish(controlsStartup);

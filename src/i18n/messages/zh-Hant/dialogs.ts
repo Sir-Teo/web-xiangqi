@@ -284,4 +284,6 @@ export const dialogs: AreaTranslation<typeof source> = {
     'dlg.pieceStyleName.letters': '字母',
     'dlg.pieceStyle.both': '顯示漢字，角上附有著法記錄所用的字母。',
     'guide.letters': '字母棋子',
+    'dlg.mobileMenu.game': '棋局',
+    'dlg.mobileMenu.view': '顯示',
 };

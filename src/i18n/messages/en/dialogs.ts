@@ -285,6 +285,8 @@ export const dialogs = {
     'dlg.pieceStyleName.letters': 'Letters',
     'dlg.pieceStyle.both': 'The characters, with the move list’s letter in a corner.',
     'guide.letters': 'Letter pieces',
+    'dlg.mobileMenu.game': 'Game',
+    'dlg.mobileMenu.view': 'View',
 } as const;
 
 registerEnglish(dialogs);

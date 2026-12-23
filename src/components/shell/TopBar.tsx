@@ -1,5 +1,7 @@
-import type { Dispatch, ReactNode, SetStateAction } from 'react';
-import { IconPawn, IconFlip, IconArrow, IconRefresh, IconLibrary, IconSearch, IconSettings } from '../icons';
+import { useCallback, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
+import type { ShareActions } from './ShareMenu';
+import { LazyShareMenu } from '../LazyComponents';
+import { IconPawn, IconFlip, IconArrow, IconRefresh, IconLibrary, IconSearch, IconSettings, IconLink, IconCheck, IconX } from '../icons';
 import { commandPaletteShortcutLabel, COMMAND_PALETTE_ARIA_KEYSHORTCUTS } from '../../utils/commandPalette';
 import type { WorkspaceMode } from '../../utils/appUiTypes';
 import type { EngineNotice } from '../../utils/appUiTypes';
@@ -31,6 +33,7 @@ export interface TopBarProps {
   toggleNewGameMenu: () => void;
   showNewGameMenu: boolean;
   openLibraryPanel: () => void;
+  share: ShareActions;
   setShowCommandPalette: (open: boolean) => void;
   toggleSettings: () => void;
   showSettings: boolean;
@@ -60,12 +63,20 @@ export function TopBar({
   toggleNewGameMenu,
   showNewGameMenu,
   openLibraryPanel,
+  share,
   setShowCommandPalette,
   toggleSettings,
   showSettings,
   setTopPanelOpen,
 }: TopBarProps) {
   const { t } = useI18n();
+  const [shareOpen, setShareOpen] = useState(false);
+  const shareButtonRef = useRef<HTMLButtonElement>(null);
+  const closeShare = useCallback(() => setShareOpen(false), []);
+  // A copy run from the keyboard or the command list is confirmed here, as the menu is closed.
+  const shareFailed = share.exportFailureKey !== null && /^(copy-(pgn|share|fen)|download-pgn)$/.test(share.exportFailureKey);
+  const shareDone = !shareFailed && (share.copiedToast || share.copiedShareToast || share.copiedFenToast);
+  const shareLabel = shareFailed ? t('bar.failed') : shareDone ? t('game.copied') : t('top.share');
   return (
     <>
       {/* Top bar */}
@@ -195,6 +206,28 @@ export function TopBar({
                 <IconLibrary />
                 <span className="btn-label-desktop">{t('top.library')}</span>
               </button>
+              {!isMobile && <div className="share-control" onKeyDown={event => {
+                if (event.key !== 'Escape' || !shareOpen) return;
+                event.preventDefault(); event.stopPropagation();
+                closeShare();
+                shareButtonRef.current?.focus();
+              }}>
+                <button
+                  ref={shareButtonRef}
+                  type="button"
+                  className="top-action-btn"
+                  onClick={() => setShareOpen(open => !open)}
+                  title={t('top.shareTitle')}
+                  aria-label={shareLabel}
+                  aria-expanded={shareOpen}
+                  aria-controls="share-menu"
+                  data-testid="share-btn"
+                >
+                  {shareFailed ? <IconX /> : shareDone ? <IconCheck /> : <IconLink />}
+                  <span className="btn-label-desktop">{shareLabel}</span>
+                </button>
+                {shareOpen && <LazyShareMenu share={share} onClose={closeShare} />}
+              </div>}
               {/* Visible palette entry: touch keyboards have no Cmd+K. */}
               <button
                 type="button"

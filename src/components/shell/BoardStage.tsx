@@ -1,4 +1,4 @@
-import type { EngineNotice, ExportFailureKey, MistakeDrillState, ShareLinkNotice, WorkspaceMode } from '../../utils/appUiTypes';
+import type { EngineNotice, MistakeDrillState, ShareLinkNotice, WorkspaceMode } from '../../utils/appUiTypes';
 import type { AiStrength } from '../../utils/aiOpponent';
 import type { PieceCode } from '../../utils/material';
 import type { GameMode } from '../../utils/gameModes';
@@ -25,6 +25,7 @@ import type { MessageKey } from '../../i18n/core';
 import { formatRepetitionHeadline, formatRepetitionRule } from '../../utils/repetition';
 import { CLOUD_BOOK_SITE_NAME } from '../../utils/cloudBook';
 import { formatCaptureFreeHeadline, formatCaptureFreeRule } from '../../utils/captureFreeRule';
+import type { ShareActions } from './ShareMenu';
 import { openingName, type OpeningEntry } from '../../utils/openings';
 import type { GameResult, MoveRecord } from '../../hooks/useXiangqi';
 import type { MaterialSummary } from '../../utils/material';
@@ -33,7 +34,6 @@ import type { CloudRuleState } from '../../utils/cloudRule';
 import type { CaptureFreeReport } from '../../utils/captureFreeRule';
 import { useI18n } from '../../i18n/react';
 import { lazy, Suspense, useEffect, useMemo } from 'react';
-import type { BoardImageRequest } from '../../utils/boardImageCommand';
 
 // The menu's picture items, out of the startup bundle; phones fetch them once the board is up.
 const loadMenuItems = () => import('./MobileBoardMenuItems');
@@ -85,27 +85,14 @@ export interface BoardStageProps {
   canTakeBack: boolean;
   runHint: () => void;
   canHint: boolean;
-  showMobilePgnAction: boolean;
-  copiedToast: boolean;
-  exportFailureKey: ExportFailureKey | null;
-  handleCopyPgn: () => Promise<void>;
-  canExportCurrentLine: boolean;
+  share: ShareActions & { showMobilePgnAction: boolean; showMobileShareAction: boolean };
   savedToast: boolean;
   saveFailedToast: boolean;
   handleSaveGame: () => Promise<void>;
   canSaveCurrentPosition: boolean;
   savingWouldDropTheReview: boolean;
   recoveryDraftControl: ReactNode | null;
-  downloadedPgnToast: boolean;
-  handleDownloadPgn: () => void;
-  showMobileShareAction: boolean;
-  copiedShareToast: boolean;
-  handleCopyShareLink: () => Promise<void>;
-  canShareCurrentPosition: boolean;
-  copiedFenToast: boolean;
-  handleCopyFen: () => Promise<void>;
   /** The board as shown, for a PNG saved or copied from the menu. */
-  boardImage: BoardImageRequest;
   showArrows: boolean;
   setShowArrows: Dispatch<SetStateAction<boolean>>;
   setOrientation: Dispatch<SetStateAction<BoardOrientation>>;
@@ -230,26 +217,13 @@ export function BoardStage({
   canTakeBack,
   runHint,
   canHint,
-  showMobilePgnAction,
-  copiedToast,
-  exportFailureKey,
-  handleCopyPgn,
-  canExportCurrentLine,
+  share,
   savedToast,
   saveFailedToast,
   handleSaveGame,
   canSaveCurrentPosition,
   savingWouldDropTheReview,
   recoveryDraftControl,
-  downloadedPgnToast,
-  handleDownloadPgn,
-  showMobileShareAction,
-  copiedShareToast,
-  handleCopyShareLink,
-  canShareCurrentPosition,
-  copiedFenToast,
-  handleCopyFen,
-  boardImage,
   showArrows,
   setShowArrows,
   setOrientation,
@@ -445,15 +419,11 @@ export function BoardStage({
                 paused={paused} engineEnabled={engineEnabled} canPlayFromHere={canPlayFromHere}
                 setShowMobileBoardActionMenu={setShowMobileBoardActionMenu} playFromHere={playFromHere} sideToMove={sideToMove}
                 aiPlayActive={aiPlayActive} handleTakeBack={handleTakeBack} canTakeBack={canTakeBack} runHint={runHint}
-                canHint={canHint} showMobilePgnAction={showMobilePgnAction} copiedToast={copiedToast}
-                exportFailureKey={exportFailureKey} handleCopyPgn={handleCopyPgn} canExportCurrentLine={canExportCurrentLine}
+                canHint={canHint} share={share}
                 savedToast={savedToast} saveFailedToast={saveFailedToast} handleSaveGame={handleSaveGame}
                 canSaveCurrentPosition={canSaveCurrentPosition} savingWouldDropTheReview={savingWouldDropTheReview}
-                recoveryDraftControl={recoveryDraftControl} downloadedPgnToast={downloadedPgnToast}
-                handleDownloadPgn={handleDownloadPgn} showMobileShareAction={showMobileShareAction}
-                copiedShareToast={copiedShareToast} handleCopyShareLink={handleCopyShareLink}
-                canShareCurrentPosition={canShareCurrentPosition} copiedFenToast={copiedFenToast} handleCopyFen={handleCopyFen}
-                boardImage={boardImage} showArrows={showArrows} setShowArrows={setShowArrows} setOrientation={setOrientation}
+                recoveryDraftControl={recoveryDraftControl}
+                 showArrows={showArrows} setShowArrows={setShowArrows} setOrientation={setOrientation}
                 setShowCommandPalette={setShowCommandPalette} mobileMoreActionsButtonRef={mobileMoreActionsButtonRef}
                 toggleSettings={toggleSettings} showSettings={showSettings} />
             </BoardActionMenu>

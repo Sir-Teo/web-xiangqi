@@ -80,7 +80,7 @@ const command = async (page, label) => {
         await page.waitForFunction(() => window.__enginePosition === 'position fen rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR b - - 37 42 moves a9a8 a0a1 a8a9 a1a0 h7h0');
         for (const size of [16, 32]) {
           await page.evaluate(size => { document.documentElement.style.fontSize = size + 'px'; }, size);
-          await page.locator(width < 900 ? '.mobile-board-nav' : '.bottombar-fen').scrollIntoViewIfNeeded();
+          await page.locator(width < 900 ? '.mobile-board-nav' : '.bottom').scrollIntoViewIfNeeded();
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
           await page.screenshot({ path: `/tmp/xiangqi-halfmove-clock-${browserType.name()}-${width}-${size}.png` });
         }

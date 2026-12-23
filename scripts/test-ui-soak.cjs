@@ -57,7 +57,7 @@ async function waitForHttp(url, timeoutMs) {
 /** Runs in the page. Returns the names of broken invariants, or an empty list. */
 function checkInvariants() {
   const out = [];
-  const fenText = (document.body.innerText.match(/FEN: ([^\n]+)/) || [])[1] || "";
+  const fenText = document.querySelector('.bottombar-fen')?.title || "";
   if (fenText) {
     const rows = fenText.trim().split(" ")[0].split("/");
     if (rows.length !== 10) out.push(`fen has ${rows.length} ranks`);

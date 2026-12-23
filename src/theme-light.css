@@ -129,7 +129,7 @@
 
 /* Pale text that only worked on black. */
 :root[data-theme="light"] :is(
-  .gc-btn-warning, .chip-btn-warning, .pv-action-btn-warning, .bottombar-fen-copy-warning,
+  .gc-btn-warning, .chip-btn-warning, .pv-action-btn-warning,
   .mobile-action-btn-warn, .mobile-action-menu-btn-warn, .mtree-var-delete:focus-visible,
   .lib-result--red, .lib-review-pill-blunder, .undo-toast-failed, .board-editor-problem, .board-editor-fen-notice,
   .chip-btn-danger, .lib-action-error, .new-game-fen-input-error, .threat-card .pv-line-rank

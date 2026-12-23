@@ -914,7 +914,6 @@ body.resizing * {
 }
 
 /* Controls flush against the viewport edge get an inset ring, which the window would otherwise clip. */
-.app-shell .bottombar-fen-copy:focus-visible,
 .app-shell .mobile-tab-bar-btn:focus-visible {
   /* .app-shell matches the global ring rule's specificity; without it this never applies. */
   outline-offset: -2px;
@@ -3993,60 +3992,7 @@ summary:active {
   padding: 2px 8px;
 }
 
-.bottombar-fen-group {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  min-width: 0;
-  max-width: 62%;
-  margin-left: auto;
-}
-
-.bottombar-fen {
-  color: var(--text-tertiary);
-  font-size: 0.66rem;
-  font-family: var(--font-mono);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
-}
-
-.bottombar-fen-copy {
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text-secondary);
-  min-height: 1.65rem;
-  padding: 0 0.5rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  flex-shrink: 0;
-  font-size: 0.68rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .bottombar-fen-copy:hover {
-  color: var(--text-primary);
-  border-color: var(--border-strong);
-  background: rgba(255, 255, 255, 0.07);
-  }
-}
-
-.bottombar-fen-copy-warning {
-  border-color: rgba(239, 68, 68, 0.42);
-  background: rgba(239, 68, 68, 0.14);
-  color: #f87171;
-}
-
-.bottombar-fen-copy svg {
-  width: 0.86rem;
-  height: 0.86rem;
-}
+.share-control { position: relative; }
 
 .top-action-btn {
   min-height: unset;
@@ -4073,20 +4019,6 @@ summary:active {
     padding-bottom: 0.15rem;
   }
 
-  .bottombar-fen-group {
-    margin-left: 0;
-    max-width: 100%;
-    width: 100%;
-    justify-content: center;
-  }
-
-  .bottombar-fen {
-    flex: 1;
-  }
-
-  .bottombar-fen-copy {
-    padding: 0 0.45rem;
-  }
 }
 
 /* === Mobile two-view layout (board / analysis) === */
@@ -4337,7 +4269,6 @@ summary:active {
   z-index: 35;
   width: min(286px, calc(100% - var(--mobile-stage-pad-left, 14px)));
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
   /* Stay within the grid area below the header as enlarged labels grow. */
   max-height: max(62px, calc(100% - 12px));
   overflow-y: auto;
@@ -4353,8 +4284,28 @@ summary:active {
   backdrop-filter: blur(20px);
 }
 
-/* When two columns leave an odd action, let the last item fill the row. */
-.mobile-board-action-menu > :nth-child(odd):last-child {
+.mobile-menu-group {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+  gap: 6px;
+}
+
+.mobile-menu-group + .mobile-menu-group {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.mobile-menu-heading {
+  grid-column: 1 / -1;
+  padding: 0 2px;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+/* When two columns leave an odd action, let the last item fill the row. The heading is the first child. */
+.mobile-menu-group > :nth-child(even):last-child {
   grid-column: 1 / -1;
 }
 
@@ -7104,10 +7055,6 @@ summary:active {
 @media (pointer: coarse) {
   .analysis-tab-btn,
   .panel.bottom .gc-btn,
-  .bottombar-fen-copy {
-    min-height: 36px;
-  }
-
   .wc-btn {
     min-width: 36px;
     min-height: 36px;
@@ -7689,18 +7636,10 @@ summary:active {
     padding-right: 0.85rem;
   }
 
-  .bottombar-fen-group {
-    max-width: 11rem;
-  }
 }
 
-/* Empty game: hide the disabled save/copy/export/link commands; other disabled buttons still show. */
-.game-controls[data-empty-game] > :is(
-  [data-testid="save-game-btn"],
-  [data-testid="copy-pgn-btn"],
-  [data-testid="download-pgn-btn"],
-  [data-testid="copy-share-link-btn"]
-):disabled {
+/* Empty game: hide the disabled save command; other disabled buttons still show. */
+.game-controls[data-empty-game] > [data-testid="save-game-btn"]:disabled {
   display: none;
 }
 

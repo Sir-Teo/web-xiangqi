@@ -284,4 +284,6 @@ export const dialogs: AreaTranslation<typeof source> = {
     'dlg.pieceStyleName.letters': 'Chữ cái',
     'dlg.pieceStyle.both': 'Chữ Hán, kèm chữ cái dùng trong biên bản ở góc.',
     'guide.letters': 'Quân chữ cái',
+    'dlg.mobileMenu.game': 'Ván cờ',
+    'dlg.mobileMenu.view': 'Hiển thị',
 };

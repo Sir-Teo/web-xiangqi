@@ -23,6 +23,7 @@ const StudyAnalysis = lazy(() => loaders.studyAnalysis().then(module => ({ defau
 const Notes = lazy(() => loaders.studyNotes().then(module => ({ default: module.StudyNotes })));
 const GameDetails = lazy(() => loaders.gameDetails().then(module => ({ default: module.GameMetadataEditor })));
 const PositionResult = lazy(() => loaders.positionResult().then(module => ({ default: module.PositionResultEditor })));
+const Share = lazy(() => loaders.shareMenu().then(module => ({ default: module.ShareMenu })));
 const ActionMenu = lazy(() => loaders.actionMenu().then(module => ({ default: module.BoardActionMenu })));
 
 /** The stack's row stays in the layout; its notices load the first time one is raised. */
@@ -41,6 +42,10 @@ export function LazyGameOverModal(props: ComponentProps<typeof GameOver>) {
 
 export function LazyStudyPracticeDialog(props: ComponentProps<typeof Practice>) {
   return <LazyPanelBoundary><Suspense fallback={null}><Practice {...props} /></Suspense></LazyPanelBoundary>;
+}
+
+export function LazyShareMenu(props: ComponentProps<typeof Share>) {
+  return <LazyPanelBoundary><Suspense fallback={null}><Share {...props} /></Suspense></LazyPanelBoundary>;
 }
 
 export function LazyBoardActionMenu(props: ComponentProps<typeof ActionMenu>) {

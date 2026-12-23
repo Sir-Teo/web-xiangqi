@@ -1421,14 +1421,14 @@ function App() {
   const { report: libraryPositionReport, status: loadedLibraryExplorerStatus, skipped: libraryExplorerSkipped, retry: retryLibraryExplorer } =
     useLibraryExplorer(savedGames, board, sideToMove, !libraryLoading && !bookHelpHidden && graphVisible && leftPanelTab === 'graph');
   const libraryExplorerStatus = libraryLoading ? 'loading' : loadedLibraryExplorerStatus;
-  const { copiedToast, copiedFenToast, copiedRecordToast, copiedShareToast, downloadedPgnToast, copiedPvIndex,
-    exportFailureKey, showMobilePgnAction, showMobileShareAction, handleCopyPgn, handleDownloadPgn,
-    handleCopyShareLink, handleCopyFen, handleCopyRecord, handleCopyPvLine } = useExportActions({
+  const exportActions = useExportActions({
     t, notationStyle, gameMode, setShareLinkNotice, moveHistory, currentMoveIndex, rootNodeId, gameMetadata,
     treeNodes, moveStructure, activeLineNodeIds, currentFen, rootFen, gameResult, currentLineMoves, hasMoveTreeMoves,
     hasStudyBranches, hasAnnotatedStudyMoves, shareNoticePositionKey, rootComment, rootResult, mainLinePinned,
     hasGameMetadata, canShareCurrentPosition, canExportCurrentLine, exportOpeningName
   });
+  const { copiedRecordToast, copiedPvIndex, exportFailureKey, handleCopyPgn, handleDownloadPgn,
+    handleCopyShareLink, handleCopyFen, handleCopyRecord, handleCopyPvLine } = exportActions;
   const [savedToast, setSavedToast] = useState(false);
   const [saveFailedToast, setSaveFailedToast] = useState(false);
   const savedToastTimerRef = useRef<number | null>(null);
@@ -1465,6 +1465,7 @@ function App() {
     lastMove: lastMoveFrom && lastMoveTo ? { from: lastMoveFrom, to: lastMoveTo } : null, lastMoveColor: lastMoveArrowColor,
     notice: showImportNotice,
   }), [currentFen, orientation, pieceStyle, notationStyle, lastMoveFrom, lastMoveTo, lastMoveArrowColor, showImportNotice]);
+  const share = { ...exportActions, canShareCurrentPosition, canExportCurrentLine, currentFen, boardImage };
   const fenErrorTimerRef = useRef<number | null>(null);
   const directImportGenerationRef = useRef(0);
   const directImportControllerRef = useRef<AbortController | null>(null);
@@ -2065,6 +2066,7 @@ function App() {
         toggleNewGameMenu={toggleNewGameMenu}
         showNewGameMenu={showNewGameMenu}
         openLibraryPanel={openLibraryPanel}
+        share={share}
         setShowCommandPalette={setShowCommandPalette}
         toggleSettings={toggleSettings}
         showSettings={showSettings}
@@ -2282,26 +2284,13 @@ function App() {
           canTakeBack={canTakeBack}
           runHint={runHint}
           canHint={canHint}
-          showMobilePgnAction={showMobilePgnAction}
-          copiedToast={copiedToast}
-          exportFailureKey={exportFailureKey}
-          handleCopyPgn={handleCopyPgn}
-          canExportCurrentLine={canExportCurrentLine}
+          share={share}
           savedToast={savedToast}
           saveFailedToast={saveFailedToast}
           handleSaveGame={handleSaveGame}
           canSaveCurrentPosition={canSaveCurrentPosition}
           savingWouldDropTheReview={savingWouldDropTheReview}
           recoveryDraftControl={recoveryDraftControl}
-          downloadedPgnToast={downloadedPgnToast}
-          handleDownloadPgn={handleDownloadPgn}
-          showMobileShareAction={showMobileShareAction}
-          copiedShareToast={copiedShareToast}
-          handleCopyShareLink={handleCopyShareLink}
-          canShareCurrentPosition={canShareCurrentPosition}
-          copiedFenToast={copiedFenToast}
-          handleCopyFen={handleCopyFen}
-          boardImage={boardImage}
           showArrows={showArrows}
           setShowArrows={setShowArrows}
           setOrientation={setOrientation}
@@ -2598,21 +2587,11 @@ function App() {
         isSearching={isSearching}
         isSearchQueued={isSearchQueued}
         canExportCurrentLine={canExportCurrentLine}
-        toggleNewGameMenu={toggleNewGameMenu}
-        showNewGameMenu={showNewGameMenu}
         saveFailedToast={saveFailedToast}
         handleSaveGame={handleSaveGame}
         canSaveCurrentPosition={canSaveCurrentPosition}
         savingWouldDropTheReview={savingWouldDropTheReview}
         savedToast={savedToast}
-        exportFailureKey={exportFailureKey}
-        handleCopyPgn={handleCopyPgn}
-        copiedToast={copiedToast}
-        handleDownloadPgn={handleDownloadPgn}
-        downloadedPgnToast={downloadedPgnToast}
-        handleCopyShareLink={handleCopyShareLink}
-        canShareCurrentPosition={canShareCurrentPosition}
-        copiedShareToast={copiedShareToast}
         canPlayFromHere={canPlayFromHere}
         playFromHere={playFromHere}
         sideToMove={sideToMove}
@@ -2663,8 +2642,6 @@ function App() {
         hintText={hintText}
         workspaceMode={workspaceMode}
         currentFen={currentFen}
-        handleCopyFen={handleCopyFen}
-        copiedFenToast={copiedFenToast}
       />
 
       <MobileTabBar

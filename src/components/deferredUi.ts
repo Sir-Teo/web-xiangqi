@@ -5,6 +5,7 @@ export const deferredUiLoaders = {
   notices: () => import('./shell/NoticeStack'),
   gameOver: () => import('./GameOverModal'),
   practice: () => import('./StudyPracticeDialog'),
+  shareMenu: () => import('./shell/ShareMenu'),
   actionMenu: () => import('./BoardActionMenu'),
   guide: () => import('./BeginnerGuide'),
   mainLine: () => import('./Controls/StudyMainLineControls'),

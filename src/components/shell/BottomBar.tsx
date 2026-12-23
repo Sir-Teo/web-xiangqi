@@ -1,12 +1,11 @@
 import type { Dispatch, SetStateAction } from 'react';
-import { IconRefresh, IconX, IconCheck, IconSave, IconDownload, IconLink, IconPlay, IconSpark, IconSkipBack, IconBot, IconCopy } from '../icons';
+import { IconX, IconCheck, IconSave, IconPlay, IconSpark, IconSkipBack, IconBot } from '../icons';
 import { formatReviewProgressDetail } from '../../utils/review';
 import { DeferredBottomReviewSummary } from '../DeferredAnalysisPanels';
 import { WatchControls } from '../Controls/WatchControls';
 import type { ReviewStatus } from '../../hooks/useGameReview';
 import type { ReviewSummary } from '../../utils/review';
 import { openingName, type OpeningEntry } from '../../utils/openings';
-import type { ExportFailureKey } from '../../utils/appUiTypes';
 import type { Side } from '../../utils/xiangqi';
 import type { MoveRecord } from '../../hooks/useXiangqi';
 import type { GameMode } from '../../utils/gameModes';
@@ -22,21 +21,11 @@ export interface BottomBarProps {
   isSearching: boolean;
   isSearchQueued: boolean;
   canExportCurrentLine: boolean;
-  toggleNewGameMenu: () => void;
-  showNewGameMenu: boolean;
   saveFailedToast: boolean;
   handleSaveGame: () => Promise<void>;
   canSaveCurrentPosition: boolean;
   savingWouldDropTheReview: boolean;
   savedToast: boolean;
-  exportFailureKey: ExportFailureKey | null;
-  handleCopyPgn: () => Promise<void>;
-  copiedToast: boolean;
-  handleDownloadPgn: () => void;
-  downloadedPgnToast: boolean;
-  handleCopyShareLink: () => Promise<void>;
-  canShareCurrentPosition: boolean;
-  copiedShareToast: boolean;
   canPlayFromHere: boolean;
   playFromHere: () => void;
   sideToMove: Side;
@@ -88,8 +77,6 @@ export interface BottomBarProps {
   hintText: string | null;
   workspaceMode: WorkspaceMode;
   currentFen: string;
-  handleCopyFen: () => Promise<void>;
-  copiedFenToast: boolean;
 }
 
 export function BottomBar({
@@ -99,21 +86,11 @@ export function BottomBar({
   isSearching,
   isSearchQueued,
   canExportCurrentLine,
-  toggleNewGameMenu,
-  showNewGameMenu,
   saveFailedToast,
   handleSaveGame,
   canSaveCurrentPosition,
   savingWouldDropTheReview,
   savedToast,
-  exportFailureKey,
-  handleCopyPgn,
-  copiedToast,
-  handleDownloadPgn,
-  downloadedPgnToast,
-  handleCopyShareLink,
-  canShareCurrentPosition,
-  copiedShareToast,
   canPlayFromHere,
   playFromHere,
   sideToMove,
@@ -164,8 +141,6 @@ export function BottomBar({
   hintText,
   workspaceMode,
   currentFen,
-  handleCopyFen,
-  copiedFenToast,
 }: BottomBarProps) {
   const { t, locale } = useI18n();
   return (
@@ -188,16 +163,6 @@ export function BottomBar({
           <div className="panel-content bottom-main">
             <div className="game-controls" data-empty-game={canExportCurrentLine ? undefined : ''}>
               <button
-                className="gc-btn"
-                type="button"
-                onClick={toggleNewGameMenu}
-                aria-haspopup="dialog"
-                aria-expanded={showNewGameMenu}
-                aria-controls="new-game-menu-dialog"
-              >
-                <IconRefresh /> {t('game.newGame')}
-              </button>
-              <button
                 className={`gc-btn ${saveFailedToast ? 'gc-btn-warning' : ''}`}
                 onClick={handleSaveGame}
                 disabled={!canSaveCurrentPosition}
@@ -209,36 +174,6 @@ export function BottomBar({
                 data-testid="save-game-btn"
               >
                 {saveFailedToast ? <><IconX /> {t('game.saveFailed')}</> : savedToast ? <><IconCheck /> {t('game.saved')}</> : <><IconSave /> {t('game.save')}</>}
-              </button>
-              <button
-                className={`gc-btn ${exportFailureKey === 'copy-pgn' ? 'gc-btn-warning' : ''}`}
-                onClick={handleCopyPgn}
-                disabled={!canExportCurrentLine}
-                title={exportFailureKey === 'copy-pgn' ? t('bar.copyPgnFailedTitle') : t('game.copyPgnLabel')}
-                aria-label={exportFailureKey === 'copy-pgn' ? t('game.pgnCopyFailed') : copiedToast ? t('game.pgnCopied') : t('game.copyPgnLabel')}
-                data-testid="copy-pgn-btn"
-              >
-                {exportFailureKey === 'copy-pgn' ? <><IconX /> {t('game.copyFailed')}</> : copiedToast ? <><IconCheck /> {t('game.copied')}</> : t('game.copyPgn')}
-              </button>
-              <button
-                className={`gc-btn ${exportFailureKey === 'download-pgn' ? 'gc-btn-warning' : ''}`}
-                onClick={handleDownloadPgn}
-                disabled={!canExportCurrentLine}
-                title={exportFailureKey === 'download-pgn' ? t('bar.exportPgnFailedTitle') : t('bar.exportPgnTitle')}
-                aria-label={exportFailureKey === 'download-pgn' ? t('game.pgnExportFailed') : downloadedPgnToast ? t('game.pgnExported') : t('game.exportPgn')}
-                data-testid="download-pgn-btn"
-              >
-                {exportFailureKey === 'download-pgn' ? <><IconX /> {t('game.exportFailed')}</> : downloadedPgnToast ? <><IconCheck /> {t('game.exported')}</> : <><IconDownload /> {t('game.exportPgn')}</>}
-              </button>
-              <button
-                className={`gc-btn ${exportFailureKey === 'copy-share' ? 'gc-btn-warning' : ''}`}
-                onClick={handleCopyShareLink}
-                disabled={!canShareCurrentPosition}
-                title={exportFailureKey === 'copy-share' ? t('bar.copyLinkFailedTitle') : t('bar.copyLinkTitle')}
-                aria-label={exportFailureKey === 'copy-share' ? t('game.linkCopyFailed') : copiedShareToast ? t('game.linkCopied') : t('game.copyLinkLabel')}
-                data-testid="copy-share-link-btn"
-              >
-                {exportFailureKey === 'copy-share' ? <><IconX /> {t('game.copyFailed')}</> : copiedShareToast ? <><IconCheck /> {t('game.copied')}</> : <><IconLink /> {t('game.copyLink')}</>}
               </button>
               {/* Next to Review Game: the review finds the mistake, this replays the position.
                  Analysis workspace only. */}
@@ -368,19 +303,8 @@ export function BottomBar({
                 {inCheck ? <span className="check-badge">{t('bar.check')}</span> : null}
               </div>
             )}
-            <div className="bottombar-fen-group">
-              <div className="bottombar-fen" title={currentFen}>FEN: {currentFen}</div>
-              <button
-                type="button"
-                className={`bottombar-fen-copy ${exportFailureKey === 'copy-fen' ? 'bottombar-fen-copy-warning' : ''}`}
-                onClick={handleCopyFen}
-                aria-label={exportFailureKey === 'copy-fen' ? t('bar.fenCopyFailed') : copiedFenToast ? t('bar.fenCopied') : t('bar.copyFen')}
-                title={exportFailureKey === 'copy-fen' ? t('bar.fenCopyFailedTitle') : t('bar.copyFen')}
-                data-testid="copy-fen-btn"
-              >
-                {exportFailureKey === 'copy-fen' ? <><IconX /> {t('bar.failed')}</> : copiedFenToast ? <><IconCheck /> {t('game.copied')}</> : <><IconCopy /> {t('bar.copy')}</>}
-              </button>
-            </div>
+            {/* For checks only: readers get the position code from Share. */}
+            <span className="bottombar-fen" title={currentFen} hidden />
           </div>
         </div>
       </section>

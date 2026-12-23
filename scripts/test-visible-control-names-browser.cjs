@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const { openShare } = require('./share-menu.cjs');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
 async function command(page, name) {
@@ -44,15 +45,18 @@ async function command(page, name) {
           await page.getByTestId('mobile-analysis-tab-moves').click();
           await page.getByRole('button', { name: /Black to move.*Return to board/ }).waitFor();
         } else {
+          await openShare(page);
           const share = page.getByRole('button', { name: 'Copy link to this position', exact: true });
           await share.waitFor(); assert.equal(await share.isEnabled(), true);
         }
         await command(page, 'Library');
+        await page.getByRole('button', { name: /^More/ }).first().click();
         const file = page.getByRole('button', { name: 'Download PGN file for Voice study', exact: true });
         const [download] = await Promise.all([page.waitForEvent('download'), file.click()]);
         assert.match(download.suggestedFilename(), /\.pgn$/);
         await page.getByRole('button', { name: 'Saved PGN file for Voice study', exact: true }).waitFor();
         await command(page, 'Import a game record');
+        await page.getByTestId('new-game-tab-play').click();
         await page.getByRole('button', { name: /^Local board\s+Two players/ }).waitFor();
         console.log(`${browserType.name()} ${width}px: Commands, Analyze, opening names, Copy Link, File/Saved, position context and mode labels remain addressable through their visible words`);
       } catch (error) {
