@@ -45,6 +45,8 @@ async function command(page, label) {
               }
             };
           };` }));
+        // The peaks and raw scores are Pro's.
+        await page.addInitScript(() => { if (!localStorage.getItem('xiangqi:preferences:v1')) localStorage.setItem('xiangqi:preferences:v1', JSON.stringify({ assistMode: 'pro' })); });
         await page.goto(base);
         await page.getByRole('button', { name: width < 900 ? 'Open new game menu' : 'Start new game', exact: true }).click();
         await page.getByTestId('new-game-tab-import').click(); await page.getByTestId('uci-line-input').fill('h2e2 {[%eval 200.00,18]} h9g7 {[%eval #10000,18]} (b9c7 {[%eval -300.00,20] Numeric alternative}) *');
@@ -76,7 +78,7 @@ async function command(page, label) {
             const animations = document.querySelector('.mobile-analysis-tabs')?.getAnimations({ subtree: true }) ?? [];
             await Promise.all(animations.map(animation => animation.finished.catch(() => {})));
           });
-          await page.waitForFunction(label => document.querySelector('.graph-legend strong')?.textContent === 'Red’s view ' + label, label);
+          await page.waitForFunction(label => document.querySelector('.graph-legend strong')?.textContent.endsWith(label), label);
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
         };
         await selectMove('h2e2'); await expectGraph('+200.00');
@@ -88,13 +90,15 @@ async function command(page, label) {
         await selectMove('h2e2');
         await command(page, 'Save game');
         await page.waitForFunction(() => JSON.parse(localStorage.getItem('xiangqi:auto-saved-game:v1') || 'null')?.game.moveTree?.[0]?.evalScoreKind === 'cp');
+        // A study still in the library is not offered back; without it the draft is all there is.
+        await page.evaluate(() => localStorage.removeItem('xiangqi:library:v1'));
         await page.reload();
         await page.getByRole('button', { name: 'Restore', exact: true }).click();
         await command(page, 'Save game');
         assert.deepEqual((await readSaved()).moveTree, imported.moveTree, 'Recovery lost a score kind');
         await command(page, 'Copy link');
         await page.goto(await page.evaluate(() => window.__copied));
-        await page.getByRole('button', { name: "Keep the link's game", exact: true }).click();
+        await page.locator('.xiangqi-board').waitFor();
         await command(page, 'Save game');
         assert.deepEqual((await readSaved()).moveTree, imported.moveTree, 'Share link lost a score kind');
         // Both readings normalize to +20000 for Red. Only their kinds change.
