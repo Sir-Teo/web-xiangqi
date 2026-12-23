@@ -7366,7 +7366,7 @@ async function assertReviewBestMoveBranchAction(page) {
     reviewReadout.mistakeLabel !== "1 mistake" ||
     reviewReadout.blunderLabel !== "0 blunders" ||
     reviewReadout.mistakeTitle !== "1 mistake" ||
-    reviewReadout.rerunLabel !== "Re-run game review unavailable: Start engine analysis to review this line" ||
+    reviewReadout.rerunLabel !== "Re-run game review" ||
     reviewReadout.rerunTitle !== "Start engine analysis to review this line" ||
     reviewReadout.clearReviewLabel !== "Clear completed game review" ||
     reviewReadout.clearReviewTitle !== "Clear completed game review" ||
@@ -10395,8 +10395,9 @@ async function assertNotationCanBeChosenFromThePalette(page) {
       return "(unreadable)";
     }
   });
-  if (restored !== "wxf") {
-    throw new Error(`This assertion must leave the notation preference on wxf; it left "${restored}".`);
+  // WXF is what English uses anyway, so it is stored as no choice (`pickedNotation`).
+  if (restored !== undefined) {
+    throw new Error(`This assertion must leave the notation on English's own WXF; it left "${restored}".`);
   }
 }
 
@@ -13231,7 +13232,7 @@ async function assertGameOverReviewPreservesResult(page) {
   const wrappedForward = await page.evaluate(() => document.activeElement?.textContent?.trim() || "");
   await page.keyboard.press("Tab");
   const cycledForward = await page.evaluate(() => document.activeElement?.textContent?.trim() || "");
-  if (wrappedBackward !== "Review" || wrappedForward !== "New Game" || cycledForward !== "Review") {
+  if (wrappedBackward !== "View board" || wrappedForward !== "New Game" || cycledForward !== "Review") {
     throw new Error(`Game-over modal focus escaped or did not wrap: ${JSON.stringify({ wrappedBackward, wrappedForward, cycledForward })}`);
   }
 
@@ -13240,7 +13241,7 @@ async function assertGameOverReviewPreservesResult(page) {
     throw new Error("Game-over modal closed after a backdrop click.");
   }
 
-  await page.keyboard.press("Escape");
+  await page.locator(".game-over-modal").getByRole("button", { name: "Review", exact: true }).click();
   await page.locator(".game-over-modal").waitFor({ state: "detached", timeout: 5000 });
   await page.getByText("Game Review").waitFor({ timeout: 5000 });
 

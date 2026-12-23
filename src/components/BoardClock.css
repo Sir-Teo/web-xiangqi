@@ -8,7 +8,6 @@
   container-type: size;
   display: grid;
   grid-template-rows: auto auto auto;
-  row-gap: var(--clock-gap);
   align-content: center;
   justify-items: center;
 }
@@ -36,8 +35,8 @@
   color: var(--text-secondary);
 }
 
-.board-clock-top { grid-row: 1; }
-.board-clock-bottom { grid-row: 3; }
+.board-clock-top { grid-row: 1; margin-bottom: var(--clock-gap); }
+.board-clock-bottom { grid-row: 3; margin-top: var(--clock-gap); }
 
 .board-clock-name {
   display: inline-flex;
@@ -121,6 +120,13 @@
   .board-workspace .board-wrap[data-clocked="names"] { --clock-row: 0px; --clock-gap: 0px; }
   .player-bar { display: none; }
   .player-bar.board-clock-header { display: flex; }
+}
+
+/* Large text on a small phone: the board comes before the names. A board 250px wide and both rows
+   must fit. */
+@container (max-height: calc(278px + 2 * (1.6rem + 12px))) {
+  .board-wrap[data-clocked="names"] > .xiangqi-board-container { --clock-row: 0px; --clock-gap: 0px; }
+  .board-wrap[data-clocked="names"] > .player-bar { display: none; }
 }
 
 @media (forced-colors: active) {
