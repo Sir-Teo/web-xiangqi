@@ -23,7 +23,7 @@ g++ on an x86-64 machine with AVX2.
    `./train 4 init.f trained.f <seconds> <threads> 0.001 *.bin`
 6. `python3 export.py trained.f quick.raw full.raw && node pack.mjs quick.raw pikafish-quick.nnue`
 7. `node match.mjs ./pikafish $PWD/quick.nnue $PWD/full.nnue 200 8000 4` plays them against each
-   other, 8,000 nodes a move. The published one, trained for only seven minutes, scored 11% over 50 games
-   (about 360 Elo weaker).
+   other, 8,000 nodes a move. The published one scored 14.5% over 200 games (about 310 Elo
+   weaker) after 25 minutes of training on four cores, on 67 million positions.
 
 After replacing the file, run `node scripts/write-engine-manifest.cjs public`.

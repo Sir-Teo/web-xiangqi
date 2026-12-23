@@ -197,7 +197,7 @@ searches a different tree.
 | Asset | `908ef41` | Now |
 | --- | ---: | ---: |
 | `pikafish.nnue` | 50,308,806 | 50,308,806 |
-| `pikafish-quick.nnue` | | 3,156,482 |
+| `pikafish-quick.nnue` | | 3,198,358 |
 | `pikafish-core.wasm` | 766,345 | 704,766 |
 | `pikafish-core-simd.wasm` | 772,116 | 700,090 |
 | `pikafish-core-relaxed-simd.wasm` | 771,168 | 699,608 |
