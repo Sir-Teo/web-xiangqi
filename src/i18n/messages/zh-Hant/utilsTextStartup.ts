@@ -110,7 +110,7 @@ export const utilsTextStartup: AreaTranslation<typeof source> = {
     'ut.opening.h2e2-h7e7': '順炮',
     'ut.opening.h2e2-b7e7': '列炮',
     'ut.opening.h2e2-b9c7-b0c2-h9g7': '中炮對夾馬炮',
-    'ut.opening.h2e2-h9g7-h0g2': '中炮七路馬',
+    'ut.opening.h2e2-h9g7-h0g2': '中炮右馬',
     'ut.opening.c0e2': '飛象局',
     'ut.opening.d0e1': '士角炮',
     'ut.opening.b0c2': '起馬局',

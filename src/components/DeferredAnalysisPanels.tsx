@@ -29,6 +29,7 @@ const Puzzle = lazy(() => import('./Puzzles/PuzzleRunner').then(module => ({ def
 const ReturnBar = lazy(() => import('./ReturnToGame').then(module => ({ default: module.ReturnToGame })));
 const Opening = lazy(() => import('./Openings/OpeningRunner').then(module => ({ default: module.OpeningRunner })));
 const Clock = lazy(() => import('./BoardClock').then(module => ({ default: module.BoardClock })));
+const Player = lazy(() => import('./BoardClock').then(module => ({ default: module.PlayerBar })));
 const PieceValues = lazy(() => import('./Board/PieceValuesLayer').then(module => ({ default: module.PieceValuesLayer })));
 const ReviewFigures = lazy(() => import('./shell/BottomReviewSummary').then(module => ({ default: module.BottomReviewSummary })));
 const PhoneStrip = lazy(() => import('./Board/PhoneEngineStrip').then(module => ({ default: module.PhoneEngineStrip })));
@@ -68,6 +69,9 @@ export function DeferredPlayOpponentCard(props: PlayOpponentCardProps) {
 // Only in a timed game; the board keeps its full size until the clocks arrive.
 export function DeferredBoardClock(props: BoardClockProps) {
   return <LazyPanelBoundary><Suspense fallback={null}><Clock {...props} /></Suspense></LazyPanelBoundary>;
+}
+export function DeferredPlayerBar(props: ComponentProps<typeof Player>) {
+  return <LazyPanelBoundary><Suspense fallback={null}><Player {...props} /></Suspense></LazyPanelBoundary>;
 }
 // Shown once the engine is on; the placeholder keeps the strip's height.
 export function DeferredPhoneEngineStrip(props: PhoneEngineStripProps) {

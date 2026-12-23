@@ -4,6 +4,8 @@ import type { shell as source } from '../en/shell';
 export const shell: AreaTranslation<typeof source> = {
     'shell.sideTabs': '侧栏面板',
     'shell.book.hiddenInTwoPlayer': '双人对弈时隐藏开局库着法、云库和你的棋谱库。切换到分析即可查看。',
+    'shell.answerHidden': '答题后显示。',
+    'shell.answerFirst': '请先完成练习',
     'shell.notes.hiddenInPlay': '注释和对局信息会在对局结束后或在分析中开放。',
     'shell.boardRegion': '象棋棋盘',
     'shell.engineLoadingLabel': '正在载入引擎，权重已下载 {size}',

@@ -19,6 +19,8 @@ export interface OpeningRunnerProps {
     onJump: (nodeId: string) => void;
     onStart: (opening: OpeningStart) => void;
     onClose: () => void;
+    /** Whether every move has been asked. Until then the app hides engine and book help. */
+    onAnswered: (answered: boolean) => void;
     onReplaced: () => void;
 }
 
@@ -37,7 +39,7 @@ const fresh = (opening: OpeningStart): Session => ({ opening, answers: {}, wrong
  * A repertoire line on the board, from the starting position: plays up to the first move due and
  * the opponent's replies, asks for the reader's own moves, and grades each on its first answer.
  */
-export function OpeningRunner({ opening, rootFen, currentNodeId, treeNodes, onPlay, onJump, onStart, onClose, onReplaced }: OpeningRunnerProps) {
+export function OpeningRunner({ opening, rootFen, currentNodeId, treeNodes, onPlay, onJump, onStart, onClose, onAnswered, onReplaced }: OpeningRunnerProps) {
     const { t, locale } = useI18n();
     const [session, setSession] = useState(() => fresh(opening));
     const current = session.opening === opening ? session : fresh(opening);
@@ -63,6 +65,9 @@ export function OpeningRunner({ opening, rootFen, currentNodeId, treeNodes, onPl
     useEffect(() => {
         if (!onTrack) onReplaced();
     }, [onReplaced, onTrack]);
+
+    const answered = done || current.unplayable;
+    useEffect(() => onAnswered(answered), [answered, onAnswered, opening]);
 
     /** Only the first answer to a move counts. */
     const answer = (ply: number, found: boolean) => {

@@ -4,6 +4,12 @@ import type { appDeferred as source } from '../en/appDeferred';
 export const appDeferred: AreaTranslation<typeof source> = {
     'app.review.stoppedBound': 'Phân tích ván đã dừng: engine chỉ trả về cận điểm. Điểm đã có được giữ lại. Hãy phân tích lại.',
     'app.review.stoppedNoEval': 'Phân tích ván đã dừng: engine không trả về đánh giá. Điểm đã có được giữ lại. Hãy phân tích lại.',
+    'app.line.kept': 'Đã giữ diễn biến của engine trong cây nước đi.',
+    'app.line.studyFull': 'Đã đạt giới hạn nghiên cứu ({count} nước). Hãy xóa một biến trước khi giữ thêm nhánh khác.',
+    'app.line.lineFull': 'Đã đạt giới hạn nhánh (1.024 nước). Hãy lùi lại trước khi giữ thêm diễn biến của engine.',
+    'app.line.illegal': 'Toàn bộ diễn biến của engine không hợp lệ ở đây. Không có gì được thêm.',
+    'app.drill.answerUnavailable': 'Không có đáp án',
+    'app.drill.answerUnavailableDetail': 'Không thể đi đáp án đã lưu ở đây. Hãy thử nước khác hoặc bỏ qua câu này.',
     'app.share.notCopied': 'Chưa chép liên kết',
     'app.share.tooLarge': 'Nghiên cứu này quá lớn cho liên kết chia sẻ. Hãy xuất PGN để giữ toàn bộ.',
     'app.share.variationsOmitted': 'Đã bỏ các biến',

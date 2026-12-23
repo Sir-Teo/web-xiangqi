@@ -100,7 +100,7 @@ export interface SettingsDialogProps {
   soundEnabled: boolean;
   handleSoundToggle: (enabled: boolean) => void;
   resetPreferences: () => void;
-  resetGame: () => void;
+  openNewGameMenu: () => void;
 }
 
 export function SettingsDialog({
@@ -146,7 +146,7 @@ export function SettingsDialog({
   soundEnabled,
   handleSoundToggle,
   resetPreferences,
-  resetGame
+  openNewGameMenu
 }: SettingsDialogProps) {
   const dialog = useRef<HTMLDivElement>(null);
   useDialogFocus(dialog);
@@ -635,8 +635,9 @@ export function SettingsDialog({
           </button>
           <button
             type="button"
-            className="gc-btn gc-btn-danger"
-            onClick={() => { resetGame(); closeSettings(); }}
+            className="gc-btn"
+            onClick={openNewGameMenu}
+            data-testid="settings-new-game-btn"
           >
             <IconRefresh /> {t('game.newGame')}
           </button>

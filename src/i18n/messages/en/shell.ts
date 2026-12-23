@@ -7,6 +7,8 @@ export const shell = {
     // and what became of it (`utils/boardImage.ts`).
     'shell.sideTabs': 'Side panels',
     'shell.book.hiddenInTwoPlayer': 'Book moves, the cloud book and your library stay hidden while two people play. Switch to Analysis to see them.',
+    'shell.answerHidden': 'Hidden until you answer.',
+    'shell.answerFirst': 'Answer the exercise first',
     'shell.notes.hiddenInPlay': 'Notes and game details open when the game ends, or in Analysis.',
     'shell.boardRegion': 'Xiangqi board',
     'shell.engineLoadingLabel': 'Loading engine, {size} of the weights downloaded',

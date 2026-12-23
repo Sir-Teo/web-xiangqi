@@ -58,6 +58,8 @@ export function useMistakeDrill(deps: MistakeDrillDeps) {
     : treeNodes[drillMoment.nodeId]?.parentId ?? null;
   const [puzzleSession, setPuzzleSession] = useState<{ cardIds: string[]; index: number; found: number } | null>(null);
   const drillAsking = Boolean(drillMoment && !drill?.verdict);
+  /** Until the move is found or shown, a wrong try included, since the question can be asked again. */
+  const drillUnsolved = Boolean(drillMoment && !isDrillSuccess(drill?.verdict ?? null) && drill?.verdict?.kind !== 'shown');
   const askDrillMoment = useCallback((moment: ReviewKeyMoment) => {
     jumpToNode(treeNodes[moment.nodeId]?.parentId ?? rootNodeId);
   }, [jumpToNode, rootNodeId, treeNodes]);
@@ -175,6 +177,6 @@ export function useMistakeDrill(deps: MistakeDrillDeps) {
     ? Boolean(puzzleSession && puzzleSession.index >= puzzleSession.cardIds.length - 1)
     : Boolean(drill && drill.index >= drill.moments.length - 1);
   return { setDrill, drill, drillMoments, canStartDrill, drillMoment, drillParentNodeId, setPuzzleSession,
-    puzzleSession, drillAsking, askDrillMoment, startMistakeDrill, nextDrillMoment, canRetryDrillAnalysis,
+    puzzleSession, drillAsking, drillUnsolved, askDrillMoment, startMistakeDrill, nextDrillMoment, canRetryDrillAnalysis,
     retryDrillAnalysis, drillCopy, drillVerdictKind, drillIsLast };
 }

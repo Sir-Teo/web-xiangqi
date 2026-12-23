@@ -130,6 +130,7 @@ export const train: AreaTranslation<typeof source> = {
     'train.today.heading': '今日练习',
     'train.today.puzzle': '每日一题',
     'train.today.done': '已完成',
+    'train.today.shown': '已看答案',
     'train.today.waiting': '待完成',
     'train.today.start': '开始今日练习',
     'train.today.finished': '今日已完成',

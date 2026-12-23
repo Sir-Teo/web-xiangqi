@@ -2,6 +2,7 @@
 
 // Shared local audit manifest; optional shards partition this list exactly once.
 const scripts = [
+  'test-player-trust-browser.cjs',
   'test-action-repeat-browser.cjs',
   'test-analysis-context-browser.cjs',
   'test-visible-control-names-browser.cjs',

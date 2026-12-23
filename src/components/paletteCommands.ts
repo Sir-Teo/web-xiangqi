@@ -134,7 +134,7 @@ export interface PaletteContext {
   setOrientation: Dispatch<SetStateAction<BoardOrientation>>;
   setShowArrows: Dispatch<SetStateAction<boolean>>;
   clearBoardMarkers: () => void;
-  setNotationStyle: Dispatch<SetStateAction<XiangqiNotationStyle>>;
+  setNotationStyle: (style: XiangqiNotationStyle) => void;
   setPieceStyle: Dispatch<SetStateAction<PieceStyle>>;
   handleSoundToggle: (enabled: boolean) => void;
   handleCopyFen: () => Promise<unknown> | void;
@@ -178,7 +178,8 @@ export function buildPaletteCommands(c: PaletteContext, t: Translate): Command[]
   return [
     { id: 'start-engine-analysis', label: t('palette.startEngine'), keywords: ['download', 'pikafish', 'activate'],
       hint: t('palette.startEngineHint'), disabled: c.engineEnabled, run: c.startEngineAnalysis },
-    { id: 'new-game', label: t('palette.newGame'), keywords: ['restart', 'reset'], run: () => { c.resetGame(); } },
+    { id: 'new-game', label: t('palette.newGame'), keywords: ['restart', 'start', 'opponent', 'clock'], run: c.openNewGameMenu },
+    { id: 'reset-board', label: t('palette.resetBoard'), hint: t('palette.resetBoardHint'), keywords: ['clear', 'restart', 'fresh'], run: () => { c.resetGame(); } },
     { id: 'library', label: t('palette.library'), hint: t('palette.libraryHint'), keywords: ['open', 'load'], run: c.openLibraryPanel },
     { id: 'search-library', label: t('palette.searchLibrary'), hint: t('palette.searchLibraryHint'), keywords: ['find', 'saved', 'filter'], run: () => {
       c.openLibraryPanel();

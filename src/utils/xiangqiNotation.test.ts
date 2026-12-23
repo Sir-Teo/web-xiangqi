@@ -11,6 +11,8 @@ import {
     isNotationStyle,
     notationChoiceOf,
     notationForLocale,
+    pickedNotation,
+    usualNotation,
     canonicaliseNotationToken,
     parseMoveInNotation,
     parseMoveLineInNotation,
@@ -651,5 +653,19 @@ describe('Chinese notation in simplified characters', () => {
         expect(isNotationStyle('chinese-simplified')).toBe(false);
         const written = formatMoveInStyle(start(), 'h0g2', 'chinese-simplified');
         expect(parseMoveInNotation(start(), 'w', written)).toBe('h0g2');
+    });
+});
+
+describe('the language\'s usual notation', () => {
+    it('is Chinese for Chinese and WXF otherwise', () => {
+        expect(['zh-Hans', 'zh-Hant', 'en', 'vi'].map(usualNotation)).toEqual(['chinese', 'chinese', 'wxf', 'wxf']);
+    });
+    it('is not a choice, so it follows a change of language, and any other notation is one', () => {
+        expect(pickedNotation('wxf', 'en')).toBeUndefined();
+        expect(pickedNotation('chinese', 'zh-Hant')).toBeUndefined();
+        expect(pickedNotation(undefined, 'en')).toBeUndefined();
+        expect(pickedNotation('uci', 'en')).toBe('uci');
+        expect(pickedNotation('wxf', 'zh-Hans')).toBe('wxf');
+        expect(pickedNotation('chinese', 'vi')).toBe('chinese');
     });
 });

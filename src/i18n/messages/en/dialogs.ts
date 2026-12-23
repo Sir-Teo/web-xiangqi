@@ -228,6 +228,7 @@ export const dialogs = {
     'dlg.gameOver.mutualCheck': 'Both sides checked perpetually · Asian rules (approximate)',
     'dlg.gameOver.rule60': 'Sixty moves without a capture · Asian rules (approximate)',
     'dlg.gameOver.material': 'Neither side can mate · Asian rules (approximate)',
+    'dlg.gameOver.viewBoard': 'View board',
     // The phone's board menu (shell/MobileBoardMenuItems).
     'dlg.mobileMenu.writeNote': 'Write note',
     'dlg.mobileMenu.noteOn': 'Write a note on {target}',

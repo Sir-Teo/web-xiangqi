@@ -17,7 +17,7 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
         };
       });
       await page.keyboard.press('ControlOrMeta+k');
-      await page.getByRole('combobox').fill('New game');
+      await page.getByRole('combobox').fill('Reset board');
       await page.keyboard.press('Enter');
       if (refuse) {
         await page.getByTestId('auto-save-error').waitFor();

@@ -110,7 +110,7 @@ export const utilsTextStartup: AreaTranslation<typeof source> = {
     'ut.opening.h2e2-h7e7': 'Thuận pháo',
     'ut.opening.h2e2-b7e7': 'Nghịch pháo',
     'ut.opening.h2e2-b9c7-b0c2-h9g7': 'Pháo đầu đối Giáp mã pháo',
-    'ut.opening.h2e2-h9g7-h0g2': 'Pháo đầu thất lộ mã',
+    'ut.opening.h2e2-h9g7-h0g2': 'Pháo đầu hữu mã',
     'ut.opening.c0e2': 'Phi tượng cục',
     'ut.opening.d0e1': 'Sĩ giác pháo',
     'ut.opening.b0c2': 'Khởi mã cục',

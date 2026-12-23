@@ -4,6 +4,8 @@ import type { shell as source } from '../en/shell';
 export const shell: AreaTranslation<typeof source> = {
     'shell.sideTabs': 'Bảng bên',
     'shell.book.hiddenInTwoPlayer': 'Nước khai cuộc, sách khai cuộc trên mạng và thư viện của bạn được ẩn khi hai người chơi với nhau. Chuyển sang Phân tích để xem.',
+    'shell.answerHidden': 'Sẽ hiện sau khi bạn trả lời.',
+    'shell.answerFirst': 'Hãy trả lời bài tập trước',
     'shell.notes.hiddenInPlay': 'Ghi chú và thông tin ván cờ sẽ mở khi ván kết thúc, hoặc trong chế độ Phân tích.',
     'shell.boardRegion': 'Bàn cờ tướng',
     'shell.engineLoadingLabel': 'Đang tải engine, đã tải {size} trọng số',

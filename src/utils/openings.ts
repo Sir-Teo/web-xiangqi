@@ -27,7 +27,7 @@ const BOOK: Array<Omit<OpeningEntry, 'name'>> = [
     { chinese: '順炮', moves: ['h2e2', 'h7e7'] },
     { chinese: '列炮', moves: ['h2e2', 'b7e7'] },
     { chinese: '中炮對夾馬炮', moves: ['h2e2', 'b9c7', 'b0c2', 'h9g7'] },
-    { chinese: '中炮七路馬', moves: ['h2e2', 'h9g7', 'h0g2'] },
+    { chinese: '中炮右馬', moves: ['h2e2', 'h9g7', 'h0g2'] },
     { chinese: '飛象局', moves: ['c0e2'] },
     { chinese: '士角炮', moves: ['d0e1'] },
     { chinese: '起馬局', moves: ['b0c2'] },

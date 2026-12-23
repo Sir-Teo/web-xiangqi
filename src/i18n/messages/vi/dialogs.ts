@@ -228,6 +228,7 @@ export const dialogs: AreaTranslation<typeof source> = {
     'dlg.gameOver.mutualCheck': 'Hai bên cùng chiếu dai · Luật châu Á (gần đúng)',
     'dlg.gameOver.rule60': 'Sáu mươi nước không ăn quân · Luật châu Á (gần đúng)',
     'dlg.gameOver.material': 'Không bên nào chiếu bí được · Luật châu Á (gần đúng)',
+    'dlg.gameOver.viewBoard': 'Xem bàn cờ',
     'dlg.mobileMenu.writeNote': 'Viết ghi chú',
     'dlg.mobileMenu.noteOn': 'Viết ghi chú cho {target}',
     'dlg.mobileMenu.pauseAndNote': 'Tạm dừng AI và viết ghi chú ở thế cờ này',

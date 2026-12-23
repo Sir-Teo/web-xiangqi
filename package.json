@@ -37,6 +37,7 @@
     "test:your-game:browser": "node scripts/test-your-game-browser.cjs",
     "test:openings:browser": "node scripts/test-openings-browser.cjs",
     "test:patterns:browser": "node scripts/test-patterns-browser.cjs",
+    "test:player-trust:browser": "node scripts/test-player-trust-browser.cjs",
     "test:today:browser": "node scripts/test-today-browser.cjs",
     "test:first-screen:browser": "node scripts/test-first-screen-layout-browser.cjs",
     "test:puzzles:browser": "node scripts/test-puzzles-browser.cjs",

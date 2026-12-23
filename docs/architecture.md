@@ -201,7 +201,9 @@ as play; its test proves what the words claim.
 
 Review in the game-over dialog opens the Review panel at once and starts the
 review when the engine is ready; a panel the reader opens while it gets ready
-is left showing. Reaching a finished position stops the engine, except for a running review's
+is left showing. The Run Review buttons do the same (`requestGameReview` in
+`App.tsx`), so one press starts the engine and then the review. View board, or
+Escape, only closes the dialog. Reaching a finished position stops the engine, except for a running review's
 search: stepping onto the final position while a review runs would otherwise
 cut that search short and end the review with "no evaluation"
 (`scripts/test-review-final-position-browser.cjs`).
@@ -250,7 +252,16 @@ the reader left it, and which replies it has no answer to.
 the kinds of mistake (`utils/reviewWhy.ts`), over saved reviews whose side is
 known. `utils/today.ts` orders today's practice: mistakes due, up to three
 opening lines, the daily puzzle; each step carries the call that starts the
-next (`runToday`).
+next (`runToday`). A puzzle whose solution was shown ends the day's practice
+but is not called done.
+
+While an exercise waits for its answer (`answerHidden` in `App.tsx`), nothing
+on screen may give it away. A puzzle or an opening line keeps the engine off
+until its runner reports `onAnswered`. A mistake drill needs the engine to
+judge the move, so there the engine lines, the Review and Engine panels and the
+books are hidden, and `utils/hiddenAnswer.ts` takes the engine's move off the
+asked move in the tree and the graph. A new view of engine or book output has
+to respect it too (`scripts/test-player-trust-browser.cjs`).
 
 ## Storage
 

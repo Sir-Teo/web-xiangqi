@@ -47,7 +47,7 @@ async function command(page, label) {
         assert.equal(await page.locator('.mtree-chip').count(), 2);
 
         await command(page, 'Delete this move and what follows');
-        await command(page, 'New game');
+        await command(page, 'Reset board');
         await page.getByRole('button', { name: 'Undo', exact: true }).waitFor({ state: 'hidden', timeout: 2000 });
         assert.equal(await page.getByRole('button', { name: 'Undo', exact: true }).count(), 0,
           'New game retained a deletion snapshot from the previous game');

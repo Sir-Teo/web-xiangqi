@@ -198,6 +198,10 @@ export interface RightPanelProps {
   recommendations: { getSnapshot: () => PvLine[]; subscribe(listener: () => void): () => void; set(update: StoreUpdate<PvLine[]>): void; };
   analysisRequestKey: string;
   engineEnabled: boolean;
+  /** An exercise waits for its answer; see App. */
+  answerHidden: boolean;
+  /** The exercise needs the engine off, so its tab cannot open. */
+  engineTabDisabled: boolean;
 }
 
 export function RightPanel({
@@ -345,6 +349,8 @@ export function RightPanel({
   recommendations,
   analysisRequestKey,
   engineEnabled,
+  answerHidden,
+  engineTabDisabled,
 }: RightPanelProps) {
   const { t } = useI18n();
   return (
@@ -423,7 +429,8 @@ export function RightPanel({
                     setAnalysisTab('engine');
                     setMobileAnalysisTab('engine');
                   }}
-                  title={t('tab.engineTitle')}
+                  disabled={engineTabDisabled}
+                  title={t(engineTabDisabled ? 'shell.answerFirst' : 'tab.engineTitle')}
                   aria-label={t('tab.engineLabel')}
                   aria-keyshortcuts="E"
                   aria-selected={analysisTab === 'engine'}
@@ -441,10 +448,12 @@ export function RightPanel({
             id="right-analysis-content"
             aria-labelledby={`analysis-tab-${analysisTab}-tab`}
           >
-            {analysisTab === 'tree' ? (
+            {answerHidden && analysisTab !== 'tree' ? (
+              <p className="library-explorer-note" data-testid="answer-hidden">{t('shell.answerHidden')}</p>
+            ) : analysisTab === 'tree' ? (
               <>
                 {/* The top engine lines above the moves, both in view (phones have the strip under the board). */}
-                {!isMobile && moveTreeVisible && workspaceMode === 'analysis' && engineEnabled ? <DeferredEngineLinesStrip
+                {!isMobile && moveTreeVisible && workspaceMode === 'analysis' && engineEnabled && !answerHidden && engineRecoveryNotice?.tone !== 'danger' ? <DeferredEngineLinesStrip
                   recommendations={recommendations} analysisRequestKey={analysisRequestKey}
                   board={board} sideToMove={sideToMove} notationStyle={notationStyle} assistMode={assistMode}
                   searching={isSearching || isSearchQueued} disabled={Boolean(gameResult) || isAiTurn}

@@ -7,7 +7,7 @@ const noop = vi.fn();
 
 function render(overrides: Partial<Parameters<typeof GameOverModal>[0]> = {}) {
     return renderToStaticMarkup(
-        <GameOverModal result="red-wins" onNewGame={noop} onReview={noop} {...overrides} />
+        <GameOverModal result="red-wins" onNewGame={noop} onReview={noop} onViewBoard={noop} {...overrides} />
     );
 }
 
@@ -39,6 +39,11 @@ describe('GameOverModal', () => {
         expect(RED_GENERAL_GLYPH).not.toBe(BLACK_GENERAL_GLYPH);
         expect(pieceLabel('K', 'traditional')).toBe(RED_GENERAL_GLYPH);
         expect(pieceLabel('k', 'traditional')).toBe(BLACK_GENERAL_GLYPH);
+    });
+
+    it('offers the final position, a new game and a review', () => {
+        const html = render();
+        for (const name of ['View board', 'New Game', 'Review']) expect(html).toContain(name);
     });
 
     it('names each result', () => {

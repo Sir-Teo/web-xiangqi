@@ -8,7 +8,7 @@ import type { AiSpeed } from '../components/Controls/WatchControls';
 import { prepareSoundEffects, suspendSoundEffects, unlockSoundEffects } from '../utils/sounds';
 import type { PieceStyle } from '../utils/pieceStyle';
 import { boardLookFrom, type BoardLook } from '../utils/boardLook';
-import { notationChoiceOf, notationForLocale, type XiangqiNotationStyle } from '../utils/xiangqiNotation';
+import { notationChoiceOf, notationForLocale, pickedNotation, usualNotation, type XiangqiNotationStyle } from '../utils/xiangqiNotation';
 import { clearStoredPreferences, normalizeStoredPreferencesValue, readStoredPreferences, writeStoredPreferences, type AnalysisEngineMode, type AssistMode, type DeepSearchMode, type PvLineCount, type StoredPreferences, type ThemeChoice } from '../utils/preferences';
 import { applyTheme } from '../utils/theme';
 import { detectDeviceScreen } from '../utils/analysisProfile';
@@ -40,11 +40,11 @@ export function usePreferences() {
   }, [i18n.locale]);
   const [themeChoice, setThemeChoice] = useState<ThemeChoice | undefined>(storedPreferences.theme);
   useEffect(() => applyTheme(themeChoice), [themeChoice]);
-  // Chinese readers default to Chinese notation.
-  const defaultNotationStyle: XiangqiNotationStyle = locale.startsWith('zh') ? 'chinese' : 'wxf';
-  const [notationChoice, setNotationStyle] = useState<XiangqiNotationStyle>(
-    storedPreferences.notationStyle ?? defaultNotationStyle
-  );
+  // Undefined follows the language. The language's usual notation counts as no choice, so a
+  // stored default from before this distinction existed follows too.
+  const [notationPick, setNotationPick] = useState(() => pickedNotation(storedPreferences.notationStyle, locale));
+  const notationChoice = notationPick ?? usualNotation(locale);
+  const setNotationStyle = useCallback((style: XiangqiNotationStyle) => setNotationPick(pickedNotation(style, locale)), [locale]);
   /** How moves are written: the reader's choice, in simplified characters for Simplified Chinese. */
   const notationStyle = notationForLocale(notationChoice, i18n.locale);
   const [uiDensity, setUiDensity] = useState<'comfortable' | 'compact'>(storedPreferences.uiDensity ?? 'compact');
@@ -112,7 +112,7 @@ export function usePreferences() {
     setAiPlaysHuman(preferences.aiPlaysHuman ?? false);
     setLocaleChoice(preferences.locale);
     setThemeChoice(preferences.theme);
-    setNotationStyle(preferences.notationStyle ?? (detectLocale(navigator.languages).startsWith('zh') ? 'chinese' : 'wxf'));
+    setNotationPick(pickedNotation(preferences.notationStyle, preferences.locale ?? detectLocale(navigator.languages)));
     setPieceStyle(preferences.pieceStyle ?? 'traditional');
     setBoardLookState(boardLookFrom({ boardTheme: preferences.boardTheme, pieceSet: preferences.pieceSet, moveAnimation: preferences.moveAnimation }));
     setTimeControlChoice(preferences.timeControl ?? 'none');
@@ -141,7 +141,7 @@ export function usePreferences() {
       aiStrength,
       aiPlaysHuman,
       aiSpeed,
-      notationStyle: notationChoiceOf(notationChoice),
+      notationStyle: notationPick && notationChoiceOf(notationPick),
       pieceStyle,
       deepSearchMode,
       cloudBookEnabled,
@@ -168,7 +168,7 @@ export function usePreferences() {
     engineHashMB,
     enginePvLineCount,
     engineThreads,
-    notationChoice,
+    notationPick,
     orientation,
     pieceStyle,
     searchDepth,

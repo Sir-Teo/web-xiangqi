@@ -112,6 +112,17 @@
   .board-clock-time { font-size: 1.25rem; }
 }
 
+/* Names without clocks need less height, and none of it on its side, where the board is height-bound. */
+.board-workspace .board-wrap[data-clocked="names"] { --clock-row: 1.6rem; --clock-gap: 12px; }
+
+.board-clock-header { display: none; flex: 1 0 100%; width: 100%; height: auto; }
+
+@media (max-width: 900px) and (orientation: landscape) {
+  .board-workspace .board-wrap[data-clocked="names"] { --clock-row: 0px; --clock-gap: 0px; }
+  .player-bar { display: none; }
+  .player-bar.board-clock-header { display: flex; }
+}
+
 @media (forced-colors: active) {
   .board-clock-running .board-clock-time { border: 3px solid Highlight; }
   .board-clock-flagged .board-clock-time { border: 3px double CanvasText; }

@@ -130,6 +130,7 @@ export const train = {
     'train.today.heading': 'Today',
     'train.today.puzzle': 'Daily puzzle',
     'train.today.done': 'done',
+    'train.today.shown': 'solution shown',
     'train.today.waiting': 'waiting',
     'train.today.start': 'Start today\'s practice',
     'train.today.finished': 'Done for today',

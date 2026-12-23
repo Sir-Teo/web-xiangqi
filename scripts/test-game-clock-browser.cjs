@@ -80,7 +80,7 @@ async function pgnText(page) {
         await page.addInitScript(() => localStorage.setItem('xiangqi:preferences:v1', JSON.stringify({ aiStrength: 5 })));
         await page.goto(base);
         await page.locator('.xiangqi-board').waitFor();
-        assert.equal(await page.locator('.board-clock').count(), 0, 'An untimed board has no clocks');
+        assert.equal(await page.locator('[data-testid^="board-clock-"]').count(), 0, 'An untimed board has no clocks');
 
         // The dialog: no clock by default, custom values are checked before Start.
         await startGame(page, 'Local board', async dialog => {
@@ -155,9 +155,9 @@ async function pgnText(page) {
         await move(page, 'h9g7');
         await page.clock.fastForward(61_000);
         await over.waitFor();
-        await page.keyboard.press('Escape');
+        await over.getByRole('button', { name: 'Review', exact: true }).click();
         await over.waitFor({ state: 'detached' });
-        await until(page, () => !document.querySelector('.board-clock'));
+        await until(page, () => !document.querySelector('[data-testid^="board-clock-"]'));
         const pgn = await pgnText(page);
         for (const tag of ['[TimeControl "60+0"]', '[Termination "time forfeit"]', '[Result "0-1"]'])
           assert.ok(pgn.includes(tag), `PGN must include ${tag}:\n${pgn.slice(0, 600)}`);

@@ -70,7 +70,7 @@ async function play(page, move) {
       await openTrain();
       await page.getByTestId('train-today-btn').getByText('Done for today', { exact: true }).waitFor();
       assert.equal(await page.getByTestId('train-today-btn').isDisabled(), true);
-      assert.match(await page.getByTestId('train-today-puzzle').innerText(), /done/);
+      assert.match(await page.getByTestId('train-today-puzzle').innerText(), /solution shown/, 'A shown solution is not a solved puzzle');
       assert.deepEqual(errors, []);
       await page.close();
     }

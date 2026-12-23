@@ -1,6 +1,7 @@
 import { workspaceForNewGame, orientationForHuman } from './utils/newGameSetup';
 import { logDiagnosticWarning } from './utils/diagnostics';
-import type { EngineNotice, EngineNoticeKind, EngineNoticeState, ShareLinkNotice, WorkspaceMode } from './utils/appUiTypes';
+import { hideNodeAnswer } from './utils/hiddenAnswer';
+import type { EngineNotice, EngineNoticeKind, EngineNoticeState, ReviewHandoff, ShareLinkNotice, WorkspaceMode } from './utils/appUiTypes';
 import { createNewGameForm } from './utils/newGameForm';
 import type { GameMode } from './utils/gameModes';
 import { isComposingKey } from './utils/keyboard';
@@ -175,6 +176,7 @@ function formatSquare(square: BoardSquare | null) {
 
 const ENGINE_NOTICE_TEXT: Record<EngineNoticeKind, MessageKey> = {
   crashed: 'app.notice.crashed',
+  download: 'app.notice.download',
   recovering: 'app.notice.recovering',
   safe: 'app.notice.safe',
   restarting: 'app.notice.restarting',
@@ -1343,26 +1345,26 @@ function App() {
     : engineNotice?.kind === 'recovering'
       ? t('app.review.recoveringLabel')
       : t('app.review.loadingLabel');
-  const reviewStartTitle = !engineEnabled
-    ? t('app.review.startTitleOff')
-    : moveHistory.length === 0
-      ? t('app.review.startTitleNoMoves')
+  const reviewStartTitle = moveHistory.length === 0
+    ? t('app.review.startTitleNoMoves')
+    : !engineEnabled
+      ? t('app.review.startTitleOff')
       : !fullyReady
         ? engineUnavailableReviewTitle
         : aiMoveSearchActive
           ? t('app.review.startTitleAi')
           : t('app.review.startTitle');
-  const reviewStartLabel = canStartReview
+  // Waiting for the engine is part of the review: the button starts it and queues the review.
+  const [reviewHandoffPending, setReviewHandoffPending] = useState<ReviewHandoff>(false);
+  const engineFailed = engineNotice?.tone === 'danger';
+  const canRequestReview = moveHistory.length > 0 && !aiMoveSearchActive && (!reviewHandoffPending || engineFailed);
+  const reviewStartLabel = canRequestReview
     ? t('app.review.run')
-    : !engineEnabled
-      ? t('app.review.analysisOff')
-      : moveHistory.length === 0
-        ? t('app.review.noMoves')
-        : !fullyReady
-          ? engineUnavailableReviewLabel
-          : aiMoveSearchActive
-            ? t('app.review.aiThinking')
-            : t('app.review.noMoves');
+    : moveHistory.length === 0
+      ? t('app.review.noMoves')
+      : aiMoveSearchActive
+        ? t('app.review.aiThinking')
+        : engineUnavailableReviewLabel;
 
   useEffect(() => {
     if (!gameResult) {
@@ -1603,7 +1605,7 @@ function App() {
 
 
   const { setDrill, drill, drillMoments, canStartDrill, drillMoment, drillParentNodeId, setPuzzleSession,
-    puzzleSession, drillAsking, askDrillMoment, startMistakeDrill, nextDrillMoment, canRetryDrillAnalysis,
+    puzzleSession, drillAsking, drillUnsolved, askDrillMoment, startMistakeDrill, nextDrillMoment, canRetryDrillAnalysis,
     retryDrillAnalysis, drillCopy, drillVerdictKind, drillIsLast } = useMistakeDrill({
     t, notationStyle, setMobileView, candidatePickerOpen, currentNodeId, rootNodeId, treeNodes, jumpToNode,
     engineEnabled, reviewStatus, reviewSummary, playedSide, drillJudgeRef, rootBoardSnapshot, formatReviewMoveText, canDeepDive,
@@ -1795,6 +1797,18 @@ function App() {
     focusBoard();
   }, [focusBoard, startEngineAnalysis]);
 
+  /** An exercise waits for the reader's answer: nothing on screen may give the engine's or the book's. */
+  const [puzzleAnswered, setPuzzleAnswered] = useState(false);
+  const puzzleAsking = puzzle !== null && !puzzleAnswered;
+  const answerHidden = puzzleAsking || drillUnsolved;
+  const shown = useMemo(() => hideNodeAnswer(treeNodes, moveHistory, drillUnsolved ? drillMoment?.nodeId : undefined),
+    [drillMoment?.nodeId, drillUnsolved, moveHistory, treeNodes]);
+  // A puzzle needs no engine. The drill does, to judge the move, so there only its output is hidden.
+  useLayoutEffect(() => { if (puzzle) setPuzzleAnswered(false); }, [puzzle]);
+  useLayoutEffect(() => {
+    if (puzzleAsking && engineRequested) setEngineRequested(false);
+  }, [engineRequested, puzzleAsking, setEngineRequested]);
+
   const stopMistakeDrill = useCallback(() => {
     setDrill(null);
     setPuzzleSession(null);
@@ -1887,7 +1901,7 @@ function App() {
 
   useAppShortcuts({
     setOrientation, startEngineAnalysis, analysisTab, showMobileBoardActionMenu, openAnalysisPanel, loadedSavedStudy,
-    deepDiveActive, threatActive, isReady, readySessionId, liveAnalysisRef, canPlayEngineMove,
+    deepDiveActive, threatActive, isReady, readySessionId, liveAnalysisRef, canPlayEngineMove: canPlayEngineMove && !answerHidden,
     canSaveCurrentPosition, stopThreat, canShowThreat, runThreatSearch, canDeepDive, stopDeepDive, runDeepDive,
     canHint, runHint, handlePlayPvLine, handleSaveGame, handleUpdateSavedStudy, aDialogIsOpen
   });
@@ -1916,15 +1930,26 @@ function App() {
   );
 
 
-  // From the game-over dialog: start the review as soon as the engine can.
-  const [reviewHandoffPending, setReviewHandoffPending] = useState(false);
-  useEffect(() => {
-    if (!reviewHandoffPending) return;
-    if (workspaceMode !== 'analysis' || moveHistory.length === 0) {
-      if (workspaceMode !== 'analysis' && !engineRequested) setReviewHandoffPending(false);
+  const requestGameReview = useCallback(() => {
+    if (canStartReview) {
+      startGameReview();
       return;
     }
-    if (!canStartReview || reviewStatus !== 'idle') return;
+    startEngineAnalysis();
+    if (engineFailed) handleRestartEngine();
+    setAnalysisTab('review');
+    setMobileAnalysisTab('review');
+    setReviewHandoffPending(reviewStatus === 'done' ? 'again' : true);
+  }, [canStartReview, engineFailed, handleRestartEngine, reviewStatus, setAnalysisTab, setMobileAnalysisTab, startEngineAnalysis, startGameReview]);
+  // Asked for before the engine could: start the review as soon as it can.
+  useEffect(() => {
+    if (!reviewHandoffPending) return;
+    // A game already reviewed keeps its review unless the reader asked for another.
+    if (moveHistory.length === 0 || !engineRequested || (reviewStatus === 'done' && reviewHandoffPending !== 'again')) {
+      setReviewHandoffPending(false);
+      return;
+    }
+    if (workspaceMode !== 'analysis' || !canStartReview || reviewStatus === 'running') return;
     setReviewHandoffPending(false);
     beginGameReview(false);
   }, [beginGameReview, canStartReview, engineRequested, moveHistory.length, reviewHandoffPending, reviewStatus, workspaceMode]);
@@ -1934,13 +1959,13 @@ function App() {
     showArrows,
     lastMove: lastMoveFrom && lastMoveTo ? { from: lastMoveFrom, to: lastMoveTo, color: lastMoveArrowColor } : null,
     hintMove,
-    drillAsking: drillAsking || puzzle !== null,
+    drillAsking: drillAsking || puzzleAsking,
     // No book arrows in a game against the engine; hints are opt-in there.
     openingCandidates: aiPlayActive || bookHelpHidden ? NO_OPENING_CANDIDATES : openingCandidates,
     assistMode,
     userArrows,
     pieceSelected: Boolean(selected),
-  }), [assistMode, drillAsking, puzzle, hintMove, lastMoveFrom, lastMoveTo, lastMoveArrowColor, openingCandidates, aiPlayActive, bookHelpHidden, showArrows, userArrows, selected]);
+  }), [assistMode, drillAsking, puzzleAsking, hintMove, lastMoveFrom, lastMoveTo, lastMoveArrowColor, openingCandidates, aiPlayActive, bookHelpHidden, showArrows, userArrows, selected]);
 
   const recoveryDraftControl = !autoSaveRecovery && recoveryDrafts.length > 0 ? (
     <button type="button" className={isMobile ? 'mobile-action-menu-btn' : 'top-action-btn'}
@@ -1956,15 +1981,15 @@ function App() {
     board, sideToMove, currentNodeId, notationStyle, pieceStyle, showArrows, soundEnabled, cloudBookEnabled,
     engineEnabled, engineRequired, isReady, aiPlayActive, isAiTurn, loadedSavedStudy: !!loadedSavedStudy,
     savingWouldDropTheReview, canSaveCurrentPosition, canShareCurrentPosition, canExportCurrentLine, canCopyRecord,
-    canStartReview, reviewStartTitle, reviewStatus, moveCommentTarget, studyNoteCount: studyNotes.length,
+    canStartReview: canRequestReview, reviewStartTitle, reviewStatus, moveCommentTarget, studyNoteCount: studyNotes.length,
     liveAnalysis, isAnalysisLineKept, canPinStudyMainLine, mainLinePinned: !!mainLinePinned,
     studyControlsDisabled, viewingStudyMainLine, deepDiveActive, canDeepDive, deepSearchInfinite: deepSearchMode === 'infinite',
     deepDiveMoveTimeMs: deepDiveBudget.moveTimeMs, canCompareCandidates, pieceValuesOn, setPieceValuesOn, threatActive, canShowThreat, hasThreatFen: !!threatFen,
-    canHint, canPlayEngineMove, canStartDrill, drillMomentCount: drillMoments.length, canTakeBack, takeBackPlies,
+    canHint, canPlayEngineMove: canPlayEngineMove && !answerHidden, canStartDrill, drillMomentCount: drillMoments.length, canTakeBack, takeBackPlies,
     canPlayFromHere, hasUserMarkers: userArrows.length > 0 || userHighlights.length > 0, canDeleteCurrentMove,
     dialogLauncherRef, newGameInitialFocus, studyEditorFocusRequestRef,
     startEngineAnalysis, resetGame, openLibraryPanel, setLibrarySearchRequest, handleSaveGame, handleUpdateSavedStudy,
-    startGameReview, handleCopyPgn, handleDownloadPgn, openNewGameMenu, setShowSettings, setEditorGameMode,
+    startGameReview: requestGameReview, handleCopyPgn, handleDownloadPgn, openNewGameMenu, setShowSettings, setEditorGameMode,
     setShowBoardEditor, setShowRuleLessons, openMoveCommentEditor, openAnalysisPanel, handleCopyRecord, handleKeepPvLine,
     handleCopyShareLink, pinActiveStudyLine, openStudyMainLine, unpinMainLine, stopDeepDive, runDeepDive,
     openCandidatePicker, stopThreat, runThreatSearch, runHint, handlePlayPvLine, setAnalysisTab, startMistakeDrill,
@@ -2019,7 +2044,7 @@ function App() {
         startEngineAnalysis={startEngineAnalysis}
         isMobile={isMobile}
         studySaveControl={studySaveControl}
-        engineRequired={engineRequired}
+        engineRequired={engineRequired || puzzleAsking}
         handleStartBoardAnalysis={handleStartBoardAnalysis}
         engineNotice={engineNotice}
         topEngineStatusLabel={topEngineStatusLabel}
@@ -2084,7 +2109,7 @@ function App() {
         soundEnabled={soundEnabled}
         handleSoundToggle={handleSoundToggle}
         resetPreferences={resetPreferences}
-        resetGame={resetGame}
+        openNewGameMenu={openNewGameMenu}
       />}
 
       {/* New game menu */}
@@ -2134,6 +2159,7 @@ function App() {
           setLeftPanelTab={setLeftPanelTab}
           focusedPlay={focusedPlay}
           bookHelpHidden={bookHelpHidden}
+          answerHidden={answerHidden}
           dueMistakeCount={dueMistakeCount}
           mistakeCards={mistakeCards}
           mistakeSaveFailed={mistakeSaveFailed}
@@ -2155,7 +2181,7 @@ function App() {
           evalDisplay={evalDisplay}
           isSearching={isSearching}
           graphVisible={graphVisible}
-          moveHistory={moveHistory}
+          moveHistory={shown.history}
           analysisActivity={analysisActivity}
           notationStyle={notationStyle}
           graphBranchCounts={graphBranchCounts}
@@ -2313,9 +2339,13 @@ function App() {
           drillIsLast={drillIsLast}
           showPhoneEngineStrip={showPhoneEngineStrip}
           drillAsking={drillAsking}
+          answerHidden={answerHidden}
+          handleRestartEngine={handleRestartEngine}
+          aiStrength={aiStrength}
           exerciseRunner={puzzle ? {
             exercise: puzzle, rootFen, currentNodeId, treeNodes, onPlay: applyUciMoveAtNode, onJump: jumpToNode, onStart: startPuzzle,
             onClose: () => { setPuzzle(null); setDismissedGameOverKey(gameOverKey); leaveExercise(); },
+            onAnswered: setPuzzleAnswered,
             onReplaced: () => setPuzzle(null),
           } : null}
           onDiscardCard={drill?.source === 'queue' ? discardPuzzleCard : null}
@@ -2389,7 +2419,7 @@ function App() {
           workspaceMode={workspaceMode}
           startEngineAnalysis={startEngineAnalysis}
           breadcrumbVisible={breadcrumbVisible}
-          treeNodes={treeNodes}
+          treeNodes={shown.nodes}
           rootNodeId={rootNodeId}
           rootFen={rootFen}
           currentNodeId={currentNodeId}
@@ -2444,10 +2474,10 @@ function App() {
           reviewNarrativeSource={reviewNarrativeSource}
           reviewPhaseAccuracy={reviewPhaseAccuracy}
           reviewPhaseByMoveIndex={reviewPhaseByMoveIndex}
-          canStartReview={canStartReview}
+          canStartReview={canRequestReview}
           reviewStartLabel={reviewStartLabel}
           reviewStartTitle={reviewStartTitle}
-          startGameReview={startGameReview}
+          startGameReview={requestGameReview}
           handleCancelReview={handleCancelReview}
           clearCompletedReview={clearCompletedReview}
           handlePlayReviewBestMove={handlePlayReviewBestMove}
@@ -2520,6 +2550,8 @@ function App() {
           recommendations={recommendations}
           analysisRequestKey={analysisRequestKey}
           engineEnabled={engineEnabled}
+          answerHidden={answerHidden}
+          engineTabDisabled={puzzleAsking}
         />
         </div>
         <NoticeStack
@@ -2593,9 +2625,9 @@ function App() {
         takeBackPlies={takeBackPlies}
         moveHistory={moveHistory}
         reviewStatus={reviewStatus}
-        startGameReview={startGameReview}
+        startGameReview={requestGameReview}
         reviewStartTitle={reviewStartTitle}
-        canStartReview={canStartReview}
+        canStartReview={canRequestReview}
         reviewStartLabel={reviewStartLabel}
         reviewCompletedSteps={reviewCompletedSteps}
         reviewTotalSteps={reviewTotalSteps}
@@ -2656,6 +2688,7 @@ function App() {
           reason={visibleGameOverReason}
           onNewGame={() => { if (resetGame()) armForNewGame(gameClock.view?.control ?? null); }}
           onReview={dismissGameOverForReview}
+          onViewBoard={() => { setDismissedGameOverKey(gameOverKey); focusBoard(); }}
         />
       )}
 

@@ -61,6 +61,8 @@ export interface LeftPanelProps {
   focusedPlay: boolean;
   /** Two people playing: no book continuations, cloud book or library explorer. */
   bookHelpHidden?: boolean;
+  /** An exercise waits for its answer, which the books could give. */
+  answerHidden: boolean;
   dueMistakeCount: number;
   mistakeCards: MistakeCard[];
   mistakeSaveFailed: boolean;
@@ -183,7 +185,8 @@ export function LeftPanel({
   leftPanelTab,
   setLeftPanelTab,
   focusedPlay,
-  bookHelpHidden = false,
+  bookHelpHidden: bookHelpOff = false,
+  answerHidden,
   dueMistakeCount,
   mistakeCards,
   mistakeSaveFailed,
@@ -268,6 +271,7 @@ export function LeftPanel({
   refreshGameLibrary,
   handleLoadHistoricalGame,
 }: LeftPanelProps) {
+  const bookHelpHidden = bookHelpOff || answerHidden;
   const { t } = useI18n();
   const openLibraryMatch = (game: SavedGame, ply: number) => {
     if (!handleLoadGame(game, ply, true)) return false;
@@ -391,7 +395,7 @@ export function LeftPanel({
                   plain: assistMode === 'coach',
                 }} />
                 {bookHelpHidden ? (
-                  <p className="library-explorer-note" data-testid="book-help-hidden">{t('shell.book.hiddenInTwoPlayer')}</p>
+                  <p className="library-explorer-note" data-testid="book-help-hidden">{t(answerHidden ? 'shell.answerHidden' : 'shell.book.hiddenInTwoPlayer')}</p>
                 ) : null}
                 {bookHelpHidden ? null : <DeferredOpeningBookCards
                   openingCandidates={openingCandidates}

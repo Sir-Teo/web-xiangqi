@@ -10,6 +10,8 @@ export const palette: AreaTranslation<typeof source> = {
     'palette.startEngine': '啟動引擎分析',
     'palette.startEngineHint': '首次使用需下載約 51 MB',
     'palette.newGame': '新對局',
+    'palette.resetBoard': '重設棋盤',
+    'palette.resetBoardHint': '立即清空棋盤，保留目前模式。',
     'palette.library': '棋譜庫',
     'palette.libraryHint': '已儲存的對局',
     'palette.searchLibrary': '搜尋棋譜庫',

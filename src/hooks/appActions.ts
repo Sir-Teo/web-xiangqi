@@ -1,5 +1,6 @@
 /** App's board, line and panel commands; bound with useLazyActions, so they load after first paint. */
 import type React from 'react';
+import '../i18n/messages/en/appDeferred';
 import '../i18n/messages/en/appStartup';
 import type { BoardArrow, BoardSquare } from '../utils/boardArrows';
 import type { HistoricalGame } from '../utils/historicalGames';
@@ -88,7 +89,7 @@ export interface AppActionsContext {
   canTakeBack: boolean;
   studyEditorFocusRequestRef: React.MutableRefObject<number>;
   dialogLauncherRef: React.MutableRefObject<HTMLElement | null>;
-  setReviewHandoffPending: React.Dispatch<React.SetStateAction<boolean>>;
+  setReviewHandoffPending: (pending: boolean) => void;
 }
 
 export function handleToggleHighlight(ctx: AppActionsContext, square: BoardSquare) {

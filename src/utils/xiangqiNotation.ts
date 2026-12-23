@@ -22,6 +22,15 @@ export function isNotationStyle(value: unknown): value is NotationChoice {
 }
 
 /** The style to write moves in for a reader of `locale` who chose `choice`. */
+export function usualNotation(locale: string): XiangqiNotationStyle {
+    return locale.startsWith('zh') ? 'chinese' : 'wxf';
+}
+
+/** A reader's own choice of notation, or undefined when it is the one their language uses anyway. */
+export function pickedNotation(style: XiangqiNotationStyle | undefined, locale: string): XiangqiNotationStyle | undefined {
+    return style && notationChoiceOf(style) !== usualNotation(locale) ? style : undefined;
+}
+
 export function notationForLocale(choice: XiangqiNotationStyle, locale: string): XiangqiNotationStyle {
     return choice === 'chinese' && locale === 'zh-Hans' ? 'chinese-simplified' : choice;
 }

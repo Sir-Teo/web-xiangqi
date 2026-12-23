@@ -10,6 +10,8 @@ export const palette: AreaTranslation<typeof source> = {
     'palette.startEngine': 'Bắt đầu phân tích bằng engine',
     'palette.startEngineHint': 'Lần đầu tải khoảng 51 MB',
     'palette.newGame': 'Ván mới',
+    'palette.resetBoard': 'Đặt lại bàn cờ',
+    'palette.resetBoardHint': 'Xóa bàn cờ ngay và giữ chế độ hiện tại.',
     'palette.library': 'Thư viện',
     'palette.libraryHint': 'Các ván đã lưu',
     'palette.searchLibrary': 'Tìm trong thư viện',

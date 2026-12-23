@@ -10,6 +10,8 @@ export const palette = {
     'palette.startEngine': 'Start engine analysis',
     'palette.startEngineHint': 'Downloads about 51 MB on first use',
     'palette.newGame': 'New game',
+    'palette.resetBoard': 'Reset board',
+    'palette.resetBoardHint': 'Clears the board now and keeps the current mode.',
     'palette.library': 'Library',
     'palette.libraryHint': 'Saved games',
     'palette.searchLibrary': 'Search library',

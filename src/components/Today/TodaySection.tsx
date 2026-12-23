@@ -29,7 +29,7 @@ export function TodaySection({ now, dueMistakes, savedMistakes, onStart }: { now
     const rows = [
         savedMistakes > 0 ? { id: 'mistakes', name: t('train.mistakes'), state: due(dueMistakes), done: dueMistakes === 0 } : null,
         cards.length > 0 ? { id: 'openings', name: t('train.opening.heading'), state: due(openings), done: openings === 0 } : null,
-        { id: 'puzzle', name: t('train.today.puzzle'), state: t(dailyDone ? 'train.today.done' : 'train.today.waiting'), done: dailyDone },
+        { id: 'puzzle', name: t('train.today.puzzle'), state: t(!dailyDone ? 'train.today.waiting' : record?.solved ? 'train.today.done' : 'train.today.shown'), done: dailyDone && Boolean(record?.solved) },
     ];
     return (
         <section className="train-section train-today" aria-labelledby="train-today-heading" data-testid="train-today">

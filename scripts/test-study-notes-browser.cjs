@@ -234,7 +234,7 @@ async function assertFits(page) {
         }
         // Rapid reset/paste must not let a stale reset erase the first edit.
         for (let run = 0; run < (width === 320 ? 80 : 1); run++) {
-          await command(page, 'New game');
+          await command(page, 'Reset board');
           await command(page, 'Write a note on this move');
           await page.getByTestId('move-comment-input').fill('Starting position lesson');
           await page.getByTestId('move-comment-input').blur();

@@ -15,6 +15,8 @@ interface GameOverModalProps {
   reason?: 'checkmate' | 'stalemate' | 'timeout' | 'result' | RulingGameOverReason;
   onNewGame: () => void;
   onReview: () => void;
+  /** Closes the dialog and leaves the final position on the board. */
+  onViewBoard: () => void;
 }
 
 // The winner's general as the board draws it: ivory with the side's own ink.
@@ -43,7 +45,7 @@ function resultSubtitle(result: NonNullable<GameResult>, reason: GameOverModalPr
   return t('dlg.gameOver.result');
 }
 
-export function GameOverModal({ result, reason, onNewGame, onReview }: GameOverModalProps) {
+export function GameOverModal({ result, reason, onNewGame, onReview, onViewBoard }: GameOverModalProps) {
   const { t } = useI18n();
   const primaryButtonRef = useRef<HTMLButtonElement | null>(null);
   const titleRef = useRef<HTMLHeadingElement | null>(null);
@@ -63,7 +65,7 @@ export function GameOverModal({ result, reason, onNewGame, onReview }: GameOverM
       if (isComposingKey(event)) return;
       if (event.key === 'Escape') {
         event.preventDefault();
-        onReview();
+        onViewBoard();
         return;
       }
 
@@ -76,7 +78,7 @@ export function GameOverModal({ result, reason, onNewGame, onReview }: GameOverM
       window.clearTimeout(retryTimer);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [onReview, result]);
+  }, [onViewBoard, result]);
 
   if (!result) return null;
   const cfg = RESULT_CONFIG[result];
@@ -115,6 +117,14 @@ export function GameOverModal({ result, reason, onNewGame, onReview }: GameOverM
             onClick={onReview}
           >
             {t('tab.review')}
+          </button>
+          <button
+            className="game-over-btn game-over-btn-secondary"
+            type="button"
+            onClick={onViewBoard}
+            data-testid="game-over-view-board"
+          >
+            {t('dlg.gameOver.viewBoard')}
           </button>
         </div>
       </div>

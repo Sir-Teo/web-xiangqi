@@ -110,7 +110,7 @@ export const utilsTextStartup = {
     'ut.opening.h2e2-h7e7': 'Central Cannon vs Same-Direction Cannon',
     'ut.opening.h2e2-b7e7': 'Opposite-Direction Cannon',
     'ut.opening.h2e2-b9c7-b0c2-h9g7': 'Central Cannon vs Sandwiched Horse Defence',
-    'ut.opening.h2e2-h9g7-h0g2': 'Central Cannon — Seven-Step Pawn Attack',
+    'ut.opening.h2e2-h9g7-h0g2': 'Central Cannon — Right Horse',
     'ut.opening.c0e2': 'Elephant Opening',
     'ut.opening.d0e1': 'Guard Opening',
     'ut.opening.b0c2': 'Knight Opening',

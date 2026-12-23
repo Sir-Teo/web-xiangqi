@@ -44,7 +44,7 @@ async function command(page, label) {
         await page.evaluate(() => { window.__denyLibrary = true; });
         await command(page, 'Save game');
         await error.waitFor();
-        await command(page, 'New game');
+        await command(page, 'Reset board');
         await page.waitForFunction(() => / w - - 0 1$/.test(document.querySelector('.bottombar-fen')?.title || ''));
         await error.waitFor({ state: 'hidden' });
         console.log(`${browserType.name()} ${width}px: save errors persist through elapsed time and clear on dismissal, successful retry or another game`);

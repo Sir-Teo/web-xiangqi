@@ -4,6 +4,12 @@ import type { appDeferred as source } from '../en/appDeferred';
 export const appDeferred: AreaTranslation<typeof source> = {
     'app.review.stoppedBound': '覆盤已停止：引擎只給出了評分界限。已有評分已保留。請重新覆盤。',
     'app.review.stoppedNoEval': '覆盤已停止：引擎沒有給出評估。已有評分已保留。請重新覆盤。',
+    'app.line.kept': '引擎主變已保留在著法樹中。',
+    'app.line.studyFull': '已達研究上限（{count} 步）。請先刪除一個變化，再保留新的變化。',
+    'app.line.lineFull': '已達單條變化上限（1,024 步）。請先後退，再保留新的引擎主變。',
+    'app.line.illegal': '完整的引擎主變在這裡不合法，沒有新增任何著法。',
+    'app.drill.answerUnavailable': '答案無法使用',
+    'app.drill.answerUnavailableDetail': '儲存的答案無法在這裡走出。請換一步試試，或跳過這道題。',
     'app.share.notCopied': '連結未複製',
     'app.share.tooLarge': '此研究太大，無法放進分享連結。請匯出 PGN 以保留全部內容。',
     'app.share.variationsOmitted': '已省略變化',

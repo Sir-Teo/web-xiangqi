@@ -35,9 +35,9 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5200/web-xiangqi/';
       await page.getByTestId('start-engine-analysis').click();
       return { page, errors };
     };
-    const review = async page => {
+    const review = async (page, asked = false) => {
       await page.getByRole('tab', { name: 'Review' }).first().click();
-      await page.locator('[data-testid="start-review-btn"]:enabled').click();
+      if (!asked) await page.locator('[data-testid="start-review-btn"]:enabled').click();
       await page.getByTestId('rerun-review-btn').waitFor();
       return (await page.locator('.review-moment-card').allInnerTexts()).join('\n') + await page.getByTestId('bottom-review-summary').innerText();
     };
@@ -51,12 +51,16 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5200/web-xiangqi/';
     await slow.page.waitForTimeout(1500);
     if (process.env.QA_SHOT) await slow.page.screenshot({ path: `${process.env.QA_SHOT}-quick.png` });
     await slow.page.getByRole('tab', { name: 'Review' }).first().click();
-    assert.equal(await slow.page.getByTestId('start-review-btn').isDisabled(), true, 'A review must wait for the full network');
+    const start = slow.page.getByTestId('start-review-btn');
+    await start.click();
+    await slow.page.locator('[data-testid="start-review-btn"]:disabled').waitFor();
+    await slow.page.waitForTimeout(1000);
+    assert.equal(await slow.page.getByTestId('cancel-review-btn').count(), 0, 'A review must wait for the full network');
     const searches = await slow.page.evaluate(() => window.__sent.filter(command => command.startsWith('go')).length);
     release();
     await slow.page.getByText('Engine ready').first().waitFor();
     await slow.page.waitForFunction(count => window.__sent.filter(command => command.startsWith('go')).length > count, searches);
-    const after = await review(slow.page);
+    const after = await review(slow.page, true);
     assert.deepEqual(slow.errors, []);
     await slow.page.close();
 

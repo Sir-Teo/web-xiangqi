@@ -1,4 +1,5 @@
 import type { EngineNotice, ExportFailureKey, MistakeDrillState, ShareLinkNotice, WorkspaceMode } from '../../utils/appUiTypes';
+import type { AiStrength } from '../../utils/aiOpponent';
 import type { PieceCode } from '../../utils/material';
 import type { GameMode } from '../../utils/gameModes';
 import type { BoardSquare } from '../../utils/boardArrows';
@@ -15,8 +16,9 @@ import { pieceLabel } from '../../utils/pieceStyle';
 import type { Dispatch, MouseEvent, MutableRefObject, ReactNode, RefObject, SetStateAction } from 'react';
 import { IconRefresh, IconLibrary, IconPlay, IconPause, IconMore, IconSkipBack, IconBot, IconChevronLeft, IconChevronRight, IconSkipForward } from '../icons';
 import { isComposingKey } from '../../utils/keyboard';
+import { LazyPanelBoundary } from '../LazyPanelBoundary';
 import { LazyBoardActionMenu as BoardActionMenu } from '../LazyComponents';
-import { DeferredBoardClock, DeferredExerciseRunner, DeferredPhoneMoveStrip, DeferredReturnToGame, type ExerciseRunnerProps } from '../DeferredAnalysisPanels';
+import { DeferredBoardClock, DeferredExerciseRunner, DeferredPlayerBar, DeferredPhoneMoveStrip, DeferredReturnToGame, type ExerciseRunnerProps } from '../DeferredAnalysisPanels';
 import type { GameClockView } from '../../hooks/useGameClock';
 import { formatMaterialValue, formatCapturedTrayLabel } from '../../utils/material';
 import type { MessageKey } from '../../i18n/core';
@@ -36,6 +38,8 @@ import type { BoardImageRequest } from '../../utils/boardImageCommand';
 // The menu's picture items, out of the startup bundle; phones fetch them once the board is up.
 const loadMenuItems = () => import('./MobileBoardMenuItems');
 const MobileBoardMenuItems = lazy(() => loadMenuItems().then(module => ({ default: module.MobileBoardMenuItems })));
+const MobileRequestNotice = lazy(() => import('./MobileRequestNotice').then(module => ({ default: module.MobileRequestNotice })));
+import '../../i18n/messages/en/appStartup';
 import '../../i18n/messages/en/shell';
 import '../../i18n/messages/en/panelsStartup';
 import '../../i18n/messages/en/studyStartup';
@@ -140,6 +144,10 @@ export interface BoardStageProps {
   drillIsLast: boolean;
   showPhoneEngineStrip: boolean;
   drillAsking: boolean;
+  /** An exercise waits for its answer, so nothing may offer the engine's. */
+  answerHidden: boolean;
+  handleRestartEngine: () => void;
+  aiStrength: AiStrength;
   /** The puzzle or opening line being asked, from the Train tab; its runner drives the board. */
   exerciseRunner: ExerciseRunnerProps | null;
   /** Set while an endgame has the board and the reader's own game waits. */
@@ -280,6 +288,9 @@ export function BoardStage({
   drillIsLast,
   showPhoneEngineStrip,
   drillAsking,
+  answerHidden,
+  handleRestartEngine,
+  aiStrength,
   exerciseRunner,
   onLeaveExercise,
   onDiscardCard,
@@ -325,6 +336,11 @@ export function BoardStage({
   // One arrow cache for the board and the detail line, so both read the same arrows.
   const selectArrows = useMemo(createBoardArrowSelector, []);
   const yourClockSide = gameMode === 'PvAI-Black' ? 'w' : gameMode === 'PvAI-Red' ? 'b' : null;
+  const clockAtBottom = clockAtTop === 'w' ? 'b' : 'w';
+  /** Who plays a side against the computer; undefined in other games. */
+  const playerOf = (side: 'w' | 'b') => !yourClockSide ? undefined : side === yourClockSide ? 'you' : aiStrength;
+  const showPlayerBars = isMobile && aiPlayActive && yourClockSide !== null;
+  const engineFailed = engineNotice?.tone === 'danger' && engineRequired;
   return (
     <>
       {/* Board stage */}
@@ -335,13 +351,13 @@ export function BoardStage({
             <div className="mobile-board-turn-info">
               <span className={`turn-dot turn-dot-${sideToMove === 'w' ? 'red' : 'black'}`} />
               <span className="mobile-turn-label">{sideToMoveText}</span>
-              {!engineRequired && workspaceMode === 'analysis' && (
+              {!engineRequired && !answerHidden && workspaceMode === 'analysis' && (
                 <button type="button" className="gc-pill" data-testid="start-engine-analysis" onClick={handleStartBoardAnalysis}
                   aria-label={t('mobile.analyzeLabel')} title={t('engine.startTitle')}>{t('mobile.analyze')}</button>
               )}
               <LiveEvalChip live={liveAnalysis} evalDisplay={evalDisplay} />
-              <MobileEngineStatus live={liveAnalysis} evalDisplay={evalDisplay} engineNotice={engineNotice}
-                engineDownloadShortText={engineDownloadShortText} engineDownloadText={engineDownloadText} />
+              {engineFailed ? null : <MobileEngineStatus live={liveAnalysis} evalDisplay={evalDisplay} engineNotice={engineNotice}
+                engineDownloadShortText={engineDownloadShortText} engineDownloadText={engineDownloadText} />}
             </div>
             <div className="mobile-board-actions" role="group" aria-label={t('shell.boardActions')}>
               <button
@@ -398,21 +414,17 @@ export function BoardStage({
               </button>
             </div>
             {(importNotice || shareLinkNotice) ? (
-              <div
-                className={`mobile-request-notice mobile-request-notice-${shareLinkNotice?.tone ?? 'warning'}`}
-                data-testid="mobile-request-notice"
-                title={importNotice?.label
-                  ?? (shareLinkNotice ? `${shareLinkNotice.text}. ${shareLinkNotice.detail}` : undefined)}
-                aria-hidden="true"
-              >
-                <span className={`status-dot ${shareLinkNotice?.tone ?? 'warning'}`} />
-                <span>{importNotice?.text ?? shareLinkNotice?.text}</span>
-              </div>
+              <LazyPanelBoundary><Suspense fallback={null}>
+                <MobileRequestNotice key={importNotice?.label ?? shareLinkNotice?.detail} tone={shareLinkNotice?.tone ?? 'warning'}
+                  text={importNotice?.text ?? shareLinkNotice?.text ?? ''}
+                  detail={importNotice?.label ?? (shareLinkNotice ? `${shareLinkNotice.text}. ${shareLinkNotice.detail}` : '')} />
+              </Suspense></LazyPanelBoundary>
             ) : null}
+            {showPlayerBars && yourClockSide ? <DeferredPlayerBar side={yourClockSide === 'w' ? 'b' : 'w'} placement="header" player={aiStrength} /> : null}
             {/* Own row: the opening name would push the header controls onto a second row. */}
             {detectedOpening && (
-              <span className="mobile-opening-pill" title={detectedOpening.name}>
-                {detectedOpening.name}
+              <span className="mobile-opening-pill" title={openingName(detectedOpening, t)}>
+                {openingName(detectedOpening, t)}
               </span>
             )}
           </div>
@@ -450,7 +462,7 @@ export function BoardStage({
         {isMobile && beginnerGuide}
         <div className="mobile-board-center">
           <div className={`board-workspace${drill || exerciseRunner || onLeaveExercise ? ' board-workspace-drill' : ''}${isMobile && aiPlayActive && hintText ? ' board-workspace-hint' : ''}`}>
-            <div className="board-wrap" data-clocked={gameClock ? 'true' : undefined}>
+            <div className="board-wrap" data-clocked={gameClock ? 'true' : showPlayerBars ? 'names' : undefined}>
               {/* Positioned against .board-wrap, which stays board-shaped, so the bar is board-height. */}
               {showEvalBar ? (
                 <LiveEvalBar live={liveAnalysis} evalDisplay={evalDisplay} orientation={orientation} />
@@ -485,9 +497,9 @@ export function BoardStage({
                   clock={gameClock}
                   side={clockAtTop}
                   placement="top"
-                  player={yourClockSide === clockAtTop ? t('play.you') : undefined}
+                  player={playerOf(clockAtTop)}
                 />
-              ) : null}
+              ) : showPlayerBars ? <DeferredPlayerBar side={clockAtTop} placement="top" player={playerOf(clockAtTop) ?? 'you'} /> : null}
               <LiveArrowBoard
                 live={liveAnalysis}
                 arrowContext={boardArrowContext}
@@ -511,12 +523,19 @@ export function BoardStage({
               {gameClock ? (
                 <DeferredBoardClock
                   clock={gameClock}
-                  side={clockAtTop === 'w' ? 'b' : 'w'}
+                  side={clockAtBottom}
                   placement="bottom"
-                  player={yourClockSide && yourClockSide !== clockAtTop ? t('play.you') : undefined}
+                  player={playerOf(clockAtBottom)}
                 />
-              ) : null}
+              ) : showPlayerBars ? <DeferredPlayerBar side={clockAtBottom} placement="bottom" player={playerOf(clockAtBottom) ?? 'you'} /> : null}
             </div>
+
+            {engineFailed ? (
+              <div className="engine-failure" role="alert" data-testid="engine-failure">
+                <span>{engineNotice?.text}</span>
+                <button type="button" className="chip-btn chip-btn-primary" onClick={handleRestartEngine} data-testid="engine-retry-btn">{t('app.engineRetry')}</button>
+              </div>
+            ) : null}
 
             {drill && drillCopy && drillVerdictKind ? (
               <div
@@ -568,7 +587,7 @@ export function BoardStage({
             {onLeaveExercise ? <DeferredReturnToGame onReturn={onLeaveExercise} /> : null}
 
             {/* The best line is the answer while a mistake is being asked. */}
-            {showPhoneEngineStrip && !drillAsking ? (
+            {showPhoneEngineStrip && !drillAsking && !answerHidden && !engineFailed ? (
               <LivePhoneEngineStrip
                 live={liveAnalysis}
                 evalDisplay={evalDisplay}

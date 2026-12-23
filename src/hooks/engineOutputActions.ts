@@ -390,6 +390,9 @@ function finalizeReview(ctx: EngineOutputContext, { computeReviewArtifacts }: ty
   setMobileAnalysisTab('review');
 }
 
+/** What the loader says when a file did not arrive; browsers word a refused fetch differently. */
+const DOWNLOAD_FAILURE = /failed to fetch|networkerror|load failed|no download progress/i;
+
 export function handleEngineWorkerError(ctx: EngineOutputContext, message: string): void {
   const { cancelReview, reviewControllerRef, resetReviewController, workspaceMode, applyBestMoveRef,
     activeAnalysisRequestRef, analysisStageRef, engineRecoveryTimestampsRef, clearAnalysisDeepenTimer,
@@ -412,7 +415,7 @@ export function handleEngineWorkerError(ctx: EngineOutputContext, message: strin
 
   if (engineRecoveryTimestampsRef.current.length > 3) {
     logDiagnosticError('Pikafish worker crashed repeatedly; automatic restart suppressed.', message);
-    setEngineNotice({ tone: 'danger', kind: 'crashed' });
+    setEngineNotice({ tone: 'danger', kind: DOWNLOAD_FAILURE.test(message) ? 'download' : 'crashed' });
     return;
   }
 

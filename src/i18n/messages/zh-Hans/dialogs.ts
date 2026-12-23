@@ -228,6 +228,7 @@ export const dialogs: AreaTranslation<typeof source> = {
     'dlg.gameOver.mutualCheck': '双方长将判和（亚洲规则，近似）',
     'dlg.gameOver.rule60': '六十回合未吃子判和（亚洲规则，近似）',
     'dlg.gameOver.material': '双方均无法将死，判和（亚洲规则，近似）',
+    'dlg.gameOver.viewBoard': '查看棋盘',
     'dlg.mobileMenu.writeNote': '写注释',
     'dlg.mobileMenu.noteOn': '为 {target} 写注释',
     'dlg.mobileMenu.pauseAndNote': '暂停 AI，在此局面写注释',

@@ -44,7 +44,8 @@ async function command(page,label){await page.keyboard.press('ControlOrMeta+k');
      }
      const newGame=modal.getByRole('button',{name:'New Game',exact:true});
      const review=modal.getByRole('button',{name:'Review',exact:true});
-     await newGame.focus();await page.keyboard.press('Shift+Tab');assert.equal(await review.evaluate(el=>el===document.activeElement),true);
+     const viewBoard=modal.getByRole('button',{name:'View board',exact:true});
+     await newGame.focus();await page.keyboard.press('Shift+Tab');assert.equal(await viewBoard.evaluate(el=>el===document.activeElement),true);
      await page.keyboard.press('Tab');assert.equal(await newGame.evaluate(el=>el===document.activeElement),true);
      await review.scrollIntoViewIfNeeded();
      if(game.id==='stalemate')await page.screenshot({path:`/tmp/xiangqi-game-over-text-${browserType.name()}-${viewport.width}.png`});
@@ -53,7 +54,7 @@ async function command(page,label){await page.keyboard.press('ControlOrMeta+k');
      // Start a new session before checking the other action; Review intentionally
      // suppresses the same result until leaving the completed game.
      await page.evaluate(()=>document.documentElement.style.fontSize='16px');
-     await command(page,'New game');
+     await command(page, 'Reset board');
      await command(page,'Library');await page.getByTestId(`load-saved-${game.id}`).click();await modal.waitFor();
      await page.evaluate(()=>document.documentElement.style.fontSize='32px');
      await newGame.click();await modal.waitFor({state:'hidden'});

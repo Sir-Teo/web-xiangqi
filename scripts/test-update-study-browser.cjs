@@ -85,7 +85,7 @@ async function command(page, label) {
         assert.match(await page.getByTestId('save-game-error').innerText(), /no longer/);
         assert.equal((await read()).length, 3);
 
-        await command(page, 'New game');
+        await command(page, 'Reset board');
         if (width < 900) await page.getByTestId('mobile-view-board').click();
         for (const [file, rank] of [[7, 2], [4, 2]]) await page.locator(`.board-stage .hitbox[data-file="${file}"][data-rank="${rank}"]`).click();
         await page.keyboard.press('ControlOrMeta+k');

@@ -21,6 +21,8 @@ export interface PuzzleRunnerProps {
     onJump: (nodeId: string) => void;
     onStart: (puzzle: PuzzleStart) => void;
     onClose: () => void;
+    /** Whether the answer is out: solved, shown or unplayable. Until then the app hides engine help. */
+    onAnswered: (answered: boolean) => void;
     /** Another position took the board. */
     onReplaced: () => void;
 }
@@ -48,7 +50,7 @@ const fresh = (puzzle: PuzzleStart): Session => ({
  * defender's replies, sends a wrong move back, and records the result (components/Puzzles/
  * puzzleStore). Rendered beside the board while a puzzle is open.
  */
-export function PuzzleRunner({ puzzle, rootFen, currentNodeId, treeNodes, onPlay, onJump, onStart, onClose, onReplaced }: PuzzleRunnerProps) {
+export function PuzzleRunner({ puzzle, rootFen, currentNodeId, treeNodes, onPlay, onJump, onStart, onClose, onAnswered, onReplaced }: PuzzleRunnerProps) {
     const { t, locale } = useI18n();
     const [session, setSession] = useState(() => fresh(puzzle));
     const current = session.puzzle === puzzle ? session : fresh(puzzle);
@@ -68,6 +70,9 @@ export function PuzzleRunner({ puzzle, rootFen, currentNodeId, treeNodes, onPlay
     useEffect(() => {
         if (!onTrack) onReplaced();
     }, [onReplaced, onTrack]);
+
+    const answered = current.finished !== null || current.revealed || current.unplayable;
+    useEffect(() => onAnswered(answered), [answered, onAnswered, puzzle]);
 
     // The defender answers, and a shown solution plays itself out.
     const nextStep = state.kind === 'on-track' ? state.step : -1;

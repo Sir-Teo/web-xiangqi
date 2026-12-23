@@ -4,6 +4,12 @@ import { registerEnglish } from '../../englishRegistry';
 export const appDeferred = {
     'app.review.stoppedBound': 'Review stopped: the engine returned only a score bound. Existing scores were kept. Try reviewing again.',
     'app.review.stoppedNoEval': 'Review stopped: the engine returned no evaluation. Existing scores were kept. Try reviewing again.',
+    'app.line.kept': 'Engine line kept in the move tree.',
+    'app.line.studyFull': 'Study limit reached ({count} moves). Remove a variation before keeping another line.',
+    'app.line.lineFull': 'Line limit reached (1,024 moves). Step back before keeping another engine line.',
+    'app.line.illegal': 'The complete engine line is not legal here. Nothing was added.',
+    'app.drill.answerUnavailable': 'Answer unavailable',
+    'app.drill.answerUnavailableDetail': 'The saved answer could not be played here. Try another move or skip this question.',
     'app.share.notCopied': 'Link not copied',
     'app.share.tooLarge': 'This study is too large for a share link. Export PGN to keep all of it.',
     'app.share.variationsOmitted': 'Variations omitted',
