@@ -39,7 +39,6 @@ const settle = page => page.evaluate(() => new Promise(resolve => requestAnimati
         const feedback = page.getByTestId('mobile-hint-status');
         for (const size of [16, 32]) {
           await page.evaluate(size => { document.documentElement.style.fontSize = size + 'px'; window.__holdHint = true; delete window.__finishHint; }, size);
-          await page.getByTestId('mobile-more-actions-btn').click();
           await page.getByTestId('mobile-hint-btn').click();
           await page.waitForFunction(() => typeof window.__finishHint === 'function');
           await feedback.waitFor({ timeout: 3000 });

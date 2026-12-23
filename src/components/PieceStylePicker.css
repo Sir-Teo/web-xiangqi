@@ -29,7 +29,7 @@
   background: radial-gradient(circle, #fdf8e6 0%, #edd898 45%, #c8a850 100%);
   color: #a51e21;
   font-family: var(--font-cjk-serif);
-  font-size: 1rem;
+  font-size: var(--fs-lg);
   font-weight: 900;
   line-height: 1;
 }
@@ -50,5 +50,5 @@
   border-radius: 50%;
   background: #a51e21;
   color: #fff;
-  font: 700 0.6rem/1 var(--font-heading);
+  font: 700 var(--fs-xs)/1 var(--font-heading);
 }

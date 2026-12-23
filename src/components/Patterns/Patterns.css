@@ -1,7 +1,7 @@
 /* ── Patterns: the Train tab's figures over the reader's own reviewed games ── */
 .train-section h4 {
   margin: 0.2rem 0 0;
-  font-size: 0.78rem;
+  font-size: var(--fs-sm);
   color: var(--text-secondary);
 }
 
@@ -12,7 +12,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 0.78rem;
+  font-size: var(--fs-sm);
 }
 
 .train-patterns li {

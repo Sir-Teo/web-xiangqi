@@ -25,6 +25,7 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5200/web-xiangqi/';
             await page.getByTestId('mobile-view-analysis').click();
             await page.getByTestId('mobile-analysis-tab-graph').click();
           }
+          else if (!length) await page.getByRole('button', { name: 'Dismiss first-move guide' }).click(); // It hides the empty graph.
           const navigator = page.getByRole('slider', { name: 'Evaluation graph move navigator' });
           await navigator.waitFor();
           for (const textSize of [16, 32, 16]) {
@@ -48,7 +49,7 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5200/web-xiangqi/';
               assert.ok(labels.length > 0);
               const context = `${browserType.name()} ${width}px/${length} moves/${textSize}px/${key}: ${JSON.stringify(labels)}`;
               assert.equal(labels[0].text, 'Start', context);
-              if (length) assert.equal(labels.at(-1).text, String(length), context);
+              if (length) assert.equal(labels.at(-1).text, String(Math.ceil(length / 2)), context) /* full moves */;
               for (let index = 1; index < labels.length; index++) {
                 assert.ok(labels[index].left >= labels[index - 1].right + 2, `${browserType.name()} ${width}px/${length} moves/${textSize}px/${key}: overlapping axis labels ${JSON.stringify(labels)}`);
               }

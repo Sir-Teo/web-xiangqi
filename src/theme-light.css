@@ -16,7 +16,7 @@
   --border-subtle: rgba(0, 0, 0, 0.07);
   --border-default: rgba(0, 0, 0, 0.13);
   --border-strong: rgba(0, 0, 0, 0.24);
-  --border-accent: rgba(4, 120, 87, 0.45);
+  --border-accent: rgba(122, 82, 14, 0.5);
 
   --text-primary: #1b1b1f;
   --text-secondary: #44444c;
@@ -24,11 +24,14 @@
   --text-heading: #000000;
   --text-muted: #5c5c65;
 
-  --accent: #047857;
-  --accent-hover: #065f46;
-  --accent-muted: #d1fae5;
-  --accent-subtle: rgba(4, 120, 87, 0.11);
-  --accent-glow: rgba(4, 120, 87, 0.25);
+  --accent: #7a520e;
+  --accent-hover: #5f3f08;
+  --accent-muted: #f4e6c8;
+  --accent-subtle: rgba(150, 104, 24, 0.14);
+  --accent-glow: rgba(122, 82, 14, 0.28);
+  --selected-text: #111114;
+  --selected-bg: rgba(0, 0, 0, 0.09);
+  --selected-border: rgba(0, 0, 0, 0.45);
 
   --danger: #b91c1c;
   --warning: #b45309;
@@ -104,7 +107,7 @@
 }
 
 :root[data-theme="light"] .graph-tooltip span {
-  color: var(--accent);
+  color: var(--success);
 }
 
 :root[data-theme="light"] .position-dock {
@@ -175,12 +178,9 @@
 }
 
 /* Token green lacks contrast on the grey track. */
-:root[data-theme="light"] .gc-pill-active {
-  color: var(--accent-hover) !important;
-}
 
 /* Token green falls under 4.5:1 on a tinted chip (Settings' guide toggle: 3.95:1). */
-:root[data-theme="light"] :is(.chip-btn-primary, .new-game-mode-btn-active small) {
+:root[data-theme="light"] .chip-btn-primary {
   color: var(--accent-hover);
 }
 

@@ -80,7 +80,7 @@ async function showPanel(page, phone, name) {
     await page.getByTestId("mobile-view-train").click();
   } else if (phone) {
     await page.getByTestId("mobile-view-analysis").click();
-    await page.getByTestId(`mobile-analysis-tab-${name}`).click();
+    await page.getByTestId(name === 'library' ? 'mobile-open-library-btn' : `mobile-analysis-tab-${name}`).click();
   } else {
     await page.getByTestId(`left-panel-tab-${name}`).click();
   }

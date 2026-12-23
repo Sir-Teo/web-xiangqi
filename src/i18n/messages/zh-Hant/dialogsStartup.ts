@@ -31,7 +31,6 @@ export const dialogsStartup: AreaTranslation<typeof source> = {
     'dlg.recovery.startFresh': '重新開始',
     'dlg.recovery.later': '稍後決定',
     'dlg.lessons.title': '學習規則',
-    'dlg.boardContext.return': '返回棋盤',
     'dlg.error.title': '棋盤意外中斷了',
     'dlg.error.message': '重新載入應用程式即可恢復分析棋盤。',
     'dlg.error.reload': '重新載入',

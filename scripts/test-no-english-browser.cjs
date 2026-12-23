@@ -151,7 +151,7 @@ async function sweep(browser, locale, viewport, problems) {
     await scan(page, locale, at('first screen'), problems);
 
     const tabs = viewport.name === 'phone'
-      ? ['mobile-view-analysis', 'mobile-analysis-tab-moves', 'mobile-analysis-tab-engine', 'mobile-analysis-tab-review', 'mobile-analysis-tab-graph', 'mobile-analysis-tab-library', 'mobile-view-train']
+      ? ['mobile-view-analysis', 'mobile-analysis-tab-moves', 'mobile-analysis-tab-engine', 'mobile-analysis-tab-review', 'mobile-analysis-tab-graph', 'mobile-open-library-btn', 'mobile-view-train']
       : ['left-panel-tab-graph', 'left-panel-tab-library', 'left-panel-tab-train', 'analysis-tab-engine', 'analysis-tab-review', 'analysis-tab-tree'];
     for (const tab of tabs) {
       if (await clickIfVisible(page.getByTestId(tab))) await scan(page, locale, at(tab), problems);

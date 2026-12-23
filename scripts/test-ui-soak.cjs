@@ -208,7 +208,7 @@ async function runOne(browser, playwright, { seed, rounds, profile }) {
         () => tap(page.getByTestId("mobile-analysis-tab-review")),
         () => tap(page.getByTestId("mobile-analysis-tab-engine")),
         () => tap(page.getByTestId("mobile-analysis-tab-graph")),
-        () => tap(page.getByTestId("mobile-analysis-tab-library")),
+        () => tap(page.getByTestId("mobile-open-library-btn")),
         () => tap(page.getByTestId("mobile-more-actions-btn")),
         () => tap(page.getByTestId("mobile-command-palette-btn")),
         () => page.keyboard.press("Escape"),

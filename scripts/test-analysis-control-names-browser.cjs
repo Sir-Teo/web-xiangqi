@@ -64,8 +64,8 @@ async function command(page, name) {
           }
         }
         await command(page, 'Settings');
-        await page.getByRole('button', { name: /^帥 將: Draw the pieces as traditional characters/ }).waitFor();
-        await page.getByRole('button', { name: /^K A E: Draw the pieces as WXF letters/ }).waitFor();
+        await page.getByRole('button', { name: /^Characters/ }).first().waitFor();
+        await page.getByRole('button', { name: /^Letters/ }).first().waitFor();
         console.log(`${browserType.name()} ${width}px: engine action states, all move notations, breadcrumbs and piece styles retain their visible names`);
       } finally { await page.close(); }
     }

@@ -77,7 +77,7 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
             const game = games.find(game => game.id === id);
             return games.length === 2 && (id === 'note-only' ? game?.rootComment : game?.metadata?.event) === 'Replacement content';
           }, id);
-          if (width < 900) await page.getByTestId('mobile-analysis-tab-library').click();
+          if (width < 900) await page.getByTestId('mobile-open-library-btn').click();
           else await page.getByTestId('left-panel-tab-library').click();
         }
         assert.deepEqual(errors, []);

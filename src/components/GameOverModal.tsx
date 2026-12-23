@@ -12,7 +12,7 @@ import '../i18n/messages/en/dialogs';
 interface GameOverModalProps {
   result: GameResult;
   /** `timeout`: the loser's flag fell. A ruling reason: the engine ruled on a repetition. */
-  reason?: 'checkmate' | 'stalemate' | 'timeout' | 'result' | RulingGameOverReason;
+  reason?: 'checkmate' | 'stalemate' | 'timeout' | 'resignation' | 'result' | RulingGameOverReason;
   onNewGame: () => void;
   onReview: () => void;
   /** Closes the dialog and leaves the final position on the board. */
@@ -42,6 +42,7 @@ function resultSubtitle(result: NonNullable<GameResult>, reason: GameOverModalPr
   if (reason === 'checkmate') return t('dlg.gameOver.checkmate');
   if (reason === 'stalemate') return t('dlg.gameOver.stalemate');
   if (reason === 'timeout') return t('dlg.gameOver.timeout');
+  if (reason === 'resignation') return t('dlg.gameOver.resignation');
   return t('dlg.gameOver.result');
 }
 

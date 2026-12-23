@@ -67,7 +67,7 @@
   background: var(--bg-elevated);
   color: var(--text-secondary);
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--fs-sm);
   cursor: pointer;
 }
 
@@ -79,7 +79,7 @@
   margin: 1.5rem 0 0.9rem;
   padding-top: 1rem;
   border-top: 1px solid var(--border-default);
-  font-size: 1rem;
+  font-size: var(--fs-lg);
   scroll-margin-top: calc(max(44px, 1.5rem) + 3.5rem);
 }
 

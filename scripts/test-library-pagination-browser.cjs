@@ -35,7 +35,7 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
           'Paging and arrow navigation must not load a saved game');
         assert.equal(await more.count(), 0);
         await page.getByTestId(width < 900 ? 'mobile-analysis-tab-graph' : 'left-panel-tab-graph').click();
-        await page.getByTestId(width < 900 ? 'mobile-analysis-tab-library' : 'left-panel-tab-library').click();
+        await page.getByTestId(width < 900 ? 'mobile-open-library-btn' : 'left-panel-tab-library').click();
         await cards.nth(204).waitFor();
         assert.equal(await cards.count(), 205, 'Returning from the graph retains already revealed pages');
         const search = page.getByRole('searchbox', { name: 'Search library', exact: true });

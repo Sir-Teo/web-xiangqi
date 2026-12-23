@@ -31,7 +31,6 @@ export const dialogsStartup: AreaTranslation<typeof source> = {
     'dlg.recovery.startFresh': 'Bắt đầu lại',
     'dlg.recovery.later': 'Để sau',
     'dlg.lessons.title': 'Học luật chơi',
-    'dlg.boardContext.return': 'Quay lại bàn cờ',
     'dlg.error.title': 'Bàn cờ bị gián đoạn',
     'dlg.error.message': 'Tải lại ứng dụng để khôi phục bàn phân tích.',
     'dlg.error.reload': 'Tải lại ứng dụng',

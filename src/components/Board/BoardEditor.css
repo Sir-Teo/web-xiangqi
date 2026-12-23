@@ -54,7 +54,7 @@
 
 .board-editor-side h2 {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: var(--fs-lg);
 }
 
 .board-editor-palette {
@@ -71,7 +71,7 @@
   border: 2px solid transparent;
   font-family: var(--font-cjk-serif);
   font-weight: 900;
-  font-size: 1.1rem;
+  font-size: var(--fs-lg);
   background: linear-gradient(160deg, #f5e6c8, #d9c39a);
   color: #1d1d1d;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
@@ -85,13 +85,13 @@
   background: var(--bg-input, #1f2937);
   color: var(--text-secondary);
   font-family: inherit;
-  font-size: 0.8rem;
+  font-size: var(--fs-sm);
   font-weight: 700;
 }
 
 .board-editor-brush[aria-pressed="true"] {
-  border-color: var(--accent, #10b981);
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.35);
+  border-color: var(--selected-border);
+  box-shadow: 0 0 0 3px var(--selected-border);
 }
 
 @media (forced-colors: active) {
@@ -130,14 +130,14 @@
 .board-editor-problem {
   margin: 0;
   min-height: 2.4em;
-  font-size: 0.74rem;
+  font-size: var(--fs-xs);
   line-height: 1.35;
   color: var(--danger, #f87171);
 }
 
 .board-editor-keyboard-help {
   margin: 0;
-  font-size: 0.74rem;
+  font-size: var(--fs-xs);
   line-height: 1.35;
   color: var(--text-secondary);
 }
@@ -172,7 +172,7 @@
   border-radius: 6px;
   background: var(--bg-input, #1f2937);
   font-family: var(--font-mono);
-  font-size: 0.74rem;
+  font-size: var(--fs-xs);
   color: var(--text-muted, #7b8794);
 }
 
@@ -190,7 +190,7 @@
 
 .board-editor-fen-notice {
   margin: 0;
-  font-size: 0.74rem;
+  font-size: var(--fs-xs);
   line-height: 1.35;
   color: var(--danger, #f87171);
 }

@@ -41,7 +41,7 @@ const command = async (page, label) => {
         await page.locator('.xiangqi-board').waitFor();
         if (mobile) {
           await page.getByTestId('mobile-view-analysis').click();
-          await page.getByTestId('mobile-analysis-tab-library').click();
+          await page.getByTestId('mobile-open-library-btn').click();
         } else await page.getByRole('button', { name: 'Open game library', exact: true }).click();
         await page.getByTestId('load-saved-paused-study').click();
         await command(page, 'Find study notes');

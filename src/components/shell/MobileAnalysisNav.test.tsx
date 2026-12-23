@@ -1,19 +1,11 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { parseFenBoard, START_FEN } from '../../utils/xiangqi';
 import { MobileAnalysisNav } from './MobileAnalysisNav';
 
 function render(overrides: Partial<Parameters<typeof MobileAnalysisNav>[0]> = {}) {
     return renderToStaticMarkup(
         <MobileAnalysisNav
             isMobile
-            mobileView="board"
-            board={parseFenBoard(START_FEN)}
-            orientation="red"
-            pieceStyle="traditional"
-            sideToMove="w"
-            timelineCompactText=""
-            focusBoard={vi.fn()}
             handleTablistKeyDown={vi.fn()}
             mobileAnalysisTab="moves"
             setAnalysisTab={vi.fn()}
@@ -41,8 +33,10 @@ describe('MobileAnalysisNav', () => {
         expect(tab).not.toContain('tab-count');
     });
 
-    it('leaves Train to the main tab bar on a phone', () => {
-        expect(trainTab(render({ mobileView: 'analysis' }))).toBe('');
-        expect(render({ mobileView: 'analysis', mobileAnalysisTab: 'train' })).toBe('');
+    it('leaves Train and Library to the main tab bar on a phone', () => {
+        expect(trainTab(render())).toBe('');
+        expect(render()).not.toContain('mobile-analysis-tab-library');
+        expect(render({ mobileAnalysisTab: 'train' })).toBe('');
+        expect(render({ mobileAnalysisTab: 'library' })).toBe('');
     });
 });

@@ -28,7 +28,7 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5199/web-xiangqi/';
         await page.goto(base);
         if (width < 900) {
           await page.getByTestId('mobile-view-analysis').click();
-          await page.getByTestId('mobile-analysis-tab-library').click();
+          await page.getByTestId('mobile-open-library-btn').click();
         } else await page.getByRole('button', { name: 'Open game library', exact: true }).click();
         const list = page.getByTestId('saved-game-list');
         const card = id => page.locator(`.lib-card[data-game-id="focus-${id}"]`);

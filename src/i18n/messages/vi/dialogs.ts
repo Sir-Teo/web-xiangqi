@@ -227,8 +227,6 @@ export const dialogs: AreaTranslation<typeof source> = {
     'dlg.mobileMenu.pauseAndNote': 'Tạm dừng AI và viết ghi chú ở thế cờ này',
     'dlg.mobileMenu.playFromHere': 'Chơi tiếp từ đây',
     'dlg.mobileMenu.playFromHereTitle': 'Giữ thế cờ này và chơi tiếp với bên {side}',
-    'dlg.mobileMenu.takeBackTitle': 'Rút lại nước vừa đi của bạn',
-    'dlg.mobileMenu.hintTitle': 'Hỏi engine xem nó sẽ đi nước nào thay bạn',
     'dlg.mobileMenu.copyFailed': 'Chép thất bại',
     'dlg.mobileMenu.saveFailed': 'Lưu thất bại',
     'dlg.mobileMenu.saveTitle': 'Lưu ván hiện tại',
@@ -286,4 +284,5 @@ export const dialogs: AreaTranslation<typeof source> = {
     'guide.letters': 'Quân chữ cái',
     'dlg.mobileMenu.game': 'Ván cờ',
     'dlg.mobileMenu.view': 'Hiển thị',
+    'dlg.gameOver.resignation': 'Thắng do đối phương xin thua',
 };

@@ -2,8 +2,8 @@
 .rule-lessons { position: fixed; inset: 3vh auto auto 50%; transform: translateX(-50%); width: min(96vw, 900px); max-height: 94vh; overflow: auto; padding: 1rem; background: var(--bg-elevated); color: var(--text-primary); border: 1px solid var(--border-default); border-radius: 14px; z-index: 9201; }
 .rule-lessons header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
 .rule-lessons header > button { flex-shrink: 0; }
-.rule-lessons h2 { margin: 0; font-size: 1.15rem; }
-.rule-lessons header span { font-size: .8rem; color: var(--text-secondary); }
+.rule-lessons h2 { margin: 0; font-size: var(--fs-xl); }
+.rule-lessons header span { font-size: var(--fs-sm); color: var(--text-secondary); }
 .rule-lessons-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(240px, 1fr); grid-template-areas: "board intro" "board feedback"; gap: 0 1.5rem; align-content: start; }
 .rule-lessons-board { grid-area: board; min-width: 0; align-self: start; padding: 12px; }
 /* Also bounded by height (header, padding, frame, through 9:10) so the goal square stays
@@ -17,17 +17,17 @@
   .rule-lessons-board { padding: 6px; }
   .rule-lessons-board .xiangqi-board-container { --board-max-width: min(460px, calc((var(--lessons-max-height) - 5rem - 28px) * 0.9)); }
 }
-.rule-lessons-intro, .rule-lessons-content { min-width: 0; font-size: .85rem; line-height: 1.5; }
+.rule-lessons-intro, .rule-lessons-content { min-width: 0; font-size: var(--fs-md); line-height: 1.5; }
 .rule-lessons-intro { grid-area: intro; }
 .rule-lessons-content { grid-area: feedback; }
 .rule-lessons-intro label { display: grid; gap: .3rem; }
-.rule-lessons-intro h3 { margin: .65rem 0; font-size: 1rem; overflow-wrap: anywhere; }
+.rule-lessons-intro h3 { margin: .65rem 0; font-size: var(--fs-lg); overflow-wrap: anywhere; }
 .rule-lessons select { width: 100%; min-width: 0; min-height: 44px; background: var(--bg-input); color: inherit; border: 1px solid var(--border-default); border-radius: 6px; padding: .4rem; }
 .rule-lessons button:not(.hitbox) { min-width: 44px; min-height: 44px; padding: .5rem .75rem; font: inherit; color: inherit; background: var(--bg-input); border: 1px solid var(--border-default); border-radius: 8px; cursor: pointer; }
-.rule-lessons button[aria-pressed="true"] { border-color: var(--accent); }
+.rule-lessons button[aria-pressed="true"] { border-color: var(--selected-border); }
 .rule-lessons-task { font-weight: 650; }
 .rule-lessons-feedback { min-height: 4.5em; padding: .65rem; background: var(--bg-panel); border: 1px solid var(--border-subtle); border-radius: 8px; }
-.rule-lessons-feedback[data-solved="true"] { border-color: var(--accent); }
+.rule-lessons-feedback[data-solved="true"] { border-color: var(--success); }
 .rule-lessons-hint { display: block; margin-top: .5rem; color: var(--text-secondary); }
 .rule-lessons-save-notice { display: grid; gap: .5rem; margin-block: .75rem; }
 .rule-lessons-save-notice p { margin: 0; }

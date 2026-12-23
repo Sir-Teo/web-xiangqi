@@ -1,6 +1,7 @@
-/* On the board, not the container: an element can't match its own container query.
+/* 12px over the pieces' radius, so the edge pieces never cover the file numbers.
+   On the board, not the container: an element can't match its own container query.
    `cqi` here resolves against the parent container. */
-.xiangqi-board { --board-pad: clamp(16px, calc(5.6cqi + 10px), 46px); }
+.xiangqi-board { --board-pad: clamp(16px, calc(5.6cqi + 12px), 62px); }
 
 .xiangqi-board-container {
     width: 100%;
@@ -128,8 +129,7 @@
     position: absolute;
     color: rgba(255, 228, 168, 0.62);
     font-family: var(--font-mono);
-    font-size: 0.62rem;
-    font-size: clamp(0.48rem, 2.1cqi, 0.68rem);
+    font-size: clamp(9px, 2.1cqi, 12px);
     font-weight: 800;
     line-height: 1;
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
@@ -249,6 +249,8 @@
     position: absolute;
     width: calc(100% / 8 - 2px);
     aspect-ratio: 1;
+    /* Without it a glyph taller than a small disc stretches the disc into an oval. */
+    min-height: 0;
     border-radius: 50%;
     /* translateZ(0) keeps every piece on its own compositor layer in every state, so a change
        doesn't repaint the board. Not will-change, which keeps the first raster's resolution
@@ -317,7 +319,7 @@
         inset 0 6px 9px rgba(255, 255, 255, 0.65),
         0 24px 32px rgba(0, 0, 0, 0.78),
         0 8px 16px rgba(0, 0, 0, 0.45),
-        0 0 0 3px var(--accent-glow);
+        0 0 0 3px color-mix(in srgb, var(--success) 35%, transparent);
     z-index: 15;
 }
 
@@ -347,12 +349,12 @@
     position: absolute;
     width: 18px !important;
     height: 18px !important;
-    background: radial-gradient(circle, var(--accent) 0%, var(--accent-glow) 65%, transparent 100%);
+    background: radial-gradient(circle, var(--success) 0%, color-mix(in srgb, var(--success) 35%, transparent) 65%, transparent 100%);
     border-radius: 50%;
     transform: translate(-50%, -50%);
     pointer-events: none;
     opacity: 0.88;
-    box-shadow: 0 0 10px var(--accent-glow), 0 0 3px var(--accent);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--success) 35%, transparent), 0 0 3px var(--success);
     z-index: 5;
     transition: left 0.3s ease, top 0.3s ease;
     animation: target-pop-in 120ms ease forwards;
@@ -372,14 +374,14 @@
     position: absolute;
     width: calc(100% / 8 + 6px) !important;
     height: calc(100% / 8 + 6px) !important;
-    border: 3px solid var(--accent);
+    border: 3px solid var(--success);
     border-radius: 50%;
     transform: translate(-50%, -50%);
     pointer-events: none;
     opacity: 0.88;
     box-shadow:
-        inset 0 0 10px rgba(16, 185, 129, 0.25),
-        0 0 10px var(--accent-glow);
+        inset 0 0 10px color-mix(in srgb, var(--success) 25%, transparent),
+        0 0 10px color-mix(in srgb, var(--success) 35%, transparent);
     z-index: 12;
     box-sizing: border-box;
     transition: left 0.3s ease, top 0.3s ease;
@@ -442,7 +444,6 @@
     .river-text {
         font-size: 18.4px;
     }
-    .coord-file-top,
     .coord-rank-right {
         display: none;
     }
@@ -467,7 +468,7 @@
             var(--shadow-lg);
     }
     .pieces-layer {
-        font-size: clamp(13.6px, 6.5cqi, 19.2px);
+        font-size: clamp(10px, 6.5cqi, 19.2px);
     }
     .river-text {
         font-size: 13.6px;

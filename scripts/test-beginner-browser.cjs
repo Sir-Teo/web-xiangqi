@@ -67,7 +67,7 @@ async function openSettings(page) {
         'Closing the import dialog must return focus to its guide action');
       await guide.getByRole('button', { name: 'Open library', exact: true }).click();
       if (width <= 900) {
-        await page.getByTestId('mobile-analysis-tab-library').waitFor();
+        await page.getByTestId('mobile-open-library-btn').waitFor();
         await page.getByTestId('mobile-view-board').click();
       }
       await guide.getByRole('button', { name: 'Letters', exact: true }).click();

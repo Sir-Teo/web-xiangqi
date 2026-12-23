@@ -322,10 +322,31 @@ scores (30000 − plies) are shown as forced results, not centipawns.
   with Train a main tab beside Board and Analysis.
   Every Train tab (the left panel's, the two-column side column's and the
   phone's) counts the saved mistakes due now.
+- Phones: the main tabs are Board, Analysis, Train and Library; Save is an icon
+  in the board header and beside the analysis tabs. Analysis keeps the real
+  board on screen, above the panel in portrait and beside it in landscape
+  (`--sheet-board` in `App.css`), so there is no second, small board. In a game
+  against the computer `shell/PlayActions.tsx` adds Hint, Take back and Resign
+  above the move buttons.
+- Resign: `ResignButton` asks once more before it ends the game
+  (`handleResign` in `hooks/appActions.ts`), which records the result on the
+  current node and `termination: 'resignation'` in the game details
+  (`scripts/test-resign-browser.cjs`).
+- Share: links, copy and downloads live in one lazy menu, `shell/ShareMenu.tsx`,
+  in the top bar; the phone's board menu groups the same actions under Share.
+  Browser checks open it with `scripts/share-menu.cjs`.
+- First visit: `BeginnerGuide.tsx` offers one way to start and three others.
+  With three columns its stylesheet hides the empty graph and the databases
+  until it is used or closed.
   Coach shows plain-language readouts; Pro adds engine diagnostics.
 - Themes: dark is the reference; `theme-light.css` restates the tokens under
   `:root[data-theme="light"]`. `utils/theme.ts` applies the choice before the
   first render. A rule that hard-codes a colour needs a light counterpart.
+- Colour roles: `--accent` (brass) marks the main action and focus,
+  `--selected-*` (neutral) what is selected, and green (`--success`,
+  `--quality-*`) only evaluations, best moves and where a piece can go.
+- Text sizes: six tokens, `--fs-xs` (12px, the floor) to `--fs-2xl`. The board's
+  own labels scale with the board instead.
 - Languages: `en.ts` defines the keys; the others must match or the typecheck
   fails. Non-English catalogues are lazy chunks. Static pages in
   `public/zh/`, `public/zh-hant/` and `public/vi/` describe the app in those

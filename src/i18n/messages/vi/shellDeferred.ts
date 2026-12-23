@@ -51,4 +51,10 @@ export const shellDeferred: AreaTranslation<typeof source> = {
     'game.linkCopyFailed': 'Chép liên kết chia sẻ thất bại',
     'share.title': 'Chia sẻ',
     'share.positionCode': 'Mã thế cờ (FEN)',
+    'play.resign': 'Xin thua',
+    'play.resignConfirm': 'Bấm lần nữa để xin thua',
+    'play.resignTitle': 'Bỏ cuộc ván này',
+    'play.actions': 'Thao tác ván cờ',
+    'play.hintTitle': 'Hỏi máy xem nên đi nước nào',
+    'play.takeBackTitle': 'Đi lại nước vừa rồi của bạn',
 };

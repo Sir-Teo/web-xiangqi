@@ -30,7 +30,7 @@ const setup = async page => {
 const openLibrary = async (page, width) => {
   if (width < 900) {
     await page.getByTestId('mobile-view-analysis').click();
-    await page.getByTestId('mobile-analysis-tab-library').click();
+    await page.getByTestId('mobile-open-library-btn').click();
   } else await page.getByRole('button', { name: 'Open game library' }).click();
 };
 const isPracticeChunk = url => /\/StudyPractice(?:-[^/]+\.js|\.tsx)$/.test(new URL(url).pathname);

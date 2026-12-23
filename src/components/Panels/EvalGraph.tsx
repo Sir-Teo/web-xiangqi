@@ -263,7 +263,7 @@ export const EvalGraph = React.memo(function EvalGraph({
 
         return Array.from(indexes).sort((left, right) => left - right);
     }, [computedPoints, currentPointIndex, hoverPointIndex, pointRenderStep, points.length]);
-    const xTickStep = Math.max(1, Math.ceil(56 / pixelsPerPoint));
+    const xTickStep = Math.max(1, Math.ceil(64 / pixelsPerPoint));
     const xTickIndexes = useMemo(() => {
         // Reserve the endpoints, then show the current ply only when its
         // label fits. Its exact value is always available in the legend.

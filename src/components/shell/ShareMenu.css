@@ -29,12 +29,12 @@
   padding-top: 0.5rem;
   border-top: 1px solid var(--border-subtle);
   color: var(--text-secondary);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
 }
 
 .share-menu-position code {
   color: var(--text-primary);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   line-height: 1.45;
   overflow-wrap: anywhere;
 }

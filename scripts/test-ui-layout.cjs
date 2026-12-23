@@ -5855,8 +5855,12 @@ async function assertPanelTabAccessibility(page) {
       document.querySelector('[data-testid="analysis-tab-engine"]')?.getAttribute("aria-selected") === "true" &&
       Boolean(document.querySelector(".engine-dashboard"));
   }, null, { timeout: 5000 });
-  await page.getByTestId("mobile-analysis-tab-library").click();
-  await page.waitForFunction(() => document.querySelector('[data-testid="mobile-analysis-tab-library"]')?.getAttribute("aria-selected") === "true", null, { timeout: 5000 });
+  await page.getByTestId("mobile-open-library-btn").click();
+  // Library is a main tab with no tab row of its own; Analysis goes back to the tab left open.
+  await page.waitForFunction(() => document.querySelector('[data-testid="mobile-open-library-btn"]')?.getAttribute("aria-current") === "page" &&
+    !document.querySelector(".mobile-analysis-tabs"), null, { timeout: 5000 });
+  await page.getByTestId("mobile-view-analysis").click();
+  await page.getByTestId("mobile-analysis-tab-graph").click();
 
   const mobileUpdated = await page.evaluate(() => ({
     boardCurrent: document.querySelector('[data-testid="mobile-view-board"]')?.getAttribute("aria-current") || "",
@@ -5866,8 +5870,8 @@ async function assertPanelTabAccessibility(page) {
     movesSelected: document.querySelector('[data-testid="mobile-analysis-tab-moves"]')?.getAttribute("aria-selected") || "",
     reviewControls: document.querySelector('[data-testid="mobile-analysis-tab-review"]')?.getAttribute("aria-controls") || "",
     engineControls: document.querySelector('[data-testid="mobile-analysis-tab-engine"]')?.getAttribute("aria-controls") || "",
-    librarySelected: document.querySelector('[data-testid="mobile-analysis-tab-library"]')?.getAttribute("aria-selected") || "",
-    libraryControls: document.querySelector('[data-testid="mobile-analysis-tab-library"]')?.getAttribute("aria-controls") || "",
+    graphSelected: document.querySelector('[data-testid="mobile-analysis-tab-graph"]')?.getAttribute("aria-selected") || "",
+    graphControls: document.querySelector('[data-testid="mobile-analysis-tab-graph"]')?.getAttribute("aria-controls") || "",
     // A phone exposes exactly one tablist (its own); count exposed tabs, not containers,
 // since the container also holds the panel's h2.
     exposedTabs: [...document.querySelectorAll("[role='tab']")].filter((el) => {
@@ -5884,14 +5888,14 @@ async function assertPanelTabAccessibility(page) {
     mobileUpdated.boardCurrent !== "" ||
     mobileUpdated.analysisCurrent !== "page" ||
     mobileUpdated.tablist !== "tablist" ||
-    // Moves, Review, Engine, Graph and Library; Train is a main tab.
-    mobileUpdated.tabCount !== 5 ||
+    // Moves, Review, Engine and Graph; Library and Train are main tabs.
+    mobileUpdated.tabCount !== 4 ||
     mobileUpdated.movesSelected !== "false" ||
     mobileUpdated.reviewControls !== "right-analysis-content" ||
     mobileUpdated.engineControls !== "right-analysis-content" ||
-    mobileUpdated.librarySelected !== "true" ||
-    mobileUpdated.libraryControls !== "left-panel-content" ||
-    mobileUpdated.exposedTabs !== 5 ||
+    mobileUpdated.graphSelected !== "true" ||
+    mobileUpdated.graphControls !== "left-panel-content" ||
+    mobileUpdated.exposedTabs !== 4 ||
     mobileUpdated.overflowX > 2
   ) {
     throw new Error(`Mobile panel tabs are not exposed accessibly: ${JSON.stringify(mobileUpdated)}`);

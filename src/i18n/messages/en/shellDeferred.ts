@@ -51,6 +51,12 @@ export const shellDeferred = {
     'game.linkCopyFailed': 'Share link copy failed',
     'share.title': 'Share',
     'share.positionCode': 'Position code (FEN)',
+    'play.resign': 'Resign',
+    'play.resignConfirm': 'Press again to resign',
+    'play.resignTitle': 'Give up this game',
+    'play.actions': 'Game actions',
+    'play.hintTitle': 'Ask the engine what it would play for you',
+    'play.takeBackTitle': 'Take back your last move',
 } as const;
 
 registerEnglish(shellDeferred);

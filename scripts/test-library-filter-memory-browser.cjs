@@ -54,7 +54,7 @@ const games = [
         assert.match(await page.getByTestId('library-pgn-export').textContent(), /Download 2 games as PGN/);
 
         await page.getByTestId(width < 900 ? 'mobile-analysis-tab-graph' : 'left-panel-tab-graph').click();
-        await page.getByTestId(width < 900 ? 'mobile-analysis-tab-library' : 'left-panel-tab-library').click();
+        await page.getByTestId(width < 900 ? 'mobile-open-library-btn' : 'left-panel-tab-library').click();
         await search.waitFor(); assert.deepEqual(await values(), selected, 'Panel tabs retain the same choices');
         await search.focus();
         await search.evaluate(node => {
@@ -113,7 +113,7 @@ const games = [
         });
         await page.goto(base); await page.locator('.xiangqi-board').waitFor();
         const origin = page.locator('.board-stage .hitbox[data-file="0"][data-rank="0"]');
-        const libraryTab = page.getByTestId(width < 900 ? 'mobile-analysis-tab-library' : 'left-panel-tab-library');
+        const libraryTab = page.getByTestId(width < 900 ? 'mobile-open-library-btn' : 'left-panel-tab-library');
         if (nextAction === 'tabs') {
           await page.getByTestId(width < 900 ? 'mobile-open-library-btn' : 'left-panel-tab-library').click();
           await libraryTab.focus();

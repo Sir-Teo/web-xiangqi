@@ -261,7 +261,7 @@ async function libraryCardHeight(browser, width, height, mobile) {
     await page.goto(base + '?moves=h2e2');
     if (mobile) {
       await page.getByTestId('mobile-view-analysis').click();
-      await page.getByTestId('mobile-analysis-tab-library').click();
+      await page.getByTestId('mobile-open-library-btn').click();
     } else {
       await page.getByTestId('left-panel-tab-library').click();
     }

@@ -109,7 +109,7 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:8196/web-xiangqi/';
       await page.setViewportSize({ width, height: width === 320 ? 640 : 900 });
       if (width < 900) {
         await page.getByTestId('mobile-view-analysis').click();
-        await page.getByTestId('mobile-analysis-tab-library').click();
+        await page.getByTestId('mobile-open-library-btn').click();
       }
       await card.scrollIntoViewIfNeeded();
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);

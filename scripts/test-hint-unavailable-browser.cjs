@@ -40,10 +40,8 @@ const command = async (page, label) => {
         const feedback = page.getByTestId(mobile ? 'mobile-hint-status' : 'play-status');
         const requestHint = async () => {
           const before = await page.evaluate(() => window.__hintSearches);
-          if (mobile) {
-            await page.getByTestId('mobile-more-actions-btn').click();
-            await page.getByTestId('mobile-hint-btn').click();
-          } else await page.getByTestId('hint-btn').click();
+          if (mobile) await page.getByTestId('mobile-hint-btn').click();
+          else await page.getByTestId('hint-btn').click();
           await page.waitForFunction(before => window.__hintSearches === before + 1, before);
           assert.equal(await feedback.innerText(), 'Thinking of a hint…');
           assert.equal(await page.locator('.board-arrow-engine-focus').count(), 0);

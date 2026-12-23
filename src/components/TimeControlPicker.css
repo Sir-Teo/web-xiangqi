@@ -21,14 +21,14 @@
 .new-game-clock-custom label {
   display: grid;
   gap: 0.25rem;
-  font-size: 0.74rem;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
 }
 
 .new-game-clock-custom input {
   width: 6.5rem;
   padding: 0.4rem 0.6rem;
-  font-size: 0.85rem;
+  font-size: var(--fs-md);
   font-family: var(--font-mono);
   color: var(--text-primary);
   background: var(--bg-input, var(--bg-elevated));
@@ -47,7 +47,7 @@
 
 .new-game-clock-hint {
   margin: 0.5rem 0 0;
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
   line-height: 1.45;
   color: var(--text-tertiary);
 }

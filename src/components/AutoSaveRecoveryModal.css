@@ -32,14 +32,14 @@
 
 .auto-save-title {
     margin: 0;
-    font-size: 1.15rem;
+    font-size: var(--fs-xl);
     font-weight: 800;
     color: var(--text-heading);
 }
 
 .auto-save-subtitle {
     margin: 0;
-    font-size: 0.85rem;
+    font-size: var(--fs-md);
     line-height: 1.45;
     color: var(--text-secondary);
 }
@@ -58,7 +58,7 @@
     gap: 0.35rem;
     min-width: 0;
     color: var(--text-secondary);
-    font-size: 0.85rem;
+    font-size: var(--fs-md);
 }
 
 .auto-save-draft-picker select {
@@ -75,7 +75,7 @@
     margin: 0;
     overflow-wrap: anywhere;
     color: var(--text-primary);
-    font-size: 0.85rem;
+    font-size: var(--fs-md);
     line-height: 1.45;
 }
 
@@ -84,7 +84,7 @@
     padding: 0.5rem 1.1rem;
     border-radius: var(--radius-md, 9px);
     font-family: inherit;
-    font-size: 0.82rem;
+    font-size: var(--fs-sm);
     font-weight: 600;
     cursor: pointer;
     transition: background 150ms ease, color 150ms ease, border-color 150ms ease;

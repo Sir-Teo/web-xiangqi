@@ -43,7 +43,7 @@ async function command(page, name) {
           await page.keyboard.press('Escape');
           await page.getByTestId('mobile-view-analysis').click();
           await page.getByTestId('mobile-analysis-tab-moves').click();
-          await page.getByRole('button', { name: /Black to move.*Return to board/ }).waitFor();
+          await page.locator('.board-stage').waitFor();
         } else {
           await openShare(page);
           const share = page.getByRole('button', { name: 'Copy link to this position', exact: true });

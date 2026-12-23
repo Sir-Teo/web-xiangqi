@@ -51,4 +51,10 @@ export const shellDeferred: AreaTranslation<typeof source> = {
     'game.linkCopyFailed': '分享連結複製失敗',
     'share.title': '分享',
     'share.positionCode': '局面代碼（FEN）',
+    'play.resign': '認輸',
+    'play.resignConfirm': '再按一次認輸',
+    'play.resignTitle': '認輸並結束這盤棋',
+    'play.actions': '對局操作',
+    'play.hintTitle': '讓引擎建議一步棋',
+    'play.takeBackTitle': '收回你的上一步棋',
 };

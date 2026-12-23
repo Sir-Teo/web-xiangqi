@@ -14,11 +14,11 @@ import type { BoardOrientation } from '../Board/Board';
 import type { Side } from '../../utils/xiangqi';
 import { pieceLabel } from '../../utils/pieceStyle';
 import type { Dispatch, MouseEvent, MutableRefObject, ReactNode, RefObject, SetStateAction } from 'react';
-import { IconRefresh, IconLibrary, IconPlay, IconPause, IconMore, IconSkipBack, IconBot, IconChevronLeft, IconChevronRight, IconSkipForward } from '../icons';
+import { IconRefresh, IconPlay, IconPause, IconMore, IconSkipBack, IconBot, IconChevronLeft, IconChevronRight, IconSkipForward } from '../icons';
 import { isComposingKey } from '../../utils/keyboard';
 import { LazyPanelBoundary } from '../LazyPanelBoundary';
 import { LazyBoardActionMenu as BoardActionMenu } from '../LazyComponents';
-import { DeferredBoardClock, DeferredExerciseRunner, DeferredPlayerBar, DeferredPhoneMoveStrip, DeferredReturnToGame, type ExerciseRunnerProps } from '../DeferredAnalysisPanels';
+import { DeferredBoardClock, DeferredExerciseRunner, DeferredPlayerBar, DeferredPhonePlayActions, DeferredPhoneMoveStrip, DeferredReturnToGame, type ExerciseRunnerProps } from '../DeferredAnalysisPanels';
 import type { GameClockView } from '../../hooks/useGameClock';
 import { formatMaterialValue, formatCapturedTrayLabel } from '../../utils/material';
 import type { MessageKey } from '../../i18n/core';
@@ -64,7 +64,6 @@ export interface BoardStageProps {
   engineDownloadText: string | null;
   toggleNewGameMenu: () => void;
   showNewGameMenu: boolean;
-  openLibraryPanel: () => void;
   aiPlayActive: boolean;
   paused: boolean;
   resume: () => void;
@@ -82,6 +81,9 @@ export interface BoardStageProps {
   canPlayFromHere: boolean;
   playFromHere: () => void;
   handleTakeBack: () => void;
+  handleResign: () => void;
+  canResign: boolean;
+  studySaveControl: ReactNode;
   canTakeBack: boolean;
   runHint: () => void;
   canHint: boolean;
@@ -196,7 +198,6 @@ export function BoardStage({
   engineDownloadText,
   toggleNewGameMenu,
   showNewGameMenu,
-  openLibraryPanel,
   aiPlayActive,
   paused,
   resume,
@@ -214,6 +215,9 @@ export function BoardStage({
   canPlayFromHere,
   playFromHere,
   handleTakeBack,
+  handleResign,
+  canResign,
+  studySaveControl,
   canTakeBack,
   runHint,
   canHint,
@@ -346,16 +350,7 @@ export function BoardStage({
               >
                 <IconRefresh />
               </button>
-              <button
-                className="mobile-action-btn"
-                type="button"
-                onClick={openLibraryPanel}
-                title={t('top.libraryTitle')}
-                aria-label={t('top.libraryLabel')}
-                data-testid="mobile-open-library-btn"
-              >
-                <IconLibrary />
-              </button>
+              {studySaveControl}
               {aiPlayActive && (
                 <button className={`mobile-action-btn ${paused ? 'mobile-action-btn-warn' : ''}`} type="button" onClick={() => paused ? resume() : pause()} title={paused ? t('studyUi.watch.resumeTitle') : t('shell.pauseAi')} aria-label={paused ? t('studyUi.watch.resumeTitle') : t('shell.pauseAi')}>
                   {paused ? <IconPlay /> : <IconPause />}
@@ -418,8 +413,7 @@ export function BoardStage({
                 openMoveCommentEditor={openMoveCommentEditor} moveCommentTarget={moveCommentTarget} isAiTurn={isAiTurn}
                 paused={paused} engineEnabled={engineEnabled} canPlayFromHere={canPlayFromHere}
                 setShowMobileBoardActionMenu={setShowMobileBoardActionMenu} playFromHere={playFromHere} sideToMove={sideToMove}
-                aiPlayActive={aiPlayActive} handleTakeBack={handleTakeBack} canTakeBack={canTakeBack} runHint={runHint}
-                canHint={canHint} share={share}
+                share={share}
                 savedToast={savedToast} saveFailedToast={saveFailedToast} handleSaveGame={handleSaveGame}
                 canSaveCurrentPosition={canSaveCurrentPosition} savingWouldDropTheReview={savingWouldDropTheReview}
                 recoveryDraftControl={recoveryDraftControl}
@@ -468,8 +462,10 @@ export function BoardStage({
                   side={clockAtTop}
                   placement="top"
                   player={playerOf(clockAtTop)}
+                  captured={clockAtTop === 'w' ? materialSummary.redCaptured : materialSummary.blackCaptured}
                 />
-              ) : showPlayerBars ? <DeferredPlayerBar side={clockAtTop} placement="top" player={playerOf(clockAtTop) ?? 'you'} /> : null}
+              ) : showPlayerBars ? <DeferredPlayerBar side={clockAtTop} placement="top" player={playerOf(clockAtTop) ?? 'you'}
+                captured={clockAtTop === 'w' ? materialSummary.redCaptured : materialSummary.blackCaptured} /> : null}
               <LiveArrowBoard
                 live={liveAnalysis}
                 arrowContext={boardArrowContext}
@@ -496,8 +492,10 @@ export function BoardStage({
                   side={clockAtBottom}
                   placement="bottom"
                   player={playerOf(clockAtBottom)}
+                  captured={clockAtBottom === 'w' ? materialSummary.redCaptured : materialSummary.blackCaptured}
                 />
-              ) : showPlayerBars ? <DeferredPlayerBar side={clockAtBottom} placement="bottom" player={playerOf(clockAtBottom) ?? 'you'} /> : null}
+              ) : showPlayerBars ? <DeferredPlayerBar side={clockAtBottom} placement="bottom" player={playerOf(clockAtBottom) ?? 'you'}
+                captured={clockAtBottom === 'w' ? materialSummary.redCaptured : materialSummary.blackCaptured} /> : null}
             </div>
 
             {engineFailed ? (
@@ -706,6 +704,8 @@ export function BoardStage({
         </div>
         {isMobile && (
           <div className="mobile-board-nav">
+            {aiPlayActive && mobileView === 'board' ? <DeferredPhonePlayActions runHint={runHint} canHint={canHint} isAiTurn={isAiTurn}
+              handleTakeBack={handleTakeBack} canTakeBack={canTakeBack} handleResign={handleResign} canResign={canResign} /> : null}
             <button className="mobile-nav-btn" type="button" onClick={goToFirstMove} disabled={!canGoBack} aria-label={t('studyUi.watch.firstLabel')}><IconSkipBack /></button>
             <button className="mobile-nav-btn" type="button" onClick={goToPreviousMove} disabled={!canGoBack} aria-label={t('studyUi.watch.previousLabel')}><IconChevronLeft /></button>
             <span className="mobile-nav-label" aria-label={timelineA11yText}>

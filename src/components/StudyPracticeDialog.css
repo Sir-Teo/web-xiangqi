@@ -4,16 +4,16 @@
 .study-practice-dialog { container-type: inline-size; box-sizing: border-box; position: fixed; inset: 2vh auto auto 50%; transform: translateX(-50%); width: min(calc(100vw - 16px), 900px); max-height: 96vh; overflow: auto; padding: 1rem; background: var(--bg-elevated); color: var(--text-primary); border: 1px solid var(--border-default); border-radius: 14px; z-index: 9201; }
 .study-practice-dialog header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: .75rem; padding-bottom: .5rem; background: var(--bg-elevated); border-bottom: 1px solid var(--border-default); }
 .study-practice-dialog header::before { content: ''; position: absolute; bottom: 100%; left: 0; right: 0; height: 1rem; background: var(--bg-elevated); }
-.study-practice-dialog h2 { min-width: 0; margin: 0; font-size: 1.15rem; line-height: 1.2; overflow-wrap: anywhere; }
-.study-practice-dialog p { font-size: .85rem; line-height: 1.5; overflow-wrap: anywhere; }
+.study-practice-dialog h2 { min-width: 0; margin: 0; font-size: var(--fs-xl); line-height: 1.2; overflow-wrap: anywhere; }
+.study-practice-dialog p { font-size: var(--fs-md); line-height: 1.5; overflow-wrap: anywhere; }
 .study-practice-study-name { margin: 0 0 .75rem; color: var(--text-secondary); }
 .study-practice-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-areas: "board controls" "board feedback"; gap: .75rem 1rem; align-items: start; }
 .study-practice-controls { grid-area: controls; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); align-items: end; gap: .5rem; }
-.study-practice-controls label { display: grid; gap: .3rem; font-size: .85rem; }
+.study-practice-controls label { display: grid; gap: .3rem; font-size: var(--fs-md); }
 .study-practice-dialog select, .study-practice-line-picker input { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; font-size: max(16px, 1rem); padding: .4rem; background: var(--bg-input); color: inherit; border: 1px solid var(--border-default); border-radius: 6px; }
-.study-practice-dialog button:not(.hitbox) { min-width: 44px; min-height: 44px; max-width: 100%; font: inherit; font-size: .85rem; padding: .5rem .75rem; color: inherit; background: var(--bg-input); border: 1px solid var(--border-default); border-radius: 8px; cursor: pointer; }
+.study-practice-dialog button:not(.hitbox) { min-width: 44px; min-height: 44px; max-width: 100%; font: inherit; font-size: var(--fs-md); padding: .5rem .75rem; color: inherit; background: var(--bg-input); border: 1px solid var(--border-default); border-radius: 8px; cursor: pointer; }
 .study-practice-dialog header > button:not(.hitbox) { flex-shrink: 0; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; }
-.study-practice-dialog button[aria-pressed="true"] { border-color: var(--accent); }
+.study-practice-dialog button[aria-pressed="true"] { border-color: var(--selected-border); }
 /* Keep the board's pieces and hitboxes below the sticky heading and Close. */
 .study-practice-board { grid-area: board; min-width: 0; padding: 10px; isolation: isolate; }
 .study-practice-board .xiangqi-board-container { --board-max-width: 440px; }
@@ -27,15 +27,15 @@
 .study-practice-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .app-shell .study-practice-dialog .study-practice-actions button:focus { outline: 2px solid var(--info); outline-offset: 2px; scroll-margin-block: 5px; }
 .study-practice-note { color: var(--text-secondary); }
-.study-practice-note summary { min-height: 44px; align-content: center; cursor: pointer; font-size: .85rem; }
+.study-practice-note summary { min-height: 44px; align-content: center; cursor: pointer; font-size: var(--fs-md); }
 .study-practice-line-picker { margin: .5rem 0; }
 .study-practice-line-picker form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: .5rem; align-items: end; color: var(--text-primary); }
-.study-practice-line-picker label { display: grid; min-width: 0; gap: .3rem; font-size: .85rem; }
+.study-practice-line-picker label { display: grid; min-width: 0; gap: .3rem; font-size: var(--fs-md); }
 .study-practice-line-picker p { grid-column: 1 / -1; margin: 0; color: var(--text-secondary); }
 .study-practice-line-notes { margin: .75rem 0; padding: .65rem; border: 1px solid var(--border-subtle); border-radius: 8px; }
 .study-practice-line-notes ul { list-style: none; padding: 0; margin: .5rem 0 0; }
 .study-practice-line-notes li + li { border-top: 1px solid var(--border-subtle); padding-top: .5rem; }
-.study-practice-line-notes strong { font-size: .78rem; overflow-wrap: anywhere; }
+.study-practice-line-notes strong { font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .study-practice-line-notes p { color: var(--text-primary); }
 @container (max-width: 36rem) { .study-practice-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "controls" "board" "feedback"; } }
 /* Any short window, whatever its width. */

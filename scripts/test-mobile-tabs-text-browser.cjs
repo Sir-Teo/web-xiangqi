@@ -40,7 +40,7 @@ const DUE = JSON.stringify(Array.from({ length: 12 }, (_, i) => ({
                 icon: icon.getClientRects().length ? box(icon) : null, count: count ? box(count) : null };
             }) };
           });
-          assert.equal(geometry.tabs.at(-1).label, 'Library');
+          assert.equal(geometry.tabs.at(-1).label, 'Graph');
           // The main bar holds four, Train with its count.
           const bar = await page.locator('.mobile-tab-bar').evaluate(nav => [...nav.querySelectorAll('button')].map(button => {
             const outer = button.getBoundingClientRect();
@@ -49,7 +49,8 @@ const DUE = JSON.stringify(Array.from({ length: 12 }, (_, i) => ({
             return { label: button.textContent.trim(), height: outer.height, contained: inner.left >= outer.left - 1 && inner.right <= outer.right + 1 && inner.top >= outer.top - 1 && inner.bottom <= outer.bottom + 1 };
           }));
           assert.equal(bar.length, 4);
-          assert.equal(bar.at(-1).label, 'Train12', 'The Train tab counts the due mistakes');
+          assert.equal(bar.at(-1).label, 'Library');
+          assert.equal(bar.at(-2).label, 'Train12', 'The Train tab counts the due mistakes');
           for (const { label, height, contained } of bar) assert.ok(height >= 44 && contained, `${width}px ${fontSize}px text: ${label} does not fit the main bar: ${JSON.stringify(bar)}`);
           for (const { label, button, text, icon, count } of geometry.tabs) {
             assert.ok(button.height >= 44, `${label} target too short`);
@@ -60,26 +61,26 @@ const DUE = JSON.stringify(Array.from({ length: 12 }, (_, i) => ({
           }
           if (fontSize === 16) assert.equal(new Set(geometry.tabs.map(tab => Math.round(tab.button.top))).size, 1, 'Normal text should retain the compact single row');
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
-          for (const id of ['moves', 'review', 'engine', 'graph', 'library']) {
+          for (const id of ['moves', 'review', 'engine', 'graph']) {
             const tab = page.getByTestId(`mobile-analysis-tab-${id}`);
             await tab.tap();
             assert.equal(await tab.getAttribute('aria-selected'), 'true');
             assert.equal(await page.locator('#' + await tab.getAttribute('aria-controls')).isVisible(), true);
           }
-          await page.getByTestId('mobile-analysis-tab-library').focus();
+          await page.getByTestId('mobile-analysis-tab-graph').focus();
           await page.keyboard.press('ArrowLeft');
-          assert.equal(await page.getByTestId('mobile-analysis-tab-graph').getAttribute('aria-selected'), 'true');
+          assert.equal(await page.getByTestId('mobile-analysis-tab-engine').getAttribute('aria-selected'), 'true');
           await page.keyboard.press('Home');
           assert.equal(await page.getByTestId('mobile-analysis-tab-moves').getAttribute('aria-selected'), 'true');
           await page.keyboard.press('End');
-          assert.equal(await page.getByTestId('mobile-analysis-tab-library').getAttribute('aria-selected'), 'true');
+          assert.equal(await page.getByTestId('mobile-analysis-tab-graph').getAttribute('aria-selected'), 'true');
           // Train is a page of its own; Analysis goes back to the tab last open there.
           await page.getByTestId('mobile-view-train').tap();
           assert.equal(await page.locator('.mobile-analysis-tabs').count(), 0);
           await page.getByTestId('train-panel').waitFor();
           assert.equal(await page.locator('.mobile-tab-bar [aria-current="page"]').getAttribute('data-testid'), 'mobile-view-train');
           await page.getByTestId('mobile-view-analysis').tap();
-          assert.equal(await page.getByTestId('mobile-analysis-tab-library').getAttribute('aria-selected'), 'true');
+          assert.equal(await page.getByTestId('mobile-analysis-tab-graph').getAttribute('aria-selected'), 'true');
           await page.getByTestId('mobile-analysis-tab-moves').tap();
           if (fontSize === 32) await page.screenshot({ path: `/tmp/xiangqi-mobile-tabs-text-${browserType.name()}-${width}.png` });
         }

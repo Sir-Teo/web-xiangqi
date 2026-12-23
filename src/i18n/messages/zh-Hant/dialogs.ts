@@ -227,8 +227,6 @@ export const dialogs: AreaTranslation<typeof source> = {
     'dlg.mobileMenu.pauseAndNote': '暫停 AI，在此局面寫註釋',
     'dlg.mobileMenu.playFromHere': '從此處對弈',
     'dlg.mobileMenu.playFromHereTitle': '保留此局面，執{side}繼續對弈',
-    'dlg.mobileMenu.takeBackTitle': '收回你的上一步',
-    'dlg.mobileMenu.hintTitle': '請引擎替你想一步',
     'dlg.mobileMenu.copyFailed': '複製失敗',
     'dlg.mobileMenu.saveFailed': '儲存失敗',
     'dlg.mobileMenu.saveTitle': '儲存目前對局',
@@ -286,4 +284,5 @@ export const dialogs: AreaTranslation<typeof source> = {
     'guide.letters': '字母棋子',
     'dlg.mobileMenu.game': '棋局',
     'dlg.mobileMenu.view': '顯示',
+    'dlg.gameOver.resignation': '對方認輸',
 };

@@ -131,7 +131,7 @@
     .xiangqi-board-container .piece.piece-image.selected {
         box-shadow:
             0 18px 26px rgba(0, 0, 0, 0.55),
-            0 0 0 3px var(--accent-glow);
+            0 0 0 3px color-mix(in srgb, var(--success) 35%, transparent);
     }
 }
 

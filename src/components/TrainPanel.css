@@ -11,7 +11,7 @@
 
 .train-section h3 {
   margin: 0;
-  font-size: 0.78rem;
+  font-size: var(--fs-sm);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -20,7 +20,7 @@
 
 .train-copy {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: var(--fs-sm);
   line-height: 1.45;
   color: var(--text-tertiary);
 }
@@ -37,7 +37,7 @@
 
 .train-endgames-level {
   margin: 0.5rem 0 0;
-  font-size: 0.78rem;
+  font-size: var(--fs-sm);
   color: var(--text-secondary);
 }
 
@@ -68,12 +68,12 @@
 }
 
 .train-endgame-copy strong {
-  font-size: 0.84rem;
+  font-size: var(--fs-sm);
   color: var(--text-primary);
 }
 
 .train-endgame-copy span {
-  font-size: 0.74rem;
+  font-size: var(--fs-xs);
   line-height: 1.35;
   color: var(--text-tertiary);
 }
@@ -92,6 +92,8 @@
 
 .train-home button {
   display: grid;
+  /* A full-width column, or a centred button centres each row by its own text. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.15rem;
   width: 100%;
   min-height: 3.25rem;
@@ -113,7 +115,7 @@
   display: grid;
   place-items: center;
   color: var(--text-secondary);
-  font-size: 1.2rem;
+  font-size: var(--fs-xl);
 }
 
 .train-home button:hover {
@@ -121,12 +123,12 @@
 }
 
 .train-home strong {
-  font-size: 0.9rem;
+  font-size: var(--fs-md);
 }
 
 .train-home span {
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: var(--fs-sm);
 }
 
 .train-home [data-due] span {

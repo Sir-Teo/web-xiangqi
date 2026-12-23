@@ -228,8 +228,6 @@ export const dialogs = {
     'dlg.mobileMenu.pauseAndNote': 'Pause AI and write a note at this position',
     'dlg.mobileMenu.playFromHere': 'Play from here',
     'dlg.mobileMenu.playFromHereTitle': 'Keep this position and play on as {side}',
-    'dlg.mobileMenu.takeBackTitle': 'Take back your last move',
-    'dlg.mobileMenu.hintTitle': 'Ask the engine what it would play for you',
     'dlg.mobileMenu.copyFailed': 'Copy failed',
     'dlg.mobileMenu.saveFailed': 'Save failed',
     'dlg.mobileMenu.saveTitle': 'Save current game',
@@ -287,6 +285,7 @@ export const dialogs = {
     'guide.letters': 'Letter pieces',
     'dlg.mobileMenu.game': 'Game',
     'dlg.mobileMenu.view': 'View',
+    'dlg.gameOver.resignation': 'Won by resignation',
 } as const;
 
 registerEnglish(dialogs);

@@ -1,5 +1,5 @@
-import { useRef, type Dispatch, type ReactNode, type SetStateAction } from 'react';
-import { IconPawn, IconBarChart, IconTarget } from '../icons';
+import { useRef, type Dispatch, type SetStateAction } from 'react';
+import { IconPawn, IconBarChart, IconLibrary, IconTarget } from '../icons';
 import { useI18n } from '../../i18n/react';
 import '../../i18n/messages/en/shell';
 
@@ -7,7 +7,6 @@ type MobileSideTab = "moves" | "review" | "engine" | "graph" | "library" | "trai
 
 export interface MobileTabBarProps {
   isMobile: boolean;
-  studySaveControl: ReactNode;
   mobileView: "board" | "analysis";
   showMobileBoard: () => void;
   setMobileView: Dispatch<SetStateAction<"board" | "analysis">>;
@@ -20,7 +19,6 @@ export interface MobileTabBarProps {
 
 export function MobileTabBar({
   isMobile,
-  studySaveControl,
   mobileView,
   showMobileBoard,
   setMobileView,
@@ -30,9 +28,10 @@ export function MobileTabBar({
   dueMistakeCount,
 }: MobileTabBarProps) {
   const { t } = useI18n();
-  // Train shares the analysis view's panel; Analysis goes back to the tab last read there.
+  // Train and Library share the analysis view's panel; Analysis goes back to the tab last read there.
   const lastTabRef = useRef<MobileSideTab>('moves');
-  if (mobileAnalysisTab !== 'train') lastTabRef.current = mobileAnalysisTab;
+  const ownTab = mobileAnalysisTab === 'train' || mobileAnalysisTab === 'library';
+  if (!ownTab) lastTabRef.current = mobileAnalysisTab;
   const training = mobileAnalysisTab === 'train';
   const open = (tab: MobileSideTab) => {
     if (tab === 'train' || tab === 'graph' || tab === 'library') setLeftPanelTab(tab);
@@ -44,7 +43,6 @@ export function MobileTabBar({
       {/* Mobile bottom tab bar */}
       {isMobile && (
         <nav className="mobile-tab-bar" aria-label={t('shell.mobileView')}>
-          {studySaveControl}
           <button
             className={`mobile-tab-bar-btn ${mobileView === 'board' ? 'active' : ''}`}
             onClick={showMobileBoard}
@@ -55,9 +53,9 @@ export function MobileTabBar({
             {t('nav.board')}
           </button>
           <button
-            className={`mobile-tab-bar-btn ${mobileView === 'analysis' && !training ? 'active' : ''}`}
+            className={`mobile-tab-bar-btn ${mobileView === 'analysis' && !ownTab ? 'active' : ''}`}
             onClick={() => open(lastTabRef.current)}
-            aria-current={mobileView === 'analysis' && !training ? 'page' : undefined}
+            aria-current={mobileView === 'analysis' && !ownTab ? 'page' : undefined}
             data-testid="mobile-view-analysis"
           >
             <IconBarChart />
@@ -73,6 +71,15 @@ export function MobileTabBar({
           >
             <IconTarget />
             <span>{t('tab.train')}{dueMistakeCount > 0 ? <span className="tab-count" aria-hidden="true">{dueMistakeCount}</span> : null}</span>
+          </button>
+          <button
+            className={`mobile-tab-bar-btn ${mobileView === 'analysis' && mobileAnalysisTab === 'library' ? 'active' : ''}`}
+            onClick={() => open('library')}
+            aria-current={mobileView === 'analysis' && mobileAnalysisTab === 'library' ? 'page' : undefined}
+            data-testid="mobile-open-library-btn"
+          >
+            <IconLibrary />
+            {t('tab.library')}
           </button>
         </nav>
       )}

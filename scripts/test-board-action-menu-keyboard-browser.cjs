@@ -120,8 +120,13 @@ const focused = locator => locator.evaluate(node => node === document.activeElem
         await root.getByTestId('mobile-more-actions-btn').focus(); await root.keyboard.press('ArrowDown');
         const menu = root.getByRole('menu', { name: 'More board actions', exact: true });
         assert.equal(await root.getByTestId('mobile-save-game-btn').isDisabled(), true);
-        await root.keyboard.press('ArrowDown');
-        assert.equal(await focused(root.getByTestId('mobile-copy-fen-btn')), true, 'Arrow navigation must skip disabled Save');
+        const visited = [];
+        for (let i = 0; i < 12 && visited.at(-1) !== 'mobile-copy-fen-btn'; i++) {
+          await root.keyboard.press('ArrowDown');
+          visited.push(await root.evaluate(() => document.activeElement?.getAttribute('data-testid')));
+        }
+        assert.equal(visited.at(-1), 'mobile-copy-fen-btn', `Arrow navigation must skip disabled Save: ${visited}`);
+        assert.ok(!visited.includes('mobile-save-game-btn'), 'Arrow navigation must skip disabled Save');
         await root.keyboard.press('Escape'); await menu.waitFor({ state: 'hidden' });
       } finally { await root.close(); }
     }

@@ -22,7 +22,7 @@
   position: absolute;
   left: 0.5rem;
   top: 0.25rem;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
   pointer-events: none;
 }

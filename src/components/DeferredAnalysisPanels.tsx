@@ -29,6 +29,8 @@ const Puzzle = lazy(() => import('./Puzzles/PuzzleRunner').then(module => ({ def
 const ReturnBar = lazy(() => import('./ReturnToGame').then(module => ({ default: module.ReturnToGame })));
 const Opening = lazy(() => import('./Openings/OpeningRunner').then(module => ({ default: module.OpeningRunner })));
 const Clock = lazy(() => import('./BoardClock').then(module => ({ default: module.BoardClock })));
+const PhoneActions = lazy(() => import('./shell/PlayActions').then(module => ({ default: module.PhonePlayActions })));
+const Resign = lazy(() => import('./shell/PlayActions').then(module => ({ default: module.ResignButton })));
 const Player = lazy(() => import('./BoardClock').then(module => ({ default: module.PlayerBar })));
 const PieceValues = lazy(() => import('./Board/PieceValuesLayer').then(module => ({ default: module.PieceValuesLayer })));
 const ReviewFigures = lazy(() => import('./shell/BottomReviewSummary').then(module => ({ default: module.BottomReviewSummary })));
@@ -69,6 +71,13 @@ export function DeferredPlayOpponentCard(props: PlayOpponentCardProps) {
 // Only in a timed game; the board keeps its full size until the clocks arrive.
 export function DeferredBoardClock(props: BoardClockProps) {
   return <LazyPanelBoundary><Suspense fallback={null}><Clock {...props} /></Suspense></LazyPanelBoundary>;
+}
+// The placeholder keeps the row's height, so the board does not resize when it arrives.
+export function DeferredPhonePlayActions(props: ComponentProps<typeof PhoneActions>) {
+  return <LazyPanelBoundary><Suspense fallback={<div className="phone-play-actions-loading" aria-hidden="true" />}><PhoneActions {...props} /></Suspense></LazyPanelBoundary>;
+}
+export function DeferredResignButton(props: ComponentProps<typeof Resign>) {
+  return <LazyPanelBoundary><Suspense fallback={null}><Resign {...props} /></Suspense></LazyPanelBoundary>;
 }
 export function DeferredPlayerBar(props: ComponentProps<typeof Player>) {
   return <LazyPanelBoundary><Suspense fallback={null}><Player {...props} /></Suspense></LazyPanelBoundary>;

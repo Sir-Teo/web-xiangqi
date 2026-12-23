@@ -74,7 +74,7 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5174/web-xiangqi/';
         await page.waitForFunction(() => window.__indexReplies.length === 1);
         // Hiding while a request is in flight must drop queued versions. The
         // old reply can finish, but only reopening may dispatch the latest.
-        await page.getByTestId(width < 900 ? 'mobile-analysis-tab-library' : 'left-panel-tab-library').click();
+        await page.getByTestId(width < 900 ? 'mobile-open-library-btn' : 'left-panel-tab-library').click();
         for (let i = 0; i < 20; i++) await publish('latest-' + i);
         assert.deepEqual(await page.evaluate(() => ({ workers: window.__indexWorkers.length, builds: window.__indexBuilds.length, lookups: window.__indexReplies.length })), { workers: 1, builds: 1, lookups: 1 });
         await page.evaluate(() => window.__deliverIndex(0));

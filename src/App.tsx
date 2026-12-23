@@ -28,7 +28,7 @@ import './i18n/messages/en/studyStartup';
 import './i18n/messages/en/shell';
 import { I18nContext } from './i18n/react';
 import { getStudyMainLine } from './utils/studyMainLine';
-import { IconRefresh} from './components/icons';
+import { IconCheck, IconRefresh, IconSave } from './components/icons';
 import { useEngine } from './hooks/useEngine';
 import { preloadEngineRuling, useEngineRuling } from './hooks/useEngineRuling';
 import { useEngineErrorRecovery } from './hooks/useEngineErrorRecovery';
@@ -1003,11 +1003,11 @@ function App() {
     keepUciLineAtNode, getNodeFen, getNodeMoves, currentLineMoves, isAiTurn, reviewStatus, resetReview,
     applyBestMoveRef, isReady, stopSearch, clearQueuedSearch, stopAnalysis, pause, handleCancelReview,
     checkpointBeforeReplaceRef, clearBoardMarkers, analysisForLine, gameOverKey, setDismissedGameOverKey,
-    showImportNotice, moveCommentTarget, handleDeleteNode, takeBackPlies, canTakeBack,
+    showImportNotice, moveCommentTarget, handleDeleteNode, takeBackPlies, canTakeBack, canResign, setNodeRecordedResult,
     studyEditorFocusRequestRef, dialogLauncherRef, setReviewHandoffPending,
   }));
   const { handleToggleHighlight, handleAddUserArrow, playFromHere, handleKeepPvLine, handlePlayBookMove,
-    handlePlayReviewBestMove, handlePracticeReviewMoment, handleTakeBack, openMoveCommentEditor,
+    handlePlayReviewBestMove, handlePracticeReviewMoment, handleTakeBack, handleResign, openMoveCommentEditor,
     handleLoadHistoricalGame, dismissGameOverForReview, handlePlayPvMove, handlePlayPvLine, showSavedReview, showDrillAnswer } = appActions;
 
 
@@ -1239,9 +1239,9 @@ function App() {
     // A repeated position cannot be mate, so a ruling that gives this result is why it ended.
     if (engineRuling.status === 'ok' && engineRuling.result === visibleGameResult && engineRuling.reason) return engineRuling.reason;
     if (visibleGameResult === 'draw') return undefined;
-    if (hasAnyLegalMove(board, sideToMove)) return 'result';
+    if (hasAnyLegalMove(board, sideToMove)) return gameMetadata?.termination === 'resignation' ? 'resignation' : 'result';
     return inCheck ? 'checkmate' : 'stalemate';
-  }, [board, engineRuling.reason, engineRuling.result, engineRuling.status, gameClock.flagged, inCheck, sideToMove, visibleGameResult]);
+  }, [board, engineRuling.reason, engineRuling.result, engineRuling.status, gameClock.flagged, gameMetadata?.termination, inCheck, sideToMove, visibleGameResult]);
   const aiMoveSearchActive = isAiTurn && (isSearching || isSearchQueued);
   const boardAiStatusText = aiMoveError
     ?? (paused
@@ -1717,6 +1717,7 @@ function App() {
    */
   const takeBackPlies = isAiTurn ? 1 : 2;
   const canTakeBack = aiPlayActive && !gameResult && currentMoveIndex - takeBackPlies >= -1;
+  const canResign = aiPlayActive && !gameResult && currentMoveIndex >= 0 && atLineEnd;
 
   const studyEditorFocusRequestRef = useRef(0);
   useLayoutEffect(() => { studyEditorFocusRequestRef.current++; }, [gameIdentity]);
@@ -2003,7 +2004,7 @@ function App() {
     setNotationStyle, setPieceStyle, handleSoundToggle, handleCopyFen, handleRestartEngine, handleClearEngineHash,
     handleDeleteNode, openGraphPanel, goToFirstMove, goToLatestMove, boardImage, noteEditorsHidden,
   } : null;
-  const studySaveControl = <button type="button" className={isMobile ? 'mobile-tab-bar-btn study-save-control' : 'gc-pill study-save-control'}
+  const studySaveControl = <button type="button" className={isMobile ? 'mobile-action-btn study-save-control' : 'gc-pill study-save-control'}
     data-testid="study-save-status" disabled={!canSaveCurrentPosition}
     aria-labelledby={isMobile ? 'study-save-action' : undefined}
     aria-describedby={[isMobile && studySaveLabel !== mobileStudySaveLabel ? 'study-save-state' : undefined,
@@ -2013,7 +2014,8 @@ function App() {
       : t(loadedSavedStudy ? 'app.updateStudyTitle' : 'app.saveStudyTitle', { shortcut: saveStudyShortcutLabel() })}
     onClick={loadedSavedStudy ? handleUpdateSavedStudy : handleSaveGame}>
     <span id="study-save-state" role="status" className={isMobile ? 'sr-only' : undefined}>{studySaveLabel}</span>
-    {isMobile && <span id="study-save-action">{mobileStudySaveLabel}</span>}
+    {isMobile && <><span id="study-save-action" className="sr-only">{mobileStudySaveLabel}</span>
+      {loadedSavedStudy && studySaveLabel === mobileStudySaveLabel ? <IconCheck /> : <IconSave />}</>}
   </button>;
 
   return (
@@ -2263,7 +2265,6 @@ function App() {
           engineDownloadText={engineDownloadText}
           toggleNewGameMenu={toggleNewGameMenu}
           showNewGameMenu={showNewGameMenu}
-          openLibraryPanel={openLibraryPanel}
           aiPlayActive={aiPlayActive}
           paused={paused}
           resume={resume}
@@ -2282,6 +2283,9 @@ function App() {
           playFromHere={playFromHere}
           handleTakeBack={handleTakeBack}
           canTakeBack={canTakeBack}
+          handleResign={handleResign}
+          canResign={canResign}
+          studySaveControl={studySaveControl}
           runHint={runHint}
           canHint={canHint}
           share={share}
@@ -2378,13 +2382,7 @@ function App() {
         <MobileAnalysisNav
           isMobile={isMobile}
           sideColumn={isTwoColumn}
-          mobileView={mobileView}
-          board={board}
-          orientation={orientation}
-          pieceStyle={pieceStyle}
-          sideToMove={sideToMove}
-          timelineCompactText={timelineCompactText}
-          focusBoard={focusBoard}
+          studySaveControl={isMobile && mobileView === 'analysis' ? studySaveControl : undefined}
           handleTablistKeyDown={handleTablistKeyDown}
           mobileAnalysisTab={mobileAnalysisTab}
           setAnalysisTab={setAnalysisTab}
@@ -2603,6 +2601,8 @@ function App() {
         hintPending={hintPending}
         handleTakeBack={handleTakeBack}
         canTakeBack={canTakeBack}
+        handleResign={handleResign}
+        canResign={canResign}
         takeBackPlies={takeBackPlies}
         moveHistory={moveHistory}
         reviewStatus={reviewStatus}
@@ -2646,7 +2646,6 @@ function App() {
 
       <MobileTabBar
         isMobile={isMobile}
-        studySaveControl={studySaveControl}
         mobileView={mobileView}
         showMobileBoard={showMobileBoard}
         setMobileView={setMobileView}

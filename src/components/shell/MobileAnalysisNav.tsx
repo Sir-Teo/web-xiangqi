@@ -1,10 +1,5 @@
 import type { WorkspaceMode } from '../../utils/appUiTypes';
-import type { Side } from '../../utils/xiangqi';
-import type { PieceStyle } from '../../utils/pieceStyle';
-import type { BoardOrientation } from '../Board/Board';
-import type { BoardState } from '../../utils/xiangqi';
-import type { Dispatch, KeyboardEvent, SetStateAction } from 'react';
-import { AnalysisBoardContext } from '../AnalysisBoardContext';
+import type { Dispatch, KeyboardEvent, ReactNode, SetStateAction } from 'react';
 import { IconTree, IconBarChart, IconBot, IconLibrary, IconTarget } from '../icons';
 import { useI18n } from '../../i18n/react';
 import '../../i18n/messages/en/shell';
@@ -13,13 +8,8 @@ export interface MobileAnalysisNavProps {
   isMobile: boolean;
   /** Two columns: the same tabs, and Train, head the one side column (see App.css). */
   sideColumn?: boolean;
-  mobileView: "board" | "analysis";
-  board: BoardState;
-  orientation: BoardOrientation;
-  pieceStyle: PieceStyle;
-  sideToMove: Side;
-  timelineCompactText: string;
-  focusBoard: () => void;
+  /** Phones: Save, at the end of the tab row. */
+  studySaveControl?: ReactNode;
   handleTablistKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
   mobileAnalysisTab: "moves" | "review" | "engine" | "graph" | "library" | "train";
   setAnalysisTab: Dispatch<SetStateAction<"review" | "engine" | "tree">>;
@@ -34,13 +24,7 @@ export interface MobileAnalysisNavProps {
 export function MobileAnalysisNav({
   isMobile,
   sideColumn = false,
-  mobileView,
-  board,
-  orientation,
-  pieceStyle,
-  sideToMove,
-  timelineCompactText,
-  focusBoard,
+  studySaveControl,
   handleTablistKeyDown,
   mobileAnalysisTab,
   setAnalysisTab,
@@ -53,14 +37,9 @@ export function MobileAnalysisNav({
   const { t } = useI18n();
   return (
     <>
-      {isMobile && mobileView === 'analysis' && mobileAnalysisTab !== 'train' && (
-        <AnalysisBoardContext board={board} orientation={orientation} pieceStyle={pieceStyle}
-          positionLabel={`${t('dock.toMove', { side: t(sideToMove === 'w' ? 'side.red' : 'side.black') })} · ${timelineCompactText}`}
-          onReturn={focusBoard} />
-      )}
-
       {/* Mobile analysis sub-tabs (analysis view only), and the side column's tabs with two columns */}
-      {((isMobile && mobileAnalysisTab !== 'train') || sideColumn) && (
+      {((isMobile && mobileAnalysisTab !== 'train' && mobileAnalysisTab !== 'library') || sideColumn) && (
+        <div className="mobile-analysis-head">
         <div className="mobile-analysis-tabs" role="tablist" aria-label={sideColumn ? t('shell.sideTabs') : t('tabs.mobile')}
           onKeyDown={handleTablistKeyDown} data-testid={sideColumn ? 'side-column-tabs' : undefined}>
           <button
@@ -126,23 +105,24 @@ export function MobileAnalysisNav({
           >
             <IconBarChart /> {t('tab.graph')}
           </button>
-          <button
-            type="button"
-            role="tab"
-            id="mobile-analysis-tab-library"
-            className={`mobile-tab-btn ${mobileAnalysisTab === 'library' ? 'active' : ''}`}
-            onClick={() => {
-              setLeftPanelTab('library');
-              setMobileAnalysisTab('library');
-            }}
-            aria-selected={mobileAnalysisTab === 'library'}
-            aria-controls="left-panel-content"
-            data-testid="mobile-analysis-tab-library"
-          >
-            <IconLibrary /> {t('tab.library')}
-          </button>
-          {/* On a phone Train is a main tab (MobileTabBar). */}
+          {/* On a phone Library and Train are main tabs (MobileTabBar). */}
           {sideColumn ? (
+            <>
+              <button
+                type="button"
+                role="tab"
+                id="mobile-analysis-tab-library"
+                className={`mobile-tab-btn ${mobileAnalysisTab === 'library' ? 'active' : ''}`}
+                onClick={() => {
+                  setLeftPanelTab('library');
+                  setMobileAnalysisTab('library');
+                }}
+                aria-selected={mobileAnalysisTab === 'library'}
+                aria-controls="left-panel-content"
+                data-testid="mobile-analysis-tab-library"
+              >
+                <IconLibrary /> {t('tab.library')}
+              </button>
             <button
               type="button"
               role="tab"
@@ -161,7 +141,10 @@ export function MobileAnalysisNav({
               <IconTarget /> {t('tab.train')}
               {dueMistakeCount > 0 ? <span className="tab-count" aria-hidden="true">{dueMistakeCount}</span> : null}
             </button>
+            </>
           ) : null}
+        </div>
+          {studySaveControl}
         </div>
       )}
     </>

@@ -87,6 +87,8 @@ export interface AppActionsContext {
   handleDeleteNode: (nodeId: string) => void;
   takeBackPlies: 1 | 2;
   canTakeBack: boolean;
+  canResign: boolean;
+  setNodeRecordedResult: ReturnType<typeof useXiangqi>['setNodeRecordedResult'];
   studyEditorFocusRequestRef: React.MutableRefObject<number>;
   dialogLauncherRef: React.MutableRefObject<HTMLElement | null>;
   setReviewHandoffPending: (pending: boolean) => void;
@@ -223,6 +225,21 @@ export function handleTakeBack(ctx: AppActionsContext) {
   stepPendingRef.current = false;
   setAiMoveError(null);
   handleDeleteNode(cutNodeId);
+}
+
+/** The reader gives up a game against the computer: recorded as the engine's win. */
+export function handleResign(ctx: AppActionsContext) {
+  const { canResign, isAiTurn, sideToMove, applyBestMoveRef, clearQueuedSearch, stopSearch, stepPendingRef,
+    setGameResult, setNodeRecordedResult, currentNodeId, setGameMetadata } = ctx;
+  if (!canResign) return;
+  applyBestMoveRef.current = false;
+  clearQueuedSearch();
+  stopSearch();
+  stepPendingRef.current = false;
+  const result = (sideToMove === 'w') === isAiTurn ? 'red-wins' : 'black-wins';
+  setGameResult(result);
+  setNodeRecordedResult(currentNodeId, result);
+  setGameMetadata(metadata => ({ ...metadata, termination: 'resignation' }));
 }
 
 export function openMoveCommentEditor(ctx: AppActionsContext) {

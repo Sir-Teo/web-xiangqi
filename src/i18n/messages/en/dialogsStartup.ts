@@ -31,7 +31,6 @@ export const dialogsStartup = {
     'dlg.recovery.startFresh': 'Start fresh',
     'dlg.recovery.later': 'Decide later',
     'dlg.lessons.title': 'Learn the rules',
-    'dlg.boardContext.return': 'Return to board',
     'dlg.error.title': 'Something interrupted the board',
     'dlg.error.message': 'Reload the app to recover the analysis board.',
     'dlg.error.reload': 'Reload App',

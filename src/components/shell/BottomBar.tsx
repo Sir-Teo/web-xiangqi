@@ -1,7 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { IconX, IconCheck, IconSave, IconPlay, IconSpark, IconSkipBack, IconBot } from '../icons';
 import { formatReviewProgressDetail } from '../../utils/review';
-import { DeferredBottomReviewSummary } from '../DeferredAnalysisPanels';
+import { DeferredBottomReviewSummary, DeferredResignButton } from '../DeferredAnalysisPanels';
 import { WatchControls } from '../Controls/WatchControls';
 import type { ReviewStatus } from '../../hooks/useGameReview';
 import type { ReviewSummary } from '../../utils/review';
@@ -37,6 +37,8 @@ export interface BottomBarProps {
   hintPending: boolean;
   handleTakeBack: () => void;
   canTakeBack: boolean;
+  handleResign: () => void;
+  canResign: boolean;
   takeBackPlies: 2 | 1;
   moveHistory: MoveRecord[];
   reviewStatus: ReviewStatus;
@@ -102,6 +104,8 @@ export function BottomBar({
   hintPending,
   handleTakeBack,
   canTakeBack,
+  handleResign,
+  canResign,
   takeBackPlies,
   moveHistory,
   reviewStatus,
@@ -216,6 +220,7 @@ export function BottomBar({
                   <IconSkipBack aria-hidden="true" focusable="false" /> {t('game.takeBack')}
                 </button>
               )}
+              {aiPlayActive && <DeferredResignButton className="gc-btn" canResign={canResign} onResign={handleResign} />}
               {engineEnabled && moveHistory.length > 0 && reviewStatus === 'idle' && (
                 <button
                   type="button"

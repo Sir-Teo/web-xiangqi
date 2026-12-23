@@ -43,6 +43,7 @@
     "test:puzzles:browser": "node scripts/test-puzzles-browser.cjs",
     "test:i18n:browser": "node scripts/test-i18n-browser.cjs",
     "test:theme:browser": "node scripts/test-theme-browser.cjs",
+    "test:resign:browser": "node scripts/test-resign-browser.cjs",
     "test:cloud-tablebase:browser": "node scripts/test-cloud-tablebase-browser.cjs",
     "test:offline:browser": "node scripts/test-offline-browser.cjs",
     "test:a11y:browser": "node scripts/test-a11y-browser.cjs",

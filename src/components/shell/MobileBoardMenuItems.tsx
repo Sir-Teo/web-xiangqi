@@ -5,7 +5,7 @@
 import type { BoardStageProps } from './BoardStage';
 import { BoardImageMenuItems } from './BoardImageMenuItems';
 import { LazyPanelBoundary } from '../LazyPanelBoundary';
-import { IconPlay, IconNote, IconSkipBack, IconSpark, IconX, IconCheck, IconCopy, IconSave, IconDownload, IconLink, IconArrow, IconFlip, IconSearch, IconSettings } from '../icons';
+import { IconPlay, IconNote, IconX, IconCheck, IconCopy, IconSave, IconDownload, IconLink, IconArrow, IconFlip, IconSearch, IconSettings } from '../icons';
 import { useI18n } from '../../i18n/react';
 import '../../i18n/messages/en/dialogs';
 import '../../i18n/messages/en/controlsStartup';
@@ -14,8 +14,8 @@ import '../../i18n/messages/en/shellDeferred';
 
 export type MobileBoardMenuItemsProps = Pick<BoardStageProps,
   | 'openMoveCommentEditor' | 'moveCommentTarget' | 'isAiTurn' | 'paused' | 'engineEnabled' | 'canPlayFromHere'
-  | 'setShowMobileBoardActionMenu' | 'playFromHere' | 'sideToMove' | 'aiPlayActive' | 'handleTakeBack' | 'canTakeBack'
-  | 'runHint' | 'canHint' | 'share'
+  | 'setShowMobileBoardActionMenu' | 'playFromHere' | 'sideToMove'
+  | 'share'
   | 'savedToast' | 'saveFailedToast' | 'handleSaveGame' | 'canSaveCurrentPosition'
   | 'savingWouldDropTheReview' | 'recoveryDraftControl'
   | 'showArrows' | 'setShowArrows' | 'setOrientation'
@@ -23,8 +23,7 @@ export type MobileBoardMenuItemsProps = Pick<BoardStageProps,
 
 export function MobileBoardMenuItems({
   openMoveCommentEditor, moveCommentTarget, isAiTurn, paused, engineEnabled, canPlayFromHere,
-  setShowMobileBoardActionMenu, playFromHere, sideToMove, aiPlayActive, handleTakeBack, canTakeBack,
-  runHint, canHint, share, savedToast, saveFailedToast, handleSaveGame, canSaveCurrentPosition,
+  setShowMobileBoardActionMenu, playFromHere, sideToMove,   share, savedToast, saveFailedToast, handleSaveGame, canSaveCurrentPosition,
   savingWouldDropTheReview, recoveryDraftControl, showArrows, setShowArrows, setOrientation,
   setShowCommandPalette, mobileMoreActionsButtonRef, toggleSettings, showSettings,
 }: MobileBoardMenuItemsProps) {
@@ -56,35 +55,6 @@ export function MobileBoardMenuItems({
           >
             <IconPlay />
             <span>{t('dlg.mobileMenu.playFromHere')}</span>
-          </button>
-        ) : null}
-        {aiPlayActive ? (
-          <button
-            className="mobile-action-menu-btn"
-            type="button"
-            onClick={() => { setShowMobileBoardActionMenu(false); handleTakeBack(); }}
-            disabled={!canTakeBack}
-            role="menuitem" tabIndex={-1}
-            title={canTakeBack ? t('dlg.mobileMenu.takeBackTitle') : t('bar.takeBackNone')}
-            data-testid="mobile-take-back-btn"
-          >
-            <IconSkipBack />
-            <span>{t('game.takeBack')}</span>
-          </button>
-        ) : null}
-        {/* The bottom bar's Hint is hidden on phones. */}
-        {aiPlayActive ? (
-          <button
-            className="mobile-action-menu-btn"
-            type="button"
-            onClick={() => { setShowMobileBoardActionMenu(false); runHint(); }}
-            disabled={!canHint}
-            role="menuitem" tabIndex={-1}
-            title={canHint ? t('dlg.mobileMenu.hintTitle') : isAiTurn ? t('bar.hintWait') : t('bar.hintNone')}
-            data-testid="mobile-hint-btn"
-          >
-            <IconSpark />
-            <span>{t('game.hint')}</span>
           </button>
         ) : null}
         <button
