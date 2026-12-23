@@ -391,7 +391,7 @@ function finalizeReview(ctx: EngineOutputContext, { computeReviewArtifacts }: ty
 }
 
 /** What the loader says when a file did not arrive; browsers word a refused fetch differently. */
-const DOWNLOAD_FAILURE = /failed to fetch|networkerror|load failed|no download progress/i;
+const DOWNLOAD_FAILURE = /failed to fetch|networkerror|load failed|loader failed|no download progress/i;
 
 export function handleEngineWorkerError(ctx: EngineOutputContext, message: string): void {
   const { cancelReview, reviewControllerRef, resetReviewController, workspaceMode, applyBestMoveRef,

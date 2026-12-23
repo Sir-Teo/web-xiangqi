@@ -3449,10 +3449,10 @@ async function assertEngineReadyTimeoutShowsNotice(browser) {
       overflowX: document.body.scrollWidth - document.body.clientWidth,
     }));
     if (
-      !bottomState.disabled ||
-      !/Recovering Engine|Engine Paused/.test(bottomState.text) ||
+      // The button waits for the engine, or restarts it, and then reviews.
+      bottomState.disabled ||
+      !/Review Game/.test(bottomState.text) ||
       !/Recovering engine|Engine paused after crashes/.test(bottomState.title) ||
-      !/Game review unavailable: (Recovering engine|Engine paused after crashes)/.test(bottomState.label) ||
       bottomState.overflowX > 2
     ) {
       throw new Error(`Bottom review action did not explain stalled engine state: ${JSON.stringify(bottomState)}`);

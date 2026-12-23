@@ -4908,22 +4908,6 @@ summary:active {
   color: #7dd3fc;
 }
 
-.gc-btn-danger {
-  background: rgba(220, 38, 38, 0.1) !important;
-  border-color: rgba(220, 38, 38, 0.3) !important;
-  color: #f87171 !important;
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .gc-btn-danger:hover {
-  background: rgba(220, 38, 38, 0.2) !important;
-  border-color: rgba(220, 38, 38, 0.5) !important;
-  }
-}
-
 .settings-reset-btn {
   display: flex;
   align-items: center;

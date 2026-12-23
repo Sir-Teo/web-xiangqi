@@ -111,7 +111,7 @@ async function newGameImportKeyboard(browser, viewport, size) {
      assert.equal(initial.tag,overflowing?'H2':'BUTTON',label);
      const primary=modal.getByRole('button',{name:kind==='recovery'?'Restore':'New Game',exact:true});
      const secondary=modal.getByRole('button',{name:kind==='recovery'?"Keep the link's game":'Review',exact:true});
-     const last=kind==='recovery'?modal.getByRole('button',{name:'Decide later',exact:true}):secondary;
+     const last=kind==='recovery'?modal.getByRole('button',{name:'Decide later',exact:true}):modal.getByRole('button',{name:'View board',exact:true});
      if(overflowing) {
       await page.keyboard.press('Enter'); // Reading the title must not start/reset a game.
       assert.equal(await modal.count(),1,label);

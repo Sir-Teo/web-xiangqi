@@ -635,7 +635,7 @@ export function SettingsDialog({
           </button>
           <button
             type="button"
-            className="gc-btn"
+            className="gc-btn settings-reset-btn"
             onClick={openNewGameMenu}
             data-testid="settings-new-game-btn"
           >
