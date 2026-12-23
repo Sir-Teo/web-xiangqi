@@ -1,3 +1,4 @@
+const { savedMenu } = require('./saved-menu.cjs');
 const assert=require('node:assert/strict');
 const {browserType}=require('./qa-browser.cjs');
 const base=process.env.XIANGQI_QA_URL||'http://127.0.0.1:8196/web-xiangqi/';
@@ -36,7 +37,7 @@ async function copy(page){await command(page,'Copy PGN');return page.evaluate(()
     assert.equal(saved.metadata?.redPlayer,result!==0?'Red Player':undefined);
     if(kind==='diagram')assert.equal(saved.rootResult,'draw');
     await command(page,'Library');
-    const downloaded=page.waitForEvent('download');await page.getByTestId(`download-pgn-saved-${saved.id}`).click();
+    const downloaded=page.waitForEvent('download');await (await savedMenu(page, `${saved.id}`, 'download-pgn')).click();
     const chunks=[];for await(const chunk of await (await downloaded).createReadStream())chunks.push(chunk);
     const exported=Buffer.concat(chunks).toString();assert.ok(exported.includes(`[Result "${expected}"]`));
     if(result!==0)assert.ok(exported.includes('[White "Red Player"]'));

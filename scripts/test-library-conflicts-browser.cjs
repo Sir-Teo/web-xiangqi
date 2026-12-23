@@ -1,3 +1,4 @@
+const { openLibraryTools } = require('./saved-menu.cjs');
 const assert = require('node:assert/strict');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
@@ -15,6 +16,7 @@ const labels = { keep: 'keep', replace: 'Study-name-'.repeat(10), copy: 'copy' }
         await page.goto(base); await page.locator('.xiangqi-board').waitFor();
         const fen = await page.locator('.bottombar-fen').getAttribute('title');
         await page.keyboard.press('ControlOrMeta+k'); await page.getByRole('combobox').fill('Library'); await page.keyboard.press('Enter');
+        await openLibraryTools(page);
         await page.locator('.lib-transfer summary').filter({ hasText: 'Backup and restore' }).click();
         await page.getByLabel('Restore library backup', { exact: true }).setInputFiles({ name: 'backup.json', mimeType: 'application/json',
           buffer: Buffer.from(JSON.stringify({ format: 'web-xiangqi-library', version: 1, games: games.map(game => ({ ...game, rootComment: 'Backup' })) })) });

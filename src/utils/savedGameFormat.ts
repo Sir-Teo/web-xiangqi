@@ -14,6 +14,7 @@ import { normalizeMoveEvaluation, type MoveEvaluation } from './moveEvaluation';
 import { normalizeMoveGlyphs, type MoveGlyphs } from './moveGlyphs';
 import { normalizeGameMetadata, type GameMetadata } from './gameMetadata';
 import type { GameMode } from './gameModes';
+import { isAiStrength, type AiStrength } from './aiOpponent';
 import { describeFenProblem } from './positionSetup';
 import type {
     ReviewCriticalQuality,
@@ -94,6 +95,8 @@ export interface SavedGame {
     savedAt: number;
     modifiedAt?: number;
     gameMode: GameMode;
+    /** The computer's level when a game against it was saved. */
+    aiLevel?: AiStrength;
     moves: string[];            // UCI line used by the saved review, or path to the cursor
     cursorPly?: number;         // selected position within moves; defaults to its end
     /** Child indices distinguish repeated sibling moves along the saved moves. */
@@ -470,6 +473,7 @@ export function normalizeSavedGame(raw: unknown): SavedGame | null {
         savedAt,
         ...(typeof asValidTimestamp(raw.modifiedAt) === 'number' && Number(raw.modifiedAt) >= savedAt ? { modifiedAt: Number(raw.modifiedAt) } : {}),
         gameMode,
+        ...(gameMode.startsWith('PvAI') && isAiStrength(raw.aiLevel) ? { aiLevel: raw.aiLevel } : {}),
         moves,
         ...(Number.isInteger(raw.cursorPly) && Number(raw.cursorPly) >= 0 && Number(raw.cursorPly) <= moves.length ? { cursorPly: Number(raw.cursorPly) } : {}),
         ...(moveTreePath ? { moveTreePath } : {}),

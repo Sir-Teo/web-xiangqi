@@ -1,3 +1,4 @@
+const { savedMenu, openLibraryTools } = require('./saved-menu.cjs');
 const assert = require('node:assert/strict');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:8196/web-xiangqi/';
@@ -72,7 +73,7 @@ async function install(page) {
         assert.equal(saved.moveTree[0].children[0].recordedResult, 'draw');
         assert.equal(saved.moveTree[1].recordedResult, 'black-wins');
         await command(page, 'Library');
-        await page.getByTestId(`copy-pgn-saved-${saved.id}`).click();
+        await (await savedMenu(page, `${saved.id}`, 'copy-pgn')).click();
         assert.match(await page.evaluate(() => window.__copied), /\[Result "1\/2-1\/2"\]/);
         await page.getByTestId(`load-saved-${saved.id}`).click(); await dismissResult(page); await page.keyboard.press('t');
         await command(page, 'Go to start');
@@ -95,6 +96,7 @@ async function install(page) {
         await importPgn(page, exported); await command(page, 'Let PGN follow the selected line');
         await move(page, 'b2e2').click(); await copyPgn(page, '0-1');
         await command(page, 'Library');
+        await openLibraryTools(page);
         const collection = page.getByTestId('pgn-collection-import');
         await collection.locator('summary').click();
         const collectionPgn = exported.replace(/\[Event "[^"\n]*"\]/, '[Event "Result roundtrip"]');

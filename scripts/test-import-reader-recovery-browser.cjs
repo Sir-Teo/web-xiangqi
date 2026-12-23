@@ -1,3 +1,4 @@
+const { openLibraryTools } = require('./saved-menu.cjs');
 const assert = require('node:assert/strict');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
@@ -91,6 +92,7 @@ async function startDirectRead(page, start) {
         const afterImport = await page.locator('.bottombar-fen').getAttribute('title');
         assert.notEqual(afterImport, original, 'A real parser retry must load the requested game');
         await command(page, 'Library');
+        await openLibraryTools(page);
         const panel = page.getByTestId('pgn-collection-import'); await panel.locator('summary').click();
         const file = panel.getByLabel('Choose PGN collection');
         const library = await page.evaluate(() => localStorage.getItem('xiangqi:library:v1'));

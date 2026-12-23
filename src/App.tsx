@@ -1698,7 +1698,7 @@ function App() {
     handleUpdateSavedStudy, deleteUndo, deleteUndoTimeout, dismissDeleteUndo, handleDeleteNode, libraryUndo,
     setLibraryUndo, libraryUndoTimeout, libraryUndoButtonRef, dismissLibraryUndo, handleDeleteSavedGame,
     handleUndoLibraryDelete, handleUndoDelete } = useStudyStorage({
-    t, gameMode, libraryWritePending, setLibraryWritePending, libraryWritePendingRef, loadedSavedStudy,
+    t, gameMode, aiStrength, libraryWritePending, setLibraryWritePending, libraryWritePendingRef, loadedSavedStudy,
     setLoadedSavedStudy, setLastSaveWasUpdate, currentMoveIndex, currentNodeId, rootNodeId, gameIdentity,
     gameMetadata, treeNodes, moveStructure, activeLineNodeIds, rootFen, gameResult, sideToMove, deleteNode,
     captureTreeSnapshot, restoreDeletedSubtree, hasMoveTreeMoves, hasStudyBranches, hasAnnotatedStudyMoves,

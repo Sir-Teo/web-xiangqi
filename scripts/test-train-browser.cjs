@@ -76,6 +76,7 @@ const stored = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(
       assert.match(await page.getByTestId('mobile-view-train').innerText(), /Train\s*1/i);
       await page.getByRole('button', { name: 'Train, 1 due', exact: true }).waitFor();
       await page.getByTestId('mobile-view-train').click();
+      await openTrainPage(page, 'mistakes');
       await page.getByTestId('train-practise-btn').click();
       await page.locator('.drill-banner').waitFor();
       assert.equal(await page.getByTestId('phone-engine-strip').count(), 0, 'The best line is hidden while the question is open');
@@ -111,6 +112,7 @@ const stored = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(
     {
       const page = await openWithQueue(browser, [card()]);
       await page.getByTestId('left-panel-tab-train').click();
+      await openTrainPage(page, 'mistakes');
       await page.getByTestId('train-practise-btn').click();
       await page.locator('.drill-banner').waitFor();
       await page.getByTestId('left-panel-tab-train').click();
@@ -133,6 +135,7 @@ const stored = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(
           return setItem.call(this, name, value);
         };
       }, QUEUE_KEY);
+      await openTrainPage(page, 'mistakes');
       await page.getByTestId('train-practise-btn').click();
       await page.locator('.drill-banner').waitFor();
       await play(page, 'h2', 'e2');

@@ -1,3 +1,4 @@
+const { savedMenu, openLibraryTools } = require('./saved-menu.cjs');
 const assert = require('node:assert/strict');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:8196/web-xiangqi/';
@@ -107,7 +108,7 @@ async function install(page) {
         } finally { await recipient.close(); }
         await command(page, 'Library');
         const download = page.waitForEvent('download');
-        await page.getByTestId(`download-pgn-saved-${saved.id}`).click();
+        await (await savedMenu(page, `${saved.id}`, 'download-pgn')).click();
         const chunks = []; for await (const chunk of await (await download).createReadStream()) chunks.push(chunk);
         const pgn = Buffer.concat(chunks).toString(); pinnedPgn(pgn);
         await page.getByTestId(`load-saved-${saved.id}`).click(); await page.keyboard.press('t');
@@ -142,6 +143,7 @@ async function install(page) {
 
         // Collection import retains the chosen line even after viewing an alternative.
         await command(page, 'Library');
+        await openLibraryTools(page);
         const collection = page.getByTestId('pgn-collection-import');
         await collection.locator('summary').click();
         const collectionPgn = pgn.replace(/\[Event "[^"\n]*"\]/, '[Event "Main line collection"]');

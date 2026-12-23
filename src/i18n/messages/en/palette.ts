@@ -124,7 +124,7 @@ export const palette = {
     'palette.shortcuts': 'Keyboard shortcuts',
     'palette.keyStep': 'Previous or next move',
     'palette.keyClose': 'Close what is open',
-    'palette.piecesAs.both': 'Draw the pieces as characters with letters',
+    'palette.piecesAs.both': 'Draw the pieces with both',
 } as const;
 
 registerEnglish(palette);

@@ -15,9 +15,12 @@ import { matchesSearchTerms, toSearchText, toSearchTerms } from '../../utils/sea
 import { copyToClipboard, downloadTextFile } from '../../utils/gameExport';
 import { buildSavedGamePgn } from '../../utils/savedGamePgn';
 import { LibraryPgnExport } from './LibraryPgnExport';
+import { LibraryGameBoard } from './LibraryGameBoard';
+import { savedComputerGame, savedGameMatchup } from './savedGameMatchup';
+import { gameModeShortLabel } from '../../utils/gameModes';
 import { pgnDownloadFilename } from '../../utils/pgnFilename';
 import { savedGameLine } from '../../utils/savedGameLine';
-import { IconCheck, IconCopy, IconDownload, IconRefresh, IconX } from '../icons';
+import { IconCheck, IconCopy, IconDownload, IconMore, IconRefresh, IconX } from '../icons';
 import './LibraryPanel.css';
 import { MAX_SEARCH_QUERY_LENGTH } from '../../utils/searchTerms';
 import { evaluationSearchText, savedTreeSearchText } from '../../utils/savedStudySearch';
@@ -149,6 +152,8 @@ function getSavedGameSearchText(game: SavedGame, line: LibraryPrimaryLine, study
     ...Object.values(game.metadata ?? {}),
     game.opening,
     game.gameMode,
+    gameModeShortLabel(game.gameMode, t),
+    savedGameMatchup(game, t),
     resultText(line.result ?? 'ongoing', t),
     formatDate(game.savedAt, dateLocale),
     game.modifiedAt ? formatDate(game.modifiedAt, dateLocale) : undefined,
@@ -241,6 +246,7 @@ export function LibraryPanel({
   const [search, setSearch] = useState(initialViewState?.search ?? '');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editLabel, setEditLabel] = useState('');
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [downloadedId, setDownloadedId] = useState<string | null>(null);
@@ -260,6 +266,11 @@ export function LibraryPanel({
   const [rovingSavedIndex, setRovingSavedIndex] = useState<number | null>(null);
   const savedListRef = useRef<HTMLDivElement | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
+  const toolsRef = useRef<HTMLDetailsElement>(null);
+  // Opened, never closed: a finished repair leaves its message and focus in view.
+  useLayoutEffect(() => {
+    if (libraryState.mutationBlocked && toolsRef.current) toolsRef.current.open = true;
+  }, [libraryState.mutationBlocked]);
   useEffect(() => {
     if (!searchFocusRequest) return;
     const timer = window.setTimeout(() => {
@@ -472,6 +483,7 @@ export function LibraryPanel({
     setPendingDeleteId(null);
     setActionError(null);
     setFailedActionId(null);
+    setOpenMenuId(null);
     setEditingId(game.id);
     setEditLabel(game.label ?? '');
   };
@@ -488,14 +500,14 @@ export function LibraryPanel({
     }
     setActionError(null);
     setFailedActionId(null);
-    restoreActionFocus(id, '.lib-game-name-button');
+    restoreActionFocus(id, '[data-library-action="load"]');
     setEditingId(null);
   };
 
   const cancelEdit = (id: string) => {
     setActionError(null);
     setFailedActionId(null);
-    restoreActionFocus(id, '.lib-game-name-button');
+    restoreActionFocus(id, '[data-library-action="load"]');
     setEditingId(null);
   };
 
@@ -589,9 +601,6 @@ export function LibraryPanel({
 
   return (
     <div className="lib-panel">
-      <LibraryTransfer state={libraryState} onChange={onLibraryChange} />
-      <LibraryPgnImport state={libraryState} onChange={onLibraryChange}
-        onOpenGame={game => onLoadSavedGame({ ...game, id: `pgn-preview-${createSavedGameId()}`, savedAt: Date.now() })} />
       <div className="lib-search-wrap">
         <input
           className="lib-search"
@@ -721,7 +730,6 @@ export function LibraryPanel({
           hasBundledClassics ? sentence(classicGameSummaryLabel) : '',
         ].filter(Boolean).join(' ')}
       </p>
-      {savedGames.length > 0 && <LibraryPgnExport games={filteredSaved} preparing={preparingSearch} />}
       {actionError ? (
         <div className="lib-action-error" role="alert" data-testid="library-action-error">
           {actionError}
@@ -729,7 +737,16 @@ export function LibraryPanel({
       ) : null}
 
       {/* My Games */}
-      <div className="lib-section-header">{t('library.myGames')}</div>
+      <div className="lib-games-head">
+        <div className="lib-section-header">{t('library.myGames')}</div>
+        <details className="lib-tools" data-testid="library-tools" ref={toolsRef}>
+          <summary>{t('library.tools')}</summary>
+          <LibraryPgnImport state={libraryState} onChange={onLibraryChange}
+            onOpenGame={game => onLoadSavedGame({ ...game, id: `pgn-preview-${createSavedGameId()}`, savedAt: Date.now() })} />
+          {savedGames.length > 0 && <LibraryPgnExport games={filteredSaved} preparing={preparingSearch} />}
+          <LibraryTransfer state={libraryState} onChange={onLibraryChange} />
+        </details>
+      </div>
       {preparingSearch && <p>{t('library.preparingSearch')}</p>}
       <div className="lib-list" data-testid="saved-game-list" ref={savedListRef} onKeyDown={handleSavedListKeyDown}>
         {filteredSaved.length === 0 && !preparingSearch ? (
@@ -745,7 +762,9 @@ export function LibraryPanel({
             const studyLineLabel = getSavedStudyLineLabel(game);
             const primaryLine = getSavedPrimaryLine(game);
             const primaryResult = primaryLine.result ?? 'ongoing';
-            const savedGameLabel = game.label || t('library.untitledSavedGame', { date: formatDate(game.savedAt, dateLocale) });
+            const matchup = savedGameMatchup(game, t);
+            const savedGameLabel = game.label || matchup || t('library.untitledSavedGame', { date: formatDate(game.savedAt, dateLocale) });
+            const menuOpen = openMenuId === game.id;
             const reviewScope = savedReviewScope(game, primaryLine, t);
             const reviewSummaryLabel = game.review
               ? [reviewScope, formatLibraryReviewSummary(game.review.summary, dateLocale, t)].filter(Boolean).join(t('library.listJoin')) : '';
@@ -769,6 +788,7 @@ export function LibraryPanel({
                 data-game-id={game.id}
                 onFocusCapture={() => setRovingSavedIndex(cardIndex)}
               >
+              <LibraryGameBoard game={game} />
               <div className="lib-card-title">
                 {editingId === game.id ? (
                   <form
@@ -816,15 +836,34 @@ export function LibraryPanel({
                   <button
                     tabIndex={savedTabIndex}
                     type="button"
-                    className="lib-game-name-button"
-                    data-library-action="rename"
-                    onClick={() => startEdit(game)}
-                    title={t('library.rename', { name: savedGameLabel })}
+                    className={`lib-game-name-button ${failedActionId === `load-${game.id}` ? 'lib-game-name-failed' : ''}`}
+                    data-library-action="load"
+                    data-testid={`load-saved-${game.id}`}
+                    onClick={() => loadSavedGame(game)}
+                    aria-label={t('library.loadLabel', { name: savedGameLabel })}
                   >
                     <SearchText text={savedGameLabel} terms={searchTerms} maxMatchesPerTerm={8} />
                   </button>
                 )}
-                <div className="lib-card-actions lib-card-actions--inline">
+                <button
+                  tabIndex={savedTabIndex}
+                  type="button"
+                  className="chip-btn lib-card-menu"
+                  onClick={() => { setPendingDeleteId(null); setOpenMenuId(menuOpen ? null : game.id); }}
+                  aria-expanded={menuOpen}
+                  aria-label={t('library.moreLabel', { name: savedGameLabel })}
+                  title={t('library.moreLabel', { name: savedGameLabel })}
+                  data-testid={`saved-menu-${game.id}`}
+                  data-library-action="menu"
+                ><IconMore /></button>
+                {menuOpen && <div className="lib-card-actions lib-card-actions--inline" role="group"
+                  aria-label={t('library.moreLabel', { name: savedGameLabel })}
+                  onKeyDown={event => {
+                    if (event.key !== 'Escape' || isComposingKey(event.nativeEvent)) return;
+                    event.preventDefault(); event.stopPropagation();
+                    restoreActionFocus(game.id, '[data-library-action="menu"]');
+                    setPendingDeleteId(null); setOpenMenuId(null);
+                  }}>
                   <button
                     tabIndex={savedTabIndex}
                     type="button"
@@ -835,7 +874,7 @@ export function LibraryPanel({
                     data-testid={`copy-pgn-saved-${game.id}`}
                     data-library-action="copy-pgn"
                   >
-                    {copiedId === game.id ? <><IconCheck /> {t('library.copied')}</> : <><IconCopy /> PGN</>}
+                    {copiedId === game.id ? <><IconCheck /> {t('library.copied')}</> : <><IconCopy /> {t('library.copyPgn')}</>}
                   </button>
                   <button
                     tabIndex={savedTabIndex}
@@ -847,18 +886,7 @@ export function LibraryPanel({
                     data-testid={`download-pgn-saved-${game.id}`}
                     data-library-action="download-pgn"
                   >
-                    {downloadedId === game.id ? <><IconCheck /> {t('library.savedFile')}</> : <><IconDownload /> {t('library.file')}</>}
-                  </button>
-                  <button
-                    tabIndex={savedTabIndex}
-                    type="button"
-                    className={`chip-btn chip-btn-primary ${failedActionId === `load-${game.id}` ? 'chip-btn-warning' : ''}`}
-                    onClick={() => loadSavedGame(game)}
-                    aria-label={t('library.loadLabel', { name: savedGameLabel })}
-                    data-testid={`load-saved-${game.id}`}
-                    data-library-action="load"
-                  >
-                    <IconRefresh /> {t('library.load')}
+                    {downloadedId === game.id ? <><IconCheck /> {t('library.savedFile')}</> : <><IconDownload /> {t('library.downloadPgn')}</>}
                   </button>
                   {(game.moves.length > 0 || Boolean(game.moveTree?.length)) && <button
                     tabIndex={savedTabIndex}
@@ -869,6 +897,15 @@ export function LibraryPanel({
                     data-testid={`practice-saved-${game.id}`}
                     data-library-action="practice"
                   >{t('library.practice')}</button>}
+                  <button
+                    tabIndex={savedTabIndex}
+                    type="button"
+                    className="chip-btn"
+                    onClick={() => startEdit(game)}
+                    aria-label={t('library.rename', { name: savedGameLabel })}
+                    data-testid={`rename-saved-${game.id}`}
+                    data-library-action="rename"
+                  >{t('library.renameAction')}</button>
                   {pendingDeleteId === game.id ? (
                     <>
                       <button
@@ -917,10 +954,10 @@ export function LibraryPanel({
                       data-testid={`delete-saved-${game.id}`}
                       data-library-action="delete"
                     >
-                      <IconX />
+                      <IconX /> {t('library.delete')}
                     </button>
                   )}
-                </div>
+                </div>}
               </div>
               {loadedStudy?.id === game.id && <div className="lib-open-study">
                 <span>{t('library.openStudy')}</span>
@@ -937,7 +974,7 @@ export function LibraryPanel({
               {game.metadata && <LibraryGameMetadata metadata={game.metadata} gameId={game.id}
                 label={savedGameLabel} tabIndex={savedTabIndex} terms={searchTerms} />}
               <div className="lib-card-meta">
-                <span>{game.gameMode}</span>
+                {(game.label || !matchup) && <span>{savedComputerGame(game, t) ?? gameModeShortLabel(game.gameMode, t)}</span>}
                 <span className={`lib-result lib-result--${primaryResult}`} title={t('library.primaryResult')}>
                   {resultText(primaryResult, t)}
                 </span>
@@ -963,7 +1000,7 @@ export function LibraryPanel({
                 )}
                 {/* Untitled games are titled by date; renamed ones still need it. */}
                 {game.modifiedAt ? <span className="lib-date" title={t('library.created', { date: formatDate(game.savedAt, dateLocale) })}>{t('library.updatedOn', { date: formatDate(game.modifiedAt, dateLocale) })}</span>
-                  : game.label ? <span className="lib-date">{formatDate(game.savedAt, dateLocale)}</span> : null}
+                  : game.label || matchup ? <span className="lib-date">{formatDate(game.savedAt, dateLocale)}</span> : null}
               </div>
               {searchTerms.length > 0 && Boolean(game.moveTree?.length || game.rootComment) && <LibraryStudyMatches
                 game={game} terms={searchTerms} formatKey={dateFormatKey} tabIndex={savedTabIndex}

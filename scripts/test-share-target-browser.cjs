@@ -13,6 +13,7 @@
  *
  *   npm run build:react && node scripts/test-share-target-browser.cjs
  */
+const { openLibraryTools } = require('./saved-menu.cjs');
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const http = require("node:http");
@@ -144,6 +145,7 @@ async function expectImportBox(page, text, fileName) {
 }
 
 async function expectCollection(page, fileName, games) {
+  await openLibraryTools(page);
   const importer = page.getByTestId("pgn-collection-import");
   await importer.locator(".lib-pgn-filename").filter({ hasText: fileName }).waitFor({ timeout: 15000 })
     .catch(() => assert.fail(`the library's collection import did not read ${fileName}`));

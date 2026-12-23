@@ -1,3 +1,4 @@
+const { restoreGame } = require('./restore-game.cjs');
 const assert = require('node:assert/strict');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
@@ -147,7 +148,7 @@ async function followEngineLine(browser, width) {
 
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('xiangqi:auto-saved-game:v1') || 'null')?.game.moveTree?.length === 2);
     await page.reload();
-    await page.getByRole('button', { name: 'Restore', exact: true }).click();
+    await restoreGame(page);
     await page.keyboard.press('ControlOrMeta+k');
     await page.getByRole('combobox').fill('Start engine analysis');
     await page.keyboard.press('Enter');
@@ -182,7 +183,7 @@ async function followEngineLine(browser, width) {
       }));
     });
     await page.reload();
-    await page.getByRole('button', { name: 'Restore', exact: true }).click();
+    await restoreGame(page);
     await page.keyboard.press('ControlOrMeta+k');
     await page.getByRole('combobox').fill('Start engine analysis');
     await page.keyboard.press('Enter');

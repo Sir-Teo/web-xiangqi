@@ -1,3 +1,4 @@
+const { openLibraryTools } = require('./saved-menu.cjs');
 const assert = require('node:assert/strict');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5174/web-xiangqi/';
@@ -30,6 +31,7 @@ async function check(browser, width, kind, replace) {
     await page.goto(base);
     await page.locator('.xiangqi-board').waitFor();
     await page.getByTestId(width < 900 ? 'mobile-open-library-btn' : 'left-panel-tab-library').click();
+    await openLibraryTools(page);
     const panel = kind === 'pgn' ? page.getByTestId('pgn-collection-import')
       : page.getByRole('region', { name: 'Library backup and recovery' });
     await panel.locator('summary').first().click();

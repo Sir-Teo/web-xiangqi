@@ -1,3 +1,4 @@
+const { savedMenu } = require('./saved-menu.cjs');
 const assert = require('node:assert/strict');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
@@ -27,7 +28,7 @@ const cases = [
         await page.keyboard.press('ControlOrMeta+k');
         await page.getByRole('combobox', { name: 'Search commands' }).fill('Library');
         await page.keyboard.press('Enter');
-        const open = page.getByTestId('practice-saved-one-side');
+        const open = await savedMenu(page, 'one-side', 'practice');
         await open.click();
         const dialog = page.getByTestId('study-practice-dialog');
         const side = dialog.getByRole('combobox', { name: 'Practice as', exact: true });
@@ -50,7 +51,7 @@ const cases = [
         assert.match(await page.getByTestId('study-practice-recall').innerText(), /1 of 1 move recalled without help/);
         await dialog.getByRole('button', { name: 'Close study practice', exact: true }).click();
         const beforeMixed = await page.evaluate(() => localStorage.getItem('xiangqi:library:v1'));
-        const openMixed = page.getByTestId('practice-saved-mixed');
+        const openMixed = await savedMenu(page, 'mixed', 'practice');
         await openMixed.click();
         await side.waitFor();
         await page.waitForFunction(() => JSON.parse(localStorage.getItem('xiangqi:practice-progress:v1') || '[]').some(entry => entry.id === 'mixed'));

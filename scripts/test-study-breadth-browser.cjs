@@ -1,3 +1,5 @@
+const { restoreGame } = require('./restore-game.cjs');
+const { openLibraryTools } = require('./saved-menu.cjs');
 const assert = require('node:assert/strict');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5200/web-xiangqi/';
@@ -28,6 +30,7 @@ const command = async (page, label) => {
           };` }));
         await page.goto(base); await page.locator('.xiangqi-board').waitFor();
         await command(page, 'Library');
+        await openLibraryTools(page);
         const importer = page.getByTestId('pgn-collection-import'); await importer.locator('summary').click();
         await importer.getByLabel('Choose PGN collection').setInputFiles({ name: 'Broad repertoire.pgn', mimeType: 'application/x-chess-pgn', buffer: Buffer.from(pgn) });
         await importer.getByRole('button', { name: 'Open game 1 on board', exact: true }).waitFor({ timeout: 5000 }).catch(async error => {
@@ -62,7 +65,7 @@ const command = async (page, label) => {
         await page.keyboard.press('t');
         assert.equal(await page.getByTestId('move-comment-input').inputValue(), 'Line 16 end');
         await page.waitForFunction(move => JSON.parse(localStorage.getItem('xiangqi:auto-saved-game:v1') || 'null')?.game.moves[0] === move, roots[15]);
-        await page.reload(); await page.getByRole('button', { name: 'Restore', exact: true }).click();
+        await page.reload(); await restoreGame(page);
         await page.keyboard.press('t');
         assert.equal(await page.getByTestId('move-comment-input').inputValue(), 'Line 16 end');
         const recovered = JSON.parse(await page.evaluate(() => localStorage.getItem('xiangqi:auto-saved-game:v1'))).game;
@@ -73,7 +76,7 @@ const command = async (page, label) => {
         const exported = Buffer.concat(chunks).toString();
         assert.equal((exported.match(/\b[a-i][0-9][a-i][0-9]\b/g) || []).length, 8192);
         for (let i = 1; i <= 16; i++) assert.ok(exported.includes(`Line ${i} end`));
-        await command(page, 'Library'); await importer.locator('summary').click();
+        await command(page, 'Library'); await openLibraryTools(page); await importer.locator('summary').click();
         await importer.getByLabel('Choose PGN collection').setInputFiles({ name: 'Recovered repertoire.pgn', mimeType: 'application/x-chess-pgn', buffer: Buffer.from(exported) });
         const open = importer.getByRole('button', { name: 'Open game 1 on board', exact: true });
         await open.waitFor();

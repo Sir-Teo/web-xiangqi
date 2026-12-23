@@ -80,7 +80,6 @@ export const library = {
     'library.downloadPgnLabel': 'Download PGN file for {name}',
     'library.savedPgnLabel': 'Saved PGN file for {name}',
     'library.savedFile': 'Saved',
-    'library.file': 'File',
     'library.loadLabel': 'Load {name}',
     'library.practice': 'Practice',
     'library.practiceLabel': 'Practice {name}',
@@ -300,6 +299,15 @@ export const library = {
     'library.matchesShowing': 'Showing the {count} most recently saved matching games.',
     'library.matchOpenFailed': 'This saved game could not be opened. Its moves or variations may be invalid. Your current board is unchanged; open the library to download a backup.',
     'library.openLibrary': 'Open library',
+    'library.tools': 'Import, export and backup',
+    'library.moreLabel': 'More for {name}',
+    'library.copyPgn': 'Copy PGN',
+    'library.downloadPgn': 'Download PGN',
+    'library.renameAction': 'Rename',
+    'library.sideRed': 'Red',
+    'library.sideBlack': 'Black',
+    'library.matchup': 'You ({side}) vs Pikafish',
+    'library.matchupLevel': 'You ({side}) vs Pikafish, {level}',
 } as const;
 
 registerEnglish(library);

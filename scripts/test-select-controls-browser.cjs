@@ -1,3 +1,4 @@
+const { savedMenu } = require('./saved-menu.cjs');
 const assert = require('node:assert/strict');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5200/web-xiangqi/';
@@ -88,7 +89,7 @@ async function measure(page, target, label, width) {
     await measure(page,page.locator('.lib-filter-select'),'library',width);
     await page.getByRole('combobox',{name:'Filter by result',exact:true}).selectOption('ongoing');
     await page.getByRole('combobox',{name:'Sort saved games',exact:true}).selectOption('oldest');
-    await page.getByTestId('practice-saved-practice').click();
+    await (await savedMenu(page, 'practice', 'practice')).click();
     await measure(page,page.getByRole('combobox',{name:'Practice as'}),'study practice',width);
     await page.getByRole('combobox',{name:'Practice as'}).selectOption('b');
     assert.equal(await page.getByRole('combobox',{name:'Practice as'}).inputValue(),'b');

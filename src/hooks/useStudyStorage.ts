@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
 import type { GameMode } from '../utils/gameModes';
+import type { AiStrength } from '../utils/aiOpponent';
 import { studyContentParts, studyDetailsContent, studyMoveContent } from '../utils/studyContent';
 import { librarySource } from '../utils/librarySource';
 import { useUndoTimeout } from './useUndoTimeout';
@@ -29,6 +30,7 @@ type GameLibrary = ReturnType<typeof useGameLibrary>;
 export interface StudyStorageDeps {
   t: Translate;
   gameMode: GameMode;
+  aiStrength: AiStrength;
   libraryWritePending: boolean;
   setLibraryWritePending: React.Dispatch<React.SetStateAction<boolean>>;
   libraryWritePendingRef: React.MutableRefObject<boolean>;

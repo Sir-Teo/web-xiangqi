@@ -2,6 +2,7 @@
  * localStorage keys below mirror `src/utils/storageKeys.ts` as literals, because
  * page.evaluate closures cannot capture Node values. Rename them together.
  */
+const { savedMenu } = require('./saved-menu.cjs');
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const http = require("node:http");
@@ -6427,12 +6428,12 @@ async function assertMoveLineImportPreservesVariations(page) {
   await page.getByTestId("import-uci-line-btn").click();
   await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
 
-  const rows = await page.locator(".mtree-row").allTextContents();
+  const rows = await mtreeTexts(page, ".mtree-row");
   const rowText = rows.join(" ");
   if (!rowText.includes("b2e2") || !rowText.includes("h9g7") || rowText.includes("b0c2")) {
     throw new Error(`PGN variation moves leaked into the imported mainline: ${rowText}`);
   }
-  const variationText = await page.locator(".mtree-variation").allTextContents();
+  const variationText = await mtreeTexts(page, ".mtree-variation");
   if (!variationText.join(" ").includes("b0c2")) {
     throw new Error(`PGN variation branch was not visible after import: ${variationText.join(" ")}`);
   }
@@ -6456,13 +6457,13 @@ async function assertMoveLineImportRecoversUnclosedVariation(page) {
   await page.getByTestId("import-uci-line-btn").click();
   await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
 
-  const rows = await page.locator(".mtree-row").allTextContents();
+  const rows = await mtreeTexts(page, ".mtree-row");
   const rowText = rows.join(" ");
   if (!rowText.includes("b2e2") || !rowText.includes("h9g7") || rowText.includes("b9c7")) {
     throw new Error(`Unclosed PGN variation changed the imported mainline: ${rowText}`);
   }
 
-  const variationText = await page.locator(".mtree-variation").allTextContents();
+  const variationText = await mtreeTexts(page, ".mtree-variation");
   if (!variationText.join(" ").includes("b9c7")) {
     throw new Error(`Unclosed PGN variation was not visible after import: ${variationText.join(" ")}`);
   }
@@ -7189,6 +7190,7 @@ async function assertReviewBestMoveBranchAction(page) {
 
   await page.locator('button[aria-label="Open game library"]').click();
   await page.getByTestId("review-meta-saved-review-best-branch").waitFor({ timeout: 5000 });
+  await savedMenu(page, "review-best-branch", "copy-pgn");
   const libraryReviewMeta = await page.evaluate(() => ({
     metaText: document.querySelector('[data-testid="review-meta-saved-review-best-branch"]')?.textContent?.replace(/\s+/g, " ").trim() || "",
     metaLabel: document.querySelector('[data-testid="review-meta-saved-review-best-branch"]')?.getAttribute("aria-label") || "",
@@ -7523,7 +7525,7 @@ async function assertReviewBestMoveBranchAction(page) {
   await page.getByTestId("review-try-best-0").click();
   await page.getByTestId("move-tree-active").waitFor({ timeout: 5000 });
   const state = await page.evaluate(() => ({
-    active: document.querySelector('[data-testid="move-tree-active"]')?.textContent?.trim() || "",
+    active: window.mtreeText(document.querySelector('[data-testid="move-tree-active"]')).trim(),
     variations: [...document.querySelectorAll(".mtree-variation")].map((el) => window.mtreeText(el).trim() || "").join(" "),
     selectedTab: document.querySelector('[data-testid="analysis-tab-tree"]')?.getAttribute("aria-selected") || "",
     overflowX: document.body.scrollWidth - document.body.clientWidth,
@@ -8167,7 +8169,7 @@ async function assertCompletedReviewRerunRespectsEngineState(page) {
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await page.waitForFunction(() => {
     const button = document.querySelector('[data-testid="rerun-review-btn"]');
-    return button && button.disabled;
+    return button && button.title.startsWith("Start engine analysis");
   }, null, { timeout: 5000 });
 
   const state = await page.evaluate(() => {
@@ -8182,7 +8184,8 @@ async function assertCompletedReviewRerunRespectsEngineState(page) {
     };
   });
   if (
-    !state.disabled ||
+    // Play has the engine off; Re-run still works there, because it starts the engine first.
+    state.disabled ||
     state.title !== "Start engine analysis to review this line" ||
     state.playPressed !== "true" ||
     state.overflowX > 2
@@ -8257,7 +8260,7 @@ async function assertRootMoveVariationsVisible(page) {
   await page.getByTestId("move-tree-row-label-0").waitFor({ timeout: 5000 });
 
   const activeRowText = await page.locator(".mtree-row").first().evaluate((el) => window.mtreeText(el));
-  const variationText = await page.locator(".mtree-variation").allTextContents();
+  const variationText = await mtreeTexts(page, ".mtree-variation");
   const combinedVariationText = variationText.join(" ");
   if (!String(activeRowText || "").includes("b0c2")) {
     throw new Error(`Root variation setup did not keep the second first move active: ${String(activeRowText || "").trim()}`);
@@ -8398,7 +8401,7 @@ async function assertReplayedMoveKeepsChosenContinuation(page) {
   const state = await page.evaluate(() => ({
     rows: [...document.querySelectorAll(".mtree-row")].map((el) => window.mtreeText(el).trim() || "").join(" "),
     variations: [...document.querySelectorAll(".mtree-variation")].map((el) => window.mtreeText(el).trim() || "").join(" "),
-    active: document.querySelector('[data-testid="move-tree-active"]')?.textContent?.trim() || "",
+    active: window.mtreeText(document.querySelector('[data-testid="move-tree-active"]')).trim(),
     activeCurrent: document.querySelector('[data-testid="move-tree-active"]')?.getAttribute("aria-current") || "",
     activeLabel: document.querySelector('[data-testid="move-tree-active"]')?.getAttribute("aria-label") || "",
     overflowX: document.body.scrollWidth - document.body.clientWidth,
@@ -9886,13 +9889,13 @@ async function assertDestructiveActionsCanBeTakenBack(browser) {
     const id = before[0];
 
     // Cancelling the confirm must change nothing.
-    await page.getByTestId(`delete-saved-${id}`).click();
+    await (await savedMenu(page, `${id}`, 'delete')).click();
     await page.waitForTimeout(300);
     await page.getByTestId(`cancel-delete-saved-${id}`).click();
     await page.waitForTimeout(400);
     if ((await savedGames()).length !== 1) throw new Error("Cancelling the delete removed the study anyway.");
 
-    await page.getByTestId(`delete-saved-${id}`).click();
+    await (await savedMenu(page, `${id}`, 'delete')).click();
     await page.waitForTimeout(300);
     await page.getByTestId(`confirm-delete-saved-${id}`).click();
     await page.waitForTimeout(600);
@@ -9909,7 +9912,7 @@ async function assertDestructiveActionsCanBeTakenBack(browser) {
     if (after[0] !== id) throw new Error(`Undo restored a copy (${after[0]}) rather than the study that was deleted (${id}).`);
 
     // When storage refuses the undo, the toast shows the failure and offers a retry.
-    await page.getByTestId(`delete-saved-${id}`).click();
+    await (await savedMenu(page, `${id}`, 'delete')).click();
     await page.waitForTimeout(300);
     await page.getByTestId(`confirm-delete-saved-${id}`).click();
     await page.waitForTimeout(500);
@@ -11387,7 +11390,7 @@ async function assertTypingDoesNotDriveTheBoard(page) {
   });
 
   const activeMove = () => page.evaluate(() =>
-    document.querySelector('[data-testid="move-tree-active"]')?.textContent?.trim() || "");
+    window.mtreeText(document.querySelector('[data-testid="move-tree-active"]')).trim());
   await page.waitForFunction(() =>
     Boolean(document.querySelector('[data-testid="move-tree-active"]')), null, { timeout: 10000 });
   const atStart = await activeMove();
@@ -11495,7 +11498,7 @@ async function assertArrowsStopAtTheEndsOfTheLine(page) {
   await page.waitForSelector('[data-testid="move-tree-active"]', { timeout: 10000 });
   const read = () => page.evaluate(() => ({
     counter: document.querySelector(".wc-meta strong")?.textContent?.trim() || "",
-    active: document.querySelector('[data-testid="move-tree-active"]')?.textContent?.trim() || "",
+    active: window.mtreeText(document.querySelector('[data-testid="move-tree-active"]')).trim(),
   }));
   await page.locator("body").click({ position: { x: 5, y: 5 } });
 
@@ -11593,6 +11596,7 @@ async function assertLibraryDeleteConfirmation(page) {
 
   await page.locator('button[aria-label="Open game library"]').click();
   await page.getByText("Delete confirmation QA").waitFor({ timeout: 10000 });
+  await savedMenu(page, "qa-delete-game", "delete");
   const initialDeleteLabels = await page.evaluate(() => {
     const button = document.querySelector('[data-testid="delete-saved-qa-delete-game"]');
     return {
@@ -11607,7 +11611,7 @@ async function assertLibraryDeleteConfirmation(page) {
     throw new Error(`Saved game delete action was not game-specific: ${JSON.stringify(initialDeleteLabels)}`);
   }
 
-  await page.getByTestId("delete-saved-qa-delete-game").click();
+  await (await savedMenu(page, "qa-delete-game", 'delete')).click();
   await page.getByTestId("confirm-delete-saved-qa-delete-game").waitFor({ timeout: 5000 });
   const pendingDeleteLabels = await page.evaluate(() => {
     const confirm = document.querySelector('[data-testid="confirm-delete-saved-qa-delete-game"]');
@@ -11639,7 +11643,7 @@ async function assertLibraryDeleteConfirmation(page) {
     throw new Error("Saved game disappeared after canceling delete.");
   }
 
-  await page.getByTestId("delete-saved-qa-delete-game").click();
+  await (await savedMenu(page, "qa-delete-game", 'delete')).click();
   await page.getByTestId("confirm-delete-saved-qa-delete-game").click();
   await page.getByText("No saved games yet. Games you save from the board appear here.").waitFor({ timeout: 5000 });
   const remaining = await page.evaluate(() => {
@@ -12002,7 +12006,7 @@ async function assertLibrarySavedGameSorting(page) {
       !state.summaryText.includes("1.09 lost per move") ||
       !state.summaryLabel.includes("3 reviewed games") ||
       !state.summaryLabel.includes("average accuracy 68%") ||
-      !state.summaryLabel.includes("average loss per move 1.09 pawns") ||
+      !state.summaryLabel.includes("average loss 1.09 pawns a move") ||
       state.overflowX > 2
     ) {
       throw new Error(`Saved-game sort ${sortValue} produced the wrong order: ${JSON.stringify(state)}`);
@@ -12259,7 +12263,7 @@ async function assertLibraryPgnCopy(page) {
 
   await page.locator('button[aria-label="Open game library"]').click();
   await page.getByText("PGN copy QA").waitFor({ timeout: 10000 });
-  await page.getByTestId("copy-pgn-saved-qa-copy-pgn-game").click();
+  await (await savedMenu(page, "qa-copy-pgn-game", 'copy-pgn')).click();
   await page.getByRole("button", { name: "Copied PGN for PGN copy QA" }).waitFor({ timeout: 5000 });
 
   const copiedPgn = await page.evaluate(() => window.__libraryPgnWrites?.[0] ?? "");
@@ -12274,7 +12278,7 @@ async function assertLibraryPgnCopy(page) {
   }
 
   const downloadPromise = page.waitForEvent("download");
-  await page.getByTestId("download-pgn-saved-qa-copy-pgn-game").click();
+  await (await savedMenu(page, "qa-copy-pgn-game", 'download-pgn')).click();
   const download = await downloadPromise;
   const suggestedFilename = download.suggestedFilename();
   if (!/^web-xiangqi-2024-03-09-pgn-copy-qa\.pgn$/.test(suggestedFilename)) {
@@ -12300,7 +12304,7 @@ async function assertLibraryPgnCopy(page) {
     writes: window.__libraryPgnWrites?.length ?? 0,
     library: localStorage.getItem("xiangqi:library:v1"),
   }));
-  await page.getByTestId("copy-pgn-saved-qa-mismatched-tree-pgn-game").click();
+  await (await savedMenu(page, "qa-mismatched-tree-pgn-game", 'copy-pgn')).click();
   await page.getByTestId("library-action-error").getByText(/saved moves do not match its variations/).waitFor({ timeout: 5000 });
   const refused = await page.evaluate(() => ({
     writes: window.__libraryPgnWrites?.length ?? 0,
@@ -12355,7 +12359,7 @@ async function assertSavedStudyTreeRoundTrip(page) {
   }
 
   await page.locator('button[aria-label="Open game library"]').click();
-  await page.getByTestId(`copy-pgn-saved-${saved.id}`).click();
+  await (await savedMenu(page, `${saved.id}`, 'copy-pgn')).click();
   await page.waitForFunction((savedId) => {
     return (document.querySelector(`[data-testid="copy-pgn-saved-${savedId}"]`)?.getAttribute("aria-label") || "").startsWith("Copied PGN for ");
   }, saved.id, { timeout: 5000 });
@@ -12420,7 +12424,7 @@ async function assertVariationPreviewMatchesNavigation(page) {
 
   await page.evaluate(() => {
     const branch = [...document.querySelectorAll(".mtree-variation .mtree-chip")]
-      .find((el) => el.textContent?.includes("b0c2"));
+      .find((el) => el.dataset.uci === "b0c2");
     branch?.click();
   });
   await page.waitForFunction(
@@ -12430,7 +12434,7 @@ async function assertVariationPreviewMatchesNavigation(page) {
   );
   const navigated = await page.evaluate(() => ({
     rows: [...document.querySelectorAll(".mtree-row")].map((el) => window.mtreeText(el).replace(/\s+/g, " ").trim() || "").join(" "),
-    active: document.querySelector('[data-testid="move-tree-active"]')?.textContent?.replace(/\s+/g, " ").trim() || "",
+    active: window.mtreeText(document.querySelector('[data-testid="move-tree-active"]')).replace(/\s+/g, " ").trim(),
     overflowX: document.body.scrollWidth - document.body.clientWidth,
   }));
   if (!navigated.rows.includes("b0c2") || !navigated.rows.includes("h9g7") || !navigated.active.includes("b0c2") || navigated.overflowX > 2) {
@@ -12480,10 +12484,10 @@ async function assertLibraryPgnFailureFeedback(page) {
 
   await page.locator('button[aria-label="Open game library"]').click();
   await page.getByText("Library export failure QA").waitFor({ timeout: 10000 });
-  await page.getByTestId("copy-pgn-saved-qa-library-export-failure").click();
+  await (await savedMenu(page, "qa-library-export-failure", 'copy-pgn')).click();
   await page.getByRole("button", { name: "Copied PGN for Library export failure QA", exact: true }).waitFor();
   await page.evaluate(() => { window.__libraryClipboardDenied = true; });
-  await page.getByTestId("copy-pgn-saved-qa-library-export-failure").click();
+  await (await savedMenu(page, "qa-library-export-failure", 'copy-pgn')).click();
   await page.getByTestId("library-action-error").getByText("Could not copy this PGN").waitFor({ timeout: 5000 });
 
   const afterCopy = await page.evaluate(() => ({
@@ -12496,11 +12500,11 @@ async function assertLibraryPgnFailureFeedback(page) {
   }
 
   const downloadEvent = page.waitForEvent("download");
-  await page.getByTestId("download-pgn-saved-qa-library-export-failure").click();
+  await (await savedMenu(page, "qa-library-export-failure", 'download-pgn')).click();
   await downloadEvent;
   await page.getByRole("button", { name: "Saved PGN file for Library export failure QA", exact: true }).waitFor();
   await page.evaluate(() => { window.__libraryDownloadDenied = true; });
-  await page.getByTestId("download-pgn-saved-qa-library-export-failure").click();
+  await (await savedMenu(page, "qa-library-export-failure", 'download-pgn')).click();
   await page.getByTestId("library-action-error").getByText("Could not download this PGN").waitFor({ timeout: 5000 });
 
   const afterDownload = await page.evaluate(() => ({
@@ -12587,7 +12591,7 @@ async function assertLibraryInvalidSavedGameLoadFeedback(page) {
   }));
   if (
     state.role !== "alert" ||
-    !state.loadClass.includes("chip-btn-warning") ||
+    !state.loadClass.includes("lib-game-name-failed") ||
     state.titleClipped ||
     state.titleDisplay !== "block" ||
     state.titleTextAlign !== "left" ||
@@ -12630,7 +12634,7 @@ async function assertLibraryMutationFailureFeedback(page) {
     };
   });
 
-  await page.getByRole("button", { name: "Mutation failure QA", exact: true }).click();
+  await (await savedMenu(page, "qa-library-failure", "rename")).click();
   const renameForm = page.getByTestId("rename-form-saved-qa-library-failure");
   const renameLabels = await page.evaluate(() => {
     const form = document.querySelector('[data-testid="rename-form-saved-qa-library-failure"]');
@@ -12667,7 +12671,7 @@ async function assertLibraryMutationFailureFeedback(page) {
   }
 
   await renameForm.getByRole("button", { name: "Cancel rename for Mutation failure QA" }).click();
-  await page.getByTestId("delete-saved-qa-library-failure").click();
+  await (await savedMenu(page, "qa-library-failure", 'delete')).click();
   await page.getByTestId("confirm-delete-saved-qa-library-failure").click();
   await page.getByTestId("library-action-error").getByText("Could not delete").waitFor({ timeout: 5000 });
 
@@ -13065,7 +13069,7 @@ async function assertDenseEvalGraphLimitsPointMarkers(page) {
       activePoints: document.querySelectorAll(".graph-point-active").length,
       valueMax: graph?.getAttribute("aria-valuemax") || "",
       activePoint: document.querySelector('[data-testid="graph-current-point"]')?.textContent?.replace(/\s+/g, " ").trim() || "",
-      activeMove: activeMove?.textContent?.replace(/\s+/g, " ").trim() || "",
+      activeMove: window.mtreeText(activeMove).replace(/\s+/g, " ").trim(),
       activeMoveVisible,
       activeMoveOffsetTop: treeRect && activeMoveRect ? Math.round(activeMoveRect.top - treeRect.top) : null,
       activeMoveOffsetBottom: treeRect && activeMoveRect ? Math.round(activeMoveRect.bottom - treeRect.top) : null,
@@ -13101,7 +13105,7 @@ async function assertDenseEvalGraphLimitsPointMarkers(page) {
     !(initial.breadcrumbScrollWidth > initial.breadcrumbClientWidth) ||
     !(initial.breadcrumbScrollLeft > 0) ||
     !initial.activeBreadcrumbText.includes("H3-2") ||
-    !initial.activeBreadcrumbLabel.includes("Ply 256: Black horse from C7 moves to B9") ||
+    !initial.activeBreadcrumbLabel.includes("128... H3-2: Black horse from C7 moves to B9") ||
     !initial.activeBreadcrumbVisible ||
     initial.overflowX > 2
   ) {
@@ -13134,7 +13138,7 @@ async function assertDenseEvalGraphLimitsPointMarkers(page) {
     return {
       activePoint: document.querySelector('[data-testid="graph-current-point"]')?.textContent?.replace(/\s+/g, " ").trim() || "",
       activePoints: document.querySelectorAll(".graph-point-active").length,
-      activeMove: activeMove?.textContent?.replace(/\s+/g, " ").trim() || "",
+      activeMove: window.mtreeText(activeMove).replace(/\s+/g, " ").trim(),
       activeBreadcrumbText: activeBreadcrumb?.textContent?.replace(/\s+/g, " ").trim() || "",
       activeBreadcrumbLabel: activeBreadcrumb?.getAttribute("aria-label") || "",
       activeMoveVisible: Boolean(
@@ -13157,7 +13161,7 @@ async function assertDenseEvalGraphLimitsPointMarkers(page) {
     navigated.activePoints !== 1 ||
     !navigated.activeMove.includes("c7b9") ||
     !navigated.activeBreadcrumbText.includes("H3-2") ||
-    !navigated.activeBreadcrumbLabel.includes("Ply 256: Black horse from C7 moves to B9") ||
+    !navigated.activeBreadcrumbLabel.includes("128... H3-2: Black horse from C7 moves to B9") ||
     !navigated.activeMoveVisible ||
     !navigated.activeBreadcrumbVisible ||
     navigated.overflowX > 2
@@ -13296,15 +13300,21 @@ async function assertMobileGameOverReviewOpensReviewTab(page) {
   }
 }
 
+const mtreeTexts = (page, selector) => page.locator(selector).evaluateAll((nodes) => nodes.map((node) => window.mtreeText(node)));
+
+function addMtreeText() {
+  /** The moves as shown, each followed by its coordinates, so a check can name a move exactly. */
+  window.mtreeText = (node) => {
+    const copy = document.createElement("div");
+    if (node) copy.append(node.cloneNode(true));
+    for (const chip of copy.querySelectorAll("[data-uci]")) chip.append(chip.dataset.uci);
+    return copy.textContent;
+  };
+}
+
 /** Clears the auto-save before every navigation so the recovery modal doesn't block later layout tests. */
 async function clearAutoSaveBetweenNavigations(page) {
   await page.addInitScript(() => {
-    /** The moves as shown, each followed by its coordinates, so a check can name a move exactly. */
-    window.mtreeText = (node) => {
-      const copy = node?.cloneNode(true);
-      for (const chip of copy?.querySelectorAll(".mtree-chip") ?? []) chip.append(chip.dataset.uci);
-      return copy?.textContent ?? "";
-    };
     try {
       window.localStorage.removeItem("xiangqi:auto-saved-game:v1");
       for (const key of Object.keys(localStorage)) {
@@ -13761,6 +13771,19 @@ async function main() {
       headless: true,
       args: ["--no-sandbox"],
     });
+    // Every page a check opens can read moves with their coordinates.
+    const newContext = browser.newContext.bind(browser);
+    browser.newContext = async (...options) => {
+      const context = await newContext(...options);
+      await context.addInitScript(addMtreeText);
+      return context;
+    };
+    browser.newPage = async (...options) => {
+      const context = await browser.newContext(...options);
+      const opened = await context.newPage();
+      opened.on("close", () => { context.close().catch(() => {}); });
+      return opened;
+    };
     const page = await browser.newPage();
     const selected = pick(layoutChecks(page, browser));
     await clearAutoSaveBetweenNavigations(page);

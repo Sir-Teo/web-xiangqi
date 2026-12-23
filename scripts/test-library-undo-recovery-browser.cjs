@@ -1,3 +1,4 @@
+const { savedMenu } = require('./saved-menu.cjs');
 const assert = require('node:assert/strict');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
@@ -6,7 +7,7 @@ const lockName = 'xiangqi:library-write:v1';
 const game = { id: 'recover-deletion', savedAt: 1, gameMode: 'PvP', label: 'Cannon study', moves: ['h2e2'], moveTree: [{ uci: 'h2e2', comment: 'Keep this note' }] };
 
 async function remove(page) {
-  await page.getByTestId(`delete-saved-${game.id}`).click();
+  await (await savedMenu(page, `${game.id}`, 'delete')).click();
   await page.getByTestId(`confirm-delete-saved-${game.id}`).click();
   await page.getByTestId('library-undo-toast').waitFor();
   assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), key), []);

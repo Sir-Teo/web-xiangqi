@@ -117,6 +117,8 @@ export function LibraryPgnImport({ state, onChange, onOpenGame }: {
       const file = takeCollectionFile();
       if (!file) return;
       if (details.current) {
+        const tools = details.current.closest<HTMLDetailsElement>('.lib-tools');
+        if (tools) tools.open = true;
         details.current.open = true;
         details.current.scrollIntoView({ block: 'nearest' });
       }

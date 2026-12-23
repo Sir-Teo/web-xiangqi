@@ -1,3 +1,4 @@
+const { openLibraryTools } = require('./saved-menu.cjs');
 const assert = require('node:assert/strict');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:8196/web-xiangqi/';
@@ -92,6 +93,7 @@ async function openNewGame(page, width) {
 
         // A .cbl library lists its games with titles, leaves out pages, and imports into the library.
         await command(page, 'Library');
+        await openLibraryTools(page);
         const panel = page.getByTestId('pgn-collection-import');
         await panel.locator('summary').click();
         const before = await page.evaluate(() => JSON.parse(localStorage.getItem('xiangqi:library:v1') || '[]').length);
@@ -135,6 +137,7 @@ async function openNewGame(page, width) {
       await page.keyboard.press('ControlOrMeta+k');
       await page.getByRole('combobox', { name: '搜索命令' }).fill('棋谱库');
       await page.keyboard.press('Enter');
+      await openLibraryTools(page);
       const panel = page.getByTestId('pgn-collection-import');
       await panel.locator('summary').click();
       await panel.getByLabel('选择 PGN 棋谱集').setInputFiles({ name: '龙化杯.CBL', mimeType: 'application/octet-stream', buffer: cbl('龙化杯', [titlePage, game, blackToMove]) });

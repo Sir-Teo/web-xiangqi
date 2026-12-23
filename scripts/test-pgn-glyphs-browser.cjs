@@ -1,3 +1,4 @@
+const { openLibraryTools } = require('./saved-menu.cjs');
 const assert = require('node:assert/strict');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5199/web-xiangqi/';
@@ -91,6 +92,7 @@ async function assertFits(page) {
         assert.ok(new URL(await page.evaluate(() => window.__copied)).searchParams.has('tree'));
 
         await command(page, 'Library');
+        await openLibraryTools(page);
         const panel = page.getByTestId('pgn-collection-import');
         await panel.locator('summary').click();
         await panel.getByLabel('Choose PGN collection').setInputFiles({ name: 'Glyphs.pgn', mimeType: 'application/x-chess-pgn', buffer: Buffer.from(source + '\nh2e2 $0 *') });

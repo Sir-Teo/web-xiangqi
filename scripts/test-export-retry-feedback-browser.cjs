@@ -122,15 +122,15 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
     });
     await page.getByTestId('left-panel-tab-library').click();
     const copyA = page.getByTestId('copy-pgn-saved-copy-a'), copyB = page.getByTestId('copy-pgn-saved-copy-b');
-    await copyA.waitFor();
+    await activate(page.getByTestId('saved-menu-copy-a')); await copyA.waitFor();
     const saved = await page.evaluate(() => localStorage.getItem('xiangqi:library:v1'));
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
-    for (const id of ['copy-pgn-saved-copy-a', 'copy-pgn-saved-copy-b', 'download-pgn-saved-copy-b', 'load-saved-load-invalid']) {
+    for (const id of ['copy-pgn-saved-copy-a', 'download-pgn-saved-copy-a', 'load-saved-load-invalid']) {
       await page.evaluate(() => { window.__holdCopy = true; window.__releaseCopy = undefined; });
       await activate(copyA); await page.waitForFunction(() => typeof window.__releaseCopy === 'function');
       await page.evaluate(id => { window.__copyDenied = id.startsWith('copy-'); window.__downloadDenied = id.startsWith('download-'); }, id);
       await activate(page.getByTestId(id));
-      await page.waitForFunction(id => document.querySelector(`[data-testid="${id}"]`)?.classList.contains('chip-btn-warning'), id);
+      await page.waitForFunction(id => document.querySelector(`[data-testid="${id}"]`)?.matches('.chip-btn-warning, .lib-game-name-failed'), id);
       await page.clock.runFor(50);
       const latestError = await page.getByTestId('library-action-error').textContent();
       await page.evaluate(() => { window.__holdCopy = false; window.__copyDenied = false; window.__downloadDenied = false; window.__releaseCopy(); });
@@ -141,7 +141,7 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
     await page.evaluate(() => { window.__holdCopy = true; window.__rejectCopy = undefined; });
     await activate(copyA); await page.waitForFunction(() => typeof window.__rejectCopy === 'function');
     await page.evaluate(() => { window.__holdCopy = false; });
-    await activate(copyB); await copyB.filter({ hasText: /Copied/ }).waitFor();
+    await activate(page.getByTestId('saved-menu-copy-b')); await copyB.waitFor(); await activate(copyB); await copyB.filter({ hasText: /Copied/ }).waitFor();
     await page.evaluate(() => window.__rejectCopy(new DOMException('Late library denial', 'NotAllowedError')));
     await page.clock.runFor(50);
     assert.equal(await page.getByTestId('library-action-error').count(), 0, 'An older saved-game failure cannot replace a newer success');

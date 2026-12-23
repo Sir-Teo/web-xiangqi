@@ -1,3 +1,4 @@
+const { savedMenu } = require('./saved-menu.cjs');
 const assert = require('node:assert/strict');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:8196/web-xiangqi/';
@@ -47,11 +48,11 @@ async function install(page, game) {
         try {
           await install(page, game); await page.goto(base); await page.locator('.xiangqi-board').waitFor(); await command(page, 'Library');
           const original = await page.evaluate(() => localStorage.getItem('xiangqi:library:v1'));
-          await page.getByTestId('copy-pgn-saved-study').click();
+          await (await savedMenu(page, 'study', 'copy-pgn')).click();
           const libraryPgn = await page.evaluate(() => window.__copied);
           checkPgn(libraryPgn, expected);
           const downloaded = page.waitForEvent('download');
-          await page.getByTestId('download-pgn-saved-study').click();
+          await (await savedMenu(page, 'study', 'download-pgn')).click();
           const chunks = []; for await (const chunk of await (await downloaded).createReadStream()) chunks.push(chunk);
           checkPgn(Buffer.concat(chunks).toString(), expected);
           assert.equal(await page.evaluate(() => localStorage.getItem('xiangqi:library:v1')), original, 'Export changed the saved record');

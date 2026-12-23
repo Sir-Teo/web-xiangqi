@@ -1,3 +1,4 @@
+const { savedMenu, openLibraryTools } = require('./saved-menu.cjs');
 const assert = require('node:assert/strict');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5174/web-xiangqi/';
@@ -123,6 +124,7 @@ function xqf(diagram = false) {
         await page.keyboard.press('Escape');
         await command(page, 'Library');
         await page.getByRole('searchbox', { name: 'Search library' }).fill('');
+        await openLibraryTools(page);
         const panel = page.getByTestId('pgn-collection-import');
         await panel.locator('summary').click();
         await panel.getByLabel('Choose PGN collection').setInputFiles({ name: 'Opening diagrams.pgn', mimeType: 'application/x-chess-pgn', buffer: Buffer.from('[Event "Root collection"] {Collection opening note} *') });
@@ -131,7 +133,7 @@ function xqf(diagram = false) {
         const collected = await page.evaluate(() => JSON.parse(localStorage.getItem('xiangqi:library:v1')).find(game => game.metadata?.event === 'Root collection'));
         assert.equal(collected.rootComment, 'Collection opening note');
         const download = page.waitForEvent('download');
-        await page.getByTestId(`download-pgn-saved-${collected.id}`).click();
+        await (await savedMenu(page, `${collected.id}`, 'download-pgn')).click();
         const chunks = []; for await (const chunk of await (await download).createReadStream()) chunks.push(chunk);
         assert.ok(Buffer.concat(chunks).toString().includes('{ Collection opening note }'));
         await page.getByTestId(`load-saved-${collected.id}`).click();

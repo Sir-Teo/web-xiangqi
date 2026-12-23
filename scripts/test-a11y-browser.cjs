@@ -137,6 +137,7 @@ async function scanLayout(browser, layout, theme) {
     found.push(...await audit(page, `Train (${label})`));
 
     // A classic endgame is a game against the computer.
+    await page.getByTestId("train-open-endgames").click();
     await page.locator("[data-testid^=train-endgame-]").first().click();
     if (layout.phone) await page.getByTestId("mobile-view-board").click();
     await page.getByTestId("play-opponent-card").waitFor({ state: "attached", timeout: 10000 });

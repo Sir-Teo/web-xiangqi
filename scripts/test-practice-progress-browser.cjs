@@ -1,3 +1,4 @@
+const { savedMenu } = require('./saved-menu.cjs');
 const assert = require('node:assert/strict');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
@@ -15,7 +16,7 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
           await page.locator('.xiangqi-board').waitFor();
           await page.keyboard.press('ControlOrMeta+k');
           await page.getByRole('combobox').fill('Library'); await page.keyboard.press('Enter');
-          await page.getByTestId('practice-saved-progress').click();
+          await (await savedMenu(page, 'progress', 'practice')).click();
           await page.getByTestId('study-practice-progress').waitFor();
         };
         await page.goto(base); await open();

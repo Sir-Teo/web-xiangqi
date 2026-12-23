@@ -79,6 +79,7 @@ export function useGameLibrary() {
         moves: string[],
         options: {
             metadata?: SavedGame['metadata'];
+            aiLevel?: SavedGame['aiLevel'];
             opening?: string;
             finalEval?: number;
             finalEvalKind?: SavedGame['finalEvalKind'];

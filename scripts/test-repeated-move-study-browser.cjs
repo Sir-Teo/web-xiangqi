@@ -1,3 +1,4 @@
+const { openLibraryTools, savedMenu } = require('./saved-menu.cjs');
 const assert = require('node:assert/strict');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
@@ -138,6 +139,7 @@ async function downloadedJson(page, action) {
         await page.getByRole('searchbox', { name: 'Search library' }).fill('');
         const savedCard = page.locator('.lib-card').filter({ has: page.getByTestId('load-saved-repeated') });
         assert.match(await savedCard.textContent(), /saved on variation/);
+        await openLibraryTools(page);
         const transfer = page.getByRole('region', { name: 'Library backup and recovery' });
         await transfer.locator('summary').filter({ hasText: 'Backup and restore' }).click();
         const backup = await downloadedJson(page, () => transfer.getByRole('button', { name: 'Download library backup', exact: true }).click());
@@ -153,7 +155,7 @@ async function downloadedJson(page, action) {
         const beforePractice = await raw();
         await command(page, 'Library');
         await page.getByRole('searchbox', { name: 'Search library' }).fill('');
-        const practice = page.getByTestId('practice-saved-repeated');
+        const practice = await savedMenu(page, 'repeated', 'practice');
         await practice.click();
         const practiceDialog = page.getByTestId('study-practice-dialog');
         await practiceDialog.getByTestId('study-practice-status').waitFor();

@@ -1,3 +1,4 @@
+const { savedMenu, openLibraryTools } = require('./saved-menu.cjs');
 const assert = require('node:assert/strict');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5174/web-xiangqi/';
@@ -36,6 +37,7 @@ function checkTree(tree) {
           };` }));
         await page.goto(base + '?moves=h2e2');
         await page.getByTestId(width < 900 ? 'mobile-open-library-btn' : 'left-panel-tab-library').click();
+        await openLibraryTools(page);
         const panel = page.getByTestId('pgn-collection-import');
         await panel.locator('summary').click();
         await panel.getByLabel('Choose PGN collection').setInputFiles({ name: 'Annotated studies.pgn', mimeType: 'application/x-chess-pgn', buffer: Buffer.from(source) });
@@ -45,7 +47,7 @@ function checkTree(tree) {
         checkTree(saved[0].moveTree);
         assert.equal(saved[0].review, undefined); assert.equal(saved[1].finalEval, -75);
         const download = page.waitForEvent('download');
-        await page.getByTestId(`download-pgn-saved-${saved[0].id}`).click();
+        await (await savedMenu(page, `${saved[0].id}`, 'download-pgn')).click();
         const chunks = [];
         for await (const chunk of await (await download).createReadStream()) chunks.push(chunk);
         const pgn = Buffer.concat(chunks).toString();

@@ -1,3 +1,4 @@
+const { savedMenu } = require('./saved-menu.cjs');
 const assert = require('node:assert/strict');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
@@ -68,7 +69,7 @@ async function longPressMarker(page, board) {
         await page.keyboard.press('Escape');
 
         await command(page, 'Library');
-        await page.getByTestId('practice-saved-press').click();
+        await (await savedMenu(page, 'press', 'practice')).click();
         const practice = page.getByTestId('study-practice-dialog');
         await practice.locator('.hitbox[data-file="7"][data-rank="2"]').click();
         await holdSquare(page, practice, 4, 2);

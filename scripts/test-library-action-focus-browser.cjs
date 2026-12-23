@@ -30,7 +30,7 @@ async function command(page, label) {
             } };
           };` }));
         await page.goto(base); await page.locator('.xiangqi-board').waitFor(); await command(page, 'Library');
-        const action = (name, id) => page.getByTestId(`${name}-saved-${id}`);
+        const action = (name, id) => page.getByTestId(name === 'menu' ? `saved-menu-${id}` : `${name}-saved-${id}`);
         const card = id => page.locator(`.lib-card[data-game-id="${id}"]`);
         const details = id => card(id).getByRole('button', { name: `Game details for Study ${id.toUpperCase()}`, exact: true });
         const before = await page.evaluate(() => localStorage.getItem('xiangqi:library:v1'));
@@ -58,19 +58,23 @@ async function command(page, label) {
           }, flags);
           assert.deepEqual(state, { prevented: !!flags.prePrevented, retained: true }, `Modified/composing/claimed Home must preserve the library action: ${JSON.stringify(flags)}`);
         }
+        // One menu is open at a time, so a menu's own action moves to the next card's title.
+        await moveFocus(action('menu', 'a'), 'ArrowDown', action('menu', 'b'));
+        await action('menu', 'a').click();
         await moveFocus(action('practice', 'a'), 'ArrowDown', action('load', 'b'));
-        await moveFocus(action('delete', 'a'), 'ArrowDown', action('delete', 'b'));
-        await moveFocus(action('delete', 'b'), 'ArrowUp', action('delete', 'a'));
-        await card('a').locator('.lib-game-name-button').click();
-        await moveFocus(action('copy-pgn', 'a'), 'End', action('copy-pgn', 'c'));
-        await moveFocus(action('download-pgn', 'c'), 'Home', action('download-pgn', 'a'));
+        await moveFocus(action('copy-pgn', 'a'), 'End', action('load', 'c'));
+        await action('practice', 'a').press('Escape');
+        assert.equal(await action('menu', 'a').evaluate(node => node === document.activeElement), true, 'Escape returns to the menu button');
+        await action('menu', 'a').click();
+        await action('rename', 'a').click();
         await moveFocus(action('cancel-rename', 'a'), 'End', action('load', 'c'));
         await action('cancel-rename', 'a').click();
+        await action('menu', 'a').click();
         await action('delete', 'a').click();
         await moveFocus(action('confirm-delete', 'a'), 'End', action('load', 'c'));
         await moveFocus(action('cancel-delete', 'a'), 'ArrowDown', action('load', 'b'));
-        await moveFocus(action('delete', 'b'), 'ArrowUp', action('load', 'a'));
         await action('cancel-delete', 'a').click();
+        await action('menu', 'a').click();
         await action('load', 'a').click(); await command(page, 'Library');
         await action('update', 'a').waitFor();
         for (const size of [16, 32]) {
@@ -81,7 +85,6 @@ async function command(page, label) {
           await page.keyboard.press('Enter'); await settle(page);
           await moveFocus(details('a'), 'End', details('c'));
           if (await action('update', 'a').isEnabled()) await moveFocus(action('update', 'a'), 'End', action('load', 'c'));
-          await moveFocus(action('practice', 'c'), 'ArrowUp', action('load', 'b'));
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
           await page.screenshot({ path: `/tmp/xiangqi-library-action-focus-${browserType.name()}-${width}-${size}.png` });
         }

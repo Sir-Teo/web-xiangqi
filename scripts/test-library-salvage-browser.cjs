@@ -1,3 +1,4 @@
+const { openLibraryTools } = require('./saved-menu.cjs');
 const assert=require('node:assert/strict');const fs=require('node:fs/promises');const {browserType}=require('./qa-browser.cjs');const base=process.env.XIANGQI_QA_URL||'http://127.0.0.1:5173/web-xiangqi/';
 (async()=>{const browser=await browserType.launch();try{for(const width of [1440,390,320]){
  const page=await browser.newPage({viewport:{width,height:844}});const raw=JSON.stringify([{id:'a',savedAt:1,gameMode:'PvP',label:'Readable study',moves:['h2e2']},{bad:true}]);
@@ -25,7 +26,9 @@ const assert=require('node:assert/strict');const fs=require('node:fs/promises');
  assert.equal(await page.locator('.lib-transfer summary').filter({hasText:'Backup and restore'}).evaluate(e=>e===document.activeElement),true,
   'Successful keyboard repair continues at backup controls when its button disappears');
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('xiangqi:library:v1')).length),1);
+ await openLibraryTools(page);
  await page.locator('.lib-transfer summary').filter({hasText:'Backup and restore'}).click();
+ await openLibraryTools(page);
  const recovery=page.getByRole('region',{name:'Library backup and recovery',exact:true});
  const archived=page.getByRole('button',{name:'Download archived original',exact:true});
  const saved=await page.evaluate(()=>localStorage.getItem('xiangqi:library:v1'));

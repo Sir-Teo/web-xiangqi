@@ -1,3 +1,4 @@
+const { savedMenu } = require('./saved-menu.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { chromium } = require('playwright');
@@ -16,7 +17,7 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5174/web-xiangqi/';
    await page.goto(base);
    await page.getByTestId(width < 900 ? 'mobile-open-library-btn' : 'left-panel-tab-library').click();
    const pending = page.waitForEvent('download');
-   await page.getByTestId('download-pgn-saved-metadata').click();
+   await (await savedMenu(page, 'metadata', 'download-pgn')).click();
    const download = await pending;
    const pgn=fs.readFileSync(await download.path(),'utf8');
    for(const tag of ['[White "王 \\"A\\""]','[Black "李"]','[Event "Championship"]','[Date "2020.??.??"]','[Round "3.2"]','[Site "Denver"]']) assert.ok(pgn.includes(tag), `${tag} missing from ${pgn}`);

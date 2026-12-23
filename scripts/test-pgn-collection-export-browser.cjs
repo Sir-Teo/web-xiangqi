@@ -1,3 +1,4 @@
+const { openLibraryTools } = require('./saved-menu.cjs');
 const assert = require('node:assert/strict');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
@@ -44,6 +45,7 @@ async function realExport(browser, width) {
     await search.fill('Collection target');
     await page.getByRole('combobox', { name: 'Filter by result', exact: true }).selectOption('draw');
     await page.getByRole('combobox', { name: 'Sort saved games', exact: true }).selectOption('oldest');
+    await openLibraryTools(page);
     const exporter = page.getByTestId('library-pgn-export'); await exporter.locator('summary').click();
     const trigger = exporter.getByRole('button', { name: 'Download 105 games as PGN', exact: true });
     await trigger.waitFor(); await page.waitForFunction(() => !document.querySelector('[data-testid="library-pgn-export"] button')?.disabled);
@@ -70,6 +72,7 @@ async function realExport(browser, width) {
     assert.match(pgn, /17\.\.\. h9g7/); assert.match(pgn, /h0g2 \$1/);
     assert.ok(!pgn.includes('Excluded by') && !pgn.includes('Inconsistent record'));
     await exporter.getByRole('status').filter({ hasText: 'Download started for 105 games.' }).waitFor();
+    await openLibraryTools(page);
     const importer = page.getByTestId('pgn-collection-import'); await importer.locator('summary').click();
     await importer.getByLabel('Choose PGN collection').setInputFiles({ name: 'Round-trip.pgn', mimeType: 'application/x-chess-pgn', buffer: Buffer.from(pgn) });
     await importer.getByText(/105 games checked\./).waitFor();
@@ -141,6 +144,7 @@ async function lifecycle(browser, width) {
     });
     await library(page);
     const original = await page.evaluate(() => localStorage.getItem('xiangqi:library:v1'));
+    await openLibraryTools(page);
     const exporter = page.getByTestId('library-pgn-export'); await exporter.locator('summary').click();
     if (width === 320) await page.evaluate(() => document.documentElement.style.fontSize = '32px');
     const trigger = () => exporter.getByRole('button', { name: /^Download \d+ games? as PGN$/ });

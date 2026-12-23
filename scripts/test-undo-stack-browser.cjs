@@ -1,3 +1,4 @@
+const { savedMenu } = require('./saved-menu.cjs');
 const assert = require('node:assert/strict');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
@@ -27,7 +28,7 @@ async function command(page, label) {
         const originalFen = await page.locator('.bottombar-fen').getAttribute('title');
         await command(page, 'Delete this move and what follows');
         await command(page, 'Library');
-        await page.getByTestId('delete-saved-stacked-undo').click();
+        await (await savedMenu(page, 'stacked-undo', 'delete')).click();
         await page.getByTestId('confirm-delete-saved-stacked-undo').click();
         const saved = page.getByTestId('library-undo-toast');
         const move = page.getByTestId('delete-undo-toast');
@@ -52,7 +53,7 @@ async function command(page, label) {
         // Reading or tabbing through Undo must not consume the recovery window.
         await page.mouse.move(0, 0);
         await command(page, 'Delete this move and what follows');
-        await page.getByTestId('delete-saved-stacked-undo').click();
+        await (await savedMenu(page, 'stacked-undo', 'delete')).click();
         await page.getByTestId('confirm-delete-saved-stacked-undo').click();
         const undo = page.getByTestId('library-undo-btn');
         // Library deletion completes asynchronously under its storage lock.

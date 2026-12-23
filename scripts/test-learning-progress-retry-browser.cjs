@@ -1,3 +1,4 @@
+const { savedMenu } = require('./saved-menu.cjs');
 const assert = require('node:assert/strict');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
@@ -100,7 +101,7 @@ async function checkNotice(page, notice) {
 
         await page.evaluate(() => { window.__progressWritesAllowed = false; });
         await command(page, 'Library');
-        const open = page.getByTestId('practice-saved-retry-progress');
+        const open = await savedMenu(page, 'retry-progress', 'practice');
         await open.click();
         const practice = page.getByTestId('study-practice-dialog');
         for (const [file, rank] of [[7, 2], [4, 2]]) await practice.locator(`.hitbox[data-file="${file}"][data-rank="${rank}"]`).click();

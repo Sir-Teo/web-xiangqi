@@ -1,3 +1,4 @@
+const { savedMenu, openLibraryTools } = require('./saved-menu.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { browserType } = require('./qa-browser.cjs');
@@ -30,6 +31,7 @@ async function resetText(page) {
      'rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C2C4/9/RNBAKABNR b - - 1 1');
    const beforeFen = await page.locator('.bottombar-fen').getAttribute('title');
    await page.getByTestId(width<900 ? 'mobile-open-library-btn':'left-panel-tab-library').click();
+   await openLibraryTools(page);
    const panel=page.getByTestId('pgn-collection-import');
    await panel.locator('summary').click();
    const file=panel.getByLabel('Choose PGN collection');
@@ -138,7 +140,7 @@ async function resetText(page) {
    await resetText(page);
    await checkEnlargedDetails(page, page.getByTestId(`metadata-saved-${alice.id}`), 'metadata');
    const download=page.waitForEvent('download');
-   await page.getByTestId(`download-pgn-saved-${alice.id}`).click();
+   await (await savedMenu(page, `${alice.id}`, 'download-pgn')).click();
    const pgn=fs.readFileSync(await (await download).path(),'utf8');
    assert.ok(pgn.includes('Branch note') && pgn.includes('(') && pgn.includes('[White "Alice"]'));
    for(const tag of ['[WhiteElo "2500"]','[BlackElo "2450"]','[Site "Paris"]','[TimeControl "40/7200:3600"]','[Annotator "Coach 王"]']) assert.ok(pgn.includes(tag), `Collection export lost ${tag}`);

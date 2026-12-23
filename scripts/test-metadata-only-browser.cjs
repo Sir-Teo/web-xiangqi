@@ -1,3 +1,4 @@
+const { restoreGame } = require('./restore-game.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { browserType } = require('./qa-browser.cjs');
@@ -57,7 +58,7 @@ async function command(page, label) {
         const file = fs.readFileSync(await (await downloadReady).path(), 'utf8');
         assert.ok(file.includes('[Event "Autumn Invitational"]'));
         for (const tag of extraTags) assert.ok(file.includes(tag), `Download PGN lost ${tag}`);
-        await page.reload(); await page.getByRole('button', { name: 'Restore', exact: true }).click();
+        await page.reload(); await restoreGame(page, page.getByText('王 Alice'));
         await page.keyboard.press('t'); await editor.locator('summary').click();
         assert.equal(await editor.getByLabel('Red player', { exact: true }).inputValue(), '王 Alice');
         assert.equal(await editor.getByLabel('Recorded time control', { exact: true }).inputValue(), '600+5');

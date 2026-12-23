@@ -1,3 +1,4 @@
+const { savedMenu } = require('./saved-menu.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -15,7 +16,7 @@ async function open(page, id) {
   await page.keyboard.press('ControlOrMeta+k');
   await page.getByRole('combobox', { name: 'Search commands' }).fill('Library');
   await page.keyboard.press('Enter');
-  await page.getByTestId(`practice-saved-${id}`).click();
+  await (await savedMenu(page, `${id}`, 'practice')).click();
   await page.getByTestId('study-practice-progress').waitFor();
 }
 const picker = page => page.locator('.study-practice-line-picker');
@@ -112,7 +113,7 @@ function broadStudy() {
         await move(dialog, 'h2e2'); await dialog.getByRole('button', { name: 'Play saved reply', exact: true }).click();
         assert.match(await progress.innerText(), /2 of 4/); assert.match(await recall.innerText(), /2 of 2/);
         await page.waitForFunction(() => JSON.parse(localStorage.getItem('xiangqi:practice-progress:v1'))[0].sessions.w.moves.length === 2);
-        await close.click(); await page.getByTestId('practice-saved-picker').click(); await progress.waitFor();
+        await close.click(); await (await savedMenu(page, 'picker', 'practice')).click(); await progress.waitFor();
         assert.match(await line.innerText(), /Line 2 of 4 · 2 of 2 moves played/);
         const side = dialog.getByRole('combobox', { name: 'Practice as', exact: true });
         await side.selectOption('b'); await picker(page).locator('summary').click();

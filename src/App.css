@@ -2603,9 +2603,7 @@ summary:active {
 
 .opening-candidate-main small {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   color: var(--text-tertiary);
   font-size: 0.61rem;
   font-weight: 800;

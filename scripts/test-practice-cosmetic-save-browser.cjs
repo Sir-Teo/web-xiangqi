@@ -1,3 +1,4 @@
+const { savedMenu } = require('./saved-menu.cjs');
 const assert = require('node:assert/strict');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
@@ -54,7 +55,7 @@ async function command(page, label) {
         const open = async (resumed = true) => {
           await command(page, 'Library');
           const before = await rawLibrary();
-          await page.getByTestId('practice-saved-progress').click();
+          await (await savedMenu(page, 'progress', 'practice')).click();
           await dialog.getByTestId('study-practice-progress').waitFor();
           const center = await dialog.locator('.hitbox[data-file="4"][data-rank="2"]').getAttribute('aria-label');
           assert.match(center, resumed ? /red cannon/i : /empty/i, 'Practice must restore its learned prefix, or start fresh after a training edit');

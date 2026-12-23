@@ -152,6 +152,80 @@
   flex-shrink: 0;
 }
 
+.lib-games-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+}
+
+.lib-tools > summary {
+  min-height: 32px;
+  align-content: center;
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.lib-tools[open] { flex: 1 0 100%; }
+.lib-tools > section { margin-top: 0.5rem; }
+
+.lib-tools > summary:focus-visible {
+  outline: 2px solid var(--info);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .lib-tools > summary { min-height: 44px; }
+}
+
+/* A saved game: small board on the left, and the title's hit area covers the whole card. */
+.lib-card[data-game-id] {
+  position: relative;
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr;
+  column-gap: 0.7rem;
+  align-items: start;
+}
+
+.lib-card-board {
+  grid-area: 1 / 1 / span 3 / auto;
+  width: 58px;
+  height: 64px;
+}
+
+.lib-card[data-game-id] > :not(.lib-card-board) { grid-column: 2; min-width: 0; }
+.lib-card[data-game-id] > :is(.lib-review-meta, .lib-study-matches) { grid-column: 1 / -1; }
+
+.lib-card[data-game-id] .lib-game-name-button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.lib-card[data-game-id] :is(button, details, input):not(.lib-game-name-button) {
+  position: relative;
+  z-index: 1;
+}
+
+.lib-panel .lib-game-name-failed { color: #ff9b95; }
+
+.lib-card .lib-card-menu {
+  flex: none;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+
+@media (pointer: coarse) {
+  .lib-card .lib-card-menu { min-width: 44px; min-height: 44px; }
+}
+
 .lib-list {
   display: flex;
   flex-direction: column;
@@ -439,11 +513,11 @@
   cursor: pointer;
   border: none;
   background: transparent;
-  /* Padding enlarges the rename target; the negative margin keeps the title in place. */
+  /* Padding enlarges the target; the negative margin keeps the title in place. */
   padding: 4px 0;
   margin: -4px 0;
   text-align: left;
-  flex: 1 1 12rem;
+  flex: 1 1 5rem;
   min-width: 0;
   overflow-wrap: anywhere;
   word-break: break-word;

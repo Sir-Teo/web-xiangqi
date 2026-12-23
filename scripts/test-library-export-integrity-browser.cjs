@@ -1,3 +1,4 @@
+const { savedMenu, openLibraryTools } = require('./saved-menu.cjs');
 const assert = require('node:assert/strict');
 const { browserType } = require('./qa-browser.cjs');
 const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
@@ -41,7 +42,7 @@ async function readDownload(download) {
         const original = await page.evaluate(() => ({ library: localStorage.getItem('xiangqi:library:v1'), fen: document.querySelector('.bottombar-fen')?.title }));
         for (const id of ['missing-root', 'missing-tip']) {
           for (const action of ['copy', 'download']) {
-            const control = page.getByTestId(`${action}-pgn-saved-${id}`);
+            const control = await savedMenu(page, id, `${action}-pgn`);
             await control.press('Enter');
             const error = page.getByTestId('library-action-error');
             try { await error.waitFor({ state: 'visible', timeout: 3000 }); }
@@ -54,15 +55,16 @@ async function readDownload(download) {
           }
         }
         for (const id of ['complete-tree', 'flat-record']) {
-          await page.getByTestId(`copy-pgn-saved-${id}`).click();
+          await (await savedMenu(page, `${id}`, 'copy-pgn')).click();
           await page.waitForFunction(id => window.__copies.at(-1)?.includes(`[White "${id}"]`), id);
           const pgn = await page.evaluate(() => window.__copies.at(-1));
-          const event = page.waitForEvent('download'); await page.getByTestId(`download-pgn-saved-${id}`).click();
+          const event = page.waitForEvent('download'); await (await savedMenu(page, `${id}`, 'download-pgn')).click();
           assert.equal(await readDownload(await event), pgn, 'Copy and file export must retain the same record');
           if (id === 'complete-tree') for (const note of ['Keep the cannon note', 'Keep the horse reply', 'Keep the alternative reply']) assert.ok(pgn.includes(note), 'Every variation note must be retained');
           else assert.match(pgn, /b2e2.*h9g7/);
           assert.equal(await page.getByTestId('library-action-error').count(), 0, 'A valid export clears the previous error');
         }
+        await openLibraryTools(page);
         await page.getByText('Backup and restore', { exact: true }).click();
         const event = page.waitForEvent('download'); await page.getByRole('button', { name: 'Download library backup', exact: true }).click();
         const backup = JSON.parse(await readDownload(await event));

@@ -1,3 +1,4 @@
+const { savedMenu, openLibraryTools } = require('./saved-menu.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const { browserType } = require('./qa-browser.cjs');
@@ -26,7 +27,7 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
         } else {
           await page.waitForFunction(() => / b - - 1 1$/.test(document.querySelector('.bottombar-fen')?.title || ''));
           await page.getByTestId(width < 900 ? 'mobile-open-library-btn' : 'left-panel-tab-library').click();
-          await page.getByTestId('delete-saved-retained-study').click();
+          await (await savedMenu(page, 'retained-study', 'delete')).click();
           await page.getByTestId('confirm-delete-saved-retained-study').click();
           await page.getByTestId('library-undo-toast').waitFor();
           await page.evaluate(() => {
@@ -64,6 +65,7 @@ const base = process.env.XIANGQI_QA_URL || 'http://127.0.0.1:5173/web-xiangqi/';
         if (kind === 'library') assert.equal(backup.games[0].id, game.id);
         if (kind === 'library' && width === 1440) {
           await page.evaluate(() => { window.__denyLibrary = false; });
+          await openLibraryTools(page);
           const transfer = page.getByRole('region', { name: 'Library backup and recovery' });
           await transfer.locator('summary').first().click();
           await transfer.getByLabel('Restore library backup', { exact: true }).setInputFiles({

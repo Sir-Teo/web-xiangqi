@@ -4,12 +4,12 @@ import type { StudyStorageContext } from './useStudyStorage';
 export async function saveCurrentStudy(ctx: StudyStorageContext, update: boolean) {
   const { setLibraryWritePending, libraryWritePendingRef, loadedSavedStudy, setLastSaveWasUpdate,
     gameIdentity, updateGameInLibrary, saveGameToLibrary, commitMoveComment, storedSnapshot, reportSaveResult,
-    currentSaveIdentityRef } = ctx;
+    currentSaveIdentityRef, aiStrength } = ctx;
   if (libraryWritePendingRef.current || (update && !loadedSavedStudy)) return;
   libraryWritePendingRef.current = true;
   setLibraryWritePending(true);
   commitMoveComment();
-  const snapshot = storedSnapshot();
+  const snapshot = { ...storedSnapshot(), aiLevel: (update && loadedSavedStudy?.aiLevel) || aiStrength };
   setLastSaveWasUpdate(update);
   try {
     const { gameMode: mode, moves, ...rest } = snapshot;

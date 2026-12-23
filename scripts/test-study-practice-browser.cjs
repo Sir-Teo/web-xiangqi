@@ -1,3 +1,4 @@
+const { savedMenu } = require('./saved-menu.cjs');
 const assert = require('node:assert/strict');
 const { setWorkspaceMode } = require('./workspace-mode.cjs');
 const { browserType } = require('./qa-browser.cjs');
@@ -46,7 +47,7 @@ const isPracticeChunk = url => /\/StudyPractice(?:-[^/]+\.js|\.tsx)$/.test(new U
         const original = await page.evaluate(() => ({ raw: localStorage.getItem('xiangqi:library:v1'),
           board: [...document.querySelectorAll('.board-stage .hitbox')].map(node => node.getAttribute('aria-label')) }));
         assert.equal(chunks.length, 0, 'Practice code must load on demand');
-        const trigger = page.getByTestId('practice-saved-repertoire'); await trigger.click();
+        const trigger = await savedMenu(page, 'repertoire', 'practice'); await trigger.click();
         const dialog = page.getByTestId('study-practice-dialog');
         const close = dialog.getByRole('button', { name: 'Close study practice' });
         const progress = page.getByTestId('study-practice-progress'); await progress.waitFor();
@@ -175,7 +176,7 @@ const isPracticeChunk = url => /\/StudyPractice(?:-[^/]+\.js|\.tsx)$/.test(new U
         await page.keyboard.press('Escape'); await dialog.waitFor({ state: 'hidden' });
         assert.equal(await trigger.evaluate(node => node === document.activeElement), true);
         await page.evaluate(() => document.documentElement.style.fontSize = '16px');
-        await page.getByTestId('practice-saved-black-root').click();
+        await (await savedMenu(page, 'black-root', 'practice')).click();
         await dialog.getByRole('combobox', { name: 'Practice as' }).waitFor();
         assert.equal(await dialog.getByRole('combobox', { name: 'Practice as' }).inputValue(), 'b');
         await page.evaluate(() => document.documentElement.style.fontSize = '32px');
@@ -205,7 +206,7 @@ const isPracticeChunk = url => /\/StudyPractice(?:-[^/]+\.js|\.tsx)$/.test(new U
         assert.equal(await notes.count(), 0, 'An unannotated game must not show an empty notes section');
         await close.click();
         await page.evaluate(() => document.documentElement.style.fontSize = '16px');
-        await page.getByTestId('practice-saved-invalid').click();
+        await (await savedMenu(page, 'invalid', 'practice')).click();
         await dialog.getByRole('alert').waitFor();
         assert.match(await dialog.getByRole('alert').innerText(), /illegal/);
         await close.click();
@@ -217,7 +218,7 @@ const isPracticeChunk = url => /\/StudyPractice(?:-[^/]+\.js|\.tsx)$/.test(new U
     await setup(failed);
     await failed.route(url => isPracticeChunk(url.href), route => route.abort());
     await failed.goto(base); await openLibrary(failed, 1440);
-    const trigger = failed.getByTestId('practice-saved-repertoire'); await trigger.click();
+    const trigger = await savedMenu(failed, 'repertoire', 'practice'); await trigger.click();
     await failed.getByTestId('study-practice-dialog').getByRole('alert').waitFor();
     await failed.getByRole('button', { name: 'Close study practice' }).click();
     assert.equal(await trigger.evaluate(node => node === document.activeElement), true);
@@ -237,7 +238,7 @@ const isPracticeChunk = url => /\/StudyPractice(?:-[^/]+\.js|\.tsx)$/.test(new U
     await setWorkspaceMode(ai, 'play');
     await ai.waitForFunction(() => window.__goCount > 0);
     const beforeAi = await ai.locator('.board-stage .hitbox').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')));
-    await openLibrary(ai, 1440); await ai.getByTestId('practice-saved-repertoire').click();
+    await openLibrary(ai, 1440); await (await savedMenu(ai, 'repertoire', 'practice')).click();
     await ai.getByTestId('study-practice-progress').waitFor();
     await ai.evaluate(() => window.__releaseAiMove());
     await ai.getByRole('button', { name: 'Close study practice' }).click();

@@ -132,7 +132,7 @@ async function openCommand(page) {
         assert.equal(await dialog.getByTestId('lesson-progress').textContent(), `2 of ${solutions.length} completed`);
         await page.keyboard.press('Escape');
         // Characters, then characters with letters, then letters.
-        for (const style of ['Draw the pieces as characters with letters', 'Draw the pieces as letters']) {
+        for (const style of ['Draw the pieces with both', 'Draw the pieces as letters']) {
           await page.keyboard.press('ControlOrMeta+k');
           await page.getByRole('combobox', { name: 'Search commands' }).fill(style);
           await page.keyboard.press('Enter');
